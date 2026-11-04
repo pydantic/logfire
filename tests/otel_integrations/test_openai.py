@@ -5064,6 +5064,37 @@ def test_convert_responses_inputs_multimodal_content_parts() -> None:
     )
 
 
+def test_convert_responses_inputs_file_data_url() -> None:
+    """`file_data` is sent as a data URL; the blob part holds only the base64 data and the media type."""
+    from logfire._internal.integrations.llm_providers.openai import convert_responses_inputs_to_semconv
+
+    inputs: list[dict[str, Any]] = [
+        {
+            'role': 'user',
+            'content': [
+                {'type': 'input_file', 'filename': 'a.pdf', 'file_data': 'data:application/pdf;base64,JVBERi0x'},
+                {'type': 'input_file', 'filename': 'b.bin', 'file_data': 'data:;base64,AAEC'},
+                {'type': 'input_file', 'filename': 'c.txt', 'file_data': 'data:text/plain,hello'},
+            ],
+        }
+    ]
+
+    input_messages, _ = convert_responses_inputs_to_semconv(inputs, None)
+
+    assert input_messages == snapshot(
+        [
+            {
+                'role': 'user',
+                'parts': [
+                    {'type': 'blob', 'content': 'JVBERi0x', 'modality': 'document', 'mime_type': 'application/pdf'},
+                    {'type': 'blob', 'content': 'AAEC', 'modality': 'document'},
+                    {'type': 'blob', 'content': 'data:text/plain,hello', 'modality': 'document'},
+                ],
+            }
+        ]
+    )
+
+
 def test_convert_responses_outputs_no_content() -> None:
     """Test convert_responses_outputs_to_semconv with non-message output."""
     from unittest.mock import MagicMock

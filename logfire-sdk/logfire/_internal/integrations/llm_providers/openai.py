@@ -351,6 +351,18 @@ def _convert_content_part_or_parts(content: object) -> list[MessagePart]:
         return [_convert_content_part(content)]
 
 
+def _file_data_blob_part(data: str) -> BlobPart:
+    """Convert `file_data`, which OpenAI takes as a `data:<media type>;base64,<data>` URL, to a blob part."""
+    blob_part = BlobPart(type='blob', content=data, modality='document')
+    if data.startswith('data:'):
+        header, sep, content = data.partition(',')
+        if sep and header.endswith(';base64'):
+            blob_part['content'] = content
+            if mime_type := header[len('data:') : -len(';base64')]:
+                blob_part['mime_type'] = mime_type
+    return blob_part
+
+
 def _convert_content_part(part: object) -> MessagePart:
     """Convert a single content part to semconv format."""
     if not isinstance(part, dict):  # pragma: no cover
@@ -379,7 +391,7 @@ def _convert_content_part(part: object) -> MessagePart:
         if uri := _media_part_uri(part, 'file_url'):
             return UriPart(type='uri', uri=uri, modality='document')
         if data := part.get('file_data'):
-            return BlobPart(type='blob', content=data, modality='document')
+            return _file_data_blob_part(data)
         if file_id := _media_part_file_id(part):
             return FilePart(type='file', file_id=file_id, modality='document')
     else:  # pragma: no cover
