@@ -3014,7 +3014,11 @@ def test_responses_stream(exporter: TestExporter) -> None:
                     ],
                     'duration': 1.0,
                     'gen_ai.output.messages': [
-                        {'role': 'assistant', 'parts': [{'type': 'text', 'content': 'Four plus five equals **nine**.'}]}
+                        {
+                            'role': 'assistant',
+                            'parts': [{'type': 'text', 'content': 'Four plus five equals **nine**.'}],
+                            'finish_reason': 'stop',
+                        }
                     ],
                     'gen_ai.response.id': 'resp_079fceed100a827c0068e011e9cefc81969ea6a843546705e6',
                     'gen_ai.usage.input_tokens': 13,
@@ -3146,9 +3150,10 @@ def test_responses_stream_incomplete_or_failed(final_fields: dict[str, Any], exp
     assert attributes['gen_ai.usage.input_tokens'] == 13
     assert attributes['gen_ai.usage.output_tokens'] == 16
     assert attributes['operation.cost'] == snapshot(0.000154)
-    assert attributes['gen_ai.output.messages'] == snapshot(
-        [{'role': 'assistant', 'parts': [{'type': 'text', 'content': 'Four plus'}]}]
-    )
+    output_message: dict[str, Any] = {'role': 'assistant', 'parts': [{'type': 'text', 'content': 'Four plus'}]}
+    if final_fields['status'] == 'incomplete':
+        output_message['finish_reason'] = 'length'
+    assert attributes['gen_ai.output.messages'] == [output_message]
     client.close()
 
 
@@ -3977,6 +3982,7 @@ def test_responses_api(exporter: TestExporter) -> None:
                                     'arguments': {'location': 'Paris, France'},
                                 }
                             ],
+                            'finish_reason': 'tool_calls',
                         }
                     ],
                     'operation.cost': 0.000266,
@@ -4103,6 +4109,7 @@ def test_responses_api(exporter: TestExporter) -> None:
                                     'content': "The weather in Paris today is rainy. If you're planning to go out, don't forget an umbrella!",
                                 }
                             ],
+                            'finish_reason': 'stop',
                         }
                     ],
                     'operation.cost': 0.000254,
@@ -5478,7 +5485,11 @@ def test_responses_api_version_latest_only(exporter: TestExporter) -> None:
                     },
                     'gen_ai.response.finish_reasons': ['stop'],
                     'gen_ai.output.messages': [
-                        {'role': 'assistant', 'parts': [{'type': 'text', 'content': 'Four plus five is nine.'}]}
+                        {
+                            'role': 'assistant',
+                            'parts': [{'type': 'text', 'content': 'Four plus five is nine.'}],
+                            'finish_reason': 'stop',
+                        }
                     ],
                     'logfire.json_schema': {
                         'type': 'object',
@@ -6091,6 +6102,7 @@ def test_responses_custom_tool_calls(exporter: TestExporter) -> None:
             {
                 'role': 'assistant',
                 'parts': [{'type': 'tool_call', 'id': 'call_2', 'name': 'run_query', 'arguments': '{"a": 1}'}],
+                'finish_reason': 'tool_calls',
             }
         ]
     )
@@ -6127,7 +6139,13 @@ def test_responses_refusal_recorded_as_text(exporter: TestExporter) -> None:
 
     attributes = exporter.exported_spans_as_dict(parse_json_attributes=True)[0]['attributes']
     assert attributes['gen_ai.output.messages'] == snapshot(
-        [{'role': 'assistant', 'parts': [{'type': 'text', 'content': "I can't help with that."}]}]
+        [
+            {
+                'role': 'assistant',
+                'parts': [{'type': 'text', 'content': "I can't help with that."}],
+                'finish_reason': 'stop',
+            }
+        ]
     )
 
 
