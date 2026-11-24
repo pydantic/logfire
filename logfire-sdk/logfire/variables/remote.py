@@ -11,7 +11,7 @@ import warnings
 import weakref
 from collections.abc import Mapping
 from contextlib import suppress
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urljoin
 
@@ -19,7 +19,6 @@ from opentelemetry.util._once import Once
 from pydantic import ValidationError
 from requests import RequestException, Response, Session
 
-from logfire._internal.client import UA_HEADER
 from logfire._internal.config import VariablesOptions
 from logfire._internal.http_transport import install_connection_policy
 from logfire._internal.server_response import ServerResponseCallback, install_logfire_response_hook
@@ -46,6 +45,9 @@ from logfire.variables.config import (
     VariableConfig,
     VariablesConfig,
 )
+from logfire.version import VERSION
+
+UA_HEADER = f'logfire/{VERSION}'
 
 if TYPE_CHECKING:
     import logfire
@@ -551,7 +553,7 @@ class LogfireRemoteVariableProvider(VariableProvider):
             if (
                 not force
                 and self._last_fetched_at is not None
-                and self._last_fetched_at > datetime.now(tz=timezone.utc) - self._polling_interval
+                and self._last_fetched_at > datetime.now(tz=UTC) - self._polling_interval
             ):
                 return  # nothing to do
 
@@ -573,7 +575,7 @@ class LogfireRemoteVariableProvider(VariableProvider):
                     # Do NOT call raise_for_status here (304 is outside 2xx).
                     if variables_response.status_code == 304:
                         self._consecutive_refresh_failures = 0
-                        self._last_fetched_at = datetime.now(tz=timezone.utc)
+                        self._last_fetched_at = datetime.now(tz=UTC)
                         self._has_attempted_fetch = True
                         self._set_evaluation_state_unless_shutdown('ready' if self._config is not None else 'error')
                         return
@@ -620,7 +622,7 @@ class LogfireRemoteVariableProvider(VariableProvider):
                         # Equal responses retain identity, so unchanged polls do not emit changes.
                         if new_config != self._config:
                             self._config = new_config
-                        self._last_fetched_at = datetime.now(tz=timezone.utc)
+                        self._last_fetched_at = datetime.now(tz=UTC)
                         self._evaluation_state = 'ready'
             except ValidationError as e:
                 self._set_evaluation_state_unless_shutdown('stale' if self._config is not None else 'error')
