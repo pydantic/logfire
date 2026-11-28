@@ -123,9 +123,12 @@ def match_cte_select(s: str) -> tuple[str, str, str, int] | None:
                 rest_start = i + 1
                 while rest_start < len(s) and s[rest_start] == ' ':
                     rest_start += 1
+                if s[rest_start : rest_start + 1] == ',' or re.match(r'AS\b', s[rest_start:], flags=re.I):
+                    continue
                 if select_match := SELECT_RE.match(s, rest_start):
                     expr, table = select_match.groups()
                     return s[5 : i + 1], expr, table, select_match.end()
+                return None
     return None
 
 

@@ -231,3 +231,20 @@ def test_cte_with_spaces_inside_parens():
 def test_multiline_select_without_indentation():
     q = 'SELECT apple, banana, carrot, durian, egg, fig\nFROM table\nWHERE apple = 1 and banana = 2'
     assert message_from_db_statement(attrs(q), None, 'SELECT') == 'SELECT apple, ban…, egg, fig FROM table WHERE …'
+
+
+def test_cte_followed_by_insert():
+    q = 'WITH x AS (SELECT 1 FROM t) INSERT INTO archive (id, a) SELECT id, a FROM x -- padding to exceed eighty characters'
+    assert (
+        message_from_db_statement(attrs(q), None, 'WITH')
+        == 'WITH x AS (SELECT 1 FROM t) INSERT INT … -- padding to exceed eighty characters'
+    )
+
+
+@pytest.mark.timeout(2)
+def test_malformed_with_linear_performance():
+    q = 'WITH ' + ' '.join('(SELECT 1)' for _ in range(5_000)) + ' SELECT a FROM t'
+    assert (
+        message_from_db_statement(attrs(q), None, 'WITH')
+        == 'WITH (SELECT 1) (SELECT 1) (SELECT 1)  …  (SELECT 1) (SELECT 1) SELECT a FROM t'
+    )
