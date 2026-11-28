@@ -239,6 +239,11 @@ def test_cte_followed_by_insert():
         message_from_db_statement(attrs(q), None, 'WITH')
         == 'WITH x AS (SELECT 1 FROM t) INSERT INT … -- padding to exceed eighty characters'
     )
+    unclosed = 'WITH x AS (SELECT 1 FROM t WHERE a = 1 AND b = 2 AND c = 3 AND d = 4 AND e = 5 AND f = 6'
+    assert (
+        message_from_db_statement(attrs(unclosed), None, 'WITH')
+        == 'WITH x AS (SELECT 1 FROM t WHERE a = 1 … ND c = 3 AND d = 4 AND e = 5 AND f = 6'
+    )
 
 
 @pytest.mark.timeout(2)

@@ -52,6 +52,7 @@ SELECT_RE = re.compile(rf'SELECT (.+?) FROM ({TABLE_RE})', flags=re.I | re.DOTAL
 SELECT_SUBQUERY_RE = re.compile(r'SELECT (.+?) FROM \(', flags=re.I | re.DOTALL)
 SUBQUERY_ALIAS_RE = re.compile(rf'\) AS ({TABLE_RE})', flags=re.I)
 INSERT_RE = re.compile(rf'INSERT INTO ({TABLE_RE}) (\(.+?\)) VALUES (\(.+?\))', flags=re.I)
+AS_RE = re.compile(r'AS\b', flags=re.I)
 
 
 def summarize_query(db_statement: str) -> str | None:
@@ -123,7 +124,7 @@ def match_cte_select(s: str) -> tuple[str, str, str, int] | None:
                 rest_start = i + 1
                 while rest_start < len(s) and s[rest_start] == ' ':
                     rest_start += 1
-                if s[rest_start : rest_start + 1] == ',' or re.match(r'AS\b', s[rest_start:], flags=re.I):
+                if s[rest_start : rest_start + 1] == ',' or AS_RE.match(s, rest_start):
                     continue
                 if select_match := SELECT_RE.match(s, rest_start):
                     expr, table = select_match.groups()
