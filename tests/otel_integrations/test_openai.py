@@ -4921,7 +4921,7 @@ def test_convert_responses_outputs_no_content() -> None:
 
 
 def test_convert_responses_outputs_reasoning_summary() -> None:
-    """Reasoning summaries are kept, attached to the message or tool call that follows them."""
+    """Reasoning summaries and raw text are kept with the message or tool call that follows them."""
     from unittest.mock import MagicMock
 
     from logfire._internal.integrations.llm_providers.openai import convert_responses_outputs_to_semconv
@@ -4936,7 +4936,15 @@ def test_convert_responses_outputs_reasoning_summary() -> None:
         item(type='reasoning', summary=[{'type': 'summary_text', 'text': 'Check the weather first.'}]),
         item(type='function_call', call_id='call_1', name='weather', arguments='{"city": "Paris"}'),
         item(type='reasoning', summary=[]),
-        item(type='reasoning', summary=[{'type': 'summary_text', 'text': 'Now answer.'}]),
+        item(
+            type='reasoning',
+            summary=[{'type': 'summary_text', 'text': 'Now answer.'}],
+            content=[
+                {'type': 'reasoning_text', 'text': ''},
+                {'type': 'reasoning_text', 'text': 'Report the forecast.'},
+            ],
+        ),
+        item(type='web_search_call', id='ws_1', status='completed'),
         item(type='message', content=[{'type': 'output_text', 'text': 'Sunny.'}]),
         item(type='reasoning', summary=[{'type': 'summary_text', 'text': 'Use the custom tool.'}]),
         item(type='custom_tool_call', call_id='call_2', name='apply_patch', input='*** Begin Patch'),
@@ -4956,6 +4964,7 @@ def test_convert_responses_outputs_reasoning_summary() -> None:
                 'role': 'assistant',
                 'parts': [
                     {'type': 'reasoning', 'content': 'Now answer.'},
+                    {'type': 'reasoning', 'content': 'Report the forecast.'},
                     {'type': 'text', 'content': 'Sunny.'},
                 ],
             },
