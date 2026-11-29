@@ -37,6 +37,7 @@ class ProxyMeterProvider(MeterProvider):
     meters: WeakSet[_ProxyMeter] = dataclasses.field(default_factory=WeakSet['_ProxyMeter'])
     lock: Lock = dataclasses.field(default_factory=Lock)
     suppressed_scopes: set[str] = dataclasses.field(default_factory=set[str])
+    _lifecycle_lock: Lock = dataclasses.field(default_factory=Lock)
 
     def get_meter(
         self,
@@ -63,20 +64,27 @@ class ProxyMeterProvider(MeterProvider):
                     meter.set_meter(NoOpMeterProvider())
 
     def set_meter_provider(self, meter_provider: MeterProvider) -> None:
-        with self.lock:
+        with self._lifecycle_lock, self.lock:
             self.provider = meter_provider
             for meter in self.meters:
                 meter.set_meter(NoOpMeterProvider() if meter.name in self.suppressed_scopes else meter_provider)
 
     def shutdown(self, timeout_millis: float = 30_000) -> None:
-        with self.lock:
-            if isinstance(self.provider, SDKMeterProvider):
-                self.provider.shutdown(timeout_millis)
+        with self._lifecycle_lock:
+            with self.lock:
+                provider = self.provider
+            # SDK shutdown may wait for callbacks which look up a meter on this proxy.
+            if isinstance(provider, SDKMeterProvider):
+                provider.shutdown(timeout_millis)
 
     def force_flush(self, timeout_millis: float = 30_000) -> None:
-        with self.lock:
-            if isinstance(self.provider, SDKMeterProvider):  # pragma: no branch
-                self.provider.force_flush(timeout_millis)
+        # Keep lifecycle calls and provider replacement serialized, without holding
+        # the lookup lock while the SDK collects observable callbacks.
+        with self._lifecycle_lock:
+            with self.lock:
+                provider = self.provider
+            if isinstance(provider, SDKMeterProvider):  # pragma: no branch
+                provider.force_flush(timeout_millis)
 
 
 class _ProxyMeter(Meter):
