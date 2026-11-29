@@ -151,6 +151,24 @@ def test_format_spec_error():
         logfire_format('{a:{b:c}}', {'a': '1', 'b': '2'}, NOOP_SCRUBBER)
 
 
+@pytest.mark.parametrize(
+    ('template', 'kwargs'),
+    [
+        ('{value:10000}', {'value': 1}),
+        ('{value:50000000}', {'value': 1}),
+        ('{value:{width}}', {'value': 1, 'width': 10000}),
+        ('{value:{width}d}', {'value': 1, 'width': 50000000}),
+    ],
+)
+def test_reject_large_format_spec_numbers(template: str, kwargs: dict[str, int]):
+    with warns_failed('Format specs may not contain numbers with five or more digits.'):
+        assert logfire_format(template, kwargs, NOOP_SCRUBBER) == template
+
+
+def test_four_digit_format_spec_width():
+    assert logfire_format('{value:9999}', {'value': 1}, NOOP_SCRUBBER) == ' ' * 62 + '...' + ' ' * 61 + '1'
+
+
 def test_recursion_error():
     with warns_failed('Max format spec recursion exceeded'):
         logfire_format('{a:{a:{a:{a:5}}}}', {'a': 1}, NOOP_SCRUBBER)
@@ -321,6 +339,164 @@ def test_nested_scope_in_fstring(exporter: TestExporter):
             ('lambda 10', 'lambda 10'),
             ('spec 10.00', 'spec 10.00'),
             ('name local', 'name local'),
+        ]
+    )
+
+
+def test_private_names_in_fstring(exporter: TestExporter):
+    """Private names in an f-string inside a class are evaluated again with the same mangling as the compiler."""
+
+    class Account:
+        __currency = 'EUR'
+
+        def __init__(self, balance: float):
+            self.__balance = balance
+
+        def report(self):
+            __width = 6
+            logfire.info(f'balance {self.__balance:{__width}.2f} {self.__currency} {self.__class__.__name__}')
+
+    Account(12.5).report()
+
+    assert exporter.exported_spans_as_dict() == snapshot(
+        [
+            {
+                'name': 'balance {self.__balance} {self.__currency} {self.__class__.__name__}',
+                'context': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'parent': None,
+                'start_time': 1000000000,
+                'end_time': 1000000000,
+                'attributes': {
+                    'logfire.span_type': 'log',
+                    'logfire.level_num': 9,
+                    'logfire.msg_template': 'balance {self.__balance} {self.__currency} {self.__class__.__name__}',
+                    'logfire.msg': 'balance  12.50 EUR Account',
+                    'code.filepath': 'test_formatter.py',
+                    'code.function': 'report',
+                    'code.lineno': 123,
+                    'self.__balance': 12.5,
+                    'self.__currency': 'EUR',
+                    'self.__class__.__name__': 'Account',
+                    'logfire.json_schema': '{"type":"object","properties":{"self.__balance":{},"self.__currency":{},"self.__class__.__name__":{}}}',
+                },
+            }
+        ]
+    )
+
+
+def test_private_names_in_nested_classes_and_functions(exporter: TestExporter):
+    class Outer:
+        __value = 'outer'
+        logfire.info(f'outer body {__value}')
+
+        class Inner:
+            __value = 'inner'
+            logfire.info(f'inner body {__value}')
+
+            def report(self):
+                logfire.info(f'inner method {self.__value}')
+                __local = 'closure'
+
+                def report_closure():
+                    logfire.info(f'nested function {__local}')
+
+                report_closure()
+
+    Outer.Inner().report()
+
+    assert [
+        (span['attributes']['logfire.msg_template'], span['attributes']['logfire.msg'])
+        for span in exporter.exported_spans_as_dict()
+    ] == snapshot(
+        [
+            ('outer body {__value}', 'outer body outer'),
+            ('inner body {__value}', 'inner body inner'),
+            ('inner method {self.__value}', 'inner method inner'),
+            ('nested function {__local}', 'nested function closure'),
+        ]
+    )
+
+
+def test_private_names_with_underscore_class_names(exporter: TestExporter):
+    class __Leading:
+        __value = 'leading underscores'
+
+        def report(self):
+            logfire.info(f'value {self.__value}')
+
+    class ___:
+        __value = 'only underscores'
+
+        def report(self):
+            logfire.info(f'value {self.__value}')
+
+    __Leading().report()
+    ___().report()
+
+    assert [
+        (span['attributes']['logfire.msg_template'], span['attributes']['self.__value'])
+        for span in exporter.exported_spans_as_dict()
+    ] == snapshot([('value {self.__value}', 'leading underscores'), ('value {self.__value}', 'only underscores')])
+
+
+def test_private_names_in_class_decorators_and_bases(exporter: TestExporter):
+    def decorator(_message: None):
+        def decorate(cls: type):
+            return cls
+
+        return decorate
+
+    def base(_message: None):
+        return object
+
+    __value = 'function'
+
+    @decorator(logfire.info(f'outside decorator {__value}'))
+    class Outside(base(logfire.info(f'outside base {__value}'))):
+        __value = 'outside class'
+
+    class Outer:
+        __value = 'outer'
+
+        @decorator(logfire.info(f'outer decorator {__value}'))
+        class Inner(base(logfire.info(f'outer base {__value}'))):
+            __value = 'inner'
+
+    assert Outer.Inner.__name__ == 'Inner'
+
+    assert [
+        (span['attributes']['logfire.msg_template'], span['attributes']['__value'])
+        for span in exporter.exported_spans_as_dict()
+    ] == snapshot(
+        [
+            ('outside decorator {__value}', 'function'),
+            ('outside base {__value}', 'function'),
+            ('outer decorator {__value}', 'outer'),
+            ('outer base {__value}', 'outer'),
+        ]
+    )
+
+
+def test_private_and_already_mangled_names_in_fstring(exporter: TestExporter):
+    class Account:
+        _Account__balance: float
+
+        def __init__(self):
+            self.__balance = 12.5
+
+        def report(self):
+            logfire.info(f'balance {self.__balance + self._Account__balance}')
+            logfire.info(f'keyword {dict(__balance=self.__balance)}')
+
+    Account().report()
+
+    assert [
+        (span['attributes']['logfire.msg_template'], span['attributes']['logfire.msg'])
+        for span in exporter.exported_spans_as_dict()
+    ] == snapshot(
+        [
+            ('balance {self.__balance + self._Account__balance}', 'balance 25.0'),
+            ('keyword {dict(__balance=self.__balance)}', "keyword {'__balance': 12.5}"),
         ]
     )
 
