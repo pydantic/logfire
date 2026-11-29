@@ -178,7 +178,7 @@ def _inputs_to_context(inputs: Any) -> dict[str, Any]:
     if inputs is None:
         return {}
     if hasattr(inputs, 'model_dump'):
-        return inputs.model_dump()
+        return inputs.model_dump(by_alias=True)
     if isinstance(inputs, Mapping):
         return dict(inputs)  # pyright: ignore[reportUnknownArgumentType]
 
