@@ -53,7 +53,6 @@ dependencies = ["logfire-sdk==6.1.0", "logfire-cli>=0.1.20"]
 logfire = "logfire_cli:main"
 
 [project.optional-dependencies]
-gateway = ["logfire-sdk[gateway]==6.1.0"]
 agent-sandboxes = ["logfire-sdk[agent-sandboxes]==6.1.0"]
 system-metrics = ["logfire-sdk[system-metrics]==6.1.0"]
 asgi = ["logfire-sdk[asgi]==6.1.0"]
