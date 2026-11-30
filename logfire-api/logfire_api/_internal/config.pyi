@@ -3,7 +3,6 @@ import functools
 import requests
 from ..propagate import NoExtractTraceContextPropagator as NoExtractTraceContextPropagator, WarnOnExtractTraceContextPropagator as WarnOnExtractTraceContextPropagator
 from ..types import ExceptionCallback as ExceptionCallback
-from .client import InvalidProjectName as InvalidProjectName, LogfireClient as LogfireClient, ProjectAlreadyExists as ProjectAlreadyExists
 from .config_params import CompressionValues as CompressionValues, ParamManager as ParamManager, PydanticPluginRecordValues as PydanticPluginRecordValues, normalize_token as normalize_token
 from .constants import ATTRIBUTES_CONFIG as ATTRIBUTES_CONFIG, ATTRIBUTES_PACKAGE_VERSIONS as ATTRIBUTES_PACKAGE_VERSIONS, LEVEL_NUMBERS as LEVEL_NUMBERS, LevelName as LevelName, RESOURCE_ATTRIBUTES_CODE_ROOT_PATH as RESOURCE_ATTRIBUTES_CODE_ROOT_PATH, RESOURCE_ATTRIBUTES_CODE_WORK_DIR as RESOURCE_ATTRIBUTES_CODE_WORK_DIR, RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME as RESOURCE_ATTRIBUTES_DEPLOYMENT_ENVIRONMENT_NAME, RESOURCE_ATTRIBUTES_VCS_REPOSITORY_REF_REVISION as RESOURCE_ATTRIBUTES_VCS_REPOSITORY_REF_REVISION, RESOURCE_ATTRIBUTES_VCS_REPOSITORY_URL as RESOURCE_ATTRIBUTES_VCS_REPOSITORY_URL, RESOURCE_ATTRIBUTES_VERSION as RESOURCE_ATTRIBUTES_VERSION
 from .exporters.api_key_gate import ApiKeyGatedLogExporter as ApiKeyGatedLogExporter, ApiKeyGatedMetricExporter as ApiKeyGatedMetricExporter, ApiKeyGatedSpanExporter as ApiKeyGatedSpanExporter, ApiKeyWriteAccess as ApiKeyWriteAccess
@@ -19,20 +18,19 @@ from .fleet import FleetOptions as FleetOptions, LogfireFleetWarning as LogfireF
 from .forwarding import OTLPForwardingManager as OTLPForwardingManager
 from .http_transport import install_connection_policy as install_connection_policy
 from .integrations.executors import instrument_executors as instrument_executors
-from .interactive import ask_or_default as ask_or_default, ask_required as ask_required, require_answer as require_answer
 from .logs import ProxyLoggerProvider as ProxyLoggerProvider
 from .main import Logfire as Logfire
 from .metrics import ProxyMeterProvider as ProxyMeterProvider
+from .regions import LOGFIRE_TOKEN_REGION_PATTERN as LOGFIRE_TOKEN_REGION_PATTERN, REGIONS as REGIONS
 from .scrubbing import BaseScrubber as BaseScrubber, NOOP_SCRUBBER as NOOP_SCRUBBER, Scrubber as Scrubber, ScrubbingOptions as ScrubbingOptions
 from .server_response import ServerResponseCallback as ServerResponseCallback, install_logfire_response_hook as install_logfire_response_hook
 from .stack_info import warn_at_user_stacklevel as warn_at_user_stacklevel
 from .tracer import OPEN_SPANS as OPEN_SPANS, PendingSpanProcessor as PendingSpanProcessor, ProxyTracerProvider as ProxyTracerProvider
-from .utils import SeededRandomIdGenerator as SeededRandomIdGenerator, ensure_data_dir_exists as ensure_data_dir_exists, handle_internal_errors as handle_internal_errors, platform_is_aws_lambda as platform_is_aws_lambda, platform_is_emscripten as platform_is_emscripten, suppress_instrumentation as suppress_instrumentation
+from .utils import SeededRandomIdGenerator as SeededRandomIdGenerator, handle_internal_errors as handle_internal_errors, platform_is_aws_lambda as platform_is_aws_lambda, platform_is_emscripten as platform_is_emscripten, suppress_instrumentation as suppress_instrumentation
 from _typeshed import Incomplete
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import timedelta
-from logfire._internal.auth import LOGFIRE_TOKEN_REGION_PATTERN as LOGFIRE_TOKEN_REGION_PATTERN, REGIONS as REGIONS
 from logfire._internal.baggage import DirectBaggageAttributesLogProcessorWrapper as DirectBaggageAttributesLogProcessorWrapper, DirectBaggageAttributesSpanProcessor as DirectBaggageAttributesSpanProcessor
 from logfire._internal.collect_system_info import collect_package_info as collect_package_info
 from logfire.exceptions import LogfireConfigError as LogfireConfigError
@@ -50,13 +48,11 @@ from opentelemetry.sdk.trace import SpanProcessor
 from opentelemetry.sdk.trace.export import SpanExporter as SpanExporter
 from opentelemetry.sdk.trace.id_generator import IdGenerator
 from pathlib import Path
-from typing import Any, ClassVar, Literal, TextIO
-from typing_extensions import Self
+from typing import Any, ClassVar, Literal, Self, TextIO
 
 CREDENTIALS_FILENAME: str
 COMMON_REQUEST_HEADERS: Incomplete
 API_KEY_CANNOT_WRITE_HINT: str
-PROJECT_NAME_PATTERN: str
 METRICS_PREFERRED_TEMPORALITY: Incomplete
 
 @dataclass
@@ -259,8 +255,8 @@ class _LogfireConfigData:
     `_LogfireConfigData`, and none of the attributes added in `LogfireConfig`.
     """
     send_to_logfire: bool | Literal['if-token-present']
-    token: str | list[str] | None
-    api_key: str | None
+    token: str | list[str] | None = field(repr=False)
+    api_key: str | None = field(repr=False)
     service_name: str
     service_version: str | None
     environment: str | None
@@ -390,46 +386,6 @@ class LogfireCredentials:
         Raises:
             LogfireConfigError: If the token is invalid.
         """
-    @classmethod
-    def use_existing_project(cls, *, client: LogfireClient, projects: list[dict[str, Any]], organization: str | None = None, project_name: str | None = None) -> dict[str, Any] | None:
-        """Configure one of the user projects to be used by Logfire.
-
-        It configures the project if organization/project_name is a valid project that
-        the user has access to it. Otherwise, it asks the user to select a project interactively.
-
-        Args:
-            client: The Logfire client to use when making requests.
-            projects: List of user projects.
-            organization: Project organization.
-            project_name: Name of project that has to be used.
-
-        Returns:
-            The configured project information.
-
-        Raises:
-            LogfireConfigError: If there was an error configuring the project.
-        """
-    @classmethod
-    def create_new_project(cls, *, client: LogfireClient, organization: str | None = None, default_organization: bool = False, project_name: str | None = None) -> dict[str, Any]:
-        """Create a new project and configure it to be used by Logfire.
-
-        It creates the project under the organization if both project and organization are valid.
-        Otherwise, it asks the user to select organization and enter a valid project name interactively.
-
-        Args:
-            client: The Logfire client to use when making requests.
-            organization: The organization name of the new project.
-            default_organization: Whether to create the project under the user default organization.
-            project_name: The default name of the project.
-
-        Returns:
-            The created project information.
-
-        Raises:
-            LogfireConfigError: If there was an error creating projects.
-        """
-    def write_creds_file(self, creds_dir: Path) -> None:
-        """Write a credentials file to the given path."""
     def print_token_summary(self) -> None:
         """Print a summary of the existing project."""
 
@@ -444,9 +400,6 @@ def get_base_url_from_token(token: str, warn_unknown_region: bool = True) -> str
     """
 def get_git_revision_hash() -> str:
     """Get the current git commit hash."""
-def sanitize_project_name(name: str) -> str:
-    """Convert `name` to a string suitable for the `requested_project_name` API parameter."""
-def default_project_name(): ...
 def get_runtime_version() -> str: ...
 @functools.cache
 def common_resource_attributes() -> dict[str, Any]:
