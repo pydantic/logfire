@@ -303,3 +303,41 @@ def test_fleet_joined_once_governs_a_later_configure_without_an_endpoint(
             logfire.configure(send_to_logfire=False, console=False, metrics=False, fleet=True)
     assert not [w for w in record if 'no Fleet endpoint' in str(w.message)]
     assert [c[0] for c in calls].count('start') == 2
+
+
+@pytest.mark.parametrize(
+    ('credentials', 'configured', 'expected'),
+    [
+        ({'OTEL_OPAMP_TOKEN': 'raw%2Bkey', 'OTEL_OPAMP_HEADERS': 'Authorization=Bearer%20old'}, False, 'Bearer raw%2Bkey'),
+        ({'OTEL_OPAMP_TOKEN': 'unused'}, True, 'Bearer from-code'),
+        ({'OTEL_OPAMP_TOKEN': ''}, False, 'ERROR OpAMP: OTEL_OPAMP_TOKEN is empty or malformed'),
+        ({'OTEL_OPAMP_HEADERS': 'Authorization=Bearer%20'}, False, 'ERROR OpAMP: OTEL_OPAMP_HEADERS contains an empty'),
+    ],
+)
+def test_fleet_connection_credentials(credentials: dict[str, str], configured: bool, expected: str) -> None:
+    import os
+    import subprocess
+
+    # The client and SDK both retain their first configuration for the lifetime of the process.
+    env = {k: v for k, v in os.environ.items() if not k.startswith('OTEL_OPAMP_')}
+    env.update(OTEL_OPAMP_ENDPOINT='http://127.0.0.1:1/v1/opamp', OTEL_OPAMP_STATE_DIR='none', **credentials)
+    code = """
+import sys
+import logfire
+from logfire.fleet import FleetOptions
+from logfire_fleet_otel import AGENT
+
+fleet = FleetOptions(headers={'Authorization': 'Bearer from-code'}) if sys.argv[1] == 'True' else True
+logfire.configure(fleet=fleet, send_to_logfire=False, console=False, metrics=False)
+if AGENT.setup is not None:
+    assert AGENT.setup.headers['Authorization'] == sys.argv[2]
+else:
+    assert sys.argv[2].startswith('ERROR')
+"""
+    result = subprocess.run(
+        [sys.executable, '-c', code, str(configured), expected], env=env, capture_output=True, text=True, timeout=20
+    )
+    assert result.returncode == 0, result.stderr
+    if expected.startswith('ERROR'):
+        assert expected in result.stderr
+    assert 'raw%2Bkey' not in result.stderr

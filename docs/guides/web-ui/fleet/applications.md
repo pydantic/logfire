@@ -157,6 +157,7 @@ Each application takes its settings from an **SDK policy**. A policy sets only t
     | Variable | Value |
     | --- | --- |
     | `OTEL_OPAMP_ENDPOINT` | US: `wss://logfire-us.pydantic.dev/v1/opamp`. EU: `wss://logfire-eu.pydantic.dev/v1/opamp`. Use your project's region. |
+    | `OTEL_OPAMP_TOKEN` | Raw Fleet connection key. Overrides the Authorization entry in `OTEL_OPAMP_HEADERS`. |
     | `OTEL_OPAMP_HEADERS` | `Authorization=Bearer%20<Fleet connection key>`. Replace `<Fleet connection key>` with the key from setup. `%20` is the encoded space between `Bearer` and the key, required by OpenTelemetry's header format. |
     | `OTEL_SERVICE_NAME` | The application name you entered in Fleet, for example `checkout-api`. This names the application in Fleet. |
 

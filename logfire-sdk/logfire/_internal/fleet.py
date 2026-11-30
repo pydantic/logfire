@@ -37,7 +37,9 @@ class FleetOptions:
 
     headers: Mapping[str, str] | None = None
     """Headers sent to the Fleet server, such as the enrollment key's `Authorization` header.
-    Defaults to the `OTEL_OPAMP_HEADERS` environment variable."""
+    With headers left unset, the Fleet client reads `OTEL_OPAMP_HEADERS`. Set `OTEL_OPAMP_TOKEN`
+    to a raw Fleet connection key to override its Authorization header. Headers supplied here
+    take precedence and use plain values such as `Bearer <key>`."""
 
     state_dir: str | Path | None = None
     """Where the last policy received and the instance ID are kept, so a restart starts with them
