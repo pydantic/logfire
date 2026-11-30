@@ -1,0 +1,19 @@
+docs/reference/advanced/gateway/index.md
+  s_28c620de6aa642::t_1b29b277807af6 208-214
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "64fb148599c36c49214f99836679f7d9db5d459f",
+  "prompts": {},
+  "sessions": {
+    "s_28c620de6aa642": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22c64-bf55-7cb2-aa65-53eddf5084e9",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
