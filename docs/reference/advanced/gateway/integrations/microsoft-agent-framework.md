@@ -19,7 +19,7 @@ Send requests from your Microsoft Agent Framework agents through the Logfire AI 
 
 ## Python
 
-Set `api_key` to your gateway key and `base_url` to the OpenAI-compatible gateway route. Copy the route and a supported model name from the Gateway **Connect** tab.
+Set `api_key` to your gateway key and `base_url` to the OpenAI-compatible gateway route. Copy the route and a supported model name from the Gateway **Connect** page.
 
 ```python title="microsoft-agent-framework-gateway.py" hl_lines="10-11" skip-run="true" skip-reason="external-connection"
 import asyncio
@@ -88,4 +88,4 @@ Run either example from your terminal. It prints the agent's response. That conf
 ## Troubleshooting
 
 - **The example reports that `LOGFIRE_GATEWAY_API_KEY` is missing:** set the environment variable in the same terminal where you run the example.
-- **The request returns an authentication or model error:** copy the URL and model name again from the Gateway **Connect** tab, and confirm that the selected route supports the OpenAI request format.
+- **The request returns an authentication or model error:** copy the URL and model name again from the Gateway **Connect** page, and confirm that the selected route supports the OpenAI request format.

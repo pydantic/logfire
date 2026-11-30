@@ -57,17 +57,17 @@ The recommended setup enables the gateway, checks built-in providers, turns on t
 If you prefer to wire things up yourself, **Manual setup** just turns the gateway on and leaves providers, telemetry, and keys to you.
 
 !!! note "Prerequisites"
-    - You need to be an **organization admin** to enable the gateway and manage providers, gateway endpoints, and spending. Non-admin members see the **Connect** and **API Keys** tabs only.
+    - You need to be an **organization admin** to enable the gateway and manage providers, gateway endpoints, and spending. Non-admin members see only the **Connect** and **API keys** pages.
     - The organization needs at least one **project**: API keys and telemetry are scoped to a project.
     - Built-in providers draw from a prepaid balance. Activation may require a payment method and set up auto-recharge; an eligible promotional credit can provide balance-backed access without a saved payment method. Review the amounts and terms shown during activation. You can instead add your own provider credentials (see [Providers](#providers)). On the Personal plan, your own credentials must be for a supported vendor at its permitted endpoint; custom endpoints require a paid plan.
 
-Once enabled, the Gateway page has tabs for **Overview**, **Connect**, **API Keys**, **Providers**, **Endpoints**, **Spending**, and **Settings**. Other controls, including **Guardrails** and **Optimizations**, appear when available to your organization.
+Once enabled, the Gateway sidebar has pages for **Connect**, **Endpoints**, **Providers**, **API keys**, **Spending**, and **Settings**. Other controls, including **Guardrails** and **Optimizations**, appear when available to your organization.
 
 Gateway links open your default organization in the hosted app. Switch organizations if needed before changing settings. On self-hosted Logfire, use the same navigation in your own deployment.
 
 ### Connect an SDK
 
-The [**Connect** tab](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/connect) generates ready-to-run snippets: choose a route, get or select a project API key, then copy the snippet for your SDK (curl, Pydantic AI, Python or TypeScript OpenAI SDK, Python Anthropic SDK, Google GenAI SDKs). You can change the model under **Customize connection** or click **Try in playground** to test the same configuration in the Logfire Playground. See the [step-by-step Connect guide](first-request.md) for payment, credential, verification, and troubleshooting paths.
+The [**Connect** page](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/connect) generates ready-to-run snippets: choose a route, get or select a project API key, then copy the snippet for your SDK (curl, Pydantic AI, Python or TypeScript OpenAI SDK, Python Anthropic SDK, Google GenAI SDKs). You can change the model under **Customize connection** or click **Try in playground** to test the same configuration in the Logfire Playground. See the [step-by-step Connect guide](first-request.md) for payment, credential, verification, and troubleshooting paths.
 
 The gateway base URL depends on your Logfire region:
 
@@ -77,7 +77,7 @@ The gateway base URL depends on your Logfire region:
 | EU | `https://gateway-eu.pydantic.dev/proxy` |
 | Self-hosted | `https://<your-logfire-host>/proxy` |
 
-Requests are addressed to `<gateway-base-url>/<route>`, where `<route>` is a provider slug from the **Providers** tab or a gateway endpoint slug from the **Endpoints** tab. Authenticate the request with an `Authorization: Bearer` header carrying your gateway API key.
+Requests are addressed to `<gateway-base-url>/<route>`, where `<route>` is a provider slug from the **Providers** page or a gateway endpoint slug from the **Endpoints** page. Authenticate the request with an `Authorization: Bearer` header carrying your gateway API key.
 
 For example, with an OpenAI-compatible provider whose slug is `openai`, in the US region:
 
@@ -142,7 +142,7 @@ response = client.messages.create(
 print(response.content[0].text)
 ```
 
-Use the Connect tab as the source of truth for your organization: it substitutes your actual provider slugs, a model the provider supports, your region's gateway URL, and (for keys created in your session) the plaintext API key.
+Use the **Connect** page as the source of truth for your organization: it substitutes your actual provider slugs, a model the provider supports, your region's gateway URL, and (for keys created in your session) the plaintext API key.
 
 ## Concepts
 
@@ -151,7 +151,7 @@ Use the Connect tab as the source of truth for your organization: it substitutes
 A provider is an upstream LLM service the gateway can forward requests to. Each provider has a **slug** which becomes the route segment in your request URL. There are two kinds:
 
 - **Built-in providers** are managed by Logfire: no upstream account or API key needed. Usage draws from your organization's prepaid gateway balance. Activation is separate from enabling Gateway; it may require a payment method, while eligible promotional credit can allow activation without one. Auto-recharge is configurable when a payment method is on file.
-- **Bring-your-own-key (BYOK) providers** use credentials you supply on the **Providers** tab. The current provider picker includes OpenAI, Anthropic, Google AI Studio, Google Vertex AI, Azure Foundry, AWS Bedrock, Groq, Hugging Face, Mistral, Ollama, Doubleword, Modal, TypeSafe AI, and custom OpenAI- or Anthropic-compatible endpoints. Upstream usage is billed directly by your provider.
+- **Bring-your-own-key (BYOK) providers** use credentials you supply on the **Providers** page. The current provider picker includes OpenAI, Anthropic, Google AI Studio, Google Vertex AI, Azure Foundry, AWS Bedrock, Groq, Hugging Face, Mistral, Ollama, Doubleword, Modal, TypeSafe AI, and custom OpenAI- or Anthropic-compatible endpoints. Upstream usage is billed directly by your provider.
 
 !!! note "Custom endpoints require a paid plan or self-hosted Logfire"
     On the Team, Growth, and Enterprise plans, and on self-hosted Logfire, you can point a BYOK provider at any HTTPS endpoint, including your own OpenAI- or Anthropic-compatible server.
@@ -169,11 +169,11 @@ Each key can have an expiry date and its own **spending limits**: daily, weekly,
 
 ### Gateway endpoints
 
-A gateway endpoint routes requests across one or more providers under a single slug. Manage gateway endpoints on the **Endpoints** tab. Higher-priority provider groups are tried first; weights share traffic within a group. Use the endpoint's slug in place of a provider slug in your request URL. See [Route across providers](endpoints.md) for the setup steps.
+A gateway endpoint routes requests across one or more providers under a single slug. Manage gateway endpoints on the **Endpoints** page. Higher-priority provider groups are tried first; weights share traffic within a group. Use the endpoint's slug in place of a provider slug in your request URL. See [Route across providers](endpoints.md) for the setup steps.
 
 ### Spending limits and balance
 
-The **Spending** tab shows usage analytics for the organization, broken down by project, member, and API key. Every Gateway plan includes these limits:
+The **Spending** page shows usage analytics for the organization, broken down by project, member, and API key. Every Gateway plan includes these limits:
 
 - **Per-key limits**: daily, weekly, monthly, and total caps set on each API key.
 - **Organization-wide limits**: a shared daily, weekly, or monthly budget across the organization, set in **Gateway → Spending → Overview**.

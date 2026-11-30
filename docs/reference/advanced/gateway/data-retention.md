@@ -179,7 +179,7 @@ Two controls depend on your plan:
 
 | Control | Plan |
 | --- | --- |
-| The **ZDR** badge on a built-in provider, on the **Providers** tab | Growth, Enterprise, or self-hosted Logfire |
+| The **ZDR** badge on a built-in provider, on the **Providers** page | Growth, Enterprise, or self-hosted Logfire |
 | The [organization setting](#require-zero-data-retention-for-built-in-providers) that keeps every request away from the other built-in providers | Enterprise Cloud or self-hosted Logfire |
 
 Both are experimental, and you turn them on with the same Early Access option as the requirement below.

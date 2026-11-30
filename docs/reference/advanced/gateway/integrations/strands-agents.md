@@ -19,7 +19,7 @@ Send requests from your Strands Agents application through the Logfire AI Gatewa
 
 ## TypeScript
 
-Set `apiKey` to your gateway key and `baseURL` to the OpenAI-compatible gateway route. Copy the route and a supported model name from the Gateway **Connect** tab.
+Set `apiKey` to your gateway key and `baseURL` to the OpenAI-compatible gateway route. Copy the route and a supported model name from the Gateway **Connect** page.
 
 ```typescript title="strands-agents-gateway.mts" hl_lines="13 15" skip-run="true" skip-reason="external-connection"
 import { Agent } from '@strands-agents/sdk';
@@ -78,4 +78,4 @@ Run either example from your terminal. It prints the agent's response. That conf
 ## Troubleshooting
 
 - **The example cannot read `LOGFIRE_GATEWAY_API_KEY`:** set the environment variable in the same terminal where you run the example.
-- **The request returns an authentication or model error:** copy the URL and model name again from the Gateway **Connect** tab, and confirm that the selected route supports the OpenAI request format.
+- **The request returns an authentication or model error:** copy the URL and model name again from the Gateway **Connect** page, and confirm that the selected route supports the OpenAI request format.

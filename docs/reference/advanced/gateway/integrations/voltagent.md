@@ -19,7 +19,7 @@ Send requests from your VoltAgent agents through the Logfire AI Gateway.
 
 ## Configure VoltAgent
 
-Set `apiKey` to your gateway key and `baseURL` to the OpenAI-compatible gateway route. Copy the route and a supported model name from the Gateway **Connect** tab.
+Set `apiKey` to your gateway key and `baseURL` to the OpenAI-compatible gateway route. Copy the route and a supported model name from the Gateway **Connect** page.
 
 ```typescript title="voltagent-gateway.mts" hl_lines="13-14" skip-run="true" skip-reason="external-connection"
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
@@ -56,4 +56,4 @@ Run the example from your terminal. It prints the agent's response. That confirm
 ## Troubleshooting
 
 - **The example cannot read `LOGFIRE_GATEWAY_API_KEY`:** set the environment variable in the same terminal where you run the example.
-- **The request returns an authentication or model error:** copy the URL and model name again from the Gateway **Connect** tab, and confirm that the selected route supports the OpenAI request format.
+- **The request returns an authentication or model error:** copy the URL and model name again from the Gateway **Connect** page, and confirm that the selected route supports the OpenAI request format.

@@ -19,7 +19,7 @@ Send requests from your LlamaIndex workflows through the Logfire AI Gateway.
 
 ## Configure LlamaIndex
 
-Set `api_key` to your gateway key and `api_base` to the OpenAI-compatible gateway route. Copy the route and a supported model name from the Gateway **Connect** tab.
+Set `api_key` to your gateway key and `api_base` to the OpenAI-compatible gateway route. Copy the route and a supported model name from the Gateway **Connect** page.
 
 ```python title="llamaindex-gateway.py" hl_lines="11-12" skip-run="true" skip-reason="external-connection"
 import asyncio
@@ -58,4 +58,4 @@ Run the example from your terminal. It prints the workflow result. That confirms
 ## Troubleshooting
 
 - **Python raises `KeyError: 'LOGFIRE_GATEWAY_API_KEY'`:** set the environment variable in the same terminal where you run the example.
-- **The request returns an authentication or model error:** copy the URL and model name again from the Gateway **Connect** tab, and confirm that the selected route supports the OpenAI request format.
+- **The request returns an authentication or model error:** copy the URL and model name again from the Gateway **Connect** page, and confirm that the selected route supports the OpenAI request format.

@@ -38,7 +38,7 @@ A **spending policy** does nothing until you **attach** it to an organization, p
 
 You need organization-admin access to manage spending policies.
 
-1. Open [**AI Inference → Gateway → Spending policies**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/spending-policies), check the selected organization, and click **New Spending Policy**. **Spending** shows usage charts; it is a separate tab.
+1. Open [**AI Inference → Gateway → Spending policies**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/spending-policies), check the selected organization, and click **New Spending Policy**. **Spending** is a separate page with usage charts.
 2. Give the policy a name. Under **Budgets**, choose a **Provider** and **Model**, or leave them at **All providers** and **All models**.
 3. Enter at least one **Daily**, **Weekly**, or **Monthly** dollar limit. Choose **Block** or **Alert only**. Add another row only when a different provider or model needs a different limit.
 
