@@ -20,8 +20,6 @@ __all__ = (
     'ConsoleColorsValues',
     'TextParts',
     'ConsoleWriter',
-    'ask_choice',
-    'NoValidChoiceError',
     'print_project_url',
     'require_rich',
 )
@@ -138,54 +136,6 @@ class ConsoleWriter:
             self._console.print(Group(barrier, exc_type_text, exc_msg_text), tb_syntax)
         else:
             print(f'{indent_str}│ {exc_type}: {exc_msg}\n{indented_tb}', file=self._output)
-
-
-ASK_CHOICE_MAX_ATTEMPTS = 5
-
-
-class NoValidChoiceError(Exception):
-    """The user didn't give a valid answer to `ask_choice` within `ASK_CHOICE_MAX_ATTEMPTS` attempts.
-
-    Deliberately not a `LogfireConfigError`: CLI commands catch that to mean "not logged in".
-    """
-
-
-def ask_choice(prompt: str, count: int) -> int:
-    """Ask the user on stderr to pick a number from 1 to `count`.
-
-    Raises:
-        NoValidChoiceError: If no valid choice is given after `ASK_CHOICE_MAX_ATTEMPTS` attempts.
-    """
-    choices = [str(i) for i in range(1, count + 1)]
-    choices_str = f'[{"/".join(choices)}]'
-    invalid_message = 'Please select one of the available options'
-    try:
-        from rich.console import Console
-        from rich.markup import escape
-    except ImportError:
-
-        def read_answer() -> str:
-            sys.stderr.write(f'{prompt}{choices_str}: ')
-            sys.stderr.flush()
-            return input()
-
-        def report_invalid() -> None:
-            sys.stderr.write(f'{invalid_message}\n')
-    else:
-        console = Console(file=sys.stderr)
-
-        def read_answer() -> str:
-            return console.input(f'{escape(prompt)}[prompt.choices]{escape(choices_str)}[/prompt.choices]: ')
-
-        def report_invalid() -> None:
-            console.print(invalid_message, style='prompt.invalid.choice')
-
-    for _ in range(ASK_CHOICE_MAX_ATTEMPTS):
-        answer = read_answer().strip()
-        if answer in choices:
-            return int(answer)
-        report_invalid()
-    raise NoValidChoiceError(f'No valid option was selected after {ASK_CHOICE_MAX_ATTEMPTS} attempts.')
 
 
 def print_project_url(project_url: str) -> None:

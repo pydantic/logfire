@@ -6,8 +6,6 @@ import io
 import subprocess
 import sys
 import textwrap
-from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 from dirty_equals import IsStr
@@ -15,9 +13,8 @@ from inline_snapshot import snapshot
 
 import logfire
 from logfire import ConsoleOptions
-from logfire._internal.auth import UserTokenCollection
 from logfire._internal.config import LogfireCredentials
-from logfire._internal.maybe_rich import NoValidChoiceError, require_rich
+from logfire._internal.maybe_rich import require_rich
 
 
 @pytest.fixture
@@ -69,27 +66,6 @@ def test_console_exporter_without_rich_default_colors() -> None:
     logfire.configure(send_to_logfire=False, console=ConsoleOptions(output=output, include_timestamps=False))
     logfire.info('hello')
     assert output.getvalue() == 'hello\n'
-
-
-@pytest.mark.usefixtures('without_rich')
-def test_token_choice_without_rich(multiple_credentials: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    token_collection = UserTokenCollection(multiple_credentials)
-
-    with patch('builtins.input', side_effect=['3', 'nope', '2']):
-        token = token_collection.get_token(base_url=None)
-
-    assert token.base_url == 'https://logfire-eu.pydantic.dev'
-    assert capsys.readouterr().err.count('Please select one of the available options') == 2
-
-
-@pytest.mark.usefixtures('without_rich')
-def test_token_choice_without_rich_gives_up(multiple_credentials: Path) -> None:
-    token_collection = UserTokenCollection(multiple_credentials)
-
-    with patch('builtins.input', side_effect=['nope'] * 5) as mock_input:
-        with pytest.raises(NoValidChoiceError, match=r'^No valid option was selected after 5 attempts\.$'):
-            token_collection.get_token(base_url=None)
-    assert mock_input.call_count == 5
 
 
 @pytest.mark.usefixtures('without_rich')

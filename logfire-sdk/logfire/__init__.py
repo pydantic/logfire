@@ -22,7 +22,7 @@ from ._internal.config import (
     configure,
 )
 from ._internal.constants import LevelName
-from ._internal.info import logfire_info
+from ._internal.logfire_info import logfire_info
 from ._internal.main import Logfire, LogfireSpan
 from ._internal.scrubbing import ScrubbingOptions, ScrubMatch
 from ._internal.stack_info import add_non_user_code_prefix

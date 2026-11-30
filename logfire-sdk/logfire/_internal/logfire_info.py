@@ -1,13 +1,10 @@
-"""Version information about Logfire and related packages."""
-
-from __future__ import annotations
+"""Versions of Logfire and related packages for support reports."""
 
 import platform
+import re
 import sys
 
 from ..version import VERSION
-
-__all__ = ('logfire_info',)
 
 
 def logfire_info() -> str:
@@ -26,7 +23,7 @@ def logfire_info() -> str:
         'openai': 4,
         # dependencies of otel
         'protobuf': 5,
-        # optional, used for console output
+        # dependencies
         'rich': 6,
         # dependencies
         'typing-extensions': 7,
@@ -42,10 +39,11 @@ def logfire_info() -> str:
         metadata = dist.metadata
         name = metadata.get('Name', '')
         version = metadata.get('Version', 'UNKNOWN')
-        index = package_names.get(name)
+        normalized_name = re.sub(r'[-_.]+', '-', name).lower()
+        index = package_names.get(normalized_name)
         if index is not None:
             related_packages.append((index, name, version))
-        if name.startswith('opentelemetry'):
+        if normalized_name.startswith('opentelemetry'):
             related_packages.append((otel_index, name, version))
 
     toml_lines: tuple[str, ...] = (
