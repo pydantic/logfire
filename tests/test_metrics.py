@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gc
 from typing import Any
 
 import pytest
@@ -616,6 +617,28 @@ def test_reconfigure(caplog: pytest.LogCaptureFixture):
     # For comparison, this logs a warning because the advisory is different (unset)
     meter.create_histogram('foo', unit='x', description='bar')
     assert caplog.messages
+
+
+def test_counter_survives_reconfigure_without_meter(
+    metrics_reader: InMemoryMetricReader, config_kwargs: dict[str, Any]
+) -> None:
+    counter = metrics.get_meter('reconfigure_counter').create_counter('requests')
+    gc.collect()
+
+    counter.add(1)
+    [metric] = get_collected_metrics(metrics_reader)
+    assert metric['name'] == 'requests'
+    [point] = metric['data']['data_points']
+    assert point['value'] == 1
+
+    new_reader = InMemoryMetricReader()
+    logfire.configure(**config_kwargs, metrics=logfire.MetricsOptions(additional_readers=[new_reader]))
+
+    counter.add(2)
+    [metric] = get_collected_metrics(new_reader)
+    assert metric['name'] == 'requests'
+    [point] = metric['data']['data_points']
+    assert point['value'] == 2
 
 
 def test_metrics_options_default_views() -> None:

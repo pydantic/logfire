@@ -109,7 +109,7 @@ class _ProxyMeter(Meter):
 
     def _add_proxy_instrument(self, instrument_type: type[_ProxyInstrument[InstrumentT]], **kwargs: Any) -> InstrumentT:
         with self._lock:
-            proxy = instrument_type(self._meter, **kwargs)
+            proxy = instrument_type(self, self._meter, **kwargs)
             self._instruments.add(proxy)
             return proxy  # pyright: ignore[reportReturnType]
 
@@ -184,7 +184,9 @@ InstrumentT = TypeVar('InstrumentT', bound=Instrument)
 
 
 class _ProxyInstrument(ABC, Generic[InstrumentT]):
-    def __init__(self, meter: Meter, **kwargs: Any) -> None:
+    def __init__(self, proxy_meter: _ProxyMeter, meter: Meter, **kwargs: Any) -> None:
+        # Keep the proxy meter registered with its provider while this instrument is alive.
+        self._proxy_meter = proxy_meter
         self._kwargs = kwargs
         self._instrument = self._create_real_instrument(meter)
 
