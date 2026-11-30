@@ -193,6 +193,20 @@ The gateway can record every request as a span (one unit of work, with a start a
 
 To make a Gateway span part of the trace that your app already records, and to copy your own attributes onto it, see [Gateway requests in your app's trace](telemetry.md).
 
+## Use the gateway with AI coding tools
+
+The standalone Logfire CLI can launch an AI coding tool through a temporary local proxy. From your application's directory, sign in and connect a Logfire project, then launch Claude Code:
+
+```bash
+uvx logfire-cli auth
+uvx logfire-cli init
+uvx logfire-cli --beta agent proxy launch claude
+```
+
+Skip `auth` if you are already signed in. The proxy passes a temporary local credential to Claude Code while keeping your Gateway credential in the proxy process. The same command supports `codex`, `copilot`, and `opencode`; Copilot and OpenCode also require `--model`. Run `uvx logfire-cli --beta agent proxy serve` to configure a tool manually, or `uvx logfire-cli --beta agent gateway configure` to install persistent Gateway settings for Codex or Claude Code. These agent commands are in beta.
+
+For self-hosted Logfire, set `LOGFIRE_BASE_URL` to your Logfire URL. If the Gateway uses a different URL, pass `--gateway-url` to `agent proxy launch` or `agent proxy serve`.
+
 ## See also
 
 - [Embeddings](embeddings.md): discover and call embedding models through the gateway.
