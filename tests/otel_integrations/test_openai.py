@@ -2264,6 +2264,9 @@ def test_completions(instrumented_client: openai.Client, exporter: TestExporter)
                     'async': False,
                     'gen_ai.operation.name': 'text_completion',
                     'logfire.msg_template': 'Completion with {request_data[model]!r}',
+                    'gen_ai.input.messages': [
+                        {'role': 'user', 'parts': [{'type': 'text', 'content': 'What is four plus five?'}]}
+                    ],
                     'logfire.msg': "Completion with 'gpt-3.5-turbo-instruct'",
                     'logfire.span_type': 'span',
                     'logfire.tags': ('LLM',),
@@ -2298,6 +2301,7 @@ def test_completions(instrumented_client: openai.Client, exporter: TestExporter)
                             'async': {},
                             'gen_ai.operation.name': {},
                             'gen_ai.system': {},
+                            'gen_ai.input.messages': {'type': 'array'},
                             'gen_ai.request.model': {},
                             'gen_ai.response.model': {},
                             'gen_ai.usage.input_tokens': {},
@@ -3183,6 +3187,9 @@ def test_completions_stream(instrumented_client: openai.Client, exporter: TestEx
                     'gen_ai.provider.name': 'openai',
                     'gen_ai.request.model': 'gpt-3.5-turbo-instruct',
                     'gen_ai.operation.name': 'text_completion',
+                    'gen_ai.input.messages': [
+                        {'role': 'user', 'parts': [{'type': 'text', 'content': 'What is four plus five?'}]}
+                    ],
                     'async': False,
                     'logfire.msg_template': 'Completion with {request_data[model]!r}',
                     'logfire.msg': "Completion with 'gpt-3.5-turbo-instruct'",
@@ -3194,6 +3201,7 @@ def test_completions_stream(instrumented_client: openai.Client, exporter: TestEx
                             'gen_ai.provider.name': {},
                             'gen_ai.request.model': {},
                             'gen_ai.operation.name': {},
+                            'gen_ai.input.messages': {'type': 'array'},
                             'async': {},
                         },
                     },
@@ -3226,6 +3234,9 @@ def test_completions_stream(instrumented_client: openai.Client, exporter: TestEx
                     'gen_ai.provider.name': 'openai',
                     'logfire.span_type': 'log',
                     'gen_ai.operation.name': 'text_completion',
+                    'gen_ai.input.messages': [
+                        {'role': 'user', 'parts': [{'type': 'text', 'content': 'What is four plus five?'}]}
+                    ],
                     'logfire.tags': ('LLM',),
                     'duration': 1.0,
                     'gen_ai.output.messages': [
@@ -3241,6 +3252,7 @@ def test_completions_stream(instrumented_client: openai.Client, exporter: TestEx
                             'gen_ai.provider.name': {},
                             'async': {},
                             'gen_ai.operation.name': {},
+                            'gen_ai.input.messages': {'type': 'array'},
                             'duration': {},
                             'response_data': {'type': 'object'},
                             'gen_ai.output.messages': {'type': 'array'},
@@ -3467,6 +3479,7 @@ def test_dont_suppress_httpx(exporter: TestExporter) -> None:
                     'async': False,
                     'gen_ai.operation.name': 'text_completion',
                     'logfire.msg_template': 'Completion with {request_data[model]!r}',
+                    'gen_ai.input.messages': [{'role': 'user', 'parts': [{'type': 'text', 'content': 'xxx'}]}],
                     'logfire.msg': "Completion with 'gpt-3.5-turbo-instruct'",
                     'logfire.span_type': 'span',
                     'logfire.tags': ('LLM',),
@@ -3501,6 +3514,7 @@ def test_dont_suppress_httpx(exporter: TestExporter) -> None:
                             'async': {},
                             'gen_ai.operation.name': {},
                             'gen_ai.system': {},
+                            'gen_ai.input.messages': {'type': 'array'},
                             'gen_ai.request.model': {},
                             'gen_ai.response.model': {},
                             'gen_ai.usage.input_tokens': {},
@@ -3588,6 +3602,7 @@ def test_suppress_httpx(exporter: TestExporter) -> None:
                     'async': False,
                     'gen_ai.operation.name': 'text_completion',
                     'logfire.msg_template': 'Completion with {request_data[model]!r}',
+                    'gen_ai.input.messages': [{'role': 'user', 'parts': [{'type': 'text', 'content': 'xxx'}]}],
                     'logfire.msg': "Completion with 'gpt-3.5-turbo-instruct'",
                     'logfire.span_type': 'span',
                     'logfire.tags': ('LLM',),
@@ -3622,6 +3637,7 @@ def test_suppress_httpx(exporter: TestExporter) -> None:
                             'async': {},
                             'gen_ai.operation.name': {},
                             'gen_ai.system': {},
+                            'gen_ai.input.messages': {'type': 'array'},
                             'gen_ai.request.model': {},
                             'gen_ai.response.model': {},
                             'gen_ai.usage.input_tokens': {},
@@ -4704,6 +4720,62 @@ def test_get_endpoint_config_responses_v2_no_inputs() -> None:
     assert 'gen_ai.system_instructions' not in config.span_data
 
 
+def _completions_config(prompt: Any, version: Any = 2) -> Any:
+    from logfire._internal.integrations.llm_providers.openai import get_endpoint_config
+
+    class MockOptions:
+        url = '/completions'
+        json_data: dict[str, Any] = {'model': 'gpt-3.5-turbo-instruct', 'prompt': prompt}
+
+    return get_endpoint_config(MockOptions(), version=version)  # type: ignore
+
+
+def test_get_endpoint_config_completions_v2_string_prompt() -> None:
+    config = _completions_config('Hello')
+    assert config.span_data['request_data'] == snapshot({'model': 'gpt-3.5-turbo-instruct'})
+    assert config.span_data['gen_ai.input.messages'] == snapshot(
+        [{'role': 'user', 'parts': [{'type': 'text', 'content': 'Hello'}]}]
+    )
+
+
+def test_get_endpoint_config_completions_v2_list_of_strings() -> None:
+    config = _completions_config(['first', 'second'])
+    assert config.span_data['gen_ai.input.messages'] == snapshot(
+        [
+            {'role': 'user', 'parts': [{'type': 'text', 'content': 'first'}]},
+            {'role': 'user', 'parts': [{'type': 'text', 'content': 'second'}]},
+        ]
+    )
+
+
+def test_get_endpoint_config_completions_v2_empty_string_prompt() -> None:
+    for prompt in ('', ['']):
+        config = _completions_config(prompt)
+        assert config.span_data['gen_ai.input.messages'] == snapshot(
+            [{'role': 'user', 'parts': [{'type': 'text', 'content': ''}]}]
+        )
+
+
+def test_get_endpoint_config_completions_v2_token_ids_skipped() -> None:
+    for prompt in ([1, 2, 3], [[1, 2], [3, 4]], None, [], 5):
+        config = _completions_config(prompt)
+        assert 'gen_ai.input.messages' not in config.span_data
+
+
+def test_get_endpoint_config_completions_v1_only_unchanged() -> None:
+    config = _completions_config('Hello', version=1)
+    assert config.span_data['request_data'] == snapshot({'model': 'gpt-3.5-turbo-instruct', 'prompt': 'Hello'})
+    assert 'gen_ai.input.messages' not in config.span_data
+
+
+def test_get_endpoint_config_completions_v1_and_v2() -> None:
+    config = _completions_config('Hello', version=frozenset({1, 2}))
+    assert config.span_data['request_data'] == snapshot({'model': 'gpt-3.5-turbo-instruct', 'prompt': 'Hello'})
+    assert config.span_data['gen_ai.input.messages'] == snapshot(
+        [{'role': 'user', 'parts': [{'type': 'text', 'content': 'Hello'}]}]
+    )
+
+
 def test_convert_responses_inputs_no_instructions() -> None:
     """Test convert_responses_inputs_to_semconv with no instructions."""
     from logfire._internal.integrations.llm_providers.openai import convert_responses_inputs_to_semconv
@@ -5084,6 +5156,85 @@ def test_convert_responses_outputs_no_content() -> None:
     )
 
 
+def test_convert_responses_outputs_reasoning_summary() -> None:
+    """Reasoning summaries and raw text are kept with the message or tool call that follows them."""
+    from unittest.mock import MagicMock
+
+    from logfire._internal.integrations.llm_providers.openai import convert_responses_outputs_to_semconv
+
+    def item(**fields: Any) -> MagicMock:
+        out = MagicMock()
+        out.model_dump.return_value = fields
+        return out
+
+    response = MagicMock()
+    response.output = [
+        item(type='reasoning', summary=[{'type': 'summary_text', 'text': 'Check the weather first.'}]),
+        item(type='function_call', call_id='call_1', name='weather', arguments='{"city": "Paris"}'),
+        item(type='reasoning', summary=[]),
+        item(
+            type='reasoning',
+            summary=[{'type': 'summary_text', 'text': 'Now answer.'}],
+            content=[
+                {'type': 'reasoning_text', 'text': ''},
+                {'type': 'reasoning_text', 'text': 'Report the forecast.'},
+            ],
+        ),
+        item(type='web_search_call', id='ws_1', status='completed'),
+        item(type='message', content=[{'type': 'output_text', 'text': 'Sunny.'}]),
+        item(type='reasoning', summary=[{'type': 'summary_text', 'text': 'Use the custom tool.'}]),
+        item(type='custom_tool_call', call_id='call_2', name='apply_patch', input='*** Begin Patch'),
+        item(type='reasoning', summary=[{'type': 'summary_text', 'text': 'Done.'}]),
+    ]
+
+    assert convert_responses_outputs_to_semconv(response) == snapshot(
+        [
+            {
+                'role': 'assistant',
+                'parts': [
+                    {'type': 'reasoning', 'content': 'Check the weather first.'},
+                    {'type': 'tool_call', 'id': 'call_1', 'name': 'weather', 'arguments': {'city': 'Paris'}},
+                ],
+            },
+            {
+                'role': 'assistant',
+                'parts': [
+                    {'type': 'reasoning', 'content': 'Now answer.'},
+                    {'type': 'reasoning', 'content': 'Report the forecast.'},
+                    {'type': 'text', 'content': 'Sunny.'},
+                ],
+            },
+            {
+                'role': 'assistant',
+                'parts': [
+                    {'type': 'reasoning', 'content': 'Use the custom tool.'},
+                    {'type': 'tool_call', 'id': 'call_2', 'name': 'apply_patch', 'arguments': '*** Begin Patch'},
+                ],
+            },
+            {'role': 'assistant', 'parts': [{'type': 'reasoning', 'content': 'Done.'}]},
+        ]
+    )
+
+
+def test_convert_responses_inputs_reasoning_summary() -> None:
+    """Reasoning items replayed in the input keep their summary text."""
+    from logfire._internal.integrations.llm_providers.openai import convert_responses_inputs_to_semconv
+
+    inputs: list[dict[str, Any]] = [
+        {'role': 'user', 'content': 'Weather?'},
+        {'type': 'reasoning', 'id': 'rs_1', 'summary': [{'type': 'summary_text', 'text': 'Look it up.'}]},
+        {'type': 'reasoning', 'id': 'rs_2', 'summary': []},
+    ]
+    input_messages, _ = convert_responses_inputs_to_semconv(inputs, None)
+
+    assert input_messages == snapshot(
+        [
+            {'role': 'user', 'parts': [{'type': 'text', 'content': 'Weather?'}]},
+            {'role': 'assistant', 'parts': [{'type': 'reasoning', 'content': 'Look it up.'}]},
+        ]
+    )
+
+
 def test_convert_responses_outputs_non_text_content() -> None:
     """Test convert_responses_outputs_to_semconv with content items that aren't output_text."""
     from unittest.mock import MagicMock
@@ -5312,6 +5463,9 @@ def test_completions_version_latest_only(exporter: TestExporter) -> None:
                     'gen_ai.request.model': 'gpt-3.5-turbo-instruct',
                     'gen_ai.request.max_tokens': 10,
                     'async': False,
+                    'gen_ai.input.messages': [
+                        {'role': 'user', 'parts': [{'type': 'text', 'content': 'What is four plus five?'}]}
+                    ],
                     'logfire.msg_template': 'Completion with {request_data[model]!r}',
                     'logfire.msg': "Completion with 'gpt-3.5-turbo-instruct'",
                     'logfire.tags': ('LLM',),
@@ -5336,6 +5490,7 @@ def test_completions_version_latest_only(exporter: TestExporter) -> None:
                             'gen_ai.request.model': {},
                             'gen_ai.request.max_tokens': {},
                             'async': {},
+                            'gen_ai.input.messages': {'type': 'array'},
                             'gen_ai.system': {},
                             'gen_ai.response.model': {},
                             'operation.cost': {},
