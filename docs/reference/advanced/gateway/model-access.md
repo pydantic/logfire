@@ -14,7 +14,7 @@ You do not need the **Models** tab to send requests: every model a provider serv
 
 ## Allow or block models
 
-1. Open [**AI Engineering → Gateway → Providers**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/providers), check the selected organization, click **Edit** on a provider, and open the **Models** tab. The list shows each model the provider serves, with its access and price.
+1. Open [**AI Inference → Gateway → Providers**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/providers), check the selected organization, click **Edit** on a provider, and open the **Models** tab. The list shows each model the provider serves, with its access and price.
 
    <div align="center">
 
@@ -53,7 +53,7 @@ If the provider doesn't list a model, such as your own fine-tuned model, add it 
 
    <div align="center">
 
-   [![The Add model dialog with a fine-tuned model ID, access set to Allow, and custom input and output prices](../../../images/guide/ai-gateway/model-access-add-model.png)](../../../images/guide/ai-gateway/model-access-add-model.png)
+   [![The Configure custom model dialog with a fine-tuned model ID, access set to Allow, and custom input and output prices](../../../images/guide/ai-gateway/model-access-add-model.png)](../../../images/guide/ai-gateway/model-access-add-model.png)
 
    *A fine-tuned model with its own prices. Without a price, Gateway can't calculate the model's cost.*
 
