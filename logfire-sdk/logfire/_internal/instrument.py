@@ -4,7 +4,7 @@ import contextlib
 import functools
 import inspect
 import warnings
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import AsyncGenerator, Callable, Generator, Iterable, Sequence
 from contextlib import AbstractContextManager, asynccontextmanager, contextmanager
 from typing import TYPE_CHECKING, Any, LiteralString, TypeVar, cast
 
@@ -97,24 +97,24 @@ def instrument(
 
             def wrapper(*func_args: P.args, **func_kwargs: P.kwargs):  # pyright: ignore[reportUnknownParameterType, reportRedeclaration]
                 with open_span(*func_args, **func_kwargs):
-                    yield from call(*func_args, **func_kwargs)
+                    return (yield from cast(Generator[Any, Any, Any], call(*func_args, **func_kwargs)))
         elif inspect.isasyncgenfunction(call):
             if not allow_generator:
                 warnings.warn(GENERATOR_WARNING_MESSAGE, stacklevel=2)
 
-            async def wrapper(*func_args: P.args, **func_kwargs: P.kwargs):  # pyright: ignore[reportRedeclaration]
+            async def wrapper(*func_args: P.args, **func_kwargs: P.kwargs) -> AsyncGenerator[Any, Any]:  # pyright: ignore[reportRedeclaration]
                 with open_span(*func_args, **func_kwargs):
                     generator = call(*func_args, **func_kwargs)
                     try:
                         value = await generator.__anext__()
                         while True:
                             try:
-                                yield value
+                                sent = yield value
                             except BaseException as exc:
                                 # Context managers must receive body exceptions, including GeneratorExit on close.
                                 value = await generator.athrow(exc)
                             else:
-                                value = await generator.__anext__()
+                                value = await generator.asend(sent)
                     except StopAsyncIteration:
                         pass
 
