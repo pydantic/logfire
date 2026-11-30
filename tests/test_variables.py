@@ -225,6 +225,12 @@ class TestRollout:
         # With 50/50 split, we should see both labels
         assert results == {'v1', 'v2'}
 
+    def test_select_label_ignores_label_order(self):
+        rollout = Rollout(labels={'prod': 0.5, 'canary': 0.5})
+        reordered = Rollout(labels={'canary': 0.5, 'prod': 0.5})
+        seeds = [f'user{i}' for i in range(100)]
+        assert [rollout.select_label(seed) for seed in seeds] == [reordered.select_label(seed) for seed in seeds]
+
     def test_select_label_can_return_none(self):
         rollout = Rollout(labels={'v1': 0.3})  # 70% chance of None
         results = {rollout.select_label(f'user{i}') for i in range(100)}
