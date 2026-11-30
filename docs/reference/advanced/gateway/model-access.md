@@ -48,7 +48,7 @@ This provider only allows listed models, and `gpt-5.4-mini` isn't listed. An org
 If the provider doesn't list a model, such as your own fine-tuned model, add it by ID.
 
 1. On the **Models** tab, click **Configure custom model**. If you search for an ID that isn't listed, you can click **Configure** next to it instead. Enter the **Model ID** exactly as your application sends it, for example `ft:gpt-4.1-mini-2025-04-14:acme::support-v2`.
-2. Choose **Model access**, or keep the default to follow **Default model access**. On a BYOK provider, turn on **Set pricing** to enter prices, as described in the next section. You need to choose **Allow** or **Block**, or set a price, before you can save.
+2. Choose **Model access**, or keep the default to follow **Default model access**. On a BYOK provider, turn on **Set pricing** to enter prices, as described in the next section. If you keep the default, set a price: a model with neither its own access setting nor a price has nothing to save.
 3. Click **Save model**. The model opens in the editor and appears in the list with a **Custom model** label.
 
    <div align="center">
@@ -64,7 +64,7 @@ If the provider doesn't list a model, such as your own fine-tuned model, add it 
 Gateway calculates each request's cost from its token counts and a price in USD per million tokens. By default it uses the **catalog price** from Gateway's model catalog. That cost counts toward [spending limits and policies](spending-policies.md). A custom price replaces the catalog price for one model on one provider. Use it when you pay a negotiated rate or when the catalog has no price for the model. It changes only the cost Gateway records; your provider still bills you directly.
 
 1. Select a model. The **Pricing** section shows its catalog price, if any.
-2. Turn on **Custom price**. The fields start with the catalog price.
+2. Turn on **Custom price**. If the model has a catalog price, the fields start with it; otherwise they start empty.
 3. Enter **Input** and **Output** prices. **Cache read** and **Cache write** price tokens served from or written to the provider's prompt cache; they are optional, and empty values use the input price.
 4. Click **Save prices**. The model shows a **Custom price** badge in the list.
 
