@@ -205,7 +205,13 @@ uvx logfire-cli --beta agent proxy launch claude
 
 Skip `auth` if you are already signed in. The proxy passes a temporary local credential to Claude Code while keeping your Gateway credential in the proxy process. The same command supports `codex`, `copilot`, and `opencode`; Copilot and OpenCode also require `--model`. Run `uvx logfire-cli --beta agent proxy serve` to configure a tool manually, or `uvx logfire-cli --beta agent gateway configure` to install persistent Gateway settings for Codex or Claude Code. These agent commands are in beta.
 
-For self-hosted Logfire, set `LOGFIRE_BASE_URL` to your Logfire URL. If the Gateway uses a different URL, pass `--gateway-url` to `agent proxy launch` or `agent proxy serve`.
+For self-hosted Logfire, set `LOGFIRE_BASE_URL` to your Logfire URL. If the Gateway uses a different URL, pass it explicitly when launching the proxy:
+
+```bash
+uvx logfire-cli --beta agent proxy launch --gateway-url "https://<your-gateway-host>" claude
+```
+
+The same `--gateway-url` option works with `agent proxy serve`.
 
 ## See also
 
