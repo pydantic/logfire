@@ -193,20 +193,6 @@ The gateway can record every request as a span (one unit of work, with a start a
 
 To make a Gateway span part of the trace that your app already records, and to copy your own attributes onto it, see [Gateway requests in your app's trace](telemetry.md).
 
-## Using the gateway with AI coding tools
-
-The Logfire CLI can run a local authenticating proxy and launch supported AI coding tools against the gateway with short-lived credentials:
-
-```bash
-pip install "logfire[gateway]"
-logfire gateway launch claude
-```
-
-!!! note
-    For self-hosted Logfire, set `LOGFIRE_BASE_URL` to your Logfire URL or pass `--base-url "https://<your-logfire-host>"` before `gateway`. If the Gateway is exposed at a different URL, set `LOGFIRE_GATEWAY_URL` or append `--gateway-url "https://<your-gateway-host>"`.
-
-Or run just the proxy and configure a tool manually with `logfire gateway serve`. See the [CLI reference](../../cli.md#ai-gateway-gateway) for details.
-
 ## See also
 
 - [Embeddings](embeddings.md): discover and call embedding models through the gateway.
