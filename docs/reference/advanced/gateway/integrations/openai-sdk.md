@@ -150,7 +150,7 @@ print(response.choices[0].message.content)
 
 ## Verify it worked
 
-Run your chosen example from your terminal. It prints the model response. That confirms the client reached the gateway. Organization admins can also open **AI Engineering** > **Gateway** > **Spending** to see usage for the key. If telemetry is enabled, open the selected project's **Live** view to inspect the request trace.
+Run your chosen example from your terminal. It prints the model response. That confirms the client reached the gateway. Organization admins can also open **AI Inference** > **Gateway** > **Spending** to see usage for the key. If telemetry is enabled, open the selected project's **Live** view to inspect the request trace.
 
 ## Troubleshooting
 

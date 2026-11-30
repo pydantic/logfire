@@ -11,7 +11,7 @@ These limits apply to requests routed through Gateway, not calls made directly t
 
 ## Limit a specific API key
 
-1. Open [**AI Engineering → Gateway → API Keys**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/api-keys), check the selected organization, and select the key you want to limit.
+1. Open [**AI Inference → Gateway → API keys**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/api-keys), check the selected organization, and select the key you want to limit.
 2. Click **Edit**. Under **Spending Limits**, enter a **Daily**, **Weekly**, **Monthly**, or **Total** limit in whole US dollars, then click **Save Changes**. You can also set these limits when creating a key.
 3. Return to the key's details and check **Usage & Spending Limits** to confirm the saved values and current spending.
 
@@ -21,7 +21,7 @@ Leave a field empty for no limit at that level. A limit of `0` blocks requests; 
 
 You need organization-admin access to change organization-wide limits.
 
-1. Open [**AI Engineering → Gateway → Spending**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/spending), check the selected organization, and stay on **Overview**.
+1. Open [**AI Inference → Gateway → Spending**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/spending), check the selected organization, and stay on **Overview**.
 2. Under **Usage and limits**, click **Edit limits**. Enter a **Daily**, **Weekly**, or **Monthly** limit in whole US dollars and click **Save limits**.
 3. Check **Usage and limits** to confirm the saved limits alongside the organization's current spending.
 
@@ -38,7 +38,7 @@ A **spending policy** does nothing until you **attach** it to an organization, p
 
 You need organization-admin access to manage spending policies.
 
-1. Open [**AI Engineering → Gateway → Spending Policies**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/spending-policies), check the selected organization, and click **New Spending Policy**. **Spending** shows usage charts; it is a separate tab.
+1. Open [**AI Inference → Gateway → Spending policies**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/spending-policies), check the selected organization, and click **New Spending Policy**. **Spending** shows usage charts; it is a separate tab.
 2. Give the policy a name. Under **Budgets**, choose a **Provider** and **Model**, or leave them at **All providers** and **All models**.
 3. Enter at least one **Daily**, **Weekly**, or **Monthly** dollar limit. Choose **Block** or **Alert only**. Add another row only when a different provider or model needs a different limit.
 

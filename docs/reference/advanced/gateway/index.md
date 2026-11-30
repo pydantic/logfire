@@ -49,7 +49,7 @@ You do not need a paid plan to send Gateway requests or set basic spending limit
 
 ### Enable the gateway
 
-1. Open [**AI Engineering → Gateway**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway) and check the selected organization.
+1. Open [**AI Inference → Gateway**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway) and check the selected organization.
 2. Click **Enable recommended setup**.
 
 The recommended setup enables the gateway, checks built-in providers, turns on telemetry for a project, installs recommended guardrails, and creates your first API key (named **Quick Start**). If built-in providers require a payment method, setup can finish without activating them; add a payment method or [bring your own provider](byok-providers.md) before sending a request. When a route is ready, open **Connect** for a working snippet.
@@ -160,7 +160,7 @@ A provider is an upstream LLM service the gateway can forward requests to. Each 
 
 ### API keys
 
-Gateway API keys authenticate requests to the gateway. Keys are scoped to a project and come in two flavors, both managed on the **API Keys** tab:
+Gateway API keys authenticate requests to the gateway. Keys are scoped to a project and come in two flavors, both managed on the **API keys** page:
 
 - **Project keys** are created and managed by admins, for shared or production use.
 - **Personal keys** belong to an individual member (useful for local development); regular members can create and reveal their own.
