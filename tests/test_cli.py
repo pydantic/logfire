@@ -1331,6 +1331,41 @@ def test_parse_run_console_entry_point_is_loaded_before_working_directory(
     assert marker.exists()
 
 
+def test_parse_run_prefers_console_entry_point_over_same_named_local_file(
+    tmp_dir_cwd: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_dir_cwd / 'demo-cli').write_text("raise AssertionError('ran local file')\n")
+    console_main = Mock(return_value=None)
+    entry_point = Mock()
+    entry_point.load.return_value = console_main
+    context = Mock(installed_otel_pkgs=set(), instrument_pkg_map={})
+    monkeypatch.setattr('logfire.configure', Mock())
+    monkeypatch.setattr('logfire._internal.cli.run.collect_instrumentation_context', Mock(return_value=context))
+    monkeypatch.setattr('logfire._internal.cli.run.importlib.metadata.entry_points', Mock(return_value=[entry_point]))
+
+    main(['run', '--no-summary', 'demo-cli'])
+
+    console_main.assert_called_once_with()
+
+
+@pytest.mark.parametrize('target', ['demo-cli', './demo-cli'])
+def test_parse_run_local_file_named_like_a_command(
+    tmp_dir_cwd: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], target: str
+) -> None:
+    (tmp_dir_cwd / 'demo-cli').write_text("print('ran local file')\n")
+    context = Mock(installed_otel_pkgs=set(), instrument_pkg_map={})
+    monkeypatch.setattr('logfire.configure', Mock())
+    monkeypatch.setattr('logfire._internal.cli.run.collect_instrumentation_context', Mock(return_value=context))
+    # No installed command for a bare name; a path never looks one up.
+    entry_points = Mock(return_value=[])
+    monkeypatch.setattr('logfire._internal.cli.run.importlib.metadata.entry_points', entry_points)
+
+    main(['run', '--no-summary', target])
+
+    assert capsys.readouterr().out == 'ran local file\n'
+    assert entry_points.call_count == (target == 'demo-cli')
+
+
 def test_parse_run_instruments_packages_before_working_directory(
     tmp_dir_cwd: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

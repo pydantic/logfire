@@ -158,7 +158,10 @@ def parse_run(args: argparse.Namespace) -> None:
     console_entry_point: Callable[[], object] | None = None
     if not args.module and script_and_args:
         script_path = script_and_args[0]
-        if not os.path.isfile(script_path) and not os.path.dirname(script_path):
+        # A bare name is an installed console command if there is one, like a command on PATH.
+        # A same-named file in the working directory only runs when no such command is installed;
+        # use a path such as `./name` to run that file instead.
+        if not os.path.dirname(script_path):
             console_entry_point = load_console_entry_point(script_path)
 
     if module_name := args.module:
