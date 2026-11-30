@@ -1,0 +1,47 @@
+docs/reference/cli.md
+  s_28c620de6aa642::t_91dedc1553bd02 275-278
+logfire-api/logfire_api/__init__.py
+  s_28c620de6aa642::t_05d28cb2873724 94-100,165-166,249-257,317-323
+logfire-sdk/logfire/__init__.py
+  s_28c620de6aa642::t_e00dcc7dec240c 156-162
+logfire-sdk/logfire/_internal/cli/run.py
+  s_28c620de6aa642::t_80fffc75061a08 161-164
+logfire-sdk/logfire/_internal/config.py
+  s_28c620de6aa642::t_e56e203ceecf81 136,2213
+logfire-sdk/logfire/_internal/exporters/console.py
+  s_28c620de6aa642::t_33bda51e963c50 12,34,117,156,236,251,262
+logfire-sdk/logfire/_internal/maybe_rich.py
+  s_28c620de6aa642::t_d1d4fbc559f55a 1-161
+logfire-sdk/logfire/cli.py
+  s_28c620de6aa642::t_eb343628e0301d 1-5
+logfire-sdk/pyproject.toml
+  s_28c620de6aa642::t_a98485f8614c23 61-62
+logfire/pyproject.toml
+  s_28c620de6aa642::t_1f44af27cd9b31 47,56
+tests/test_cli.py
+  s_28c620de6aa642::t_ba571e90f9bfb3 1334-1368
+tests/test_console_exporter.py
+  s_28c620de6aa642::t_b98d5e562609db 1193
+tests/test_logfire_api.py
+  s_28c620de6aa642::t_ca69bff84fd1eb 170-186,315-317
+tests/test_rich_optional.py
+  s_28c620de6aa642::t_8c6febca45ccd9 1-123
+uv.lock
+  s_28c620de6aa642::t_214702f1090a21 2878,2954-2956,3006-3007,3016,3434-3436,3510,3513
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "865407a45f4a2484bcd69b51064e606d1fbab056",
+  "prompts": {},
+  "sessions": {
+    "s_28c620de6aa642": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22c64-bf55-7cb2-aa65-53eddf5084e9",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
