@@ -37,8 +37,9 @@ class FleetOptions:
 
     headers: Mapping[str, str] | None = None
     """Headers sent to the Fleet server, such as the enrollment key's `Authorization` header.
-    With headers left unset, the Fleet client reads `OTEL_OPAMP_HEADERS`. Set `OTEL_OPAMP_TOKEN`
-    to a raw Fleet connection key to override its Authorization header. Headers supplied here
+    With headers left unset, the Fleet client reads `OTEL_OPAMP_HEADERS`. With logfire-fleet-otel
+    0.2.1, supply the key there. Clients with raw-key support also read `OTEL_OPAMP_TOKEN`,
+    which overrides the environment Authorization header. Headers supplied here
     take precedence and use plain values such as `Bearer <key>`."""
 
     state_dir: str | Path | None = None

@@ -308,7 +308,11 @@ def test_fleet_joined_once_governs_a_later_configure_without_an_endpoint(
 @pytest.mark.parametrize(
     ('credentials', 'configured', 'expected'),
     [
-        ({'OTEL_OPAMP_TOKEN': 'raw%2Bkey', 'OTEL_OPAMP_HEADERS': 'Authorization=Bearer%20old'}, False, 'Bearer raw%2Bkey'),
+        (
+            {'OTEL_OPAMP_TOKEN': 'raw%2Bkey', 'OTEL_OPAMP_HEADERS': 'Authorization=Bearer%20old'},
+            False,
+            'Bearer raw%2Bkey',
+        ),
         ({'OTEL_OPAMP_TOKEN': 'unused'}, True, 'Bearer from-code'),
         ({'OTEL_OPAMP_TOKEN': ''}, False, 'ERROR OpAMP: OTEL_OPAMP_TOKEN is empty or malformed'),
         ({'OTEL_OPAMP_HEADERS': 'Authorization=Bearer%20'}, False, 'ERROR OpAMP: OTEL_OPAMP_HEADERS contains an empty'),

@@ -157,7 +157,7 @@ Each application takes its settings from an **SDK policy**. A policy sets only t
     | Variable | Value |
     | --- | --- |
     | `OTEL_OPAMP_ENDPOINT` | US: `wss://logfire-us.pydantic.dev/v1/opamp`. EU: `wss://logfire-eu.pydantic.dev/v1/opamp`. Use your project's region. |
-    | `OTEL_OPAMP_TOKEN` | Raw Fleet connection key. Overrides the Authorization entry in `OTEL_OPAMP_HEADERS`. |
+    | `OTEL_OPAMP_TOKEN` | Raw Fleet connection key for clients with token support. It overrides only the Authorization entry in `OTEL_OPAMP_HEADERS`. With `logfire-fleet-otel` 0.2.1, use `OTEL_OPAMP_HEADERS` for the key. |
     | `OTEL_OPAMP_HEADERS` | `Authorization=Bearer%20<Fleet connection key>`. Replace `<Fleet connection key>` with the key from setup. `%20` is the encoded space between `Bearer` and the key, required by OpenTelemetry's header format. |
     | `OTEL_SERVICE_NAME` | The application name you entered in Fleet, for example `checkout-api`. This names the application in Fleet. |
 
@@ -176,7 +176,7 @@ In the Fleet setup, choose **In my code** under **Where does your application se
 - **Applied:** redaction, scrubbing, minimum log level, rate limits and which signals are exported.
 - **Kept in your code:** the sampler and the instrumentations. A policy that changes sampling or instrumentations reports **Failed** for this application, naming the setting, and the application logs a warning at start.
 
-The connection still comes from `OTEL_OPAMP_ENDPOINT` and `OTEL_OPAMP_HEADERS`. Call `manage()` once, after your setup: with no SDK set up, it warns and the application runs unmanaged. For full control, including sampling, use the launcher (`opentelemetry-instrument` or `--import`) or, in Python, `logfire_fleet_otel.configure()`. The [Python](https://github.com/pydantic/opamp-clients/blob/main/docs/python-otel.md#an-sdk-set-up-already-manage) and [Node.js](https://github.com/pydantic/opamp-clients/blob/main/docs/node-otel.md#an-sdk-set-up-already-manage) guides cover `manage()` in full.
+Set `OTEL_OPAMP_ENDPOINT` and supply the Fleet key through `OTEL_OPAMP_HEADERS` or, with a client that supports it, `OTEL_OPAMP_TOKEN`. If you supply headers in code, those headers take precedence over both credential variables. Use a plain space in an explicit `Authorization` value (`Bearer <key>`). Call `manage()` once, after your setup: with no SDK set up, it warns and the application runs unmanaged. For full control, including sampling, use the launcher (`opentelemetry-instrument` or `--import`) or, in Python, `logfire_fleet_otel.configure()`. The [Python](https://github.com/pydantic/opamp-clients/blob/main/docs/python-otel.md#an-sdk-set-up-already-manage) and [Node.js](https://github.com/pydantic/opamp-clients/blob/main/docs/node-otel.md#an-sdk-set-up-already-manage) guides cover `manage()` in full.
 
 ## Check the connection
 
@@ -200,7 +200,7 @@ Within seconds the application stops sending info logs to the [Live view](../liv
 
 | Symptom | Check |
 | --- | --- |
-| The application never connects | Check that the Fleet package loads before your application starts, and that `OTEL_OPAMP_ENDPOINT` and `OTEL_OPAMP_HEADERS` are set in the application's environment. Its logs name connection and authentication errors. |
+| The application never connects | Check that the Fleet package loads, the endpoint is correct, and the key is current. If headers are supplied in code, check their Authorization value first. Otherwise check `OTEL_OPAMP_TOKEN` on clients with token support, or `OTEL_OPAMP_HEADERS` on older clients. Check the application logs for HTTP 401 or 403. |
 | Connected, but **Policy status** shows **Failed** | Open the application in **SDKs**. It reports which setting it couldn't apply and why. An application set up [in code](#in-code) can't take sampling or instrumentation changes. |
 | A setting shows as unsupported | Not every setup supports every setting. Unsupported clients are left out of a rollout's preview. |
 | No telemetry arrives | Fleet doesn't send telemetry. Check the application's write token and region settings. |
