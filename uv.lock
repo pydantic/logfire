@@ -2871,7 +2871,7 @@ wheels = [
 
 [[package]]
 name = "logfire"
-version = "6.0.1"
+version = "6.1.0"
 source = { editable = "logfire" }
 dependencies = [
     { name = "logfire-cli" },
@@ -3017,7 +3017,7 @@ provides-extras = ["gateway", "agent-sandboxes", "system-metrics", "asgi", "wsgi
 
 [[package]]
 name = "logfire-api"
-version = "6.0.1"
+version = "6.1.0"
 source = { editable = "logfire-api" }
 
 [package.metadata]
@@ -3143,7 +3143,6 @@ dev = [
     { name = "mypy" },
     { name = "mysql-connector-python" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_version < '0'" },
     { name = "openai" },
     { name = "openai-agents", extra = ["voice"] },
     { name = "openinference-instrumentation-dspy" },
@@ -3337,7 +3336,7 @@ editor-tests = [
 
 [[package]]
 name = "logfire-sdk"
-version = "6.0.1"
+version = "6.1.0"
 source = { editable = "logfire-sdk" }
 dependencies = [
     { name = "certifi" },
