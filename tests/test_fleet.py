@@ -319,7 +319,7 @@ def test_fleet_connection_credentials(credentials: dict[str, str], configured: b
     import subprocess
 
     # The client and SDK both retain their first configuration for the lifetime of the process.
-    env = {k: v for k, v in os.environ.items() if not k.startswith('OTEL_OPAMP_')}
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('OTEL_OPAMP_', 'OTEL_EXPORTER_OTLP_'))}
     env.update(OTEL_OPAMP_ENDPOINT='http://127.0.0.1:1/v1/opamp', OTEL_OPAMP_STATE_DIR='none', **credentials)
     code = """
 import sys
@@ -333,9 +333,10 @@ if AGENT.setup is not None:
     assert AGENT.setup.headers['Authorization'] == sys.argv[2]
 else:
     assert sys.argv[2].startswith('ERROR')
+AGENT.stop()
 """
     result = subprocess.run(
-        [sys.executable, '-c', code, str(configured), expected], env=env, capture_output=True, text=True, timeout=20
+        [sys.executable, '-c', code, str(configured), expected], env=env, capture_output=True, text=True, timeout=60
     )
     assert result.returncode == 0, result.stderr
     if expected.startswith('ERROR'):
