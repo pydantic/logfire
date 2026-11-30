@@ -4,7 +4,7 @@ import dataclasses
 import inspect
 from collections.abc import Awaitable, Callable, Generator, Iterable
 from contextlib import AbstractContextManager, contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from functools import lru_cache, wraps
 from typing import Any
 from weakref import WeakKeyDictionary
@@ -74,6 +74,11 @@ def instrument_fastapi(
 
     See `Logfire.instrument_fastapi` for more details.
     """
+    # Prevent FastAPI from creating its own OTel spans for the same request, which would be confusing and redundant.
+    # We also set fastapi.telemetry in the request scope which mostly works and is more efficient than this,
+    # but it doesn't cover all cases.
+    logfire_instance.suppress_scopes('fastapi')
+
     registry = patch_fastapi()
     if registry.global_instrumentation is not None or (app is None and registry.per_app):
         raise ValueError(
@@ -92,7 +97,7 @@ def instrument_fastapi(
     maybe_capture_server_headers(capture_headers)
     opentelemetry_kwargs = {
         'excluded_urls': excluded_urls,
-        'server_request_hook': _server_request_hook(opentelemetry_kwargs.pop('server_request_hook', None)),
+        'server_request_hook': _server_request_hook(opentelemetry_kwargs.pop('server_request_hook', None), app),
         'tracer_provider': tweak_asgi_spans_tracer_provider(logfire_instance, record_send_receive),
         'meter_provider': logfire_instance.config.get_meter_provider(),
         **opentelemetry_kwargs,
@@ -192,9 +197,18 @@ class _FastAPIRegistry:
         default_factory=lambda: WeakKeyDictionary[FastAPI, FastAPIInstrumentation]()
     )
 
-    def get_instrumentation(self, app: FastAPI) -> FastAPIInstrumentation | None:
-        """Get the instrumentation for a specific app, or the global instrumentation if none is set."""
-        return self.per_app.get(app) or self.global_instrumentation
+    def get_instrumentation(self, request: Request | WebSocket) -> FastAPIInstrumentation | None:
+        """Get instrumentation for the app that started the request span, the routed app, or the global setup.
+
+        The instrumented app that started the request span takes precedence over the routed app
+        because a sub-app can be mounted in several instrumented apps with different settings.
+        """
+        instrumentation = None
+        if (app := request.scope.get(LOGFIRE_APP_SCOPE_KEY)) is not None:
+            instrumentation = self.per_app.get(app)
+        if instrumentation is None:
+            instrumentation = self.per_app.get(request.app)
+        return instrumentation or self.global_instrumentation
 
 
 @lru_cache  # only patch once
@@ -207,7 +221,7 @@ def patch_fastapi() -> _FastAPIRegistry:
     @wraps(original_solve_dependencies)
     async def patched_solve_dependencies(*, request: Request | WebSocket, **kwargs: Any) -> Any:
         original = original_solve_dependencies(request=request, **kwargs)
-        if instrumentation := registry.get_instrumentation(request.app):
+        if instrumentation := registry.get_instrumentation(request):
             return await instrumentation.solve_dependencies(request, original)
         else:
             return await original  # pragma: no cover
@@ -224,7 +238,7 @@ def patch_fastapi() -> _FastAPIRegistry:
     async def patched_run_endpoint_function(*, dependant: Any, values: dict[str, Any], **kwargs: Any) -> Any:
         if isinstance(values, _InstrumentedValues):
             request = values.request
-            if instrumentation := registry.get_instrumentation(request.app):  # pragma: no branch
+            if instrumentation := registry.get_instrumentation(request):  # pragma: no branch
                 return await instrumentation.run_endpoint_function(
                     original_run_endpoint_function, request, dependant, values, **kwargs
                 )
@@ -258,7 +272,7 @@ class FastAPIInstrumentation:
         """Record start and end timestamps in the root span, and possibly exceptions."""
 
         def set_timestamp(attribute_name: str):
-            dt = datetime.fromtimestamp(self.timestamp_generator() / ONE_SECOND_IN_NANOSECONDS, tz=timezone.utc)
+            dt = datetime.fromtimestamp(self.timestamp_generator() / ONE_SECOND_IN_NANOSECONDS, tz=UTC)
             value = dt.strftime('%Y-%m-%dT%H:%M:%S.%fZ')
             root_span.set_attribute(f'fastapi.{namespace}.{attribute_name}', value)
 
@@ -397,13 +411,20 @@ class _InstrumentedValues(dict):  # pyright: ignore[reportMissingTypeArgument]
 
 
 LOGFIRE_SPAN_SCOPE_KEY = 'logfire.span'
+LOGFIRE_APP_SCOPE_KEY = 'logfire.instrumented_app'
 
 
-def _server_request_hook(user_hook: ServerRequestHook | None):
+def _server_request_hook(user_hook: ServerRequestHook | None, app: FastAPI | None):
     # Add the span to the request scope so that we can access it in `solve_dependencies`.
     # Also call the user's hook if they passed one.
     def hook(span: Span, scope: dict[str, Any]):
-        scope[LOGFIRE_SPAN_SCOPE_KEY] = span
+        # An explicitly instrumented sub-app runs this hook again for its own span.
+        # Keep the outermost app's span and app together, so arguments are recorded
+        # with that app's settings on that app's span.
+        scope.setdefault(LOGFIRE_SPAN_SCOPE_KEY, span)
+        if app is not None:
+            # Mounted apps replace scope['app'] before FastAPI resolves dependencies.
+            scope.setdefault(LOGFIRE_APP_SCOPE_KEY, app)
         # FastAPI's native telemetry detects legacy OTel on the root app, but not
         # mounted apps. Its scope marker keeps those apps from starting new traces.
         scope.setdefault('fastapi.telemetry', None)
