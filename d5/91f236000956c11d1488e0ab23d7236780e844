@@ -1,0 +1,26 @@
+CHANGELOG.md
+  s_35e8f090c9c9ec::t_86fdc0e2c9905e 8
+  s_35e8f090c9c9ec::t_63a42bc365b528 5-7
+  s_35e8f090c9c9ec::t_850e71d203f8c0 9-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d591f236000956c11d1488e0ab23d7236780e844",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_35e8f090c9c9ec": {
+      "agent_id": {
+        "tool": "github-copilot-jetbrains",
+        "id": "1796039275512",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
