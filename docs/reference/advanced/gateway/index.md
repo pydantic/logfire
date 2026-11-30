@@ -61,7 +61,7 @@ If you prefer to wire things up yourself, **Manual setup** just turns the gatewa
     - The organization needs at least one **project**: API keys and telemetry are scoped to a project.
     - Built-in providers draw from a prepaid balance. Activation may require a payment method and set up auto-recharge; an eligible promotional credit can provide balance-backed access without a saved payment method. Review the amounts and terms shown during activation. You can instead add your own provider credentials (see [Providers](#providers)). On the Personal plan, your own credentials must be for a supported vendor at its permitted endpoint; custom endpoints require a paid plan.
 
-Once enabled, the Gateway sidebar has pages for **Connect**, **Endpoints**, **Providers**, **API keys**, **Spending**, and **Settings**. Other controls, including **Guardrails** and **Optimizations**, appear when available to your organization.
+Once enabled, the Gateway sidebar has pages for **Connect**, **Endpoints**, **Providers**, **API keys**, **Spending**, and **Settings**. Other pages, including **Guardrails**, **Optimizations**, and **Spending policies**, appear when available to your organization.
 
 Gateway links open your default organization in the hosted app. Switch organizations if needed before changing settings. On self-hosted Logfire, use the same navigation in your own deployment.
 

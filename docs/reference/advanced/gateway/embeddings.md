@@ -42,7 +42,7 @@ The response is one entry per route, with chat models under `models` and embeddi
 ]
 ```
 
-On the **Connect** page, the model picker groups these into **Chat models** and **Embedding models**, and selecting an embedding model switches the generated snippets to embeddings requests. If a provider advertises no embedding models, the picker stays a flat list with no split. (Google Vertex AI doesn't support model listing, so its Connect tab shows a free-text model box instead.)
+On the **Connect** page, the model picker groups these into **Chat models** and **Embedding models**, and selecting an embedding model switches the generated snippets to embeddings requests. If a provider advertises no embedding models, the picker stays a flat list with no split. (Google Vertex AI doesn't support model listing, so its **Connect** page shows a free-text model box instead.)
 
 ## Sending an embeddings request
 
