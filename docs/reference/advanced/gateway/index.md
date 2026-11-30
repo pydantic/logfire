@@ -208,7 +208,7 @@ Skip `auth` if you are already signed in. The proxy passes a temporary local cre
 For self-hosted Logfire, set `LOGFIRE_BASE_URL` to your Logfire URL. If the Gateway uses a different URL, pass it explicitly when launching the proxy:
 
 ```bash
-uvx logfire-cli --beta agent proxy launch --gateway-url "https://<your-gateway-host>" claude
+uvx logfire-cli --beta agent proxy launch --gateway-url "https://<your-gateway-host>/proxy" claude
 ```
 
 The same `--gateway-url` option works with `agent proxy serve`.
