@@ -92,6 +92,55 @@ Within a few seconds you'll see your message as a record.
 
 ## Advanced
 
+### Avoid printing logs twice
+
+If another handler, such as a [`StreamHandler`][logging.StreamHandler], already prints your logs, Logfire's
+console output repeats each message. Pass `console_log=False` so Logfire doesn't print logs from this handler.
+They are still sent to Logfire:
+
+```py title="main.py" hl_lines="7"
+from logging import StreamHandler, basicConfig, getLogger
+
+import logfire
+
+logfire.configure()
+
+basicConfig(handlers=[StreamHandler(), logfire.LogfireLoggingHandler(console_log=False)])
+getLogger(__name__).warning('Hello, %s!', 'World')
+```
+
+Your terminal shows the message once, printed by the `StreamHandler`, and the log is still sent to Logfire:
+
+```
+WARNING:__main__:Hello, World!
+```
+
+### Keep sensitive values out of log messages
+
+Logfire's [pattern matching](../how-to-guides/scrubbing.md) redacts sensitive values in the arguments of
+each log record, but not in the message that `logging` formats from those arguments. A configured
+`transform_string` callback still applies to the message. For example:
+
+```py skip="true" skip-reason="incomplete"
+logger.info('Login attempt: %s', {'username': 'alice', 'password': 'hunter2'})
+```
+
+Logfire records the argument with the password redacted, in the `logfire.logging_args` attribute. With
+default scrubbing settings, the message still reads `Login attempt: {'username': 'alice', 'password': 'hunter2'}`, both in Logfire and
+in Logfire's console output, exactly as `logging` formats it.
+
+To keep a value out of the message, pass it in `extra` instead. Logfire records each `extra` field as
+its own attribute, and pattern matching checks it like any other attribute:
+
+```py skip="true" skip-reason="incomplete"
+logger.info('Login attempt', extra={'form': {'username': 'alice', 'password': 'hunter2'}})
+```
+
+This records the message `Login attempt` and a `form` attribute with the password redacted.
+
+If this limitation affects you, describe your use case in
+[issue #2952](https://github.com/pydantic/logfire/issues/2952).
+
 ### Quiet a noisy logger
 
 Logging can be too verbose, especially from third-party libraries.
