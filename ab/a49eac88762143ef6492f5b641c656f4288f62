@@ -1,0 +1,23 @@
+tests/test_install_otel_dependencies.py
+  s_3bc6e06f6c34c7::t_a675565ea4ce84 164-172
+.github/workflows/deps_test.yml
+  s_3bc6e06f6c34c7::t_a675565ea4ce84 25
+.github/workflows/main.yml
+  s_3bc6e06f6c34c7::t_a675565ea4ce84 13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "aba49eac88762143ef6492f5b641c656f4288f62",
+  "prompts": {},
+  "sessions": {
+    "s_3bc6e06f6c34c7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a736-8b01-7eb1-91dc-45c367ff317d",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
