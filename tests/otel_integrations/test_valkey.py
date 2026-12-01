@@ -703,3 +703,36 @@ def test_valkey_stored_procedure_identifiers(
     (span,) = exporter.exported_spans_as_dict()
     assert span['attributes'].get('db.stored_procedure.name') == procedure
     assert 'return 1' not in str(span)
+
+
+def test_valkey_query_text_is_bounded(valkey_behavior: dict[str, Any], exporter: TestExporter) -> None:
+    from valkey import Valkey
+
+    keys = ('private-key',) * 10_000
+    assert _sync_execute(Valkey(), 'MGET', *keys) == 'OK'
+    (span,) = exporter.exported_spans_as_dict()
+    assert len(span['attributes']['db.query.text']) <= 2048
+    assert span['attributes']['db.valkey.args_length'] == 10_001
+    assert 'private-key' not in str(span)
+
+
+@pytest.mark.parametrize('many_arguments', [False, True])
+def test_valkey_captured_command_is_bounded(
+    many_arguments: bool, valkey_behavior: dict[str, Any], exporter: TestExporter
+) -> None:
+    from valkey import Valkey
+
+    uninstrument_valkey()
+    logfire.instrument_valkey(capture_statement=True)
+    if many_arguments:
+        command = 'MGET'
+        arguments = ('key',) * 10_000
+    else:
+        command = 'SET'
+        arguments = ('key', 'x' * 10_000)
+    assert _sync_execute(Valkey(), command, *arguments) == 'OK'
+    (span,) = exporter.exported_spans_as_dict()
+    captured = span['attributes']['db.valkey.command']
+    assert len(captured) <= 2048
+    assert captured.startswith(f'{command} ')
+    assert '...' in captured

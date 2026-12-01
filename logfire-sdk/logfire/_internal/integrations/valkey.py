@@ -26,11 +26,12 @@ from opentelemetry.util.types import AttributeValue
 from wrapt import FunctionWrapper
 
 from logfire._internal.constants import ATTRIBUTES_MESSAGE_KEY, ATTRIBUTES_MESSAGE_TEMPLATE_KEY
-from logfire._internal.utils import is_instrumentation_suppressed, log_internal_error
+from logfire._internal.utils import is_instrumentation_suppressed, log_internal_error, truncate_string
 
 _logger = logging.getLogger(__name__)
 
 _METHOD = 'execute_command'
+_MAX_QUERY_TEXT_LENGTH = 2048
 
 # valkey-py strips these prefixes while constructing the corresponding exception classes.
 _ERROR_CODES: dict[type[exceptions.ValkeyError], str] = {
@@ -135,9 +136,15 @@ def _command_attributes(
     # The unpublished Valkey proposal also identifies these as sampling-relevant attributes:
     # https://github.com/open-telemetry/semantic-conventions/pull/4128
     arg_count = len(args) + max(0, len(tokens) - 1)
+    display_arg_count = min(arg_count, _MAX_QUERY_TEXT_LENGTH // 2)
     display = (
-        ' '.join([command] + ['?'] * (arg_count - 1)) if tokens and command != 'valkey' else ' '.join(['?'] * arg_count)
+        ' '.join([command] + ['?'] * (display_arg_count - 1))
+        if tokens and command != 'valkey'
+        else ' '.join(['?'] * display_arg_count)
     )
+    if display_arg_count < arg_count:
+        display += ' ...'
+    display = truncate_string(display, max_length=_MAX_QUERY_TEXT_LENGTH)
     attributes: dict[str, AttributeValue] = {
         'db.system.name': 'valkey',
         'db.query.text': display,
@@ -177,7 +184,16 @@ def _capture_statement(span: Span, args: tuple[Any, ...], command: str, capture_
     ):
         return
     try:
-        span.set_attribute('db.valkey.command', ' '.join(map(_arg_to_str, args)))
+        parts: list[str] = []
+        length = 0
+        for arg in args:
+            part = _arg_to_str(arg)[: _MAX_QUERY_TEXT_LENGTH + 1]
+            parts.append(part)
+            length += len(part) + 1
+            if length > _MAX_QUERY_TEXT_LENGTH + 1:
+                break
+        statement = truncate_string(' '.join(parts), max_length=_MAX_QUERY_TEXT_LENGTH)
+        span.set_attribute('db.valkey.command', statement)
     except Exception:
         log_internal_error()
 
