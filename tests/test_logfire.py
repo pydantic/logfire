@@ -845,11 +845,12 @@ def test_log_equals(exporter: TestExporter) -> None:
     )
 
 
-def test_log_span_name(exporter: TestExporter) -> None:
-    logfire.log('info', 'message {value}', {'value': 42}, _span_name='custom name')
+@pytest.mark.parametrize(('span_name', 'expected_name'), [('custom name', 'custom name'), ('', 'message {value}')])
+def test_log_span_name(exporter: TestExporter, span_name: str, expected_name: str) -> None:
+    logfire.log('info', 'message {value}', {'value': 42}, _span_name=span_name)
 
     span = exporter.exported_spans[0]
-    assert span.name == 'custom name'
+    assert span.name == expected_name
     assert span.attributes is not None
     assert span.attributes[ATTRIBUTES_MESSAGE_TEMPLATE_KEY] == 'message {value}'
     assert span.attributes[ATTRIBUTES_MESSAGE_KEY] == 'message 42'

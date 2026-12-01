@@ -851,7 +851,7 @@ class Logfire:
             start_time = self._config.advanced.ns_timestamp_generator()
 
             span = self._logs_tracer.start_span(
-                _span_name if _span_name is not None else msg_template,
+                _span_name or msg_template,
                 attributes=otlp_attributes,
                 start_time=start_time,
             )
