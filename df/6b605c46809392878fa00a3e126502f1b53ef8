@@ -1,0 +1,21 @@
+pyproject.toml
+  s_3bc6e06f6c34c7::t_6d6f334c9d818b 144
+uv.lock
+  s_3bc6e06f6c34c7::t_ee96e26435840c 3188,3310,4871-4884
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "df6b605c46809392878fa00a3e126502f1b53ef8",
+  "prompts": {},
+  "sessions": {
+    "s_3bc6e06f6c34c7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a736-8b01-7eb1-91dc-45c367ff317d",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
