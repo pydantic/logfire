@@ -1,0 +1,19 @@
+docs/integrations/boto3.md
+  s_a7e4646ab55e83::t_fa8d34b3c3266c 67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c972b4e471dde6e04dc332718c74abaa278c1a00",
+  "prompts": {},
+  "sessions": {
+    "s_a7e4646ab55e83": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2323b-eee1-7c63-9368-168b87ffa052",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
