@@ -8,7 +8,7 @@ description: "Connect an upstream model provider with your own credentials and t
 Use an existing model-provider account with Gateway. Your provider bills you directly; you do not need to activate Logfire's built-in providers.
 
 !!! note "Plan availability"
-    Personal and Team include up to **3 BYOK providers** per organization. Growth, Enterprise, and self-hosted Logfire have no BYOK provider-count limit.
+    Each organization can have up to **3 bring-your-own-key (BYOK) providers** on Personal, **5** on Team, and **20** on Growth. Enterprise and self-hosted Logfire have no BYOK provider-count limit. Built-in providers don't count toward the limit.
 
     Custom base URLs and custom OpenAI- or Anthropic-compatible providers require **Team, Growth, Enterprise, or self-hosted Logfire**. On Personal, supported vendors must use their own permitted endpoint hosts. For example, an Azure or Vertex account-specific vendor endpoint can be valid, but an arbitrary proxy URL is not.
 
@@ -16,7 +16,7 @@ Use an existing model-provider account with Gateway. Your provider bills you dir
 
 You need organization-admin access and a credential for a supported provider. Set any access and spending limits you want at that provider; Logfire stores the credential to forward requests.
 
-1. Open [**AI Engineering → Gateway → Providers**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/providers), check the selected organization, and click **New BYOK provider** (or **Create BYOK provider** if the list is empty). From an empty **Connect** tab, you can also click **Add your own provider**.
+1. Open [**AI Inference → Gateway → Providers**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/providers), check the selected organization, and click **New BYOK provider** (or **Create BYOK provider** if the list is empty). From an empty **Connect** page, you can also click **Add your own provider**.
 
    <div align="center">
 
