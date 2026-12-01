@@ -76,6 +76,9 @@ them. Request and response bodies are not captured. Header capture is off by def
 Each option accepts a list of case-insensitive regular expressions for header names. For example,
 `['x-.*']` matches all headers whose names start with `x-`. When an option is omitted,
 OpenTelemetry uses its corresponding environment variable as described in the upstream docs.
+Pass `[]` to either capture option to disable capture even when an environment variable enables it.
+Pass `sensitive_headers=[]` to disable OpenTelemetry's header redaction configured through the
+environment.
 
 The integration passes these options and other keyword arguments to OpenTelemetry. See
 [the upstream documentation][opentelemetry-urllib3] for exclusions, hooks, and environment settings.

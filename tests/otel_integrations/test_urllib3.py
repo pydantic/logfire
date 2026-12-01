@@ -355,3 +355,39 @@ def test_urllib3_request_failure_restores_context(exporter: TestExporter, instru
     assert request['parent'] == after['parent'] == parent['context']
     assert request['events'][0]['name'] == 'exception'
     assert request['events'][0]['attributes']['exception.message'] == 'connection dropped'
+
+
+@pytest.mark.parametrize(
+    ('setting', 'expected'),
+    [
+        ('environment', ('[REDACTED]',)),
+        ('disable_capture', None),
+        ('disable_redaction', ('example',)),
+    ],
+)
+def test_header_environment_overrides(
+    exporter: TestExporter,
+    monkeypatch: pytest.MonkeyPatch,
+    setting: str,
+    expected: tuple[str, ...] | None,
+):
+    monkeypatch.setenv('OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_REQUEST', 'x-example')
+    monkeypatch.setenv('OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_RESPONSE', 'x-example')
+    monkeypatch.setenv('OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SANITIZE_FIELDS', 'x-example')
+    if setting == 'disable_capture':
+        logfire.instrument_urllib3(captured_request_headers=[], captured_response_headers=[])
+    elif setting == 'disable_redaction':
+        logfire.instrument_urllib3(sensitive_headers=[])
+    else:
+        logfire.instrument_urllib3()
+    try:
+        with mock.patch(
+            'urllib3.connectionpool.HTTPConnectionPool._make_request',
+            return_value=urllib3.HTTPResponse(status=200, headers={'X-Example': 'example'}),
+        ):
+            urllib3.PoolManager().request('GET', 'https://example.com/', headers={'X-Example': 'example'})
+        (span,) = exporter.exported_spans_as_dict()
+        assert span['attributes'].get('http.request.header.x_example') == expected
+        assert span['attributes'].get('http.response.header.x_example') == expected
+    finally:
+        URLLib3Instrumentor().uninstrument()

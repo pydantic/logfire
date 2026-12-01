@@ -1926,13 +1926,13 @@ class Logfire:
     def instrument_urllib3(
         self,
         *,
-        excluded_urls: str | None = _UNSET,
-        request_hook: Callable[[Span, HTTPConnectionPool, RequestInfo], None] | None = _UNSET,
-        response_hook: Callable[[Span, HTTPConnectionPool, HTTPResponse], None] | None = _UNSET,
-        url_filter: Callable[[str], str] | None = _UNSET,
-        captured_request_headers: list[str] | None = _UNSET,
-        captured_response_headers: list[str] | None = _UNSET,
-        sensitive_headers: list[str] | None = _UNSET,
+        excluded_urls: str = _UNSET,
+        request_hook: Callable[[Span, HTTPConnectionPool, RequestInfo], None] = _UNSET,
+        response_hook: Callable[[Span, HTTPConnectionPool, HTTPResponse], None] = _UNSET,
+        url_filter: Callable[[str], str] = _UNSET,
+        captured_request_headers: list[str] = _UNSET,
+        captured_response_headers: list[str] = _UNSET,
+        sensitive_headers: list[str] = _UNSET,
         **kwargs: Any,
     ) -> None:
         """Instrument urllib3 connection pools throughout the process.
@@ -1948,10 +1948,13 @@ class Logfire:
             url_filter: Transforms the URL recorded by OpenTelemetry.
                 Defaults to no user-supplied transformation.
             captured_request_headers: Header name patterns to record from requests.
+                An empty list disables capture, overriding environment settings.
                 Defaults to OpenTelemetry's environment configuration.
             captured_response_headers: Header name patterns to record from responses.
+                An empty list disables capture, overriding environment settings.
                 Defaults to OpenTelemetry's environment configuration.
             sensitive_headers: Header name patterns to redact when capturing headers.
+                An empty list disables upstream header redaction, overriding environment settings.
                 Defaults to OpenTelemetry's environment configuration.
             **kwargs: Additional keyword arguments for the OpenTelemetry instrumentor.
         """
