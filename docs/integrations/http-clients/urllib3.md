@@ -67,9 +67,15 @@ Not seeing your urllib3 requests in Logfire? Check these first:
 ### Capture controls
 
 URLs can include query parameters. Use `url_filter` to remove sensitive values before recording
-them. Request and response bodies are not captured. Use `captured_request_headers` and
-`captured_response_headers` to opt in to recording selected headers, and `sensitive_headers`
-to redact matching header values.
+them. Request and response bodies are not captured. Header capture is off by default.
+
+- `captured_request_headers` selects request headers to record, for example `['content-type']`.
+- `captured_response_headers` selects response headers to record.
+- `sensitive_headers` replaces the values of matching captured headers with `[REDACTED]`.
+
+Each option accepts a list of case-insensitive regular expressions for header names. For example,
+`['x-.*']` matches all headers whose names start with `x-`. When an option is omitted,
+OpenTelemetry uses its corresponding environment variable as described in the upstream docs.
 
 The integration passes these options and other keyword arguments to OpenTelemetry. See
 [the upstream documentation][opentelemetry-urllib3] for exclusions, hooks, and environment settings.
