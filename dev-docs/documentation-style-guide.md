@@ -416,7 +416,9 @@ Every page must pass this before it merges. Skip a line only if it doesn't apply
     Does the reader need to know this? Would they have assumed it was true anyway?
 14. **Technical details too early.** Caveats, edge cases, and advanced knobs before the common path.
     → Lead with the 95% paths; demote the rest below the fold. Don't simply put details in the section where they seem
-    the most relevant if other more important sections and common cases still need covering.
+    the most relevant if other more important sections and common cases still need covering. For example, explain
+    what happens when setup is repeated only after the first runnable example, if the reader needs that detail at all.
+    A warning caused by uncommon misuse usually belongs in troubleshooting or nowhere, not in the basic setup.
 
 ### Reviewer rubric
 When reviewing a docs PR, grade five qualities and block on any red:
