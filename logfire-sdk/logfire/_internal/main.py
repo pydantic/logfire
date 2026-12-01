@@ -1953,9 +1953,10 @@ class Logfire:
             captured_response_headers: Header name patterns to record from responses.
                 An empty list disables capture, overriding environment settings.
                 Defaults to OpenTelemetry's environment configuration.
-            sensitive_headers: Header name patterns to redact when capturing headers.
+            sensitive_headers: Case-insensitive regular expressions matching captured header names
+                whose values OpenTelemetry replaces with `[REDACTED]` before adding them to spans.
                 An empty list disables upstream header redaction, overriding environment settings.
-                Defaults to OpenTelemetry's environment configuration.
+                Defaults to the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SANITIZE_FIELDS` environment variable.
             **kwargs: Additional keyword arguments for the OpenTelemetry instrumentor.
         """
         from .integrations.urllib3 import instrument_urllib3
