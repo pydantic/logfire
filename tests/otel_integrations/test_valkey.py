@@ -505,12 +505,12 @@ async def test_valkey_context_and_suppression(valkey_behavior: dict[str, Any], e
     from valkey.asyncio import Valkey
 
     def request_hook(context: RequestHookContext) -> None:
-        assert context.instance is client
+        assert context.client is client
         assert context.args == ('PING',)
         context.span.set_attribute('request_hook_called', True)
 
     def response_hook(context: ResponseHookContext) -> None:
-        assert context.instance is client
+        assert context.client is client
         assert context.response == 'OK'
         context.span.set_attribute('response_hook_called', True)
 

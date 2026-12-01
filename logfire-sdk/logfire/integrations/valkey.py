@@ -15,7 +15,7 @@ class RequestHookContext:
     """The span, client, and command arguments passed to a Valkey request hook."""
 
     span: Span
-    instance: Valkey | AsyncValkey
+    client: Valkey | AsyncValkey
     args: tuple[Any, ...]
     kwargs: Mapping[str, Any]
 
@@ -25,7 +25,7 @@ class ResponseHookContext:
     """The span, client, and successful result passed to a Valkey response hook."""
 
     span: Span
-    instance: Valkey | AsyncValkey
+    client: Valkey | AsyncValkey
     response: Any
 
 
