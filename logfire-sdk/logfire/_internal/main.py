@@ -746,6 +746,7 @@ class Logfire:
         tags: Sequence[str] | None = None,
         exc_info: ExcInfo = False,
         console_log: bool | None = None,
+        _span_name: str | None = None,
     ) -> None:
         """Log a message.
 
@@ -768,6 +769,7 @@ class Logfire:
 
                 Set to `True` to use the currently handled exception.
             console_log: Whether to log to the console, defaults to `True`.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
         """
         with handle_internal_errors:
             level_attributes = log_level_attributes(level)
@@ -833,7 +835,7 @@ class Logfire:
             start_time = self._config.advanced.ns_timestamp_generator()
 
             span = self._logs_tracer.start_span(
-                msg_template,
+                _span_name if _span_name is not None else msg_template,
                 attributes=otlp_attributes,
                 start_time=start_time,
             )
