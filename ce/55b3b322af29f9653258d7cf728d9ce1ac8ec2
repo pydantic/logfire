@@ -1,0 +1,14 @@
+.agents/skills/review-integration/SKILL.md
+  h_d9dd17644dded9 6-7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ce55b3b322af29f9653258d7cf728d9ce1ac8ec2",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
