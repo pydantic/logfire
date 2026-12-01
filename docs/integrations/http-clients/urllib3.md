@@ -70,18 +70,21 @@ URLs can include query parameters. Use `url_filter` to remove sensitive values b
 them. Request and response bodies are not captured. Header capture is off by default.
 
 - `captured_request_headers` selects request headers to record, for example `['content-type']`.
+  When omitted, uses `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_REQUEST`.
 - `captured_response_headers` selects response headers to record.
+  When omitted, uses `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_RESPONSE`.
 - `sensitive_headers` replaces the values of matching captured headers with `[REDACTED]`.
+  When omitted, uses `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SANITIZE_FIELDS`.
 
 Each option accepts a list of case-insensitive regular expressions for header names. For example,
-`['x-.*']` matches all headers whose names start with `x-`. When an option is omitted,
-OpenTelemetry uses its corresponding environment variable as described in the upstream docs.
+`['x-.*']` matches all headers whose names start with `x-`. The environment variables accept
+comma-separated patterns.
 Pass `[]` to either capture option to disable capture even when an environment variable enables it.
 Pass `sensitive_headers=[]` to disable OpenTelemetry's header redaction configured through the
 environment.
 
 The integration passes these options and other keyword arguments to OpenTelemetry. See
-[the upstream documentation][opentelemetry-urllib3] for exclusions, hooks, and environment settings.
+[OpenTelemetry's configuration reference][opentelemetry-urllib3-configuration] for exclusions, hooks, and environment settings.
 
 ### Streaming responses
 
@@ -95,3 +98,5 @@ reading the body later are outside that span.
 
 [opentelemetry-urllib3]: https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html
 [urllib3]: https://urllib3.readthedocs.io/
+
+[opentelemetry-urllib3-configuration]: https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html#configuration
