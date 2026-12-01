@@ -411,6 +411,12 @@ Every page must pass this before it merges. Skip a line only if it doesn't apply
     then only the delta.
 12. **Filler and hype.** "It is simple as that! Cool, right?"; "powerful, seamless observability." →
     Delete, or replace with a concrete checkpoint sentence.
+13. **Excessive detail.** Often when an AI makes a change, it feels it has to document it somewhere. →
+    Check if additions just look like an AI trying to be helpful, rather than actually improving documentation.
+    Does the reader need to know this? Would they have assumed it was true anyway?
+14. **Technical details too early.** Caveats, edge cases, and advanced knobs before the common path.
+    → Lead with the 95% paths; demote the rest below the fold. Don't simply put details in the section where they seem
+    the most relevant if other more important sections and common cases still need covering.
 
 ### Reviewer rubric
 When reviewing a docs PR, grade five qualities and block on any red:
@@ -453,6 +459,9 @@ one canonical home per concept.
 5. **Lightweight disclosure.** When a page is substantially AI-drafted, note it in the PR (which
    model, how much human editing) so reviewers calibrate scrutiny.
 6. **Ban the "README dialect"** (see §4).
+7. **Check that it makes sense in isolation.** AI often mentions details that come from the context of a chat.
+   Check what it's like to read the page without that context. Is everything clear, and clearly relevant?
+   Do some parts look out of place? Would a reader wonder "why are they mentioning that?"
 
 ### Automation: deterministic tools first, LLM to filter
 Docs are code; gate them like code, in this order: **deterministic checks first, then let an LLM
