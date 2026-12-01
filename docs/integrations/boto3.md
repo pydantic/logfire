@@ -38,7 +38,8 @@ uv add boto3
 ## Usage
 
 Configure [AWS credentials][credentials] before running this example. For local development, you can
-use an AWS CLI profile and select it with `AWS_PROFILE`. In a deployed application, use its AWS role.
+use an AWS CLI profile and select it with the `AWS_PROFILE` environment variable. In a deployed
+application, use its AWS role.
 The example needs permission to list S3 buckets and explicitly selects the `us-east-1` region.
 Don't put AWS access keys in your source code.
 
@@ -82,10 +83,10 @@ For supported Bedrock models and instrumentor versions, OpenTelemetry adds `gen_
 to `Converse` and `InvokeModel` spans, including the model and input/output token counts. Enable
 `instrument_botocore()` before using your `bedrock-runtime` client.
 
-Bedrock message content is off by default. If you enable it with
-`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true`, prompts and responses are recorded as log
-events through this Logfire instance. They can contain sensitive data; review your scrubbing policy
-before sending them to a Logfire project.
+Bedrock message content is off by default. Set the environment variable
+`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true` to record prompts and responses as log
+events through this Logfire instance. They can contain sensitive data. Review your
+[scrubbing configuration](../how-to-guides/scrubbing.md) before sending them to a Logfire project.
 
 ## Troubleshooting
 
@@ -117,11 +118,36 @@ before sending them to a Logfire project.
 
 ## Reference
 
-[`instrument_botocore()`][logfire.Logfire.instrument_botocore] accepts keyword arguments supported by
-[the OpenTelemetry Botocore instrumentor][otel], including `request_hook` and `response_hook`.
-Exceptions raised by these hooks propagate to the caller.
+[`instrument_botocore()`][logfire.Logfire.instrument_botocore] accepts the options below and additional
+keyword arguments supported by the [OpenTelemetry instrumentor's API][otel-api].
+Omitted options use upstream defaults, which may change between versions. The defaults below
+were checked with OpenTelemetry instrumentation 0.66b2.
+
+### Request and response hooks
+
+Use `request_hook` or `response_hook` to add attributes to an AWS span. Both default to no hook.
+
+- `request_hook(span, service_name, operation_name, api_params)` runs before the request.
+  `span` is the OpenTelemetry span, `service_name` is a string such as `s3`,
+  `operation_name` is a string such as `ListBuckets`, and `api_params` is the request parameter dictionary.
+- `response_hook(span, service_name, operation_name, result)` runs after the request, including
+  when it fails. `result` is the response dictionary, or `None` when no response is available.
+
+Exceptions raised by these hooks propagate to the caller. A request hook can prevent the AWS call,
+and a response hook can replace the exception raised by a failed call.
+
+### Trace context propagation
+
+The `propagator` option controls the trace-context headers sent with AWS requests, which let
+another service connect its work to the caller's trace. The default is
+`opentelemetry.propagators.aws.aws_xray_propagator.AwsXRayPropagator`, which writes the
+`X-Amzn-Trace-Id` header understood by AWS services.
+
+Advanced users can pass another OpenTelemetry `TextMapPropagator`. AWS services require the
+X-Ray header to continue the trace, so replacing the default can prevent that connection.
 
 [boto3]: https://docs.aws.amazon.com/boto3/latest/index.html
 [credentials]: https://docs.aws.amazon.com/boto3/latest/guide/credentials.html
 [otel]: https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/botocore/botocore.html
+[otel-api]: https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/botocore/botocore.html#api
 [threading]: https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/threading/threading.html
