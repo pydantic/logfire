@@ -17,7 +17,8 @@ need their own instrumentation.
 
 ## What you'll capture
 
-- Each command executed by a synchronous or asynchronous Valkey client, with its duration and any errors
+- Each command executed by a synchronous or asynchronous Valkey client, with its duration
+- For server errors, the error type. Messages are omitted because they can contain command arguments
 - The server address and port when the client provides them
 - The command name by default, with its arguments hidden
 
@@ -141,9 +142,6 @@ The first `instrument_valkey()` call sets the configuration for the whole proces
 leave those settings in place. `logfire run` enables this integration with the default settings when
 it finds the `valkey` package. To set custom options in your application, use
 `logfire run --exclude valkey` and call `logfire.instrument_valkey()` in the application.
-
-When Valkey returns an error, the span records its type. Server error messages can contain command
-arguments, so the span omits those messages.
 
 ## Reference
 
