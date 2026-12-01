@@ -18,9 +18,10 @@ need their own instrumentation.
 ## What you'll capture
 
 - Each command executed by a synchronous or asynchronous Valkey client, with its duration
-- For server errors, the error type. Messages are omitted because they can contain command arguments
+- Error types and available server error codes. Server error messages are omitted because they can contain command arguments
 - The server address and port when the client provides them
-- The command name by default, with its arguments hidden
+- Command names and redacted query text
+- Stored function names and script identifiers. Script bodies require command capture.
 
 {{ before_you_start() }}
 
@@ -82,6 +83,7 @@ Not seeing your commands in Logfire? Check these first:
 
 Logfire replaces each argument with `?` in the span message and `db.query.text` attribute. To
 include arguments in a separate `db.valkey.command` attribute, pass `capture_statement=True`.
+Query text and captured commands are limited to 2,048 characters.
 
 ```py skip-run="true" skip-reason="external-connection"
 import logfire
@@ -136,7 +138,7 @@ hook exceptions and lets the command continue.
 The integration records commands from `valkey.Valkey` and `valkey.asyncio.Valkey`, including clients
 created before instrumentation. Pipelines, cluster clients, and publish/subscribe operations are
 outside its scope. See the [Valkey client documentation](https://valkey-py.readthedocs.io/en/stable/connections.html#valkey.Valkey)
-for connection options. The `db.namespace` attribute records the client's configured database index.
+for connection options.
 
 The first `instrument_valkey()` call sets the configuration for the whole process. Later calls
 leave those settings in place. `logfire run` enables this integration with the default settings when
@@ -144,6 +146,12 @@ it finds the `valkey` package. To set custom options in your application, use
 `logfire run --exclude valkey` and call `logfire.instrument_valkey()` in the application.
 
 ## Reference
+
+Attribute names follow the [proposed Valkey semantic conventions](https://github.com/open-telemetry/semantic-conventions/pull/4128),
+which are still under review. The `db.namespace` attribute uses the client's configured database number.
+When a server error code can be recovered, Logfire records it in `db.response.status_code` and
+`error.type`. Otherwise, `error.type` contains the exception class name.
+
 
 ::: logfire.Logfire.instrument_valkey
     options:
