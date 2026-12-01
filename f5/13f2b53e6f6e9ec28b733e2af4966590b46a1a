@@ -1,0 +1,28 @@
+logfire-sdk/logfire/_internal/main.py
+  s_bf671b4bf007a4::t_cade9791be817f 1928,1945,1953
+logfire-sdk/logfire/_internal/integrations/urllib3.py
+  s_bf671b4bf007a4::t_cade9791be817f 11-12,30
+docs/integrations/http-clients/urllib3.md
+  s_bf671b4bf007a4::t_cade9791be817f 19-21
+tests/otel_integrations/test_urllib3.py
+  s_bf671b4bf007a4::t_cade9791be817f 278,288,295
+  s_bf671b4bf007a4::t_7fa6a132fe626c 316,330
+  s_bf671b4bf007a4::t_ed37f75c29bcb3 331-332
+  s_bf671b4bf007a4::t_a0b7c3e4c5d7d5 335
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f513f2b53e6f6e9ec28b733e2af4966590b46a1a",
+  "prompts": {},
+  "sessions": {
+    "s_bf671b4bf007a4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a722-f1fe-7b61-a1ad-739e05905b02",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
