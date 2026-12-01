@@ -148,6 +148,9 @@ Use this checklist when creating, changing, reviewing, or auditing a Logfire int
   - This should be a 'hello world' intended to demonstrate the integration, not the library.
   - Aim for one file, or as few as possible.
   - If other processes are needed, like a database, try providing a simple docker command.
+  - Keep cleanup proportional to the example. A short-lived script can let process exit release clients;
+    use a client's context manager when it is supported and reads naturally. Avoid `closing()` or explicit
+    `close()` calls unless cleanup is important to the example's correctness.
   - Use `hl_lines` to highlight the instrumentation method calls, particularly `logfire.configure()` and `logfire.instrument_*()`.
 - Required: keep install commands, method signatures, examples, API-reference links, and actual behavior consistent.
 - Required: use source-relative `.md` links without a deployment-specific `/docs` prefix; verify affected pages and anchors in a rendered preview using the unified-docs workflow, not MkDocs.
