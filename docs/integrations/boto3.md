@@ -51,9 +51,7 @@ Instrumentation applies across the process, including to clients created before 
 Botocore instrumentation is already active, a second call logs a warning and keeps the providers
 and hooks from the first installation.
 
-```py title="main.py" hl_lines="7-8" skip-run="true" skip-reason="external-connection"
-from contextlib import closing
-
+```py title="main.py" hl_lines="5-6" skip-run="true" skip-reason="external-connection"
 import boto3
 
 import logfire
@@ -61,10 +59,10 @@ import logfire
 logfire.configure()
 logfire.instrument_botocore()
 
-with closing(boto3.client('s3', region_name='us-east-1')) as s3:
-    with logfire.span('List S3 buckets'):
-        response = s3.list_buckets()
-        print([bucket['Name'] for bucket in response['Buckets']])
+s3 = boto3.client('s3', region_name='us-east-1')
+with logfire.span('List S3 buckets'):
+    response = s3.list_buckets()
+    print([bucket['Name'] for bucket in response['Buckets']])
 ```
 
 Run it with `python main.py`. For CLI auto-instrumentation, remove the explicit
