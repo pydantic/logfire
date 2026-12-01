@@ -334,6 +334,7 @@ def test_inspect_install_commands(
                 {
                     InstrumentationRecommendation('opentelemetry-instrumentation-requests', ('requests',)),
                     InstrumentationRecommendation('opentelemetry-instrumentation-sqlite3', ('sqlite3',)),
+                    InstrumentationRecommendation('opentelemetry-instrumentation-urllib3', ('urllib3',), '0.61b0'),
                 }
             ),
         ),
@@ -928,8 +929,7 @@ def test_split_args_action() -> None:
     assert args.foo == ['a', 'b', 'c']
 
 
-def test_instrumented_packages_text_filters_starlette_and_urllib3():
-    # Both special cases: fastapi/starlette and requests/urllib3
+def test_instrumented_packages_text_filters_starlette_and_shows_urllib3():
     installed_otel_pkgs = {
         'opentelemetry-instrumentation-fastapi',
         'opentelemetry-instrumentation-starlette',
@@ -946,6 +946,7 @@ Your instrumentation checklist:
 
 ✓ fastapi (installed and instrumented)
 ✓ requests (installed and instrumented)
+✓ urllib3 (installed and instrumented)
 """
     )
 
