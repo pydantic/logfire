@@ -274,71 +274,8 @@ def test_unsupported_opentelemetry_version() -> None:
             logfire.instrument_urllib3()
 
 
-@pytest.mark.parametrize('custom_filter', [False, True])
-@pytest.mark.parametrize(
-    'parameter',
-    [
-        'AWSAccessKeyId',
-        'Signature',
-        'sig',
-        'X-Goog-Signature',
-        'X-Amz-Signature',
-        'X-Amz-Credential',
-        'X-Amz-Security-Token',
-    ],
-)
-def test_signed_url_redaction(exporter: TestExporter, custom_filter: bool, parameter: str):
-    url = f'https://example.com/object?{parameter}=private-credential&public=value'
-    logfire.instrument_urllib3(url_filter=(lambda _: url) if custom_filter else None)
-    try:
-        with mock.patch(
-            'urllib3.connectionpool.HTTPConnectionPool._make_request',
-            return_value=urllib3.HTTPResponse(status=200),
-        ):
-            urllib3.PoolManager().request('GET', url)
-        attributes = exporter.exported_spans_as_dict()[0]['attributes']
-        redacted = '%5BREDACTED%5D' if parameter.startswith('X-Amz-') else 'REDACTED'
-        for key in ('http.url', 'url.full'):
-            assert attributes[key] == f'https://example.com/object?{parameter}={redacted}&public=value'
-        assert 'private-credential' not in repr(exporter.exported_spans_as_dict())
-    finally:
-        URLLib3Instrumentor().uninstrument()
-
-
-@pytest.mark.parametrize('scheme', ['https:', ''])
-def test_filtered_url_redacts_user_information(exporter: TestExporter, scheme: str):
-    logfire.instrument_urllib3(url_filter=lambda _: f'{scheme}//private-user:private-password@example.com/')
-    try:
-        with mock.patch(
-            'urllib3.connectionpool.HTTPConnectionPool._make_request',
-            return_value=urllib3.HTTPResponse(status=200),
-        ):
-            urllib3.PoolManager().request('GET', 'https://example.com/')
-        (span,) = exporter.exported_spans_as_dict()
-        for key in ('http.url', 'url.full'):
-            assert span['attributes'][key] == f'{scheme}//REDACTED:REDACTED@example.com/'
-        assert 'private-' not in repr(span)
-    finally:
-        URLLib3Instrumentor().uninstrument()
-
-
-def test_invalid_filtered_url(exporter: TestExporter):
-    logfire.instrument_urllib3(url_filter=lambda _: 'https://[private-credential')
-    try:
-        with mock.patch(
-            'urllib3.connectionpool.HTTPConnectionPool._make_request',
-            return_value=urllib3.HTTPResponse(status=200),
-        ):
-            response = urllib3.PoolManager().request('GET', 'https://example.com/')
-        assert response.status == 200
-        attributes = exporter.exported_spans_as_dict()[0]['attributes']
-        assert attributes['http.url'] == attributes['url.full'] == '[REDACTED]'
-        assert 'private-credential' not in repr(exporter.exported_spans_as_dict())
-    finally:
-        URLLib3Instrumentor().uninstrument()
-
-
 def test_urllib3_options_forwarded():
+    url_filter = mock.Mock(return_value='https://example.com/filtered')
     request_hook = mock.Mock()
     response_hook = mock.Mock()
     tracer_provider = mock.Mock()
@@ -348,14 +285,14 @@ def test_urllib3_options_forwarded():
             excluded_urls='health',
             request_hook=request_hook,
             response_hook=response_hook,
-            url_filter=lambda url: url + '?sig=secret',
+            url_filter=url_filter,
             tracer_provider=tracer_provider,
             meter_provider=meter_provider,
             captured_request_headers=['content-type'],
         )
     options = dict(instrument.call_args.kwargs)
-    assert options.pop('url_filter')('https://example.com') == 'https://example.com?sig=REDACTED'
     assert options == {
+        'url_filter': url_filter,
         'excluded_urls': 'health',
         'request_hook': request_hook,
         'response_hook': response_hook,
@@ -376,6 +313,7 @@ def test_urllib3_hooks_exclusion_and_repeated_installation(exporter: TestExporte
 
     logfire.instrument_urllib3(
         excluded_urls='/health',
+        url_filter=lambda url: url.split('?', 1)[0],
         request_hook=request_hook,
         response_hook=response_hook,
         captured_request_headers=['x-example'],
@@ -389,9 +327,12 @@ def test_urllib3_hooks_exclusion_and_repeated_installation(exporter: TestExporte
             pool, '_make_request', side_effect=[urllib3.HTTPResponse(status=200), urllib3.HTTPResponse(status=200)]
         ):
             pool.urlopen('GET', '/health')
-            response = pool.urlopen('POST', '/example', b'private-body', {'X-Example': 'private-credential'})
+            response = pool.urlopen(
+                'POST', '/example?private=value', b'private-body', {'X-Example': 'private-credential'}
+            )
         assert response.status == 200
         (span,) = exporter.exported_spans_as_dict(parse_json_attributes=True)
+        assert span['attributes']['http.url'] == 'https://example.com/example'
         assert span['attributes']['test.request_method'] == 'POST'
         assert span['attributes']['test.response_status'] == 200
         assert span['attributes']['http.request.header.x_example'] == ('[REDACTED]',)

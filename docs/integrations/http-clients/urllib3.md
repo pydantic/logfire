@@ -16,9 +16,9 @@ one request), so a slow outgoing call shows up next to the code that triggered i
 - Errors that occur before urllib3 returns a response
 - Metrics for request duration and body sizes
 
-Logfire redacts URL credentials and common signed URL parameters. Other query parameters can appear
-in traces. Use `url_filter` to remove them if your application puts sensitive values there. Header
-capture is off by default, and the integration records body sizes without recording body contents.
+URLs, including query parameters, are recorded using OpenTelemetry's defaults. Use `url_filter`
+to remove sensitive values before recording URLs. Header capture is off by default, and the
+integration records body sizes without recording body contents.
 For streamed responses, the span ends when urllib3 returns the response object. Errors while
 reading the body later are outside that span.
 

@@ -1925,7 +1925,7 @@ class Logfire:
                 Defaults to OpenTelemetry's environment configuration.
             request_hook: Called after creating the request span. Defaults to no hook.
             response_hook: Called before ending the response span. Defaults to no hook.
-            url_filter: Transforms the URL before Logfire redacts known credentials.
+            url_filter: Transforms the URL recorded by OpenTelemetry.
                 Defaults to no user-supplied transformation.
             captured_request_headers: Header name patterns to record from requests.
                 Defaults to OpenTelemetry's environment configuration.
@@ -1942,6 +1942,7 @@ class Logfire:
             'excluded_urls': excluded_urls,
             'request_hook': request_hook,
             'response_hook': response_hook,
+            'url_filter': url_filter,
             'captured_request_headers': captured_request_headers,
             'captured_response_headers': captured_response_headers,
             'sensitive_headers': sensitive_headers,
@@ -1949,10 +1950,7 @@ class Logfire:
             'meter_provider': self._config.get_meter_provider(),
             **kwargs,
         }
-        instrument_urllib3(
-            url_filter=None if url_filter is _UNSET else url_filter,
-            **{name: value for name, value in options.items() if value is not _UNSET},
-        )
+        instrument_urllib3(**{name: value for name, value in options.items() if value is not _UNSET})
 
     @overload
     def instrument_psycopg(self, conn_or_module: PsycopgConnection | Psycopg2Connection, **kwargs: Any) -> None: ...
