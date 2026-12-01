@@ -1937,6 +1937,10 @@ class Logfire:
     ) -> None:
         """Instrument urllib3 connection pools throughout the process.
 
+        See the [urllib3 integration guide](../../integrations/http-clients/urllib3.md) for setup
+        and the [OpenTelemetry urllib3 reference](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html)
+        for upstream configuration.
+
         OpenTelemetry keeps the first active installation and ignores later calls.
         Omitted options use OpenTelemetry's defaults, which may change between releases.
 
