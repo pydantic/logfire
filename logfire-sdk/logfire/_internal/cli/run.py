@@ -40,7 +40,10 @@ INSTRUMENTATION_CALL_ARGUMENTS = {
     'opentelemetry-instrumentation-psycopg': ('psycopg',),
     'opentelemetry-instrumentation-psycopg2': ('psycopg2',),
 }
-MINIMUM_INSTRUMENTATION_VERSIONS = {('opentelemetry-instrumentation-httpx', 'httpx2'): '0.65b0'}
+MINIMUM_INSTRUMENTATION_VERSIONS = {
+    ('opentelemetry-instrumentation-httpx', 'httpx2'): '0.65b0',
+    ('opentelemetry-instrumentation-urllib3', 'urllib3'): '0.61b0',
+}
 
 # Map of instrumentation packages to the packages they instrument
 OTEL_INSTRUMENTATION_MAP = {
@@ -106,6 +109,7 @@ INSTRUMENTATION_TO_EXTRA: dict[str, str] = {
     'opentelemetry-instrumentation-sqlite3': 'sqlite3',
     'opentelemetry-instrumentation-starlette': 'starlette',
     'opentelemetry-instrumentation-urllib': 'urllib',
+    'opentelemetry-instrumentation-urllib3': 'urllib3',
 }
 
 
@@ -158,7 +162,10 @@ def parse_run(args: argparse.Namespace) -> None:
     console_entry_point: Callable[[], object] | None = None
     if not args.module and script_and_args:
         script_path = script_and_args[0]
-        if not os.path.isfile(script_path) and not os.path.dirname(script_path):
+        # A bare name is an installed console command if there is one, like a command on PATH.
+        # A same-named file in the working directory only runs when no such command is installed;
+        # use a path such as `./name` to run that file instead.
+        if not os.path.dirname(script_path):
             console_entry_point = load_console_entry_point(script_path)
 
     if module_name := args.module:
@@ -181,19 +188,31 @@ def parse_run(args: argparse.Namespace) -> None:
             run_console_entry_point(console_entry_point, script_and_args)
             return
 
-        # Explicit scripts retain the existing working-directory import behavior.
-        sys.path.insert(0, os.getcwd())
-
-        # Make sure the script directory is in sys.path
-        script_dir = os.path.dirname(os.path.abspath(script_path))
-        if script_dir not in sys.path:  # pragma: no branch
-            sys.path.insert(0, script_dir)
+        put_script_directory_first_on_sys_path(os.path.dirname(os.path.abspath(script_path)))
 
         with alter_sys_argv(script_and_args, f'python {" ".join(script_and_args)}'):
             runpy.run_path(os.path.abspath(script_path), run_name='__main__')
     else:
         print('Usage: logfire run [-m MODULE] [args...] OR logfire run SCRIPT [args...]')
         sys.exit(1)
+
+
+def put_script_directory_first_on_sys_path(script_dir: str) -> None:
+    """Give `sys.path` the first entry that `python script.py` would give it: the script's directory.
+
+    Both ways of launching `logfire run` (`python -m logfire` and the `logfire` binary's `python -c` bootstrap)
+    put the working directory at `sys.path[0]`, where `python script.py` would put the script's directory.
+    Only `sys.path[0]` is replaced, so working-directory entries from `PYTHONPATH` are kept.
+    """
+    path = sys.path
+    if path and not sys.flags.safe_path and is_working_directory(path[0]):
+        path = path[1:]
+    sys.path[:] = [script_dir, *(entry for entry in path if entry != script_dir)]
+
+
+def is_working_directory(path: str) -> bool:
+    """Whether a `sys.path` entry refers to the working directory, as `''` does."""
+    return os.path.normcase(os.path.realpath(path or os.curdir)) == os.path.normcase(os.path.realpath(os.getcwd()))
 
 
 def load_console_entry_point(name: str) -> Callable[[], object] | None:

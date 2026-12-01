@@ -35,6 +35,15 @@ class InstrumentationContext:
     recommendations: set[InstrumentationRecommendation]
 
 def parse_run(args: argparse.Namespace) -> None: ...
+def put_script_directory_first_on_sys_path(script_dir: str) -> None:
+    """Give `sys.path` the first entry that `python script.py` would give it: the script's directory.
+
+    Both ways of launching `logfire run` (`python -m logfire` and the `logfire` binary's `python -c` bootstrap)
+    put the working directory at `sys.path[0]`, where `python script.py` would put the script's directory.
+    Only `sys.path[0]` is replaced, so working-directory entries from `PYTHONPATH` are kept.
+    """
+def is_working_directory(path: str) -> bool:
+    """Whether a `sys.path` entry refers to the working directory, as `''` does."""
 def load_console_entry_point(name: str) -> Callable[[], object] | None:
     """Load one installed `console_scripts` entry point before local modules can shadow it."""
 @contextmanager

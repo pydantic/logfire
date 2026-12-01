@@ -159,8 +159,15 @@ class _Unset(Enum):
     UNSET = 'UNSET'
 
 
-_UNSET = _Unset.UNSET
+_UNSET: Any = _Unset.UNSET
 """Distinguish omitted pool options from explicit values, including `None`."""
+
+
+def _tags_tuple(tags: Sequence[str] | None) -> tuple[str, ...]:
+    """Convert tags to a tuple, treating a single string as one tag and an empty string as no tags."""
+    if isinstance(tags, str):
+        return (tags,) if tags else ()
+    return tuple(tags or ())
 
 
 class Logfire:
@@ -175,7 +182,7 @@ class Logfire:
         console_log: bool = True,
         otel_scope: str = 'logfire',
     ) -> None:
-        self._tags = tuple(tags)
+        self._tags = _tags_tuple(tags)
         self._config = config
         self._sample_rate = sample_rate
         self._console_log = console_log
@@ -266,7 +273,7 @@ class Logfire:
             if json_schema_properties := attributes_json_schema_properties(attributes):
                 otlp_attributes[ATTRIBUTES_JSON_SCHEMA_KEY] = attributes_json_schema(json_schema_properties)
 
-            tags = (self._tags or ()) + tuple(_tags or ())
+            tags = (self._tags or ()) + _tags_tuple(_tags)
             if tags:
                 otlp_attributes[ATTRIBUTES_TAGS_KEY] = uniquify_sequence(tags)
 
@@ -812,7 +819,7 @@ class Logfire:
             if json_schema_properties := attributes_json_schema_properties(attributes):
                 otlp_attributes[ATTRIBUTES_JSON_SCHEMA_KEY] = attributes_json_schema(json_schema_properties)
 
-            tags = self._tags + tuple(tags or ())
+            tags = self._tags + _tags_tuple(tags)
             if tags:
                 otlp_attributes[ATTRIBUTES_TAGS_KEY] = uniquify_sequence(tags)
 
@@ -916,7 +923,7 @@ class Logfire:
         # TODO add sample_rate once it's more stable
         return Logfire(
             config=self._config,
-            tags=self._tags + tuple(tags),
+            tags=self._tags + _tags_tuple(tags),
             sample_rate=self._sample_rate,
             console_log=self._console_log if console_log is None else console_log,
             otel_scope=self._otel_scope if custom_scope_suffix is None else f'logfire.{custom_scope_suffix}',
@@ -1242,14 +1249,14 @@ class Logfire:
         *,
         api_key: str | None = None,
         url: str | None = None,
-        max_processes: int | None | _Unset = _UNSET,
-        checkout_timeout: float | None | _Unset = _UNSET,
-        request_timeout: float | None | _Unset = _UNSET,
-        metadata: Callable[[], Mapping[str, str]] | None | _Unset = _UNSET,
-        connect_headers: Callable[[], Mapping[str, str]] | None | _Unset = _UNSET,
-        feed_duration_limit_grace: float | None | _Unset = _UNSET,
-        turn_duration_limit_grace: float | None | _Unset = _UNSET,
-        auto_resume: bool | _Unset = _UNSET,
+        max_processes: int | None = _UNSET,
+        checkout_timeout: float | None = _UNSET,
+        request_timeout: float | None = _UNSET,
+        metadata: Callable[[], Mapping[str, str]] | None = _UNSET,
+        connect_headers: Callable[[], Mapping[str, str]] | None = _UNSET,
+        feed_duration_limit_grace: float | None = _UNSET,
+        turn_duration_limit_grace: float | None = _UNSET,
+        auto_resume: bool = _UNSET,
         **kwargs: Any,
     ) -> AsyncMontyRemote:
         """Connect to Logfire Agent Sandboxes, remote Pydantic Monty workers hosted by Logfire.
@@ -1918,35 +1925,60 @@ class Logfire:
 
     def instrument_urllib3(
         self,
-        excluded_urls: str | None = None,
-        request_hook: Callable[[Span, HTTPConnectionPool, RequestInfo], None] | None = None,
-        response_hook: Callable[[Span, HTTPConnectionPool, HTTPResponse], None] | None = None,
-        url_filter: Callable[[str], str] | None = None,
+        *,
+        excluded_urls: str = _UNSET,
+        request_hook: Callable[[Span, HTTPConnectionPool, RequestInfo], None] = _UNSET,
+        response_hook: Callable[[Span, HTTPConnectionPool, HTTPResponse], None] = _UNSET,
+        url_filter: Callable[[str], str] = _UNSET,
+        captured_request_headers: list[str] = _UNSET,
+        captured_response_headers: list[str] = _UNSET,
+        sensitive_headers: list[str] = _UNSET,
         **kwargs: Any,
     ) -> None:
-        """Instrument the `urllib3` module so that spans are automatically created for each request.
+        """Instrument urllib3 connection pools throughout the process.
+
+        See the [urllib3 integration guide](../../integrations/http-clients/urllib3.md) for setup
+        and the [OpenTelemetry urllib3 reference](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html)
+        for upstream configuration.
+
+        OpenTelemetry keeps the first active installation and ignores later calls.
+        Omitted options use OpenTelemetry's defaults, which may change between releases.
 
         Args:
-            excluded_urls: A string containing a comma-delimited list of regexes used to exclude URLs from tracking.
-            request_hook: A function called right after a span is created for a request.
-            response_hook: A function called right before a span is finished for the response.
-            url_filter: A function used to modify the URL recorded on request spans.
-            **kwargs: Additional keyword arguments to pass to the OpenTelemetry `instrument` method, for future compatibility.
+            excluded_urls: Comma-separated regular expressions for URLs to skip.
+                Defaults to OpenTelemetry's environment configuration.
+            request_hook: Called after creating the request span. Defaults to no hook.
+            response_hook: Called before ending the response span. Defaults to no hook.
+            url_filter: Transforms the URL recorded by OpenTelemetry.
+                Defaults to no user-supplied transformation.
+            captured_request_headers: Header name patterns to record from requests.
+                An empty list disables capture, overriding environment settings.
+                Defaults to OpenTelemetry's environment configuration.
+            captured_response_headers: Header name patterns to record from responses.
+                An empty list disables capture, overriding environment settings.
+                Defaults to OpenTelemetry's environment configuration.
+            sensitive_headers: Case-insensitive regular expressions matching captured header names
+                whose values OpenTelemetry replaces with `[REDACTED]` before adding them to spans.
+                An empty list disables upstream header redaction, overriding environment settings.
+                Defaults to the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SANITIZE_FIELDS` environment variable.
+            **kwargs: Additional keyword arguments for the OpenTelemetry instrumentor.
         """
         from .integrations.urllib3 import instrument_urllib3
 
         self._warn_if_not_initialized_for_instrumentation()
-        return instrument_urllib3(
-            excluded_urls=excluded_urls,
-            request_hook=request_hook,
-            response_hook=response_hook,
-            url_filter=url_filter,
-            **{
-                'tracer_provider': self._config.get_tracer_provider(),
-                'meter_provider': self._config.get_meter_provider(),
-                **kwargs,
-            },
-        )
+        options = {
+            'excluded_urls': excluded_urls,
+            'request_hook': request_hook,
+            'response_hook': response_hook,
+            'url_filter': url_filter,
+            'captured_request_headers': captured_request_headers,
+            'captured_response_headers': captured_response_headers,
+            'sensitive_headers': sensitive_headers,
+            'tracer_provider': self._config.get_tracer_provider(),
+            'meter_provider': self._config.get_meter_provider(),
+            **kwargs,
+        }
+        instrument_urllib3(**{name: value for name, value in options.items() if value is not _UNSET})
 
     @overload
     def instrument_psycopg(self, conn_or_module: PsycopgConnection | Psycopg2Connection, **kwargs: Any) -> None: ...
@@ -3447,9 +3479,7 @@ class LogfireSpan(ReadableSpan):
     @handle_internal_errors
     def tags(self, new_tags: Sequence[str]) -> None:
         """Set or add tags to the span."""
-        if isinstance(new_tags, str):
-            new_tags = (new_tags,)
-        self._set_attribute(ATTRIBUTES_TAGS_KEY, tuple(uniquify_sequence(new_tags)))
+        self._set_attribute(ATTRIBUTES_TAGS_KEY, tuple(uniquify_sequence(_tags_tuple(new_tags))))
 
     @property
     def message(self) -> str:

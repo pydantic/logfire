@@ -2871,11 +2871,11 @@ wheels = [
 
 [[package]]
 name = "logfire"
-version = "6.0.1"
+version = "6.1.0"
 source = { editable = "logfire" }
 dependencies = [
     { name = "logfire-cli" },
-    { name = "logfire-sdk" },
+    { name = "logfire-sdk", extra = ["rich"] },
 ]
 
 [package.optional-dependencies]
@@ -2921,9 +2921,6 @@ flask = [
 fleet = [
     { name = "logfire-sdk", extra = ["fleet"] },
 ]
-gateway = [
-    { name = "logfire-sdk", extra = ["gateway"] },
-]
 google-genai = [
     { name = "logfire-sdk", extra = ["google-genai"] },
 ]
@@ -2954,6 +2951,9 @@ redis = [
 requests = [
     { name = "logfire-sdk", extra = ["requests"] },
 ]
+rich = [
+    { name = "logfire-sdk", extra = ["rich"] },
+]
 sqlalchemy = [
     { name = "logfire-sdk", extra = ["sqlalchemy"] },
 ]
@@ -2982,7 +2982,6 @@ wsgi = [
 [package.metadata]
 requires-dist = [
     { name = "logfire-cli", specifier = ">=0.1.20" },
-    { name = "logfire-sdk", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["agent-sandboxes"], marker = "extra == 'agent-sandboxes'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["aiohttp"], marker = "extra == 'aiohttp'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["aiohttp-client"], marker = "extra == 'aiohttp-client'", editable = "logfire-sdk" },
@@ -2997,7 +2996,6 @@ requires-dist = [
     { name = "logfire-sdk", extras = ["fastapi"], marker = "extra == 'fastapi'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["flask"], marker = "extra == 'flask'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["fleet"], marker = "extra == 'fleet'", editable = "logfire-sdk" },
-    { name = "logfire-sdk", extras = ["gateway"], marker = "extra == 'gateway'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["google-genai"], marker = "extra == 'google-genai'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["httpx"], marker = "extra == 'httpx'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["litellm"], marker = "extra == 'litellm'", editable = "logfire-sdk" },
@@ -3008,6 +3006,8 @@ requires-dist = [
     { name = "logfire-sdk", extras = ["pymongo"], marker = "extra == 'pymongo'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["redis"], marker = "extra == 'redis'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["requests"], marker = "extra == 'requests'", editable = "logfire-sdk" },
+    { name = "logfire-sdk", extras = ["rich"], editable = "logfire-sdk" },
+    { name = "logfire-sdk", extras = ["rich"], marker = "extra == 'rich'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["sqlalchemy"], marker = "extra == 'sqlalchemy'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["sqlite3"], marker = "extra == 'sqlite3'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["starlette"], marker = "extra == 'starlette'", editable = "logfire-sdk" },
@@ -3017,11 +3017,11 @@ requires-dist = [
     { name = "logfire-sdk", extras = ["variables"], marker = "extra == 'variables'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["wsgi"], marker = "extra == 'wsgi'", editable = "logfire-sdk" },
 ]
-provides-extras = ["gateway", "agent-sandboxes", "system-metrics", "asgi", "wsgi", "aiohttp", "aiohttp-client", "aiohttp-server", "celery", "django", "fastapi", "flask", "httpx", "starlette", "litestar", "sqlalchemy", "asyncpg", "psycopg", "psycopg2", "pymongo", "redis", "requests", "urllib3", "mysql", "sqlite3", "urllib", "aws-lambda", "google-genai", "litellm", "dspy", "datasets", "variables", "fleet"]
+provides-extras = ["rich", "agent-sandboxes", "system-metrics", "asgi", "wsgi", "aiohttp", "aiohttp-client", "aiohttp-server", "celery", "django", "fastapi", "flask", "httpx", "starlette", "litestar", "sqlalchemy", "asyncpg", "psycopg", "psycopg2", "pymongo", "redis", "requests", "urllib3", "mysql", "sqlite3", "urllib", "aws-lambda", "google-genai", "litellm", "dspy", "datasets", "variables", "fleet"]
 
 [[package]]
 name = "logfire-api"
-version = "6.0.1"
+version = "6.1.0"
 source = { editable = "logfire-api" }
 
 [package.metadata]
@@ -3147,7 +3147,6 @@ dev = [
     { name = "mypy" },
     { name = "mysql-connector-python" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_version < '0'" },
     { name = "openai" },
     { name = "openai-agents", extra = ["voice"] },
     { name = "openinference-instrumentation-dspy" },
@@ -3293,7 +3292,7 @@ dev = [
     { name = "opentelemetry-instrumentation-sqlite3", specifier = ">=0.42b0" },
     { name = "opentelemetry-instrumentation-starlette", specifier = ">=0.42b0" },
     { name = "opentelemetry-instrumentation-system-metrics", specifier = ">=0.42b0" },
-    { name = "opentelemetry-instrumentation-urllib3", specifier = ">=0.48b0" },
+    { name = "opentelemetry-instrumentation-urllib3", specifier = ">=0.61b0" },
     { name = "opentelemetry-instrumentation-wsgi", specifier = ">=0.42b0" },
     { name = "packaging" },
     { name = "pandas", specifier = ">=2.1.2" },
@@ -3343,7 +3342,7 @@ editor-tests = [
 
 [[package]]
 name = "logfire-sdk"
-version = "6.0.1"
+version = "6.1.0"
 source = { editable = "logfire-sdk" }
 dependencies = [
     { name = "certifi" },
@@ -3355,7 +3354,6 @@ dependencies = [
     { name = "opentelemetry-semantic-conventions" },
     { name = "protobuf" },
     { name = "requests" },
-    { name = "rich" },
     { name = "typing-extensions" },
 ]
 
@@ -3405,11 +3403,6 @@ flask = [
 fleet = [
     { name = "logfire-fleet-otel" },
 ]
-gateway = [
-    { name = "httpx" },
-    { name = "starlette" },
-    { name = "uvicorn" },
-]
 google-genai = [
     { name = "opentelemetry-instrumentation-google-genai" },
 ]
@@ -3444,6 +3437,9 @@ redis = [
 requests = [
     { name = "opentelemetry-instrumentation-requests" },
 ]
+rich = [
+    { name = "rich" },
+]
 sqlalchemy = [
     { name = "opentelemetry-instrumentation-sqlalchemy" },
 ]
@@ -3475,7 +3471,6 @@ requires-dist = [
     { name = "certifi", specifier = ">=2026.10.19" },
     { name = "executing", specifier = ">=2.0.1" },
     { name = "httpx", marker = "extra == 'datasets'", specifier = ">=0.27.2" },
-    { name = "httpx", marker = "extra == 'gateway'", specifier = ">=0.27.0" },
     { name = "litestar", marker = "extra == 'litestar'", specifier = ">=2.11.0" },
     { name = "logfire-fleet-otel", marker = "extra == 'fleet'", specifier = ">=0.2.1,<0.3" },
     { name = "openinference-instrumentation-dspy", marker = "extra == 'dspy'", specifier = ">=0" },
@@ -3508,7 +3503,7 @@ requires-dist = [
     { name = "opentelemetry-instrumentation-starlette", marker = "extra == 'starlette'", specifier = ">=0.42b0" },
     { name = "opentelemetry-instrumentation-system-metrics", marker = "extra == 'system-metrics'", specifier = ">=0.42b0" },
     { name = "opentelemetry-instrumentation-urllib", marker = "extra == 'urllib'", specifier = ">=0.42b0" },
-    { name = "opentelemetry-instrumentation-urllib3", marker = "extra == 'urllib3'", specifier = ">=0.48b0" },
+    { name = "opentelemetry-instrumentation-urllib3", marker = "extra == 'urllib3'", specifier = ">=0.61b0" },
     { name = "opentelemetry-instrumentation-wsgi", marker = "extra == 'wsgi'", specifier = ">=0.42b0" },
     { name = "opentelemetry-sdk", specifier = ">=1.39.0,<1.46.0" },
     { name = "opentelemetry-semantic-conventions", specifier = ">=0.60b0,<0.67b0" },
@@ -3522,12 +3517,10 @@ requires-dist = [
     { name = "pydantic-handlebars", marker = "extra == 'variables'", specifier = ">=0.2.1" },
     { name = "pydantic-monty-client", marker = "extra == 'agent-sandboxes'", specifier = ">=1.6.0" },
     { name = "requests", specifier = ">=2.31.0" },
-    { name = "rich", specifier = ">=13.4.2" },
-    { name = "starlette", marker = "extra == 'gateway'", specifier = ">=0.37.0" },
+    { name = "rich", marker = "extra == 'rich'", specifier = ">=13.4.2" },
     { name = "typing-extensions", specifier = ">=4.13.0" },
-    { name = "uvicorn", marker = "extra == 'gateway'", specifier = ">=0.30.0" },
 ]
-provides-extras = ["gateway", "agent-sandboxes", "system-metrics", "asgi", "wsgi", "aiohttp", "aiohttp-client", "aiohttp-server", "celery", "django", "fastapi", "flask", "httpx", "starlette", "litestar", "sqlalchemy", "asyncpg", "psycopg", "psycopg2", "pymongo", "redis", "requests", "urllib3", "mysql", "sqlite3", "urllib", "aws-lambda", "google-genai", "litellm", "dspy", "datasets", "variables", "fleet"]
+provides-extras = ["rich", "agent-sandboxes", "system-metrics", "asgi", "wsgi", "aiohttp", "aiohttp-client", "aiohttp-server", "celery", "django", "fastapi", "flask", "httpx", "starlette", "litestar", "sqlalchemy", "asyncpg", "psycopg", "psycopg2", "pymongo", "redis", "requests", "urllib3", "mysql", "sqlite3", "urllib", "aws-lambda", "google-genai", "litellm", "dspy", "datasets", "variables", "fleet"]
 
 [[package]]
 name = "loguru"
