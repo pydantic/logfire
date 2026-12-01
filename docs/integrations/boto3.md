@@ -47,10 +47,6 @@ Call [`logfire.instrument_botocore()`][logfire.Logfire.instrument_botocore] once
 `logfire.configure()` and before making AWS API calls. Botocore is the library Boto3 uses to make
 those calls, so the same integration covers both libraries.
 
-Instrumentation applies across the process, including to clients created before the call. If
-Botocore instrumentation is already active, a second call logs a warning and keeps the providers
-and hooks from the first installation.
-
 ```py title="main.py" hl_lines="5-6" skip-run="true" skip-reason="external-connection"
 import boto3
 
