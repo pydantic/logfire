@@ -147,7 +147,7 @@ Use this checklist when creating, changing, reviewing, or auditing a Logfire int
 - Required: use source-relative `.md` links without a deployment-specific `/docs` prefix; verify affected pages and anchors in a rendered preview using the unified-docs workflow, not MkDocs.
 - Nice to have: include a representative trace, screenshot, or worked output where it helps users recognize success.
 - Conditional: link to upstream documentation, especially for required dependencies such as the OTel contrib library.
-  - References such as "upstream docs" must link to the relevant page, preferably the specific section. Include concise configuration details such as environment variable names directly when that makes the instructions easier to use.
+  - References such as "upstream docs" must link to the relevant page, preferably the specific section. Include concise configuration details such as environment variable names directly when that makes the instructions easier to use. Explicitly identify environment variables as such.
 
 ## Overhead and maintainability
 
