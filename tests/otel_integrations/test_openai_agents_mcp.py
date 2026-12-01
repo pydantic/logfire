@@ -130,9 +130,8 @@ async def test_mcp_tool_error_marks_spans(exporter: TestExporter):
             async with ClientSession(*client_streams) as session:
                 await session.initialize()
                 result = await session.call_tool('failing_tool', {})
+                assert result.isError
             task_group.cancel_scope.cancel()
-
-    assert result.isError
     spans = {
         span['name']: (span['attributes'].get('error.type'), span['attributes'].get('logfire.level_num'))
         for span in exporter.exported_spans_as_dict(parse_json_attributes=True)
