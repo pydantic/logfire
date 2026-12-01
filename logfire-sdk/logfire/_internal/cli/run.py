@@ -416,6 +416,13 @@ def find_recommended_instrumentations_to_install(
             for recommendation in recommendations
             if recommendation.package_name != 'opentelemetry-instrumentation-starlette'
         }
+    # Requests uses urllib3 internally, so recommend the higher-level integration by default.
+    if 'requests' in installed_pkgs:
+        recommendations = {
+            recommendation
+            for recommendation in recommendations
+            if recommendation.package_name != 'opentelemetry-instrumentation-urllib3'
+        }
     return recommendations
 
 

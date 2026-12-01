@@ -334,7 +334,6 @@ def test_inspect_install_commands(
                 {
                     InstrumentationRecommendation('opentelemetry-instrumentation-requests', ('requests',)),
                     InstrumentationRecommendation('opentelemetry-instrumentation-sqlite3', ('sqlite3',)),
-                    InstrumentationRecommendation('opentelemetry-instrumentation-urllib3', ('urllib3',), '0.61b0'),
                 }
             ),
         ),
