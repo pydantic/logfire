@@ -1,0 +1,22 @@
+logfire-sdk/logfire/_internal/integrations/valkey.py
+  s_24475900226bf0::t_f62273f478f29e 12,35-52,190-200,215-218
+tests/otel_integrations/test_valkey.py
+  s_24475900226bf0::t_f62273f478f29e 630-658,660-674
+  s_24475900226bf0::t_26043bbc062490 659
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3f77fb393c6eddeff82f30e3126a0ef7693ae1d1",
+  "prompts": {},
+  "sessions": {
+    "s_24475900226bf0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a738-ba7e-7d13-9243-3f06f3635be2",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
