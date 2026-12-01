@@ -1946,19 +1946,26 @@ class Logfire:
 
         Args:
             excluded_urls: Comma-separated regular expressions for URLs to skip.
+                See [URL exclusions](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html#exclude-lists).
                 Defaults to OpenTelemetry's environment configuration.
             request_hook: Called after creating the request span. Defaults to no hook.
+                See [request and response hooks](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html#request-response-hooks).
             response_hook: Called before ending the response span. Defaults to no hook.
+                See [request and response hooks](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html#request-response-hooks).
             url_filter: Transforms the URL recorded by OpenTelemetry.
                 Defaults to no user-supplied transformation.
+                See [URL filtering](../../integrations/http-clients/urllib3.md#capture-controls).
             captured_request_headers: Header name patterns to record from requests.
+                See [capture controls](../../integrations/http-clients/urllib3.md#capture-controls).
                 An empty list disables capture, overriding environment settings.
                 Defaults to OpenTelemetry's environment configuration.
             captured_response_headers: Header name patterns to record from responses.
+                See [capture controls](../../integrations/http-clients/urllib3.md#capture-controls).
                 An empty list disables capture, overriding environment settings.
                 Defaults to OpenTelemetry's environment configuration.
             sensitive_headers: Case-insensitive regular expressions matching captured header names
                 whose values OpenTelemetry replaces with `[REDACTED]` before adding them to spans.
+                See [header sanitization](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html#sanitizing-headers).
                 An empty list disables upstream header redaction, overriding environment settings.
                 Defaults to the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SANITIZE_FIELDS` environment variable.
             **kwargs: Additional keyword arguments for the OpenTelemetry instrumentor.
