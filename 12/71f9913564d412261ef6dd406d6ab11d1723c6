@@ -1,0 +1,20 @@
+tests/test_docs.py
+  s_3bc6e06f6c34c7::t_c0fcbdd2730bc4 229
+  s_3bc6e06f6c34c7::t_aa43760de4ce58 228,230-241,244
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1271f9913564d412261ef6dd406d6ab11d1723c6",
+  "prompts": {},
+  "sessions": {
+    "s_3bc6e06f6c34c7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a736-8b01-7eb1-91dc-45c367ff317d",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
