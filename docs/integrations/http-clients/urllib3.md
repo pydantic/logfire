@@ -89,6 +89,12 @@ The integration passes these options and other keyword arguments to OpenTelemetr
 For streamed responses, the span ends when urllib3 returns the response object. Errors while
 reading the body later are outside that span.
 
+### Using Requests as well
+
+Requests uses urllib3 internally. If you enable both this integration and
+[`logfire.instrument_requests()`](requests.md), a Requests call produces nested HTTP spans for the
+same outgoing request. Enable only the integration that matches the level of detail you need.
+
 ## Reference
 
 - API reference: [`logfire.instrument_urllib3()`][logfire.Logfire.instrument_urllib3]
