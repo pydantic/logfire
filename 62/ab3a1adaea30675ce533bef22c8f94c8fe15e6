@@ -1,0 +1,14 @@
+dev-docs/integration-guidelines.md
+  h_d9dd17644dded9 137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "62ab3a1adaea30675ce533bef22c8f94c8fe15e6",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
