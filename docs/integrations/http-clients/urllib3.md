@@ -70,11 +70,11 @@ URLs can include query parameters. Use `url_filter` to remove sensitive values b
 them. Request and response bodies are not captured. Header capture is off by default.
 
 - `captured_request_headers` selects request headers to record, for example `['content-type']`.
-  When omitted, uses `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_REQUEST`.
+  When omitted, reads the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_REQUEST` environment variable.
 - `captured_response_headers` selects response headers to record.
-  When omitted, uses `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_RESPONSE`.
+  When omitted, reads the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_RESPONSE` environment variable.
 - `sensitive_headers` replaces the values of matching captured headers with `[REDACTED]`.
-  When omitted, uses `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SANITIZE_FIELDS`.
+  When omitted, reads the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SANITIZE_FIELDS` environment variable.
 
 Each option accepts a list of case-insensitive regular expressions for header names. For example,
 `['x-.*']` matches all headers whose names start with `x-`. The environment variables accept
