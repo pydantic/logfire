@@ -151,6 +151,8 @@ Use this checklist when creating, changing, reviewing, or auditing a Logfire int
   - Keep cleanup proportional to the example. A short-lived script can let process exit release clients;
     use a client's context manager when it is supported and reads naturally. Avoid `closing()` or explicit
     `close()` calls unless cleanup is important to the example's correctness.
+  - Avoid manual spans unless they demonstrate context the integration does not already capture. In particular,
+    do not wrap an instrumented operation in a second span that describes the same operation.
   - Use `hl_lines` to highlight the instrumentation method calls, particularly `logfire.configure()` and `logfire.instrument_*()`.
 - Required: keep install commands, method signatures, examples, API-reference links, and actual behavior consistent.
 - Required: use source-relative `.md` links without a deployment-specific `/docs` prefix; verify affected pages and anchors in a rendered preview using the unified-docs workflow, not MkDocs.
