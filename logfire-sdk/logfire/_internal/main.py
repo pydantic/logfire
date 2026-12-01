@@ -1925,6 +1925,7 @@ class Logfire:
 
     def instrument_urllib3(
         self,
+        *,
         excluded_urls: str | None = _UNSET,
         request_hook: Callable[[Span, HTTPConnectionPool, RequestInfo], None] | None = _UNSET,
         response_hook: Callable[[Span, HTTPConnectionPool, HTTPResponse], None] | None = _UNSET,
