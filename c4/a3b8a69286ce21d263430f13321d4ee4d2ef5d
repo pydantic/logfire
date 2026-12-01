@@ -1,0 +1,35 @@
+tests/test_install_otel_dependencies.py
+  s_3bc6e06f6c34c7::t_944e498f177b20 15-16
+  s_3bc6e06f6c34c7::t_dbe72767cd1473 1-2,5-9,11-14,17-88,90-99,101-102
+  s_3bc6e06f6c34c7::t_e041283f46309d 3,10,103-110,118-149
+  s_3bc6e06f6c34c7::t_78e9b119d7f5b3 111-117
+  s_3bc6e06f6c34c7::t_55fc1b782e5b54 4,89,100
+scripts/install_otel_dependencies.py
+  s_3bc6e06f6c34c7::t_a2aa1ba4d38335 9-17,58-98
+  s_3bc6e06f6c34c7::t_55fc1b782e5b54 20-25
+  s_7afc822a35ae57::t_8c555d2a2f2754 1-8,18-19,26-57,99-103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c4a3b8a69286ce21d263430f13321d4ee4d2ef5d",
+  "prompts": {},
+  "sessions": {
+    "s_3bc6e06f6c34c7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a736-8b01-7eb1-91dc-45c367ff317d",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    },
+    "s_7afc822a35ae57": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2322f-4b1e-76e2-be1d-5428a6d47467",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
