@@ -1929,7 +1929,6 @@ class Logfire:
         request_hook: Callable[[Span, HTTPConnectionPool, RequestInfo], None] | None = _UNSET,
         response_hook: Callable[[Span, HTTPConnectionPool, HTTPResponse], None] | None = _UNSET,
         url_filter: Callable[[str], str] | None = _UNSET,
-        *,
         captured_request_headers: list[str] | None = _UNSET,
         captured_response_headers: list[str] | None = _UNSET,
         sensitive_headers: list[str] | None = _UNSET,
