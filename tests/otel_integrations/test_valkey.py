@@ -672,3 +672,31 @@ def test_valkey_response_error_codes(
     assert attributes['error.type'] == (expected_code or type(error).__qualname__)
     assert 'PRIVATE-CREDENTIAL' not in str(span)
     assert 'private arguments' not in str(span)
+
+
+@pytest.mark.parametrize(
+    ('command', 'arguments', 'procedure'),
+    [
+        ('FCALL', ('lookup', 0), 'lookup'),
+        ('FCALL_RO', (b'lookup', 0), 'lookup'),
+        ('EVALSHA', ('a' * 40, 0), 'a' * 40),
+        (b'EVALSHA_RO', (b'b' * 40, 0), 'b' * 40),
+        ('fcall lookup', (0,), 'lookup'),
+        ('FCALL', (), None),
+        ('EVAL', ('return 1', 0), None),
+        ('GET', ('key',), None),
+    ],
+)
+def test_valkey_stored_procedure_identifiers(
+    command: str | bytes,
+    arguments: tuple[Any, ...],
+    procedure: str | None,
+    valkey_behavior: dict[str, Any],
+    exporter: TestExporter,
+) -> None:
+    from valkey import Valkey
+
+    assert _sync_execute(Valkey(), command, *arguments) == 'OK'
+    (span,) = exporter.exported_spans_as_dict()
+    assert span['attributes'].get('db.stored_procedure.name') == procedure
+    assert 'return 1' not in str(span)

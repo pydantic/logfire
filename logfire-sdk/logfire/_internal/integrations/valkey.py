@@ -158,6 +158,10 @@ def _command_attributes(
         db = connection_kwargs.get('db')
         if db is not None:
             attributes['db.namespace'] = str(db)
+        if command in {'FCALL', 'FCALL_RO', 'EVALSHA', 'EVALSHA_RO'}:
+            procedure = tokens[1:2] or args[1:2]
+            if procedure:
+                attributes['db.stored_procedure.name'] = _arg_to_str(procedure[0])
     except Exception:
         log_internal_error()
     return attributes
