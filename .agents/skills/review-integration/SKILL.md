@@ -11,3 +11,4 @@ If CI doesn't run in the PR because it's in a fork, run the full test suite loca
 Do this in a separate worktree.
 Add an inline comment to a file in the new PR for each remaining issue not addressed that needs maintainer input, whether it relates to the checklist or just anything else you notice. The comment should start with "(AI) ".
 Merge main into the new PR and resolve any conflicts.
+For a stacked PR, merge main into its base branch as well, then merge the updated base into the review branch. Push both branches and verify the GitHub diff contains only the intended review changes.
