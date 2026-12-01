@@ -1,0 +1,31 @@
+dev-docs/documentation-style-guide.md
+  s_6b2297ee9c2884::t_7bf5956c6ced54 414
+  h_d9dd17644dded9 419
+  s_6b2297ee9c2884::t_38d97483542668 464
+  s_6b2297ee9c2884::t_dfc7a8c41fa9a3 462
+  s_6b2297ee9c2884::t_91e73d955262b1 417
+  s_6b2297ee9c2884::t_5bbe1812b06c38 415-416
+  s_6b2297ee9c2884::t_be6040d20e9946 463
+  h_d9dd17644dded9 418
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6ac2fa8b02d1e82611778e13485ea33a9bdd197a",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_6b2297ee9c2884": {
+      "agent_id": {
+        "tool": "github-copilot-jetbrains",
+        "id": "1796127566080",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
