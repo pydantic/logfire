@@ -21,23 +21,18 @@ need their own instrumentation.
 - The server address and port when the client provides them
 - The command name by default, with its arguments hidden
 
-When Valkey returns an error, the span records its type. Server error messages can contain command
-arguments, so the span omits those messages.
-
 {{ before_you_start() }}
 
 ## Installation
 
-Install Logfire with the `valkey` extra. The integration requires `valkey` 6.0 or later.
+Install Logfire with the `valkey` extra.
 
 {{ install_logfire(extras=['valkey']) }}
 
 ## Usage
 
-Add two lines to your app: `logfire.configure()` to connect to your project, and
-[`logfire.instrument_valkey()`][logfire.Logfire.instrument_valkey] to record commands. The first call sets the options for the whole process and applies to
-clients you already created. Pipelines, cluster clients, and publish/subscribe commands are outside
-the scope of this integration.
+Add `logfire.configure()` to connect to your project and
+[`logfire.instrument_valkey()`][logfire.Logfire.instrument_valkey] to record commands.
 
 The example below connects to a local Valkey server. If you don't have one running, you can start one
 with Docker:
@@ -46,9 +41,10 @@ with Docker:
 docker run --name valkey -p 127.0.0.1:6379:6379 -d valkey/valkey:latest
 ```
 
-```py title="main.py" hl_lines="4 5" skip-run="true" skip-reason="external-connection"
-import logfire
+```py title="main.py" hl_lines="5 6" skip-run="true" skip-reason="external-connection"
 import valkey
+
+import logfire
 
 logfire.configure()
 logfire.instrument_valkey()
@@ -81,10 +77,6 @@ Not seeing your commands in Logfire? Check these first:
 
 ## Advanced
 
-`logfire run` instruments Valkey with the default settings when it finds the `valkey` package.
-If your application sets custom options, run it with `logfire run --exclude valkey` and let the
-application call `logfire.instrument_valkey()`.
-
 ### Capturing the command
 
 Logfire replaces each argument with `?` in the span message and `db.statement` attribute. To
@@ -97,9 +89,61 @@ logfire.configure()
 logfire.instrument_valkey(capture_statement=True)
 ```
 
-Logfire applies its [scrubbing rules](../../how-to-guides/scrubbing.md) to that attribute and
-always omits it for `ACL`, `AUTH`, `CONFIG`, `HELLO`, and `MIGRATE`. Enable capture only when
-your command arguments are suitable to send to Logfire.
+Logfire applies [scrubbing](../../how-to-guides/scrubbing.md), which finds and hides sensitive values
+before sending data, to this attribute. Configure scrubbing there to add rules for your application.
+Enable capture only when your command arguments are suitable to send to Logfire. Commands that can
+carry credentials (`ACL`, `AUTH`, `CONFIG`, `HELLO`, and `MIGRATE`) always have their arguments hidden.
+
+### Adding attributes with hooks
+
+Pass `request_hook` to add attributes before a command runs, or `response_hook` to inspect its
+successful result. Both default to `None`, which disables the hook. Each hook receives one context
+object with the current span and Valkey client. The request context also contains the command's
+`args` and `kwargs`. The response context contains the parsed `response`.
+
+```py title="hooks.py" hl_lines="15 16-19" skip-run="true" skip-reason="external-connection"
+import valkey
+
+import logfire
+from logfire.integrations.valkey import RequestHookContext, ResponseHookContext
+
+
+def request_hook(context: RequestHookContext) -> None:
+    context.span.set_attribute('cache.name', 'profiles')
+
+
+def response_hook(context: ResponseHookContext) -> None:
+    context.span.set_attribute('cache.hit', context.response is not None)
+
+
+logfire.configure()
+logfire.instrument_valkey(
+    request_hook=request_hook,
+    response_hook=response_hook,
+)
+
+with valkey.Valkey(host='localhost', port=6379) as client:
+    client.get('profile:42')
+```
+
+The `GET` span now includes `cache.name` and `cache.hit` attributes. Hooks run synchronously for both
+synchronous and asynchronous clients. If a command fails, Logfire skips the response hook. It logs
+hook exceptions and lets the command continue.
+
+### Supported operations and configuration
+
+The integration records commands from `valkey.Valkey` and `valkey.asyncio.Valkey`, including clients
+created before instrumentation. Pipelines, cluster clients, and publish/subscribe operations are
+outside its scope. See the [Valkey client documentation](https://valkey-py.readthedocs.io/en/stable/connections.html#valkey.Valkey)
+for connection options.
+
+The first `instrument_valkey()` call sets the configuration for the whole process. Later calls
+leave those settings in place. `logfire run` enables this integration with the default settings when
+it finds the `valkey` package. To set custom options in your application, use
+`logfire run --exclude valkey` and call `logfire.instrument_valkey()` in the application.
+
+When Valkey returns an error, the span records its type. Server error messages can contain command
+arguments, so the span omits those messages.
 
 ## Reference
 
