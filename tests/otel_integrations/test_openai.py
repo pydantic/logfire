@@ -6700,3 +6700,56 @@ def test_convert_openai_response_reasoning_extras(extra: dict[str, Any], expecte
         'parts': expected_parts,
         'finish_reason': 'stop',
     }
+
+
+@pytest.mark.parametrize('field', ['reasoning', 'reasoning_content'])
+def test_sync_chat_completions_streaming_reasoning_deltas(exporter: TestExporter, field: str) -> None:
+    def chunk(delta: dict[str, Any], finish_reason: str | None = None) -> dict[str, Any]:
+        return {
+            'id': 'test_id',
+            'object': 'chat.completion.chunk',
+            'created': 1634720000,
+            'model': 'deepseek-reasoner',
+            'choices': [{'index': 0, 'delta': delta, 'finish_reason': finish_reason}],
+        }
+
+    chunks = [
+        chunk({'role': 'assistant', 'content': '', field: 'Four '}),
+        chunk({'content': '', field: 'plus five '}),
+        chunk({'content': '', field: 'is nine.'}),
+        chunk({'content': 'Ni'}),
+        chunk({'content': 'ne'}),
+        chunk({}, 'stop'),
+    ]
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
+            200,
+            text=''.join(f'data: {json.dumps(c)}\n\n' for c in chunks) + 'data: [DONE]\n\n',
+            headers={'content-type': 'text/event-stream'},
+        )
+
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as httpx_client:
+        client = openai.Client(api_key='foobar', http_client=httpx_client)
+        with logfire.instrument_openai(client, version=[1, 'latest']):
+            response = client.chat.completions.create(
+                model='deepseek-reasoner',
+                messages=[{'role': 'user', 'content': 'What is four plus five?'}],
+                stream=True,
+            )
+            for _ in response:
+                ...
+
+    span = exporter.exported_spans_as_dict(parse_json_attributes=True)[-1]
+    assert span['attributes']['gen_ai.output.messages'] == snapshot(
+        [
+            {
+                'role': 'assistant',
+                'parts': [
+                    {'type': 'reasoning', 'content': 'Four plus five is nine.'},
+                    {'type': 'text', 'content': 'Nine'},
+                ],
+                'finish_reason': 'stop',
+            }
+        ]
+    )
