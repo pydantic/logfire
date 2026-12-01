@@ -3,19 +3,21 @@
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import os
 import time
 import unittest.mock
 import warnings
 from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from typing import Any
 
 import pytest
 import requests_mock as requests_mock_module
 from inline_snapshot import snapshot
-from pydantic import BaseModel, ValidationError, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator
 from requests import Session
 
 import logfire
@@ -40,7 +42,7 @@ from logfire.variables.config import (
 )
 from logfire.variables.local import LocalVariableProvider
 from logfire.variables.remote import _CONSECUTIVE_FAILURES_BEFORE_ERROR, LogfireRemoteVariableProvider
-from logfire.variables.variable import is_resolve_function
+from logfire.variables.variable import is_resolve_function, targeting_context
 
 # =============================================================================
 # Test Condition Classes
@@ -222,6 +224,12 @@ class TestRollout:
         results = {rollout.select_label(f'user{i}') for i in range(100)}
         # With 50/50 split, we should see both labels
         assert results == {'v1', 'v2'}
+
+    def test_select_label_ignores_label_order(self):
+        rollout = Rollout(labels={'prod': 0.5, 'canary': 0.5})
+        reordered = Rollout(labels={'canary': 0.5, 'prod': 0.5})
+        seeds = [f'user{i}' for i in range(100)]
+        assert [rollout.select_label(seed) for seed in seeds] == [reordered.select_label(seed) for seed in seeds]
 
     def test_select_label_can_return_none(self):
         rollout = Rollout(labels={'v1': 0.3})  # 70% chance of None
@@ -2017,6 +2025,24 @@ class TestVariable:
         result = var.get()
         assert result.value == 'my_default'
         assert result.reason == 'code_default'
+
+    def test_invalid_code_default_reports_validation_error_on_every_resolve(self, config_kwargs: dict[str, Any]):
+        """Invalid sentinel defaults must report validation failures so upgrade guidance matches repeated resolves."""
+        config_kwargs['variables'] = LocalVariablesOptions(config=VariablesConfig(variables={}))
+        lf = logfire.configure(**config_kwargs)
+
+        class Settings(BaseModel):
+            retries: int = Field(gt=0)
+
+        default = Settings.model_construct(retries=0)
+        var = lf.var(name='invalid_code_default', default=default, type=Settings)
+
+        for _attempt in range(2):
+            with pytest.warns(RuntimeWarning, match='value failed validation'):
+                result = var.get()
+            assert result.value is default
+            assert result.reason == 'validation_error'
+            assert isinstance(result.exception, ValidationError)
 
     def test_get_calls_function_default_once_when_no_config(self, config_kwargs: dict[str, Any]):
         config_kwargs['variables'] = LocalVariablesOptions(config=VariablesConfig(variables={}))
@@ -5850,6 +5876,56 @@ class TestVariableGetWithExplicitLabel:
         assert result.value == 'control_value'
         assert result.label == 'control'
 
+    @staticmethod
+    def _ref_config() -> VariablesConfig:
+        return VariablesConfig(
+            variables={
+                'label_ref_test': VariableConfig(
+                    name='label_ref_test',
+                    labels={
+                        'production': LabeledValue(version=1, serialized_value='"from production"'),
+                        'canary': LabelRef(ref='code_default'),
+                        'next': LabelRef(ref='latest'),
+                    },
+                    rollout=Rollout(labels={'production': 1.0}),
+                    overrides=[],
+                ),
+            }
+        )
+
+    def test_explicit_label_code_default_ref_uses_code_default(self, config_kwargs: dict[str, Any]):
+        config_kwargs['variables'] = LocalVariablesOptions(config=self._ref_config())
+        lf = logfire.configure(**config_kwargs)
+
+        var = lf.var(name='label_ref_test', default='code default', type=str)
+        result = var.get(label='canary')
+        assert result.value == 'code default'
+        assert result.reason == 'code_default'
+        assert result.label is None
+        assert result.version is None
+
+    def test_explicit_label_latest_ref_without_version_uses_code_default(self, config_kwargs: dict[str, Any]):
+        config_kwargs['variables'] = LocalVariablesOptions(config=self._ref_config())
+        lf = logfire.configure(**config_kwargs)
+
+        var = lf.var(name='label_ref_test', default='code default', type=str)
+        result = var.get(label='next')
+        assert result.value == 'code default'
+        assert result.reason == 'code_default'
+        assert result.label is None
+        assert result.version is None
+
+    def test_explicit_label_with_version_and_no_label_are_unchanged(self, config_kwargs: dict[str, Any]):
+        config_kwargs['variables'] = LocalVariablesOptions(config=self._ref_config())
+        lf = logfire.configure(**config_kwargs)
+
+        var = lf.var(name='label_ref_test', default='code default', type=str)
+        for result in (var.get(label='production'), var.get(label='missing'), var.get()):
+            assert result.value == 'from production'
+            assert result.label == 'production'
+            assert result.version == 1
+            assert result.reason == 'resolved'
+
 
 # =============================================================================
 # Test Lazy Variable Provider Initialization
@@ -6611,3 +6687,48 @@ class TestSSEHardening:
         # The worker must break out of the loop (due to shutdown) BEFORE executing the follow-up,
         # so only the single normal refresh at the top of the loop should have been called.
         assert call_count == 1
+
+
+def test_thread_pools_inherit_variable_overrides_and_targeting_context(config_kwargs: dict[str, Any]):
+    config = VariablesConfig(
+        variables={
+            'pooled': VariableConfig(
+                name='pooled',
+                labels={'a': LabeledValue(version=1, serialized_value='"a"')},
+                rollout=Rollout(labels={'a': 1.0}),
+                overrides=[],
+            )
+        }
+    )
+    config_kwargs['variables'] = LocalVariablesOptions(config=config)
+    logfire.configure(**config_kwargs)
+    pooled = logfire.var('pooled', type=str, default='code')
+    key_echo = logfire.var('key_echo', type=str, default=lambda targeting_key, attributes: targeting_key or 'no key')
+
+    def value() -> str:
+        return pooled.get().value
+
+    async def evaluate() -> None:
+        loop = asyncio.get_running_loop()
+        with pooled.override('overridden'):
+            assert await loop.run_in_executor(None, value) == 'overridden'
+            with ThreadPoolExecutor() as executor:
+                assert executor.submit(value).result() == 'overridden'
+        with targeting_context('account-123'):
+            assert await loop.run_in_executor(None, lambda: key_echo.get().value) == 'account-123'
+        # A worker thread reuses its context, so the values must not leak into later tasks.
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            with pooled.override('overridden'):
+                executor.submit(value).result()
+            assert executor.submit(value).result() == 'a'
+
+            def failing_task() -> None:
+                assert value() == 'overridden'
+                raise ValueError('worker failed')
+
+            with pooled.override('overridden'):
+                with pytest.raises(ValueError, match='worker failed'):
+                    executor.submit(failing_task).result()
+            assert executor.submit(value).result() == 'a'
+
+    asyncio.run(evaluate())

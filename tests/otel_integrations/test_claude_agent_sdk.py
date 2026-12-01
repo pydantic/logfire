@@ -14,11 +14,13 @@ Replaying (default, no real CLI needed):
 
 from __future__ import annotations
 
+import dataclasses
 import os
 import shutil
 import stat
 from contextlib import suppress
 from pathlib import Path
+from typing import Any
 from unittest.mock import Mock
 
 import anyio
@@ -38,19 +40,23 @@ from claude_agent_sdk import (
     ClaudeAgentOptions,
     ClaudeSDKClient,
     HookMatcher,
+    ResultMessage,
     TextBlock,
     ThinkingBlock,
     ToolResultBlock,
     ToolUseBlock,
 )
-from claude_agent_sdk.types import HookContext
+from claude_agent_sdk.types import HookContext, HookEvent
 
 from logfire._internal.integrations.claude_agent_sdk import (
+    _announcement_waiters,
     _clear_state,
     _content_blocks_to_output_messages,
     _ConversationState,
     _extract_usage,
+    _get_states,
     _inject_tracing_hooks,
+    _record_result,
     _set_state,
     post_tool_use_failure_hook,
     post_tool_use_hook,
@@ -70,7 +76,7 @@ CASSETTES_DIR = Path(__file__).parent / 'cassettes' / 'test_claude_agent_sdk'
 
 
 @pytest.fixture(autouse=True)
-def _reset_instrumentation():  # pyright: ignore[reportUnusedFunction]
+def _reset_instrumentation():
     """Instrument and reset SDK class patching between tests."""
     with logfire.instrument_claude_agent_sdk():
         yield
@@ -307,7 +313,7 @@ async def test_tool_use_hooks(exporter: TestExporter) -> None:
                 {'signal': None},
             )
         finally:
-            _clear_state()
+            _clear_state(state)
 
     assert exporter.exported_spans_as_dict(parse_json_attributes=True) == snapshot(
         [
@@ -321,7 +327,7 @@ async def test_tool_use_hooks(exporter: TestExporter) -> None:
                     'code.filepath': 'test_claude_agent_sdk.py',
                     'code.function': 'test_tool_use_hooks',
                     'code.lineno': 123,
-                    'logfire.msg_template': 'execute_tool Bash',
+                    'logfire.msg_template': 'execute_tool {gen_ai.tool.name}',
                     'logfire.msg': 'execute_tool Bash',
                     'gen_ai.operation.name': 'execute_tool',
                     'gen_ai.tool.name': 'Bash',
@@ -351,7 +357,7 @@ async def test_tool_use_hooks(exporter: TestExporter) -> None:
                     'code.filepath': 'test_claude_agent_sdk.py',
                     'code.function': 'test_tool_use_hooks',
                     'code.lineno': 123,
-                    'logfire.msg_template': 'execute_tool Read',
+                    'logfire.msg_template': 'execute_tool {gen_ai.tool.name}',
                     'logfire.msg': 'execute_tool Read',
                     'gen_ai.operation.name': 'execute_tool',
                     'gen_ai.tool.name': 'Read',
@@ -379,7 +385,7 @@ async def test_tool_use_hooks(exporter: TestExporter) -> None:
                     'code.filepath': 'test_claude_agent_sdk.py',
                     'code.function': 'test_tool_use_hooks',
                     'code.lineno': 123,
-                    'logfire.msg_template': 'execute_tool Write',
+                    'logfire.msg_template': 'execute_tool {gen_ai.tool.name}',
                     'logfire.msg': 'execute_tool Write',
                     'gen_ai.operation.name': 'execute_tool',
                     'gen_ai.tool.name': 'Write',
@@ -440,7 +446,7 @@ async def test_clear_orphaned_tool_spans(exporter: TestExporter) -> None:
             assert 'orphan_1' not in state.active_tool_spans
             assert len(state.active_tool_spans) == 0
         finally:
-            _clear_state()
+            _clear_state(state)
 
     assert exporter.exported_spans_as_dict(parse_json_attributes=True) == snapshot(
         [
@@ -454,7 +460,7 @@ async def test_clear_orphaned_tool_spans(exporter: TestExporter) -> None:
                     'code.filepath': 'test_claude_agent_sdk.py',
                     'code.function': 'test_clear_orphaned_tool_spans',
                     'code.lineno': 123,
-                    'logfire.msg_template': 'execute_tool OrphanTool',
+                    'logfire.msg_template': 'execute_tool {gen_ai.tool.name}',
                     'logfire.msg': 'execute_tool OrphanTool',
                     'gen_ai.operation.name': 'execute_tool',
                     'gen_ai.tool.name': 'OrphanTool',
@@ -492,6 +498,31 @@ async def test_clear_orphaned_tool_spans(exporter: TestExporter) -> None:
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize('tool_name', ['Bash', '{tool_name}', '{missing!r:>20}', 'unmatched {'])
+async def test_tool_name_is_data(exporter: TestExporter, tool_name: str) -> None:
+    logfire_instance = logfire.DEFAULT_LOGFIRE_INSTANCE.with_settings(custom_scope_suffix='claude_agent_sdk')
+
+    with logfire_instance.span('root') as root_span:
+        state = _ConversationState(logfire=logfire_instance, root_span=root_span, input_messages=[])
+        state.announced_tool_ids.add('tool_1')
+        _set_state(state)
+        try:
+            await pre_tool_use_hook(
+                {'tool_name': tool_name, 'tool_input': {}, 'tool_use_id': 'tool_1'}, 'tool_1', {'signal': None}
+            )
+            state.close()
+        finally:
+            _clear_state(state)
+
+    [tool_span, _root] = exporter.exported_spans_as_dict()
+    assert tool_span['name'] == f'execute_tool {tool_name}'
+    attributes = tool_span['attributes']
+    assert attributes['logfire.msg_template'] == 'execute_tool {gen_ai.tool.name}'
+    assert attributes['logfire.msg'] == f'execute_tool {tool_name}'
+    assert attributes['gen_ai.tool.name'] == tool_name
+
+
+@pytest.mark.anyio
 async def test_pre_hook_waits_for_tool_announcement() -> None:
     """A PreToolUse hook scheduled before the assistant message blocks until it's applied."""
     logfire_instance = logfire.DEFAULT_LOGFIRE_INSTANCE.with_settings(custom_scope_suffix='claude_agent_sdk')
@@ -523,7 +554,7 @@ async def test_pre_hook_waits_for_tool_announcement() -> None:
             assert 'tool_1' in state.active_tool_spans
             state.close()
         finally:
-            _clear_state()
+            _clear_state(state)
 
 
 @pytest.mark.anyio
@@ -544,7 +575,161 @@ async def test_pre_hook_announcement_timeout() -> None:
             assert 'tool_never' in state.active_tool_spans
             state.close()
         finally:
-            _clear_state()
+            _clear_state(state)
+
+
+@pytest.mark.anyio
+async def test_tool_hooks_find_their_conversation(exporter: TestExporter) -> None:
+    """Conversations running concurrently on one event loop share the hooks; each tool call goes to its own."""
+    logfire_instance = logfire.DEFAULT_LOGFIRE_INSTANCE.with_settings(custom_scope_suffix='claude_agent_sdk')
+
+    with logfire_instance.span('conversation A') as root_a, logfire_instance.span('conversation B') as root_b:
+        state_a = _ConversationState(logfire=logfire_instance, root_span=root_a, input_messages=[])
+        state_b = _ConversationState(logfire=logfire_instance, root_span=root_b, input_messages=[])
+        state_a.announced_tool_ids.add('tool_a')
+        state_b.announced_tool_ids.add('tool_b')
+        _set_state(state_a)
+        _set_state(state_b)
+        try:
+            ctx: HookContext = {'signal': None}
+            await pre_tool_use_hook({'tool_name': 'Bash', 'tool_input': {}}, 'tool_a', ctx)
+            await pre_tool_use_hook({'tool_name': 'Read', 'tool_input': {}}, 'tool_b', ctx)
+            await post_tool_use_hook({'tool_name': 'Read', 'tool_response': 'b'}, 'tool_b', ctx)
+            state_b.close()
+            _clear_state(state_b)  # conversation B ends while A's tool is still running
+            await post_tool_use_failure_hook({'tool_name': 'Bash', 'error': 'a failed'}, 'tool_a', ctx)
+            state_a.close()
+        finally:
+            _get_states().clear()
+
+    spans = exporter.exported_spans_as_dict()
+    names = {span['context']['span_id']: span['name'] for span in spans}
+    tool_spans = {
+        span['name']: (
+            names[span['parent']['span_id']],
+            span['attributes'].get('gen_ai.tool.call.result') or span['attributes'].get('error.type'),
+        )
+        for span in spans
+        if span['name'].startswith('execute_tool')
+    }
+    assert tool_spans == snapshot(
+        {'execute_tool Read': ('conversation B', 'b'), 'execute_tool Bash': ('conversation A', 'a failed')}
+    )
+
+
+@pytest.mark.anyio
+async def test_waiting_tool_hook_finds_announcing_conversation() -> None:
+    """A waiting hook follows the announcement from A, even when B is the newest conversation."""
+    logfire_instance = logfire.DEFAULT_LOGFIRE_INSTANCE.with_settings(custom_scope_suffix='claude_agent_sdk')
+
+    with logfire_instance.span('conversation A') as root_a, logfire_instance.span('conversation B') as root_b:
+        state_a = _ConversationState(logfire=logfire_instance, root_span=root_a, input_messages=[])
+        state_b = _ConversationState(logfire=logfire_instance, root_span=root_b, input_messages=[])
+        _set_state(state_a)
+        _set_state(state_b)
+        try:
+            hook_finished = anyio.Event()
+
+            async def call_hook() -> None:
+                await pre_tool_use_hook(
+                    {'tool_name': 'Bash', 'tool_input': {}, 'tool_use_id': 'tool_a'},
+                    'tool_a',
+                    {'signal': None},
+                )
+                hook_finished.set()
+
+            async with anyio.create_task_group() as tg:
+                tg.start_soon(call_hook)
+                with anyio.fail_after(1):
+                    while not _announcement_waiters():
+                        await anyio.sleep(0)
+                assert not state_a.active_tool_spans
+                assert not state_b.active_tool_spans
+
+                state_a.handle_assistant_message(
+                    AssistantMessage(
+                        content=[ToolUseBlock(id='tool_a', name='Bash', input={})],
+                        model='claude-sonnet-4-6',
+                    )
+                )
+                await hook_finished.wait()
+
+            assert 'tool_a' in state_a.active_tool_spans
+            assert not state_b.active_tool_spans
+            state_a.close()
+            state_b.close()
+        finally:
+            _get_states().clear()
+
+
+def test_clear_state_tolerates_already_removed_state() -> None:
+    logfire_instance = logfire.DEFAULT_LOGFIRE_INSTANCE.with_settings(custom_scope_suffix='claude_agent_sdk')
+
+    with logfire_instance.span('root') as root_span:
+        state_a = _ConversationState(logfire=logfire_instance, root_span=root_span, input_messages=[])
+        state_b = _ConversationState(logfire=logfire_instance, root_span=root_span, input_messages=[])
+        _set_state(state_a)
+        _set_state(state_b)
+        try:
+            _clear_state(state_a)
+            _clear_state(state_a)
+            assert _get_states() == [state_b]
+        finally:
+            _get_states().clear()
+
+
+@pytest.mark.anyio
+async def test_unannounced_tool_goes_to_conversation_still_running() -> None:
+    """The newest conversation can end while a hook waits for an announcement; the span must not open in it."""
+    logfire_instance = logfire.DEFAULT_LOGFIRE_INSTANCE.with_settings(custom_scope_suffix='claude_agent_sdk')
+
+    with logfire_instance.span('conversation A') as root_a, logfire_instance.span('conversation B') as root_b:
+        state_a = _ConversationState(logfire=logfire_instance, root_span=root_a, input_messages=[])
+        state_b = _ConversationState(logfire=logfire_instance, root_span=root_b, input_messages=[])
+        state_b.tool_announcement_timeout = 0.05
+        _set_state(state_a)
+        _set_state(state_b)
+        try:
+
+            async def end_b() -> None:
+                await anyio.sleep(0.01)
+                state_b.close()
+                _clear_state(state_b)
+
+            async with anyio.create_task_group() as tg:
+                tg.start_soon(end_b)
+                await pre_tool_use_hook({'tool_name': 'Bash', 'tool_input': {}}, 'tool_x', {'signal': None})
+            assert 'tool_x' in state_a.active_tool_spans
+            assert not state_b.active_tool_spans
+            # The hook that timed out did not leave its waiter behind.
+            assert _announcement_waiters() == []
+            state_a.close()
+        finally:
+            _get_states().clear()
+
+
+@pytest.mark.anyio
+async def test_unannounced_tool_after_last_conversation_ended() -> None:
+    """If every conversation ended while the hook waited, there is nowhere to put the span."""
+    logfire_instance = logfire.DEFAULT_LOGFIRE_INSTANCE.with_settings(custom_scope_suffix='claude_agent_sdk')
+
+    with logfire_instance.span('conversation') as root:
+        state = _ConversationState(logfire=logfire_instance, root_span=root, input_messages=[])
+        state.tool_announcement_timeout = 0.05
+        _set_state(state)
+        try:
+
+            async def end_conversation() -> None:
+                await anyio.sleep(0.01)
+                state.close()
+                _clear_state(state)
+
+            async with anyio.create_task_group() as tg:
+                tg.start_soon(end_conversation)
+                await pre_tool_use_hook({'tool_name': 'Bash', 'tool_input': {}}, 'tool_x', {'signal': None})
+            assert not state.active_tool_spans
+        finally:
+            _get_states().clear()
 
 
 @pytest.mark.anyio
@@ -558,7 +743,7 @@ async def test_hook_edge_cases() -> None:
     assert await post_tool_use_failure_hook({}, None, ctx) == {}
 
     # No state set — hooks bail out
-    _clear_state()
+    _get_states().clear()
     assert await pre_tool_use_hook({'tool_name': 'Bash', 'tool_input': {}}, 'tool_1', ctx) == {}
     assert await post_tool_use_hook({'tool_response': 'test'}, 'nonexistent', ctx) == {}
     assert await post_tool_use_failure_hook({'error': 'test'}, 'nonexistent', ctx) == {}
@@ -601,12 +786,71 @@ def test_inject_hooks_with_existing_events() -> None:
     assert options.hooks['PreToolUse'][1] is existing_hook
 
 
+def test_inject_hooks_shared_hooks_dict() -> None:
+    """Clients whose options share a hooks dict, e.g. via `dataclasses.replace`, get the tracing hooks once.
+
+    Each extra copy makes the CLI call the hooks again for every tool call,
+    starting another `execute_tool` span that is never ended.
+    """
+    hooks: dict[HookEvent, list[HookMatcher]] = {}
+    options = ClaudeAgentOptions(hooks=hooks)
+    client = ClaudeSDKClient(options=options)
+
+    # The tracing hooks are injected in place, so a hook added to the dict later still reaches the client.
+    user_matcher = HookMatcher(matcher='Bash')
+    hooks['PreToolUse'].append(user_matcher)
+    assert client.options.hooks is not None
+    assert client.options.hooks['PreToolUse'][-1] is user_matcher
+
+    ClaudeSDKClient(options=options)
+    ClaudeSDKClient(options=ClaudeAgentOptions(hooks=hooks))
+    ClaudeSDKClient(options=dataclasses.replace(options, max_turns=1))
+
+    assert hooks == {
+        'PreToolUse': [HookMatcher(matcher=None, hooks=[pre_tool_use_hook]), user_matcher],
+        'PostToolUse': [HookMatcher(matcher=None, hooks=[post_tool_use_hook])],
+        'PostToolUseFailure': [HookMatcher(matcher=None, hooks=[post_tool_use_failure_hook])],
+    }
+
+
 @pytest.mark.anyio
 async def test_already_instrumented() -> None:
     """Calling instrument twice is a no-op (idempotent)."""
     logfire.instrument_claude_agent_sdk()
     logfire.instrument_claude_agent_sdk()
     # No error, and only one layer of patching
+
+
+def _result_message(**kwargs: Any) -> ResultMessage:
+    return ResultMessage(
+        subtype=kwargs.pop('subtype', 'success'),
+        duration_ms=10,
+        duration_api_ms=8,
+        is_error=kwargs.pop('is_error', False),
+        num_turns=1,
+        session_id='session-1',
+        **kwargs,
+    )
+
+
+@pytest.mark.parametrize(
+    ('result_kwargs', 'expected_error_type'),
+    [
+        ({'subtype': 'error_max_turns', 'is_error': True}, 'error_max_turns'),
+        ({'subtype': 'success', 'is_error': True, 'api_error_status': 529}, '529'),
+        ({'subtype': 'success', 'is_error': True}, 'error'),
+        ({'subtype': 'success', 'is_error': False}, None),
+    ],
+)
+def test_record_result_reports_why_the_run_failed(
+    exporter: TestExporter, result_kwargs: dict[str, Any], expected_error_type: str | None
+) -> None:
+    with logfire.span('invoke_agent') as span:
+        _record_result(span, _result_message(**result_kwargs))
+
+    attributes = exporter.exported_spans[-1].attributes or {}
+    assert attributes.get('error.type') == expected_error_type
+    assert (attributes.get('logfire.level_num') == 17) == (expected_error_type is not None)
 
 
 # ---------------------------------------------------------------------------
@@ -654,6 +898,7 @@ async def test_basic_conversation_cassette(
                     'gen_ai.request.model': 'claude-sonnet-4-6',
                     'gen_ai.usage.partial.output_tokens': 1,
                     'gen_ai.usage.partial.cache_read.input_tokens': 7166,
+                    'gen_ai.response.id': 'msg_01BxK8UH2LyuFLVXSPamqHam',
                     'gen_ai.usage.partial.cache_creation.input_tokens': 2175,
                     'logfire.msg_template': 'chat',
                     'logfire.msg': 'chat claude-sonnet-4-6',
@@ -668,12 +913,15 @@ async def test_basic_conversation_cassette(
                             'gen_ai.output.messages': {'type': 'array'},
                             'gen_ai.request.model': {},
                             'gen_ai.input.messages': {'type': 'array'},
+                            'gen_ai.response.id': {},
                             'gen_ai.usage.partial.input_tokens': {},
                             'gen_ai.usage.partial.output_tokens': {},
                             'gen_ai.usage.partial.cache_read.input_tokens': {},
                             'gen_ai.usage.partial.cache_creation.input_tokens': {},
+                            'gen_ai.response.finish_reasons': {'type': 'array'},
                         },
                     },
+                    'gen_ai.response.finish_reasons': ['end_turn'],
                     'logfire.span_type': 'span',
                 },
             },
@@ -800,6 +1048,7 @@ async def test_tool_use_conversation_cassette(
                     'gen_ai.request.model': 'claude-sonnet-4-6',
                     'gen_ai.usage.partial.output_tokens': 0,
                     'gen_ai.usage.partial.cache_read.input_tokens': 8313,
+                    'gen_ai.response.id': 'msg_012DpPdrAVfKdLdmF5gharfL',
                     'gen_ai.usage.partial.cache_creation.input_tokens': 1027,
                     'logfire.msg_template': 'chat',
                     'logfire.msg': 'chat claude-sonnet-4-6',
@@ -814,6 +1063,7 @@ async def test_tool_use_conversation_cassette(
                             'gen_ai.output.messages': {'type': 'array'},
                             'gen_ai.request.model': {},
                             'gen_ai.response.model': {},
+                            'gen_ai.response.id': {},
                             'gen_ai.usage.partial.input_tokens': {},
                             'gen_ai.usage.partial.output_tokens': {},
                             'gen_ai.usage.partial.cache_read.input_tokens': {},
@@ -832,7 +1082,7 @@ async def test_tool_use_conversation_cassette(
                 'attributes': {
                     'code.filepath': 'test_claude_agent_sdk.py',
                     'code.lineno': 123,
-                    'logfire.msg_template': 'execute_tool Bash',
+                    'logfire.msg_template': 'execute_tool {gen_ai.tool.name}',
                     'gen_ai.tool.name': 'Bash',
                     'code.function': 'test_tool_use_conversation_cassette',
                     'gen_ai.tool.call.id': 'toolu_01MRdgcFhYNo1LHvRQKvKckg',
@@ -999,6 +1249,7 @@ uv.lock\
                     'gen_ai.request.model': 'claude-sonnet-4-6',
                     'gen_ai.usage.partial.output_tokens': 1,
                     'gen_ai.usage.partial.cache_read.input_tokens': 9340,
+                    'gen_ai.response.id': 'msg_015HEK7Jn8ExYpnauec8nXMJ',
                     'gen_ai.usage.partial.cache_creation.input_tokens': 188,
                     'logfire.msg_template': 'chat',
                     'logfire.msg': 'chat claude-sonnet-4-6',
@@ -1013,12 +1264,15 @@ uv.lock\
                             'gen_ai.output.messages': {'type': 'array'},
                             'gen_ai.request.model': {},
                             'gen_ai.input.messages': {'type': 'array'},
+                            'gen_ai.response.id': {},
                             'gen_ai.usage.partial.input_tokens': {},
                             'gen_ai.usage.partial.output_tokens': {},
                             'gen_ai.usage.partial.cache_read.input_tokens': {},
                             'gen_ai.usage.partial.cache_creation.input_tokens': {},
+                            'gen_ai.response.finish_reasons': {'type': 'array'},
                         },
                     },
+                    'gen_ai.response.finish_reasons': ['end_turn'],
                     'logfire.span_type': 'span',
                 },
             },

@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Literal, TypedDict, TypeVar
-
-from typing_extensions import NotRequired
+from typing import Any, Literal, NotRequired, TypedDict, TypeVar
 
 T = TypeVar('T')
 
@@ -18,6 +16,7 @@ DataType = Literal[
     'float',
     # bytes
     'bytes',
+    'bytearray',
     # temporal types
     'date',
     'datetime',
@@ -30,7 +29,7 @@ DataType = Literal[
     'IPv6Address',
     'IPv6Interface',
     'IPv6Network',
-    'PosixPath',
+    'Path',
     'Pattern',
     # iterable types
     'set',
@@ -40,6 +39,7 @@ DataType = Literal[
     'generator',
     'Mapping',
     'Sequence',
+    'range',
     'dataclass',
     # exceptions
     'Exception',
@@ -64,37 +64,6 @@ DataType = Literal[
 DateFormat = Literal['date', 'date-time', 'time', 'timedelta']
 IPFormat = Literal['ipv4', 'ipv4interface', 'ipv4network', 'ipv6', 'ipv6interface', 'ipv6network']
 Format = Literal['decimal', 'path', 'regex', 'uuid'] | DateFormat | IPFormat
-
-
-_EnumBase = TypedDict('_EnumBase', {'x-python-datatype': Literal['Enum']})
-
-
-class _EnumAny(_EnumBase):
-    type: Literal['object']
-    enum: list[Any]
-
-
-class _EnumString(_EnumBase):
-    type: Literal['string']
-    enum: list[str]
-
-
-class _EnumInt(_EnumBase):
-    type: Literal['integer']
-    enum: list[int]
-
-
-class _EnumFloat(_EnumBase):
-    type: Literal['number']
-    enum: list[float]
-
-
-class _EnumBool(_EnumBase):
-    type: Literal['boolean']
-    enum: list[bool]
-
-
-EnumSchema = _EnumString | _EnumInt | _EnumFloat | _EnumBool | _EnumAny
 
 
 class _Items(TypedDict):
@@ -142,4 +111,4 @@ class _Property(_PropertyDataType, total=False):
     additionalProperties: JSONSchema
 
 
-JSONSchema = EnumSchema | ArraySchema | _Property
+JSONSchema = ArraySchema | _Property

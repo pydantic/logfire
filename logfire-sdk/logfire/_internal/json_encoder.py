@@ -5,13 +5,13 @@ import dataclasses
 import datetime
 import json
 import math
+import sys
 from collections.abc import Callable, Mapping, Sequence
 from decimal import Decimal
 from enum import Enum
 from functools import cache, lru_cache
 from ipaddress import IPv4Address, IPv4Interface, IPv4Network, IPv6Address, IPv6Interface, IPv6Network
-from itertools import chain
-from pathlib import PosixPath
+from pathlib import PurePath
 from re import Pattern
 from types import GeneratorType
 from typing import Any
@@ -34,7 +34,8 @@ def _bytes_encoder(o: bytes, _seen: set[int]) -> str:
         >>> print(_bytes_encoder(b'hello'))
         hello
     """
-    return repr(o)[2:-1]
+    # Call `bytes.__repr__` directly since subclasses can override `__repr__`, e.g. `numpy.bytes_`.
+    return bytes.__repr__(o)[2:-1]
 
 
 def _bytearray_encoder(o: bytearray, seen: set[int]) -> str:
@@ -60,50 +61,39 @@ def _to_repr(o: Any, _seen: set[int]) -> str:
     return repr(o)
 
 
-def _pandas_data_frame_encoder(o: Any, seen: set[int]) -> JsonValue:
-    """Encode pandas data frame by extracting important information.
+def pandas_display_slices(count: int, limit: int | None) -> tuple[slice, ...]:
+    """Return the first and last positions selected by a pandas display limit."""
+    # Pandas uses 0 for terminal auto-detection, which does not apply to JSON output.
+    if limit is None or limit <= 0 or count <= limit:
+        return (slice(None),)
+    front = (limit + 1) // 2
+    back = limit // 2
+    if back == 0:
+        return (slice(None, front),)
+    return (slice(None, front), slice(-back, None))
 
-    It summarizes rows and columns if they are more than limit.
-    e.g. The data part of a data frame like:
-    [
-        [1, 2, 3, 4, 5],
-        [2, 3, 6, 8, 10],
-        [3, 6, 9, 12, 15],
-        [4, 8, 12, 16, 20],
-        [5, 10, 15, 20, 25],
-    ]
-    will be summarized to:
-    [
-        [1, 2, 4, 5],
-        [2, 3, 8, 10],
-        [4, 8, 16, 20],
-        [5, 10, 20, 25],
-    ]
-    """
+
+def _pandas_data_frame_encoder(o: Any, seen: set[int]) -> JsonValue:
+    """Encode sampled cells under their row and column labels."""
     import pandas
 
-    max_rows = pandas.get_option('display.max_rows')
-    max_columns = pandas.get_option('display.max_columns')
+    row_slices = pandas_display_slices(len(o), pandas.get_option('display.max_rows'))
+    column_slices = pandas_display_slices(len(o.columns), pandas.get_option('display.max_columns'))
 
-    col_middle = max_columns // 2
-    column_count = len(o.columns)
+    columns = [json_key(label) for column_slice in column_slices for label in o.columns[column_slice]]
+    rows: list[str] = []
+    data: dict[str, list[dict[str, list[Any]]]] = {}
+    for row_slice in row_slices:
+        # Including the index preserves rows when the frame has no columns.
+        for index, *row in o.iloc[row_slice].itertuples(name=None):
+            row_label = json_key(index)
+            rows.append(row_label)
+            row_data: dict[str, list[Any]] = {}
+            for column, value in zip(columns, (item for column_slice in column_slices for item in row[column_slice])):
+                row_data.setdefault(column, []).append(value)
+            data.setdefault(row_label, []).append(row_data)
 
-    rows: list[Any] = []
-    row_count = len(o)
-
-    if row_count > max_rows:
-        row_middle = max_rows // 2
-        df_rows = chain(o.head(row_middle).iterrows(), o.tail(row_middle).iterrows())
-    else:
-        df_rows = o.iterrows()
-
-    for _, row in df_rows:
-        if column_count > max_columns:
-            rows.append(list(row[:col_middle]) + list(row[-col_middle:]))
-        else:
-            rows.append(list(row))
-
-    return to_json_value(rows, seen)
+    return to_json_value({'data': data, 'rows': rows, 'columns': columns}, seen)
 
 
 def _numpy_array_encoder(o: Any, seen: set[int]) -> JsonValue:
@@ -152,6 +142,14 @@ def _numpy_array_encoder(o: Any, seen: set[int]) -> JsonValue:
     return to_json_value(o.tolist(), seen)
 
 
+def _repr_encoder(o: Any, seen: set[int]) -> JsonValue:
+    return safe_repr(o)
+
+
+def _numpy_scalar_encoder(o: Any, seen: set[int]) -> JsonValue:
+    return to_json_value(numpy_scalar_to_python(o), seen)
+
+
 def _pydantic_model_encoder(o: Any, seen: set[int]) -> JsonValue:
     import pydantic
 
@@ -161,7 +159,15 @@ def _pydantic_model_encoder(o: Any, seen: set[int]) -> JsonValue:
         return to_json_value(o.root, seen)  # pyright: ignore[reportUnknownMemberType]
 
     try:
-        dump = o.model_dump()
+        # Like dataclass and attrs fields, fields with repr=False are left out.
+        cls = type(o)
+        computed_fields = cls.model_computed_fields
+        if isinstance(computed_fields, property):  # pragma: no cover
+            # pydantic 2.4 and 2.5 only have it on instances.
+            computed_fields = o.model_computed_fields  # pyright: ignore[reportDeprecated]
+        fields = {**cls.model_fields, **computed_fields}
+        hidden = {name for name, field in fields.items() if not field.repr}
+        dump = o.model_dump(exclude=hidden or None)
     except AttributeError:  # pragma: no cover
         # pydantic v1
         dump = o.dict()  # pyright: ignore[reportDeprecated]
@@ -211,7 +217,7 @@ def encoder_by_type() -> dict[type[Any], EncoderFunction]:
         IPv6Address: _to_str,
         IPv6Interface: _to_str,
         IPv6Network: _to_str,
-        PosixPath: _to_str,
+        PurePath: _to_str,
         Pattern: lambda o, seen: to_json_value(o.pattern, seen),
         UUID: _to_str,
         Exception: _to_str,
@@ -238,9 +244,40 @@ def encoder_by_type() -> dict[type[Any], EncoderFunction]:
     with contextlib.suppress(ModuleNotFoundError):
         import numpy
 
-        lookup.update({numpy.ndarray: _numpy_array_encoder})
+        lookup.update(
+            {
+                numpy.ndarray: _numpy_array_encoder,
+                numpy.bool_: _numpy_scalar_encoder,
+                numpy.integer: _numpy_scalar_encoder,
+                numpy.floating: _numpy_scalar_encoder,
+                # `timedelta64` subclasses `numpy.integer`, but `int()` would drop its unit, so keep the repr.
+                numpy.timedelta64: _repr_encoder,
+            }
+        )
 
     return lookup
+
+
+def numpy_scalar_to_python(o: Any) -> Any:
+    """Convert a NumPy bool, integer or floating scalar to the equivalent Python value, and return anything else as is.
+
+    Without this, a value like `numpy.int64(42)` (e.g. from `df['col'].sum()`) would be recorded as its repr.
+    """
+    # If NumPy was never imported, `o` can't be a NumPy scalar.
+    if 'numpy' in sys.modules:  # pragma: no branch
+        import numpy
+
+        o_type: type[Any] = o.__class__
+
+        if issubclass(o_type, numpy.bool_):
+            return bool(o)
+        if issubclass(o_type, numpy.timedelta64):
+            return o
+        if issubclass(o_type, numpy.integer):
+            return int(o)
+        if issubclass(o_type, numpy.floating):
+            return float(o)
+    return o
 
 
 def to_json_value(o: Any, seen: set[int]) -> JsonValue:
@@ -264,14 +301,14 @@ def to_json_value(o: Any, seen: set[int]) -> JsonValue:
             return [to_json_value(item, seen) for item in o]  # pyright: ignore[reportUnknownVariableType]
         elif isinstance(o, Mapping):
             return {
-                key if isinstance(key, str) else safe_repr(key): to_json_value(value, seen)
+                json_key(key): to_json_value(value, seen)
                 for key, value in o.items()  # pyright: ignore[reportUnknownVariableType]
             }
 
         sa_data = _get_sqlalchemy_data(o, seen)
         if sa_data is not None:
             return sa_data
-        elif dataclasses.is_dataclass(o):
+        elif dataclasses.is_dataclass(type(o)):  # pyright: ignore[reportUnknownArgumentType]
             return {f.name: to_json_value(getattr(o, f.name), seen) for f in dataclasses.fields(o) if f.repr}
         elif is_attrs(o.__class__):
             return _get_attrs_data(o, seen)
@@ -302,6 +339,27 @@ def to_json_value(o: Any, seen: set[int]) -> JsonValue:
 
     # In case we don't know how to encode, use `repr()`.
     return safe_repr(o)
+
+
+def json_key(key: Any) -> str:
+    """Convert a mapping key to a string the same way `json.dumps` does, falling back to `repr()`.
+
+    `logfire_json_dumps` usually lets `json.dumps` convert the keys, so this keeps the keys the same
+    when a mapping is encoded by `to_json_value` instead, e.g. inside a dataclass.
+    """
+    if isinstance(key, str):
+        return key
+    if key is True:
+        return 'true'
+    if key is False:
+        return 'false'
+    if key is None:
+        return 'null'
+    if isinstance(key, int):
+        return int.__repr__(key)
+    if isinstance(key, float) and math.isfinite(key):
+        return float.__repr__(key)
+    return safe_repr(key)
 
 
 def logfire_json_dumps(obj: Any) -> str:
@@ -343,4 +401,4 @@ def is_attrs(cls: type) -> bool:
 def _get_attrs_data(o: Any, seen: set[int]) -> JsonValue:
     import attrs
 
-    return {f.name: to_json_value(getattr(o, f.name), seen) for f in attrs.fields(o.__class__)}
+    return {f.name: to_json_value(getattr(o, f.name), seen) for f in attrs.fields(o.__class__) if f.repr is not False}
