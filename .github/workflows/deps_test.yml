@@ -22,6 +22,7 @@ concurrency:
 permissions: { }
 
 env:
+  INLINE_SNAPSHOT_DEFAULT_FLAGS: disable
   # https://github.com/samuelcolvin/pytest-pretty#usage-with-github-actions
   COLUMNS: 180
 

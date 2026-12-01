@@ -161,3 +161,12 @@ def test_ci_uses_shared_otel_setup(workflow_name: str) -> None:
         for step in steps
     )
     assert not any("uv pip install 'opentelemetry-sdk==" in step.get('run', '') for step in steps)
+
+
+@pytest.mark.parametrize('workflow_name', ['main.yml', 'deps_test.yml'])
+def test_ci_disables_automatic_snapshot_updates(workflow_name: str) -> None:
+    import yaml
+
+    root = Path(__file__).parents[1]
+    workflow = yaml.safe_load((root / '.github/workflows' / workflow_name).read_text())
+    assert workflow['env']['INLINE_SNAPSHOT_DEFAULT_FLAGS'] == 'disable'
