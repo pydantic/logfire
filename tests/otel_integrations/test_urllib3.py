@@ -7,7 +7,7 @@ import urllib3
 from dirty_equals import IsFloat, IsNumeric
 from inline_snapshot import snapshot
 from opentelemetry.instrumentation.urllib3 import RequestInfo, URLLib3Instrumentor
-from opentelemetry.sdk.trace import Span
+from opentelemetry.trace import Span
 
 import logfire
 from logfire.testing import TestExporter
