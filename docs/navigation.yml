@@ -1026,6 +1026,10 @@ navigation:
             slug: "deploy/sso-setup"
             aliases:
               - "how-to-guides/sso-setup"
+          - page: "SSO Group Mappings"
+            path: "how-to-guides/sso-group-mappings.md"
+            source: "plain"
+            slug: "deploy/sso-group-mappings"
           - page: "SCIM Provisioning"
             path: "scim-provisioning.md"
             source: "plain"
