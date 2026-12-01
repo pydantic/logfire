@@ -42,6 +42,11 @@ from logfire._internal.integrations.llm_providers.openai import (
 )
 from logfire._internal.integrations.llm_providers.semconv import (
     CACHE_READ_INPUT_TOKENS,
+    REQUEST_FREQUENCY_PENALTY,
+    REQUEST_MAX_TOKENS,
+    REQUEST_PRESENCE_PENALTY,
+    REQUEST_TEMPERATURE,
+    REQUEST_TOP_P,
     RESPONSE_FINISH_REASONS,
     RESPONSE_ID,
     provider_attrs,
@@ -395,6 +400,16 @@ def attributes_from_span_data(
                 attributes.update(get_openai_usage_attributes(span_data.response, openai_cost_provider_url))
         elif isinstance(span_data, GenerationSpanData):
             attributes['gen_ai.operation.name'] = 'chat'
+            model_config = span_data.model_config or {}
+            attributes.update(
+                _request_parameter_attributes(
+                    temperature=model_config.get('temperature'),
+                    top_p=model_config.get('top_p'),
+                    max_tokens=model_config.get('max_tokens'),
+                    frequency_penalty=model_config.get('frequency_penalty'),
+                    presence_penalty=model_config.get('presence_penalty'),
+                )
+            )
             attributes['request_data'] = dict(
                 messages=list(span_data.input or []) + list(span_data.output or []), model=span_data.model
             )
@@ -436,6 +451,24 @@ def get_basic_response_attributes(response: Response):
     if finish_reasons := responses_finish_reasons(response):
         attributes[RESPONSE_FINISH_REASONS] = finish_reasons
     return attributes
+
+
+def _request_parameter_attributes(
+    *,
+    temperature: Any = None,
+    top_p: Any = None,
+    max_tokens: Any = None,
+    frequency_penalty: Any = None,
+    presence_penalty: Any = None,
+) -> dict[str, Any]:
+    values = {
+        REQUEST_TEMPERATURE: temperature,
+        REQUEST_TOP_P: top_p,
+        REQUEST_MAX_TOKENS: max_tokens,
+        REQUEST_FREQUENCY_PENALTY: frequency_penalty,
+        REQUEST_PRESENCE_PENALTY: presence_penalty,
+    }
+    return {key: value for key, value in values.items() if value is not None}
 
 
 def get_magic_response_attributes() -> tuple[dict[str, Any], str | None]:

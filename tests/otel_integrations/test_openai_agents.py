@@ -2928,6 +2928,35 @@ def test_generation_span_operation_name_and_cache_read_tokens() -> None:
     assert attributes['gen_ai.usage.cache_read.input_tokens'] == 5
 
 
+def test_generation_span_request_parameters() -> None:
+    attributes = openai_agents.attributes_from_span_data(
+        GenerationSpanData(
+            model='gpt-4o',
+            model_config={
+                'temperature': 0.2,
+                'top_p': 0.9,
+                'max_tokens': 100,
+                'frequency_penalty': 0,
+                'presence_penalty': 0.5,
+            },
+        ),
+        'Chat completion',
+    )
+    assert attributes['gen_ai.request.temperature'] == 0.2
+    assert attributes['gen_ai.request.top_p'] == 0.9
+    assert attributes['gen_ai.request.max_tokens'] == 100
+    assert attributes['gen_ai.request.frequency_penalty'] == 0
+    assert attributes['gen_ai.request.presence_penalty'] == 0.5
+
+
+def test_generation_span_request_parameters_absent() -> None:
+    for model_config in (None, {'temperature': None, 'top_p': None}):
+        attributes = openai_agents.attributes_from_span_data(
+            GenerationSpanData(model='gpt-4o', model_config=model_config), 'Chat completion'
+        )
+        assert not [key for key in attributes if key.startswith('gen_ai.request.') and key != 'gen_ai.request.model']
+
+
 def test_generation_span_zero_cached_tokens_omitted() -> None:
     attributes = openai_agents.attributes_from_span_data(
         GenerationSpanData(
