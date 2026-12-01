@@ -174,4 +174,8 @@ def replace_validation_errors(exc: BaseException, scrubber: BaseScrubber, path: 
         memo[key] = result
         return result
 
-    return replace(exc)
+    try:
+        return replace(exc)
+    finally:
+        # Break the recursive closure cycle so memo does not retain the exception.
+        replace = cast(Any, None)
