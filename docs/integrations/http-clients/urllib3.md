@@ -92,8 +92,9 @@ reading the body later are outside that span.
 ### Using Requests as well
 
 Requests uses urllib3 internally. If you enable both this integration and
-[`logfire.instrument_requests()`](requests.md), a Requests call produces nested HTTP spans for the
-same outgoing request. Enable only the integration that matches the level of detail you need.
+[`logfire.instrument_requests()`](requests.md), OpenTelemetry records a Requests span for a
+Requests call and suppresses the inner urllib3 span. Calls made directly through urllib3 still
+produce urllib3 spans.
 
 ## Reference
 
