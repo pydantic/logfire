@@ -147,3 +147,17 @@ def test_installs_together_before_validating(monkeypatch: pytest.MonkeyPatch, in
             *requirements,
         ]
     ]
+
+
+@pytest.mark.parametrize('workflow_name', ['main.yml', 'deps_test.yml'])
+def test_ci_uses_shared_otel_setup(workflow_name: str) -> None:
+    import yaml
+
+    root = Path(__file__).parents[1]
+    workflow = yaml.safe_load((root / '.github/workflows' / workflow_name).read_text())
+    steps = workflow['jobs']['test']['steps']
+    assert any(
+        step.get('run') == "uv run --no-sync python scripts/install_otel_dependencies.py '${{ matrix.otel-version }}'"
+        for step in steps
+    )
+    assert not any("uv pip install 'opentelemetry-sdk==" in step.get('run', '') for step in steps)

@@ -215,11 +215,8 @@ jobs:
             2.7|2.8|2.9|2.10) uv pip install 'sqlmodel<0.0.34' ;;
           esac
 
-      - name: Install OTel SDK ${{ matrix.otel-version }}
-        # installs the most recent patch on the minor version's track, ex 2.6.* -> 2.6.4
-        run: |
-          uv pip install 'opentelemetry-sdk==${{ matrix.otel-version }}.*'
-          uv pip install 'opentelemetry-exporter-otlp-proto-http==${{ matrix.otel-version }}.*'
+      - name: Install matching OpenTelemetry dependencies
+        run: uv run --no-sync python scripts/install_otel_dependencies.py '${{ matrix.otel-version }}'
 
       - run: mkdir coverage
       - run: uv run --no-sync coverage run -m pytest -n logical --dist=loadgroup
