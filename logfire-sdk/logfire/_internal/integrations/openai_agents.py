@@ -33,6 +33,7 @@ from agents.tracing.spans import NoOpSpan, SpanError, TSpanData
 from agents.tracing.traces import NoOpTrace
 from opentelemetry.trace import NonRecordingSpan, use_span
 
+from logfire._internal.exporters.processor_wrapper import guess_system
 from logfire._internal.formatter import logfire_format
 from logfire._internal.integrations.llm_providers.openai import (
     get_openai_usage_attributes,
@@ -381,7 +382,10 @@ def attributes_from_span_data(
         attributes = span_data.export()
         if '{type}' not in msg_template and attributes.get('type') == span_data.type:
             del attributes['type']
-        attributes.update(provider_attrs('openai'))
+        if isinstance(span_data, GenerationSpanData) and (span_data.model_config or {}).get('model_impl') == 'litellm':
+            attributes.update(provider_attrs(guess_system(span_data.model or '', 'litellm')))
+        else:
+            attributes.update(provider_attrs('openai'))
         if isinstance(attributes.get('model'), str):
             attributes['gen_ai.request.model'] = attributes['gen_ai.response.model'] = attributes.pop('model')
         if isinstance(span_data, ResponseSpanData):
