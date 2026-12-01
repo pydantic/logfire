@@ -855,6 +855,19 @@ def test_log_span_name(exporter: TestExporter) -> None:
     assert span.attributes[ATTRIBUTES_MESSAGE_KEY] == 'message 42'
 
 
+@pytest.mark.parametrize(
+    'method_name', ['trace', 'debug', 'info', 'notice', 'warning', 'warn', 'error', 'fatal', 'exception']
+)
+def test_logging_method_span_name(exporter: TestExporter, method_name: str) -> None:
+    getattr(logfire, method_name)('message {value}', value=42, _span_name='custom name')
+
+    span = exporter.exported_spans[0]
+    assert span.name == 'custom name'
+    assert span.attributes is not None
+    assert span.attributes[ATTRIBUTES_MESSAGE_TEMPLATE_KEY] == 'message {value}'
+    assert span.attributes[ATTRIBUTES_MESSAGE_KEY] == 'message 42'
+
+
 def test_log_with_tags(exporter: TestExporter):
     logfire.with_tags('tag1', 'tag2').info('test {name} {number}', name='foo', number=2)
 
