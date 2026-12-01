@@ -3,7 +3,6 @@ from __future__ import annotations
 import sys
 from contextlib import closing
 from dataclasses import replace
-from importlib.metadata import version as package_version
 from io import BytesIO
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
@@ -23,6 +22,7 @@ from opentelemetry.instrumentation.botocore import BotocoreInstrumentor
 from opentelemetry.sdk._logs.export import InMemoryLogRecordExporter, SimpleLogRecordProcessor
 from opentelemetry.sdk.metrics.export import ExponentialHistogram, Histogram, InMemoryMetricReader
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.semconv._incubating.attributes import gen_ai_attributes
 from opentelemetry.trace import Span, SpanKind, StatusCode
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 from urllib3 import HTTPResponse
@@ -150,15 +150,19 @@ def test_instrument_botocore_uses_local_provider(config_kwargs: dict[str, Any]) 
     )
 
 
-# The SDK-only CI downgrade leaves the newest instrumentor with older semantic conventions.
-# A dedicated CI step exercises Bedrock with the matching instrumentor for OpenTelemetry 1.39.
-@pytest.mark.skipif(
-    package_version('opentelemetry-semantic-conventions') != package_version('opentelemetry-instrumentation-botocore'),
-    reason='Bedrock requires the semantic conventions declared by its instrumentor',
-)
+@pytest.mark.parametrize('missing_cache_constants', [False, True])
 def test_instrument_botocore_uses_local_bedrock_providers(
-    config_kwargs: dict[str, Any], logs_exporter: InMemoryLogRecordExporter, monkeypatch: pytest.MonkeyPatch
+    config_kwargs: dict[str, Any],
+    exporter: TestExporter,
+    logs_exporter: InMemoryLogRecordExporter,
+    monkeypatch: pytest.MonkeyPatch,
+    missing_cache_constants: bool,
 ) -> None:
+    if missing_cache_constants:
+        monkeypatch.delattr(gen_ai_attributes, 'GEN_AI_USAGE_CACHE_CREATION_INPUT_TOKENS', raising=False)
+        monkeypatch.delattr(gen_ai_attributes, 'GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS', raising=False)
+    # Exercise the lazy import even if an earlier test already loaded the extension.
+    monkeypatch.delitem(sys.modules, 'opentelemetry.instrumentation.botocore.extensions.bedrock', raising=False)
     monkeypatch.setenv('OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT', 'true')
     reader = InMemoryMetricReader()
     local_exporter = InMemoryLogRecordExporter()
@@ -188,7 +192,13 @@ def test_instrument_botocore_uses_local_bedrock_providers(
                 {
                     'output': {'message': {'role': 'assistant', 'content': [{'text': 'Hello'}]}},
                     'stopReason': 'end_turn',
-                    'usage': {'inputTokens': 10, 'outputTokens': 5, 'totalTokens': 15},
+                    'usage': {
+                        'inputTokens': 10,
+                        'outputTokens': 5,
+                        'totalTokens': 15,
+                        'cacheReadInputTokens': 3,
+                        'cacheWriteInputTokens': 2,
+                    },
                     'metrics': {'latencyMs': 1},
                     'ResponseMetadata': {'HTTPStatusCode': 200},
                 },
@@ -199,6 +209,11 @@ def test_instrument_botocore_uses_local_bedrock_providers(
             )
     finally:
         BotocoreInstrumentor().uninstrument()
+
+    spans = exporter.exported_spans_as_dict()
+    assert len(spans) == 1
+    assert spans[0]['attributes']['gen_ai.usage.cache_read.input_tokens'] == 3
+    assert spans[0]['attributes']['gen_ai.usage.cache_creation.input_tokens'] == 2
 
     data = reader.get_metrics_data()
     assert data is not None
@@ -223,6 +238,19 @@ def test_instrument_botocore_uses_local_bedrock_providers(
         body = str(record.log_record.body)
         assert 'Local question' not in body
         assert 'Hello' not in body
+
+
+def test_instrument_botocore_preserves_existing_semantic_conventions(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        gen_ai_attributes, 'GEN_AI_USAGE_CACHE_CREATION_INPUT_TOKENS', 'existing.creation', raising=False
+    )
+    monkeypatch.setattr(gen_ai_attributes, 'GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS', 'existing.read', raising=False)
+    logfire.instrument_botocore()
+    try:
+        assert getattr(gen_ai_attributes, 'GEN_AI_USAGE_CACHE_CREATION_INPUT_TOKENS') == 'existing.creation'
+        assert getattr(gen_ai_attributes, 'GEN_AI_USAGE_CACHE_READ_INPUT_TOKENS') == 'existing.read'
+    finally:
+        BotocoreInstrumentor().uninstrument()
 
 
 def test_missing_opentelemetry_dependency() -> None:
