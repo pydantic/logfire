@@ -1,0 +1,19 @@
+logfire-sdk/logfire/_internal/cli/run.py
+  s_7afc822a35ae57::t_8281dbccebeb92 419-425
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2fe246fb08e134016f1e0a051e134ca49af09878",
+  "prompts": {},
+  "sessions": {
+    "s_7afc822a35ae57": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2322f-4b1e-76e2-be1d-5428a6d47467",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
