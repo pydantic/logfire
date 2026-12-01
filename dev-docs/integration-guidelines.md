@@ -103,6 +103,7 @@ Use this checklist when creating, changing, reviewing, or auditing a Logfire int
 - Required: handle absent, malformed, or unserializable metadata without breaking application behavior.
 - Conditional: make custom capture settings, header allowlists, exclusions, and hooks work consistently across relevant API variants.
 - Nice to have: provide useful capture controls when default upstream capture is too broad; this does not require every integration to expose the same options.
+- Prefer shared Logfire configuration, such as scrubbing, as the recommended approach in integration guides when it already covers the capability. Keep useful upstream-specific controls available and explain their distinct behavior in the API reference.
 
 ## Metrics and logs
 
