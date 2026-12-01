@@ -3,9 +3,11 @@ from __future__ import annotations
 from unittest import mock
 
 import pytest
+import requests
 import urllib3
 from dirty_equals import IsFloat, IsNumeric
 from inline_snapshot import snapshot
+from opentelemetry.instrumentation.requests import RequestsInstrumentor
 from opentelemetry.instrumentation.urllib3 import RequestInfo, URLLib3Instrumentor
 from opentelemetry.trace import Span
 
@@ -391,3 +393,29 @@ def test_header_environment_overrides(
         assert span['attributes'].get('http.response.header.x_example') == expected
     finally:
         URLLib3Instrumentor().uninstrument()
+
+
+def test_requests_and_urllib3_instrumentation_coexist(exporter: TestExporter) -> None:
+    logfire.instrument_requests()
+    logfire.instrument_urllib3()
+    try:
+        responses = [
+            urllib3.HTTPResponse(status=200, body=b'ok', headers={'Content-Length': '2'}),
+            urllib3.HTTPResponse(status=200, body=b'ok', headers={'Content-Length': '2'}),
+        ]
+        with mock.patch.object(urllib3.HTTPConnectionPool, '_make_request', side_effect=responses):
+            with requests.Session() as session:
+                session.trust_env = False
+                response = session.get('http://example.com/requests', stream=True)
+                assert response.status_code == 200
+                response.close()
+            assert urllib3.PoolManager().request('GET', 'http://example.com/urllib3').status == 200
+
+        spans = exporter.exported_spans_as_dict(include_instrumentation_scope=True)
+        assert [(span['instrumentation_scope'], span['attributes']['http.url']) for span in spans] == [
+            ('opentelemetry.instrumentation.requests', 'http://example.com/requests'),
+            ('opentelemetry.instrumentation.urllib3', 'http://example.com/urllib3'),
+        ]
+    finally:
+        URLLib3Instrumentor().uninstrument()
+        RequestsInstrumentor().uninstrument()
