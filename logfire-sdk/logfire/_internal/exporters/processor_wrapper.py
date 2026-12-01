@@ -28,7 +28,12 @@ from ..constants import (
     log_level_attributes,
 )
 from ..db_statement_summary import message_from_db_statement
-from ..integrations.llm_providers.semconv import PROVIDER_NAME, RESPONSE_FINISH_REASONS
+from ..integrations.llm_providers.semconv import (
+    CACHE_CREATION_INPUT_TOKENS,
+    CACHE_READ_INPUT_TOKENS,
+    PROVIDER_NAME,
+    RESPONSE_FINISH_REASONS,
+)
 from ..json_schema import JsonSchemaProperties, attributes_json_schema
 from ..scrubbing import BaseScrubber
 from ..utils import (
@@ -694,6 +699,8 @@ def _transform_litellm_span(span: ReadableSpanDict):
         'gen_ai.request.model': request_model,
         'gen_ai.usage.input_tokens': attributes.get('llm.token_count.prompt'),
         'gen_ai.usage.output_tokens': attributes.get('llm.token_count.completion'),
+        CACHE_READ_INPUT_TOKENS: attributes.get('llm.token_count.prompt_details.cache_read') or None,
+        CACHE_CREATION_INPUT_TOKENS: attributes.get('llm.token_count.prompt_details.cache_write') or None,
         'gen_ai.system': system,
         PROVIDER_NAME: system,
         RESPONSE_FINISH_REASONS: [finish_reason] if finish_reason else None,
