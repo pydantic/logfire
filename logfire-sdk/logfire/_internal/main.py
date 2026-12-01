@@ -338,6 +338,7 @@ class Logfire:
         /,
         *,
         _tags: Sequence[str] | None = None,
+        _span_name: str | None = None,
         _exc_info: ExcInfo = False,
         **attributes: Any,
     ) -> None:
@@ -355,6 +356,7 @@ class Logfire:
             msg_template: The message to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
 
@@ -362,7 +364,7 @@ class Logfire:
         """
         if any(k.startswith('_') for k in attributes):
             raise ValueError('Attribute keys cannot start with an underscore.')
-        self.log('trace', msg_template, attributes, tags=_tags, exc_info=_exc_info)
+        self.log('trace', msg_template, attributes, tags=_tags, exc_info=_exc_info, _span_name=_span_name)
 
     def debug(
         self,
@@ -370,6 +372,7 @@ class Logfire:
         /,
         *,
         _tags: Sequence[str] | None = None,
+        _span_name: str | None = None,
         _exc_info: ExcInfo = False,
         **attributes: Any,
     ) -> None:
@@ -387,6 +390,7 @@ class Logfire:
             msg_template: The message to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
 
@@ -394,7 +398,7 @@ class Logfire:
         """
         if any(k.startswith('_') for k in attributes):
             raise ValueError('Attribute keys cannot start with an underscore.')
-        self.log('debug', msg_template, attributes, tags=_tags, exc_info=_exc_info)
+        self.log('debug', msg_template, attributes, tags=_tags, exc_info=_exc_info, _span_name=_span_name)
 
     def info(
         self,
@@ -402,6 +406,7 @@ class Logfire:
         /,
         *,
         _tags: Sequence[str] | None = None,
+        _span_name: str | None = None,
         _exc_info: ExcInfo = False,
         **attributes: Any,
     ) -> None:
@@ -419,6 +424,7 @@ class Logfire:
             msg_template: The message to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
 
@@ -426,7 +432,7 @@ class Logfire:
         """
         if any(k.startswith('_') for k in attributes):
             raise ValueError('Attribute keys cannot start with an underscore.')
-        self.log('info', msg_template, attributes, tags=_tags, exc_info=_exc_info)
+        self.log('info', msg_template, attributes, tags=_tags, exc_info=_exc_info, _span_name=_span_name)
 
     def notice(
         self,
@@ -434,6 +440,7 @@ class Logfire:
         /,
         *,
         _tags: Sequence[str] | None = None,
+        _span_name: str | None = None,
         _exc_info: ExcInfo = False,
         **attributes: Any,
     ) -> None:
@@ -451,6 +458,7 @@ class Logfire:
             msg_template: The message to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
 
@@ -458,7 +466,7 @@ class Logfire:
         """
         if any(k.startswith('_') for k in attributes):
             raise ValueError('Attribute keys cannot start with an underscore.')
-        self.log('notice', msg_template, attributes, tags=_tags, exc_info=_exc_info)
+        self.log('notice', msg_template, attributes, tags=_tags, exc_info=_exc_info, _span_name=_span_name)
 
     def warning(
         self,
@@ -466,6 +474,7 @@ class Logfire:
         /,
         *,
         _tags: Sequence[str] | None = None,
+        _span_name: str | None = None,
         _exc_info: ExcInfo = False,
         **attributes: Any,
     ) -> None:
@@ -485,6 +494,7 @@ class Logfire:
             msg_template: The message to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
 
@@ -492,7 +502,7 @@ class Logfire:
         """
         if any(k.startswith('_') for k in attributes):
             raise ValueError('Attribute keys cannot start with an underscore.')
-        self.log('warn', msg_template, attributes, tags=_tags, exc_info=_exc_info)
+        self.log('warn', msg_template, attributes, tags=_tags, exc_info=_exc_info, _span_name=_span_name)
 
     warn = warning
 
@@ -502,6 +512,7 @@ class Logfire:
         /,
         *,
         _tags: Sequence[str] | None = None,
+        _span_name: str | None = None,
         _exc_info: ExcInfo = False,
         **attributes: Any,
     ) -> None:
@@ -519,6 +530,7 @@ class Logfire:
             msg_template: The message to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
 
@@ -526,7 +538,7 @@ class Logfire:
         """
         if any(k.startswith('_') for k in attributes):
             raise ValueError('Attribute keys cannot start with an underscore.')
-        self.log('error', msg_template, attributes, tags=_tags, exc_info=_exc_info)
+        self.log('error', msg_template, attributes, tags=_tags, exc_info=_exc_info, _span_name=_span_name)
 
     def fatal(
         self,
@@ -534,6 +546,7 @@ class Logfire:
         /,
         *,
         _tags: Sequence[str] | None = None,
+        _span_name: str | None = None,
         _exc_info: ExcInfo = False,
         **attributes: Any,
     ) -> None:
@@ -551,6 +564,7 @@ class Logfire:
             msg_template: The message to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
 
@@ -558,7 +572,7 @@ class Logfire:
         """
         if any(k.startswith('_') for k in attributes):
             raise ValueError('Attribute keys cannot start with an underscore.')
-        self.log('fatal', msg_template, attributes, tags=_tags, exc_info=_exc_info)
+        self.log('fatal', msg_template, attributes, tags=_tags, exc_info=_exc_info, _span_name=_span_name)
 
     def exception(
         self,
@@ -566,6 +580,7 @@ class Logfire:
         /,
         *,
         _tags: Sequence[str] | None = None,
+        _span_name: str | None = None,
         _exc_info: ExcInfo = True,
         **attributes: Any,
     ) -> None:
@@ -577,12 +592,13 @@ class Logfire:
             msg_template: The message to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
         """
         if any(k.startswith('_') for k in attributes):  # pragma: no cover
             raise ValueError('Attribute keys cannot start with an underscore.')
-        self.log('error', msg_template, attributes, tags=_tags, exc_info=_exc_info)
+        self.log('error', msg_template, attributes, tags=_tags, exc_info=_exc_info, _span_name=_span_name)
 
     def span(
         self,
@@ -749,6 +765,7 @@ class Logfire:
         tags: Sequence[str] | None = None,
         exc_info: ExcInfo = False,
         console_log: bool | None = None,
+        _span_name: str | None = None,
     ) -> None:
         """Log a message.
 
@@ -771,6 +788,7 @@ class Logfire:
 
                 Set to `True` to use the currently handled exception.
             console_log: Whether to log to the console, defaults to `True`.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
         """
         with handle_internal_errors:
             level_attributes = log_level_attributes(level)
@@ -836,7 +854,7 @@ class Logfire:
             start_time = self._config.advanced.ns_timestamp_generator()
 
             span = self._logs_tracer.start_span(
-                msg_template,
+                _span_name or msg_template,
                 attributes=otlp_attributes,
                 start_time=start_time,
             )
