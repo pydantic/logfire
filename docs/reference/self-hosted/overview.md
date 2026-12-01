@@ -8,7 +8,7 @@ Self-hosted Logfire runs the same product as the public Logfire deployment in yo
 
 Self-hosted Logfire is included in the [Enterprise plan](../../enterprise.md). Contact [sales@pydantic.dev](mailto:sales@pydantic.dev) for access to the private container images and commercial terms.
 
-Use the [Logfire Helm chart README](https://github.com/pydantic/logfire-helm-chart) for the current chart commands and chart-version-specific values. These website docs focus on planning, architecture, examples, and operational procedures.
+Use the [Logfire Helm chart README](https://github.com/pydantic/logfire-helm-chart) and its versioned `docs/` guides for the current chart commands and chart-version-specific values. These website docs focus on planning, architecture, examples, and operational procedures.
 
 ## Website Docs
 
@@ -20,6 +20,15 @@ Use the [Logfire Helm chart README](https://github.com/pydantic/logfire-helm-cha
 * [Bucket migration](./bucket-migration.md): migrate telemetry object storage buckets.
 * [FusionFire database migration](./ff-database-migration.md): move the `ff` database to a new PostgreSQL instance.
 * [Usage report](./usage-report.md): generate usage reports for self-hosted deployments.
+
+## Chart Configuration Guides
+
+Chart-version-specific configuration lives in the [Logfire Helm chart](https://github.com/pydantic/logfire-helm-chart/tree/main/charts/logfire) (and is packaged under `docs/` inside the chart archive):
+
+* [Networking & Istio](https://github.com/pydantic/logfire-helm-chart/blob/main/charts/logfire/docs/networking.md): hostnames, Gateway API, Ingress, ingest-only hostnames (`public.intake`), strict host enforcement, WebSockets, and Istio service mesh.
+* [Databases, Storage & Sizing](https://github.com/pydantic/logfire-helm-chart/blob/main/charts/logfire/docs/databases-and-storage.md): PostgreSQL, post-deploy migrations, PgBouncer connection poolers, object storage bucket settings, Redis / Valkey, sizing presets, and bcache PVC resizing.
+* [Security, TLS & External Secrets](https://github.com/pydantic/logfire-helm-chart/blob/main/charts/logfire/docs/security-and-secrets.md): Argo CD / ExternalSecrets / Reloader, `valueFrom` credentials, in-cluster HTTPS (`inClusterTls`), private CA certificates (`trustedCaBundle`), and Restricted Pod Security.
+* [Authentication & Optional Features](https://github.com/pydantic/logfire-helm-chart/blob/main/charts/logfire/docs/features.md): Dex SSO, organization group mappings, admin bootstrap API keys, AI models, alert channels (Slack, PagerDuty), Fleet (OpAMP), AI Gateway, Remote MCP, and Source Maps.
 
 ## Production Prerequisites
 
