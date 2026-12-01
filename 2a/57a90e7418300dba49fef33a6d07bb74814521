@@ -1,0 +1,24 @@
+dev-docs/documentation-style-guide.md
+  s_a7e4646ab55e83::t_4aa0c3bc822f7b 419-421
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2a57a90e7418300dba49fef33a6d07bb74814521",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_a7e4646ab55e83": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2323b-eee1-7c63-9368-168b87ffa052",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
