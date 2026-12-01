@@ -46,7 +46,7 @@ Reviewers can find their work under **Assigned to me**. Other project members wi
 
 #### Write a queue query
 
-Enter the SQL condition that would follow `WHERE` in a query on the `records` table. Logfire applies the condition to completed spans and logs. A matching log adds its immediate parent if that parent is a completed span in the same trace. Multiple matches for the same span add one review item.
+Enter the Structured Query Language (SQL) condition that would follow `WHERE` in a query on the `records` table. Logfire applies the condition to completed spans and logs. A matching log adds its immediate parent if that parent is a completed span in the same trace. Multiple matches for the same span add one review item.
 
 Add `kind = 'span'` to match only span records. For example, this condition selects completed exception spans from the `checkout` service.
 
@@ -60,10 +60,11 @@ See the [SQL reference](../reference/sql.md#records-columns) for the available f
 
 #### Queue runs with failed live evaluations
 
-Live evaluations emit `gen_ai.evaluation.result` log events. To put the spans that received failed scores in a queue, paste this condition into **Query**. Replace `support_agent` with the target name you see in **Evals: Live Monitoring**.
+Live evaluations emit `gen_ai.evaluation.result` log events. To queue spans with a score labeled `fail`, paste this condition into **Query**. Replace `support_agent` with the target name you see in **Evals: Live Monitoring**.
 
 ```sql
-span_name = 'gen_ai.evaluation.result'
+kind = 'log'
+AND span_name = 'gen_ai.evaluation.result'
 AND attributes->>'gen_ai.evaluation.score.label' = 'fail'
 AND attributes->>'gen_ai.evaluation.target' = 'support_agent'
 ```
