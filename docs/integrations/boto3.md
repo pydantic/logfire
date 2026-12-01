@@ -64,9 +64,7 @@ response = s3.list_buckets()
 print([bucket['Name'] for bucket in response['Buckets']])
 ```
 
-Run it with `python main.py`. For CLI auto-instrumentation, remove the explicit
-`instrument_botocore()` call and run `logfire run main.py`. The CLI enables this integration
-automatically when the `botocore` extra is installed.
+Run it with `python main.py`.
 
 ## Verify it worked
 
