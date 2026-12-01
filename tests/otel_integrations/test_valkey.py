@@ -634,6 +634,9 @@ def test_internal_exception_reading_valkey_metadata(
     [
         ('WRONGTYPE Operation against the wrong kind of value', 'WRONGTYPE'),
         ('NOSCRIPT No matching script', 'NOSCRIPT'),
+        ('LOADING the database is loading', 'LOADING'),
+        ('NOAUTH Authentication required', None),
+        ('WRONGPASS invalid username-password pair', None),
         ('OOM command not allowed', 'OOM'),
         ('EXECABORT transaction discarded', 'EXECABORT'),
         ('READONLY replica is read only', 'READONLY'),
@@ -662,7 +665,7 @@ def test_valkey_response_error_codes(
     else:
         error = ResponseError(wire_error)
     valkey_behavior['error'] = error
-    with pytest.raises(ResponseError) as exc_info:
+    with pytest.raises(type(error)) as exc_info:
         _sync_execute(Valkey(), 'GET', 'key')
     assert exc_info.value is error
 

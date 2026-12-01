@@ -33,8 +33,9 @@ _logger = logging.getLogger(__name__)
 _METHOD = 'execute_command'
 
 # valkey-py strips these prefixes while constructing the corresponding exception classes.
-_ERROR_CODES: dict[type[ResponseError], str] = {
+_ERROR_CODES: dict[type[exceptions.ValkeyError], str] = {
     exceptions.NoScriptError: 'NOSCRIPT',
+    exceptions.BusyLoadingError: 'LOADING',
     exceptions.OutOfMemoryError: 'OOM',
     exceptions.ExecAbortError: 'EXECABORT',
     exceptions.ReadOnlyError: 'READONLY',
@@ -191,7 +192,7 @@ def _execute_hook(hook: Callable[[T], None], context: T) -> None:
         _logger.warning('Exception raised by hook %r', hook, exc_info=True)
 
 
-def _response_error_code(error: ResponseError) -> str | None:
+def _response_error_code(error: exceptions.ValkeyError) -> str | None:
     if code := _ERROR_CODES.get(type(error)):
         return code
     if error.args and isinstance(error.args[0], str):
@@ -213,7 +214,12 @@ def _command_span(tracer: Tracer, command: str, attributes: dict[str, AttributeV
     ) as span:
         try:
             yield span
-        except ResponseError as exc:
+        except (
+            ResponseError,
+            exceptions.BusyLoadingError,
+            exceptions.AuthenticationError,
+            exceptions.AuthorizationError,
+        ) as exc:
             # Valkey can include raw command arguments in server error messages.
             span.set_status(StatusCode.ERROR)
             code = _response_error_code(exc)
