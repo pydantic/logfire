@@ -353,6 +353,26 @@ def test_recommended_packages_with_dependencies(
     assert recommendations == should_install
 
 
+def test_urllib3_recommendations_when_requests_is_excluded_or_urllib3_needs_upgrade() -> None:
+    urllib3_package = 'opentelemetry-instrumentation-urllib3'
+    requests_package = 'opentelemetry-instrumentation-requests'
+    installed_clients = {'requests', 'urllib3'}
+
+    assert find_recommended_instrumentations_to_install({urllib3_package: 'urllib3'}, set(), installed_clients) == {
+        InstrumentationRecommendation(urllib3_package, ('urllib3',), '0.61b0')
+    }
+
+    assert find_recommended_instrumentations_to_install(
+        {urllib3_package: 'urllib3', requests_package: 'requests'},
+        {urllib3_package},
+        installed_clients,
+        {urllib3_package: '0.60b0'},
+    ) == {
+        InstrumentationRecommendation(requests_package, ('requests',)),
+        InstrumentationRecommendation(urllib3_package, ('urllib3',), '0.61b0', already_installed=True),
+    }
+
+
 @pytest.mark.parametrize(
     ('installed_clients', 'otel_version', 'expected'),
     [
