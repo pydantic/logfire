@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 import requests_mock as requests_mock_module
 from inline_snapshot import snapshot
-from pydantic import BaseModel, ValidationError, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator
 from requests import Session
 
 import logfire
@@ -224,6 +224,12 @@ class TestRollout:
         results = {rollout.select_label(f'user{i}') for i in range(100)}
         # With 50/50 split, we should see both labels
         assert results == {'v1', 'v2'}
+
+    def test_select_label_ignores_label_order(self):
+        rollout = Rollout(labels={'prod': 0.5, 'canary': 0.5})
+        reordered = Rollout(labels={'canary': 0.5, 'prod': 0.5})
+        seeds = [f'user{i}' for i in range(100)]
+        assert [rollout.select_label(seed) for seed in seeds] == [reordered.select_label(seed) for seed in seeds]
 
     def test_select_label_can_return_none(self):
         rollout = Rollout(labels={'v1': 0.3})  # 70% chance of None
@@ -2019,6 +2025,24 @@ class TestVariable:
         result = var.get()
         assert result.value == 'my_default'
         assert result.reason == 'code_default'
+
+    def test_invalid_code_default_reports_validation_error_on_every_resolve(self, config_kwargs: dict[str, Any]):
+        """Invalid sentinel defaults must report validation failures so upgrade guidance matches repeated resolves."""
+        config_kwargs['variables'] = LocalVariablesOptions(config=VariablesConfig(variables={}))
+        lf = logfire.configure(**config_kwargs)
+
+        class Settings(BaseModel):
+            retries: int = Field(gt=0)
+
+        default = Settings.model_construct(retries=0)
+        var = lf.var(name='invalid_code_default', default=default, type=Settings)
+
+        for _attempt in range(2):
+            with pytest.warns(RuntimeWarning, match='value failed validation'):
+                result = var.get()
+            assert result.value is default
+            assert result.reason == 'validation_error'
+            assert isinstance(result.exception, ValidationError)
 
     def test_get_calls_function_default_once_when_no_config(self, config_kwargs: dict[str, Any]):
         config_kwargs['variables'] = LocalVariablesOptions(config=VariablesConfig(variables={}))
@@ -5851,6 +5875,56 @@ class TestVariableGetWithExplicitLabel:
         result = var.get(label='missing')
         assert result.value == 'control_value'
         assert result.label == 'control'
+
+    @staticmethod
+    def _ref_config() -> VariablesConfig:
+        return VariablesConfig(
+            variables={
+                'label_ref_test': VariableConfig(
+                    name='label_ref_test',
+                    labels={
+                        'production': LabeledValue(version=1, serialized_value='"from production"'),
+                        'canary': LabelRef(ref='code_default'),
+                        'next': LabelRef(ref='latest'),
+                    },
+                    rollout=Rollout(labels={'production': 1.0}),
+                    overrides=[],
+                ),
+            }
+        )
+
+    def test_explicit_label_code_default_ref_uses_code_default(self, config_kwargs: dict[str, Any]):
+        config_kwargs['variables'] = LocalVariablesOptions(config=self._ref_config())
+        lf = logfire.configure(**config_kwargs)
+
+        var = lf.var(name='label_ref_test', default='code default', type=str)
+        result = var.get(label='canary')
+        assert result.value == 'code default'
+        assert result.reason == 'code_default'
+        assert result.label is None
+        assert result.version is None
+
+    def test_explicit_label_latest_ref_without_version_uses_code_default(self, config_kwargs: dict[str, Any]):
+        config_kwargs['variables'] = LocalVariablesOptions(config=self._ref_config())
+        lf = logfire.configure(**config_kwargs)
+
+        var = lf.var(name='label_ref_test', default='code default', type=str)
+        result = var.get(label='next')
+        assert result.value == 'code default'
+        assert result.reason == 'code_default'
+        assert result.label is None
+        assert result.version is None
+
+    def test_explicit_label_with_version_and_no_label_are_unchanged(self, config_kwargs: dict[str, Any]):
+        config_kwargs['variables'] = LocalVariablesOptions(config=self._ref_config())
+        lf = logfire.configure(**config_kwargs)
+
+        var = lf.var(name='label_ref_test', default='code default', type=str)
+        for result in (var.get(label='production'), var.get(label='missing'), var.get()):
+            assert result.value == 'from production'
+            assert result.label == 'production'
+            assert result.version == 1
+            assert result.reason == 'resolved'
 
 
 # =============================================================================

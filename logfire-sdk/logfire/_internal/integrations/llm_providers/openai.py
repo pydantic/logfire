@@ -45,6 +45,7 @@ from .semconv import (
     NormalizedSemconvVersion,
     OutputMessage,
     OutputMessages,
+    ReasoningPart,
     Role,
     SystemInstructions,
     TextPart,
@@ -99,7 +100,45 @@ def _extract_request_parameters(json_data: dict[str, Any], span_data: dict[str, 
         span_data[REQUEST_PRESENCE_PENALTY] = presence_penalty
 
     if (tools := json_data.get('tools')) is not None:
-        span_data[TOOL_DEFINITIONS] = json.dumps(tools)
+        span_data[TOOL_DEFINITIONS] = json.dumps(_without_credentials(tools))
+
+
+def _without_credentials(
+    value: Any, *, keep_authorization: bool = False, in_mcp_tool: bool = False, in_hosted_tool: bool = False
+) -> Any:
+    """Copy request data for telemetry, omitting hosted tool credentials without changing the request."""
+    if isinstance(value, (list, tuple)):
+        value = cast('list[Any] | tuple[Any, ...]', value)
+        items = [
+            _without_credentials(
+                item, keep_authorization=keep_authorization, in_mcp_tool=in_mcp_tool, in_hosted_tool=in_hosted_tool
+            )
+            for item in value
+        ]
+        return items if any(new is not old for new, old in zip(items, value)) else value
+    if not isinstance(value, dict):
+        return value
+
+    value = cast('dict[str, Any]', value)
+    in_mcp_tool = in_mcp_tool or value.get('type') == 'mcp'
+    in_hosted_tool = in_hosted_tool or in_mcp_tool or value.get('type') in ('code_interpreter', 'shell')
+    removed = ('headers',) if keep_authorization else ('authorization', 'headers')
+    if not in_mcp_tool:
+        removed = ()
+    result = {
+        key: _without_credentials(
+            item, keep_authorization=keep_authorization, in_mcp_tool=in_mcp_tool, in_hosted_tool=in_hosted_tool
+        )
+        for key, item in value.items()
+        if key not in removed
+    }
+    network_policy = result.get('network_policy')
+    if in_hosted_tool and isinstance(network_policy, dict) and 'domain_secrets' in network_policy:
+        network_policy = cast('dict[str, Any]', network_policy)
+        result['network_policy'] = {key: item for key, item in network_policy.items() if key != 'domain_secrets'}
+    if len(result) == len(value) and all(result[key] is item for key, item in value.items()):
+        return value
+    return result
 
 
 def _versioned_stream_cls(
@@ -128,6 +167,16 @@ def get_endpoint_config(
         raw_json_data = {}
     json_data = cast('dict[str, Any]', raw_json_data)
     model = json_data.get('model')
+    # Legacy request fields and semantic input messages scrub nested authorization keys into markers.
+    # Neutral MCP header names can still escape, so remove those from the telemetry copy.
+    json_data = cast(
+        'dict[str, Any]',
+        _without_credentials(json_data, keep_authorization=True, in_hosted_tool=url.startswith('/containers')),
+    )
+    if 1 in versions and (tools := json_data.get('tools')) is not None:
+        safe_tools = _without_credentials(tools)
+        if safe_tools is not tools:
+            json_data = {**json_data, 'tools': safe_tools}
     request_data = json_data if 1 in versions else {'model': model}
 
     def common_attrs(operation: str = '') -> dict[str, Any]:
@@ -185,9 +234,14 @@ def get_endpoint_config(
             stream_state_cls=_versioned_stream_cls(OpenaiResponsesStreamState, versions),
         )
     elif url == '/completions':
+        span_data = common_attrs('text_completion')
+        if 2 in versions:
+            prompt_messages = convert_completions_prompt_to_semconv(json_data.get('prompt'))
+            if prompt_messages:
+                span_data[INPUT_MESSAGES] = prompt_messages
         return EndpointConfig(
             message_template='Completion with {request_data[model]!r}',
-            span_data=common_attrs('text_completion'),
+            span_data=span_data,
             stream_state_cls=_versioned_stream_cls(OpenaiCompletionStreamState, versions),
         )
     elif url == '/embeddings':
@@ -358,6 +412,16 @@ def _media_part_file_id(part: dict[str, Any]) -> str:
     return file_id if isinstance(file_id, str) else ''
 
 
+def convert_completions_prompt_to_semconv(prompt: str | list[Any] | None) -> InputMessages:
+    """Convert a legacy Completions API prompt to OTel Gen AI Semantic Convention input messages."""
+    prompts: list[Any] = [prompt] if isinstance(prompt, str) else prompt if isinstance(prompt, list) else []
+    return [
+        ChatMessage(role='user', parts=[TextPart(type='text', content=text)])
+        for text in prompts
+        if isinstance(text, str)
+    ]
+
+
 def convert_responses_inputs_to_semconv(
     inputs: str | list[dict[str, Any]] | None, instructions: str | None
 ) -> tuple[InputMessages, SystemInstructions]:
@@ -373,6 +437,9 @@ def convert_responses_inputs_to_semconv(
                 if typ in (None, 'message') and content:
                     parts: list[MessagePart] = _convert_content_part_or_parts(content)
                     input_messages.append(ChatMessage(role=role, parts=parts))
+                elif typ == 'reasoning':
+                    if reasoning_parts := _reasoning_parts(inp):
+                        input_messages.append(ChatMessage(role='assistant', parts=reasoning_parts))
                 elif typ == 'function_call':
                     input_messages.append(
                         ChatMessage(
@@ -489,36 +556,61 @@ def responses_finish_reasons(response: Any) -> list[str]:
     return []
 
 
+def _reasoning_parts(item: dict[str, Any]) -> list[MessagePart]:
+    """Reasoning summary (or raw reasoning text) of a Responses `reasoning` item, one part per entry."""
+    parts: list[MessagePart] = []
+    entries = cast('list[Any]', item.get('summary') or []) + cast('list[Any]', item.get('content') or [])
+    for entry in entries:
+        if isinstance(entry, dict) and (text := cast('dict[str, Any]', entry).get('text')):
+            parts.append(ReasoningPart(type='reasoning', content=text))
+    return parts
+
+
 def convert_responses_outputs_to_semconv(response: Response) -> OutputMessages:
     """Convert Responses API outputs to OTel Gen AI Semantic Convention format."""
     output_messages: OutputMessages = []
+    # Reasoning comes before the message or tool call it led to, so it joins that assistant message.
+    pending_reasoning: list[MessagePart] = []
     for out in response.output:
         out_dict = out.model_dump()
         typ = out_dict.get('type')
         content = out_dict.get('content')
 
-        if typ in (None, 'message') and content:
+        if typ == 'reasoning':
+            pending_reasoning.extend(_reasoning_parts(out_dict))
+        elif typ in (None, 'message') and content:
             output_messages.append(
                 OutputMessage(
                     role='assistant',
-                    parts=_convert_content_part_or_parts(content),
+                    parts=[*pending_reasoning, *_convert_content_part_or_parts(content)],
                 )
             )
+            pending_reasoning = []
         elif typ == 'function_call':  # pragma: no cover - outputs are typically 'message' type
             output_messages.append(
                 OutputMessage(
                     role='assistant',
                     parts=[
+                        *pending_reasoning,
                         make_tool_call_part(
                             tool_call_id=out_dict.get('call_id', ''),
                             name=out_dict.get('name', ''),
                             arguments=out_dict.get('arguments'),
-                        )
+                        ),
                     ],
                 )
             )
+            pending_reasoning = []
         elif typ == 'custom_tool_call':
-            output_messages.append(OutputMessage(role='assistant', parts=[_custom_tool_call_part(out_dict)]))
+            output_messages.append(
+                OutputMessage(
+                    role='assistant',
+                    parts=[*pending_reasoning, _custom_tool_call_part(out_dict)],
+                )
+            )
+            pending_reasoning = []
+    if pending_reasoning:
+        output_messages.append(OutputMessage(role='assistant', parts=pending_reasoning))
     return output_messages
 
 
@@ -644,6 +736,8 @@ try:
             self._stream_state = ChatCompletionStreamState()
 
         def record_chunk(self, chunk: ChatCompletionChunk) -> None:
+            if getattr(chunk, 'object', None) == '':
+                return
             try:
                 self._stream_state.handle_chunk(chunk)
             except Exception:

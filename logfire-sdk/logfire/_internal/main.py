@@ -16,6 +16,7 @@ from typing import (  # NOQA UP035
     Any,
     Callable,
     Literal,
+    LiteralString,
     Type,
     TypeVar,
     cast,
@@ -30,7 +31,7 @@ from opentelemetry.metrics import CallbackT, Counter, Histogram, UpDownCounter
 from opentelemetry.sdk.trace import ReadableSpan, Span
 from opentelemetry.trace import SpanContext, SpanKind
 from opentelemetry.util import types as otel_types
-from typing_extensions import LiteralString, ParamSpec
+from typing_extensions import ParamSpec
 
 from ..version import VERSION
 from . import async_
@@ -52,7 +53,7 @@ from .constants import (
 )
 from .formatter import logfire_format, logfire_format_with_magic
 from .instrument import instrument
-from .json_encoder import logfire_json_dumps
+from .json_encoder import logfire_json_dumps, numpy_scalar_to_python
 from .json_schema import (
     JsonSchemaProperties,
     attributes_json_schema,
@@ -89,7 +90,7 @@ if TYPE_CHECKING:
     from opentelemetry.instrumentation.asgi.types import ClientRequestHook, ClientResponseHook, ServerRequestHook
     from opentelemetry.metrics import _Gauge as Gauge
     from pydantic_evals.reporting import EvaluationReport
-    from pydantic_monty import AsyncMontyWebsocket
+    from pydantic_monty import AsyncMontyRemote
     from pymongo.monitoring import CommandFailedEvent, CommandStartedEvent, CommandSucceededEvent
     from snowflake.connector.connection import SnowflakeConnection
     from sqlalchemy import Engine
@@ -156,8 +157,15 @@ class _Unset(Enum):
     UNSET = 'UNSET'
 
 
-_UNSET = _Unset.UNSET
+_UNSET: Any = _Unset.UNSET
 """Distinguish omitted pool options from explicit values, including `None`."""
+
+
+def _tags_tuple(tags: Sequence[str] | None) -> tuple[str, ...]:
+    """Convert tags to a tuple, treating a single string as one tag and an empty string as no tags."""
+    if isinstance(tags, str):
+        return (tags,) if tags else ()
+    return tuple(tags or ())
 
 
 class Logfire:
@@ -172,7 +180,7 @@ class Logfire:
         console_log: bool = True,
         otel_scope: str = 'logfire',
     ) -> None:
-        self._tags = tuple(tags)
+        self._tags = _tags_tuple(tags)
         self._config = config
         self._sample_rate = sample_rate
         self._console_log = console_log
@@ -263,7 +271,7 @@ class Logfire:
             if json_schema_properties := attributes_json_schema_properties(attributes):
                 otlp_attributes[ATTRIBUTES_JSON_SCHEMA_KEY] = attributes_json_schema(json_schema_properties)
 
-            tags = (self._tags or ()) + tuple(_tags or ())
+            tags = (self._tags or ()) + _tags_tuple(_tags)
             if tags:
                 otlp_attributes[ATTRIBUTES_TAGS_KEY] = uniquify_sequence(tags)
 
@@ -772,7 +780,7 @@ class Logfire:
 
             attributes = attributes or {}
             merged_attributes = {**stack_info, **attributes}
-            if (msg := attributes.pop(ATTRIBUTES_MESSAGE_KEY, None)) is None:
+            if ATTRIBUTES_MESSAGE_KEY not in attributes:
                 fstring_frame = None
                 if self._config.inspect_arguments:
                     fstring_frame = inspect.currentframe()
@@ -794,8 +802,8 @@ class Logfire:
                     attributes = {**attributes, **extra_attrs}
             else:
                 # The message has already been filled in, presumably by a logging integration.
-                # Make sure it's a string.
-                msg = merged_attributes[ATTRIBUTES_MESSAGE_KEY] = str(msg)
+                # Make sure it's a string, including when the value is None.
+                msg = merged_attributes[ATTRIBUTES_MESSAGE_KEY] = str(attributes.pop(ATTRIBUTES_MESSAGE_KEY))
                 msg_template = str(msg_template)
 
             otlp_attributes = prepare_otlp_attributes(merged_attributes)
@@ -809,7 +817,7 @@ class Logfire:
             if json_schema_properties := attributes_json_schema_properties(attributes):
                 otlp_attributes[ATTRIBUTES_JSON_SCHEMA_KEY] = attributes_json_schema(json_schema_properties)
 
-            tags = self._tags + tuple(tags or ())
+            tags = self._tags + _tags_tuple(tags)
             if tags:
                 otlp_attributes[ATTRIBUTES_TAGS_KEY] = uniquify_sequence(tags)
 
@@ -913,7 +921,7 @@ class Logfire:
         # TODO add sample_rate once it's more stable
         return Logfire(
             config=self._config,
-            tags=self._tags + tuple(tags),
+            tags=self._tags + _tags_tuple(tags),
             sample_rate=self._sample_rate,
             console_log=self._console_log if console_log is None else console_log,
             otel_scope=self._otel_scope if custom_scope_suffix is None else f'logfire.{custom_scope_suffix}',
@@ -1239,21 +1247,22 @@ class Logfire:
         *,
         api_key: str | None = None,
         url: str | None = None,
-        max_processes: int | None | _Unset = _UNSET,
-        checkout_timeout: float | None | _Unset = _UNSET,
-        request_timeout: float | None | _Unset = _UNSET,
-        connect_headers: Callable[[], Mapping[str, str]] | None | _Unset = _UNSET,
-        feed_duration_limit_grace: float | None | _Unset = _UNSET,
-        turn_duration_limit_grace: float | None | _Unset = _UNSET,
-        auto_resume: bool | _Unset = _UNSET,
+        max_processes: int | None = _UNSET,
+        checkout_timeout: float | None = _UNSET,
+        request_timeout: float | None = _UNSET,
+        metadata: Callable[[], Mapping[str, str]] | None = _UNSET,
+        connect_headers: Callable[[], Mapping[str, str]] | None = _UNSET,
+        feed_duration_limit_grace: float | None = _UNSET,
+        turn_duration_limit_grace: float | None = _UNSET,
+        auto_resume: bool = _UNSET,
         **kwargs: Any,
-    ) -> AsyncMontyWebsocket:
+    ) -> AsyncMontyRemote:
         """Connect to Logfire Agent Sandboxes, remote Pydantic Monty workers hosted by Logfire.
 
         Requires the `agent-sandboxes` extra, e.g. `pip install 'logfire[agent-sandboxes]'`.
 
-        Returns a [`pydantic_monty.AsyncMontyWebsocket`][pydantic_monty.AsyncMontyWebsocket] pool;
-        use it as an async context manager and check out sessions from it:
+        Returns a [`pydantic_monty.AsyncMontyRemote`][pydantic_monty.AsyncMontyRemote] pool that
+        authenticates with your Logfire API key. Use it as an async context manager and check out sessions from it:
 
         ```py
         import logfire
@@ -1269,6 +1278,17 @@ class Logfire:
 
         No connection is made until a session is checked out.
 
+        Because the pool is a plain `AsyncMontyRemote`, you can pass this method wherever a Monty pool
+        factory is expected, for example `CodeMode(monty_sandbox=logfire.agent_sandboxes)` in Pydantic AI.
+
+        Checkout errors from the sandboxes server are Monty's own exceptions; this method does not wrap them.
+        An exception raised by your `metadata` callback propagates unchanged. A refused checkout raises
+        `MontyRefusedError`. For `UNAUTHENTICATED` or
+        `PERMISSION_DENIED`, check that the key is a project API key with the
+        `project:execute_agent_sandboxes` scope, that its region matches the server URL, and that Agent
+        Sandboxes are enabled for the project. For `RESOURCE_EXHAUSTED`, lower `max_processes` or retry
+        after a delay.
+
         The Logfire platform records sandbox usage itself. The current trace context is sent
         with each session so those spans join the caller's trace.
 
@@ -1276,27 +1296,32 @@ class Logfire:
         The defaults described below are the currently assumed defaults and may change in future versions.
 
         Args:
-            api_key: A Logfire API key with the `project:execute_agent_sandboxes` scope.
+            api_key: A Logfire project API key (not a personal key) with the
+                `project:execute_agent_sandboxes` scope. Agent Sandboxes must be enabled for the project.
                 Defaults to the `api_key` passed to [`configure()`][logfire.configure],
                 then the `LOGFIRE_API_KEY` environment variable.
-            url: The WebSocket URL of the sandboxes server.
-                Defaults to the Logfire region the API key belongs to.
-            max_processes: Cap on concurrent sandbox connections. Defaults to `None`, which uses
+            url: The `https://` URL of the sandboxes server.
+                Defaults to the Logfire region the API key belongs to. Must not contain a path,
+                query, or fragment. `/monty-ws/` was the old path and must be removed.
+            max_processes: Cap on concurrent sandbox sessions. Defaults to `None`, which uses
                 the CPU count; checkouts beyond it wait.
             checkout_timeout: Seconds `checkout()` waits for capacity before raising `TimeoutError`.
                 Defaults to `None`, which waits forever.
             request_timeout: Hard per-turn deadline in seconds. A sandbox that exceeds it has its
-                connection closed and the call raises `MontyCrashedError`. `None` waits indefinitely.
+                session closed and the call raises `MontyCrashedError`. Must be finite;
+                `None` raises `LogfireConfigError` because hosted sandboxes require a deadline.
                 Defaults to `10.0`. Raise this when installing dependencies in a sandbox.
-            connect_headers: Called once per session to produce extra headers for the WebSocket
-                connection. These are merged with the `Authorization` header and win on conflicts.
+            metadata: Called once per session to produce extra request metadata for its gRPC
+                stream. Names are lowercased and values must be ASCII. These are merged with the
+                `authorization` entry and win on conflicts.
+            connect_headers: The deprecated name of `metadata`.
                 Defaults to `None`, which adds no extra headers beyond Logfire authentication.
             feed_duration_limit_grace: Seconds to wait past a feed's `max_feed_duration_secs`
                 before closing the sandbox. Defaults to `1.0`; `None` disables this backstop.
             turn_duration_limit_grace: The same, for `max_turn_duration_secs`. Defaults to `1.0`.
             auto_resume: When the server drains a stored session, transparently resume it on
                 another server instead of raising `MontyShutdown`. Defaults to `True`.
-            kwargs: Additional keyword arguments passed to `AsyncMontyWebsocket` for future compatibility.
+            kwargs: Additional keyword arguments passed to `AsyncMontyRemote` for future compatibility.
         """
         from .agent_sandboxes import create_agent_sandboxes
 
@@ -1304,6 +1329,7 @@ class Logfire:
             'max_processes': max_processes,
             'checkout_timeout': checkout_timeout,
             'request_timeout': request_timeout,
+            'metadata': metadata,
             'connect_headers': connect_headers,
             'feed_duration_limit_grace': feed_duration_limit_grace,
             'turn_duration_limit_grace': turn_duration_limit_grace,
@@ -1399,7 +1425,7 @@ class Logfire:
         | type[openai.AsyncOpenAI]
         | None = None,
         *,
-        suppress_other_instrumentation: bool = True,
+        suppress_other_instrumentation: bool = False,
         version: SemconvVersion | Sequence[SemconvVersion] = 2,
     ) -> AbstractContextManager[None]:
         """Instrument an OpenAI client so that spans are automatically created for each request.
@@ -1428,7 +1454,8 @@ class Logfire:
         logfire.instrument_openai(client)
 
         response = client.chat.completions.create(
-            model='gpt-5-mini',
+            model='gpt-6.1-terra',
+            reasoning_effort='none',
             messages=[
                 {'role': 'system', 'content': 'You are a helpful assistant.'},
                 {'role': 'user', 'content': 'What is four plus five?'},
@@ -1446,9 +1473,8 @@ class Logfire:
                 - An instance of `openai.OpenAI`
                 - An instance of `openai.AsyncOpenAI`
 
-            suppress_other_instrumentation: If True, suppress any other OTEL instrumentation that may be otherwise
-                enabled. In reality, this means the HTTPX instrumentation, which could otherwise be called since
-                OpenAI uses HTTPX to make HTTP requests.
+            suppress_other_instrumentation: Set to True to suppress other OpenTelemetry instrumentation,
+                such as HTTPX. By default, HTTPX request spans can be created as children of the OpenAI span.
 
             version: The version(s) of the span attribute format to use:
 
@@ -1510,7 +1536,7 @@ class Logfire:
             | None
         ) = None,
         *,
-        suppress_other_instrumentation: bool = True,
+        suppress_other_instrumentation: bool = False,
         version: SemconvVersion | Sequence[SemconvVersion] = 2,
     ) -> AbstractContextManager[None]:
         """Instrument an Anthropic client so that spans are automatically created for each request.
@@ -1552,9 +1578,8 @@ class Logfire:
                 - The `anthropic.AsyncAnthropic` or `anthropic.AsyncAnthropicBedrock` class or subclass
                 - An instance of any of the above classes
 
-            suppress_other_instrumentation: If True, suppress any other OTEL instrumentation that may be otherwise
-                enabled. In reality, this means the HTTPX instrumentation, which could otherwise be called since
-                OpenAI uses HTTPX to make HTTP requests.
+            suppress_other_instrumentation: Set to True to suppress other OpenTelemetry instrumentation,
+                such as HTTPX. By default, HTTPX request spans can be created as children of the Anthropic span.
 
             version: The version(s) of the span attribute format to use:
 
@@ -3405,7 +3430,13 @@ class LogfireSpan(ReadableSpan):
     @handle_internal_errors
     def __exit__(self, exc_type: type[BaseException] | None, exc_value: BaseException | None, traceback: Any) -> None:
         self._detach()
-        if self._span and self._span.is_recording() and isinstance(exc_value, BaseException):
+        if (
+            self._span
+            and self._span.is_recording()
+            and isinstance(exc_value, BaseException)
+            # GeneratorExit means a generator was closed early (e.g. `break`), which is not an error.
+            and not isinstance(exc_value, GeneratorExit)
+        ):
             self._span.record_exception(exc_value, escaped=True)
         self._end()
 
@@ -3421,9 +3452,7 @@ class LogfireSpan(ReadableSpan):
     @handle_internal_errors
     def tags(self, new_tags: Sequence[str]) -> None:
         """Set or add tags to the span."""
-        if isinstance(new_tags, str):
-            new_tags = (new_tags,)
-        self._set_attribute(ATTRIBUTES_TAGS_KEY, tuple(uniquify_sequence(new_tags)))
+        self._set_attribute(ATTRIBUTES_TAGS_KEY, tuple(uniquify_sequence(_tags_tuple(new_tags))))
 
     @property
     def message(self) -> str:
@@ -3595,10 +3624,13 @@ def prepare_otlp_attribute(value: Any) -> otel_types.AttributeValue:
         return value
     elif isinstance(value, (str, bool)):
         return value
+    elif (python_value := numpy_scalar_to_python(value)) is not value:
+        return prepare_otlp_attribute(python_value)
     else:
         return logfire_json_dumps(value)
 
 
+@handle_internal_errors
 def set_user_attributes_on_raw_span(span: Span, attributes: dict[str, Any]) -> None:
     if not span.is_recording():
         return

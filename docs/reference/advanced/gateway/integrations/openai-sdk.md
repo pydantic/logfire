@@ -13,7 +13,7 @@ The [OpenAI SDK](https://platform.openai.com/docs/libraries) is available for se
 
 - Complete the [AI Gateway prerequisites](index.md#before-you-start), including setting `LOGFIRE_GATEWAY_API_KEY` in your terminal.
 - Use an existing project with the OpenAI SDK for your chosen language installed.
-- Copy an OpenAI-compatible route and supported model name from the Gateway **Connect** tab.
+- Copy an OpenAI-compatible route and supported model name from the Gateway **Connect** page.
 
 !!! note "Model data passes through Logfire"
     This configuration sends prompts and model responses through the Logfire AI Gateway and the selected model provider. If gateway telemetry is enabled, Logfire stores the conversation content in your selected project. Calls to built-in providers count toward your gateway spend.
@@ -150,9 +150,9 @@ print(response.choices[0].message.content)
 
 ## Verify it worked
 
-Run your chosen example from your terminal. It prints the model response. That confirms the client reached the gateway. Organization admins can also open **AI Engineering** > **Gateway** > **Spending** to see usage for the key. If telemetry is enabled, open the selected project's **Live** view to inspect the request trace.
+Run your chosen example from your terminal. It prints the model response. That confirms the client reached the gateway. Organization admins can also open **AI Inference** > **Gateway** > **Spending** to see usage for the key. If telemetry is enabled, open the selected project's **Live** view to inspect the request trace.
 
 ## Troubleshooting
 
 - **The example reports that `LOGFIRE_GATEWAY_API_KEY` is missing:** set the environment variable in the same terminal where you run the example.
-- **The request returns an authentication or model error:** copy the URL and model name again from the Gateway **Connect** tab, and confirm that the selected route supports the OpenAI request format.
+- **The request returns an authentication or model error:** copy the URL and model name again from the Gateway **Connect** page, and confirm that the selected route supports the OpenAI request format.

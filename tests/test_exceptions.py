@@ -1,17 +1,54 @@
 import asyncio
-import sys
+import gc
 import types
+import weakref
 from typing import Any
 
 import pytest
 from inline_snapshot import snapshot
 from opentelemetry.trace import StatusCode
+from pydantic import BaseModel, Field
 
 import logfire
 from logfire._internal.constants import ATTRIBUTES_EXCEPTION_FINGERPRINT_KEY
 from logfire._internal.exporters.test import TestExporter
 from logfire._internal.utils import canonicalize_exception_traceback
 from logfire.types import ExceptionCallbackHelper, LevelName
+
+
+@pytest.mark.parametrize('validation_error', [False, True])
+def test_recorded_exception_releases_frame_locals_without_cyclic_gc(
+    config_kwargs: dict[str, Any], validation_error: bool
+) -> None:
+    class Payload:
+        pass
+
+    class Login(BaseModel):
+        password: str = Field(min_length=12)
+
+    logfire.configure(**config_kwargs)
+
+    def fail() -> weakref.ReferenceType[Payload]:
+        payload = Payload()
+        ref = weakref.ref(payload)
+        try:
+            with logfire.span('work'):
+                if validation_error:
+                    Login(password='hunter2')
+                else:
+                    raise RuntimeError('boom')
+        except (RuntimeError, ValueError):
+            pass
+        return ref
+
+    gc.collect()
+    was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        assert fail()() is None
+    finally:
+        if was_enabled:
+            gc.enable()
 
 
 @pytest.mark.parametrize('level', [None, 'warn', 'error', 'fatal'])
@@ -428,7 +465,6 @@ def test_record_exception_directly(exporter: TestExporter, config_kwargs: dict[s
     )
 
 
-@pytest.mark.skipif(sys.version_info < (3, 11), reason='co_positions traceback formatting was added in Python 3.11')
 def test_span_records_exception_when_traceback_formatting_fails(exporter: TestExporter) -> None:
     """Regression test for CPython traceback failures from malformed bytecode position metadata."""
 
