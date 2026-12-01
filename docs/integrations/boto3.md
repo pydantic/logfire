@@ -60,9 +60,8 @@ logfire.configure()
 logfire.instrument_botocore()
 
 s3 = boto3.client('s3', region_name='us-east-1')
-with logfire.span('List S3 buckets'):
-    response = s3.list_buckets()
-    print([bucket['Name'] for bucket in response['Buckets']])
+response = s3.list_buckets()
+print([bucket['Name'] for bucket in response['Buckets']])
 ```
 
 Run it with `python main.py`. For CLI auto-instrumentation, remove the explicit
@@ -71,9 +70,9 @@ automatically when the `botocore` extra is installed.
 
 ## Verify it worked
 
-Open [Live view](../guides/web-ui/live.md) and look for `List S3 buckets`. Expand it to find a
-`S3.ListBuckets` child span with the AWS service, operation, and region. A failed AWS API call records
-an error on its span and still raises the original exception in your application.
+Open [Live view](../guides/web-ui/live.md) and look for the `S3.ListBuckets` span. Expand it to see
+the AWS service, operation, and region. A failed AWS API call records an error on its span and still
+raises the original exception in your application.
 
 ## Amazon Bedrock
 
