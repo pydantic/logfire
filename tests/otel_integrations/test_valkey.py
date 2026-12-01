@@ -65,6 +65,7 @@ def test_instrument_valkey(valkey_behavior: dict[str, Any], exporter: TestExport
                 'start_time': 1000000000,
                 'end_time': 2000000000,
                 'attributes': {
+                    'logfire.msg_template': '{db.statement}',
                     'logfire.span_type': 'span',
                     'logfire.msg': 'SET ? ?',
                     'db.system': 'valkey',
@@ -97,6 +98,7 @@ def test_instrument_valkey_capture_statement(valkey_behavior: dict[str, Any], ex
                 'start_time': 1000000000,
                 'end_time': 2000000000,
                 'attributes': {
+                    'logfire.msg_template': '{db.statement}',
                     'logfire.span_type': 'span',
                     'logfire.msg': 'SET ? ?',
                     'db.system': 'valkey',
@@ -127,6 +129,7 @@ def test_instrument_valkey_empty_args(valkey_behavior: dict[str, Any], exporter:
                 'start_time': 1000000000,
                 'end_time': 2000000000,
                 'attributes': {
+                    'logfire.msg_template': '{db.statement}',
                     'logfire.span_type': 'span',
                     'logfire.msg': '',
                     'db.system': 'valkey',
@@ -157,6 +160,7 @@ def test_instrument_valkey_compound_command_redacted(valkey_behavior: dict[str, 
                 'start_time': 1000000000,
                 'end_time': 2000000000,
                 'attributes': {
+                    'logfire.msg_template': '{db.statement}',
                     'logfire.span_type': 'span',
                     'logfire.msg': 'AUTH ?',
                     'db.system': 'valkey',
@@ -187,6 +191,7 @@ def test_instrument_valkey_whitespace_command(valkey_behavior: dict[str, Any], e
                 'start_time': 1000000000,
                 'end_time': 2000000000,
                 'attributes': {
+                    'logfire.msg_template': '{db.statement}',
                     'logfire.span_type': 'span',
                     'logfire.msg': '?',
                     'db.system': 'valkey',
@@ -250,6 +255,7 @@ def test_instrument_valkey_no_connection_attributes(
                 'start_time': 1000000000,
                 'end_time': 2000000000,
                 'attributes': {
+                    'logfire.msg_template': '{db.statement}',
                     'logfire.span_type': 'span',
                     'logfire.msg': 'GET ?',
                     'db.system': 'valkey',
@@ -349,6 +355,7 @@ async def test_instrument_valkey_async(valkey_behavior: dict[str, Any], exporter
                 'start_time': 1000000000,
                 'end_time': 2000000000,
                 'attributes': {
+                    'logfire.msg_template': '{db.statement}',
                     'logfire.span_type': 'span',
                     'logfire.msg': 'SET ? ?',
                     'db.system': 'valkey',

@@ -24,7 +24,7 @@ except ModuleNotFoundError as exc:
 from opentelemetry.trace import Span, SpanKind, StatusCode, Tracer
 from wrapt import FunctionWrapper
 
-from logfire._internal.constants import ATTRIBUTES_MESSAGE_KEY
+from logfire._internal.constants import ATTRIBUTES_MESSAGE_KEY, ATTRIBUTES_MESSAGE_TEMPLATE_KEY
 from logfire._internal.utils import is_instrumentation_suppressed, log_internal_error
 
 _logger = logging.getLogger(__name__)
@@ -167,7 +167,11 @@ def _execute_hook(hook: Callable[[T], None], context: T) -> None:
 @contextmanager
 def _command_span(tracer: Tracer, command: str) -> Generator[Span, None, None]:
     with tracer.start_as_current_span(
-        command, kind=SpanKind.CLIENT, record_exception=False, set_status_on_exception=False
+        command,
+        kind=SpanKind.CLIENT,
+        attributes={ATTRIBUTES_MESSAGE_TEMPLATE_KEY: '{db.statement}'},
+        record_exception=False,
+        set_status_on_exception=False,
     ) as span:
         try:
             yield span
