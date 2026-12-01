@@ -103,10 +103,6 @@ events through this Logfire instance. They can contain sensitive data. Review yo
 - **Async clients aren't traced:** this integration covers synchronous Botocore clients. Aiobotocore
   has a separate instrumentor in the [same OpenTelemetry package][otel].
 
-## Next steps
-
-[Browse other integrations](index.md) to trace the rest of your application.
-
 ## Reference
 
 [`instrument_botocore()`][logfire.Logfire.instrument_botocore] accepts the options below and additional
