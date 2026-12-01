@@ -1249,7 +1249,7 @@ class Logfire:
         max_processes: int | None = _UNSET,
         checkout_timeout: float | None = _UNSET,
         request_timeout: float | None = _UNSET,
-        metadata: Callable[[], Mapping[str, str]] | None | _Unset = _UNSET,
+        metadata: Callable[[], Mapping[str, str]] | None = _UNSET,
         connect_headers: Callable[[], Mapping[str, str]] | None = _UNSET,
         feed_duration_limit_grace: float | None = _UNSET,
         turn_duration_limit_grace: float | None = _UNSET,
