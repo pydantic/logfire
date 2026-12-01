@@ -134,7 +134,7 @@ Use this checklist when creating, changing, reviewing, or auditing a Logfire int
 - Conditional: add or update the integration page, integrations index, and `docs/navigation.yml` when introducing or changing a public integration. An existing general page may suffice when it accurately covers the feature.
 - Use `{{ install_logfire(extras=['...']) }}` in the docs when an extra is required for the integration, and `{{ install_logfire() }}` when no extra is required. Do not hardcode `pip install logfire[extra]` in the docs.
 - Required: explain what users will capture, prerequisites, installation, configuration order, and a complete runnable example with the instrumentation change easy to spot.
-- Required: describe supported versions, capture defaults, significant limitations, process-wide effects, and repeated-call behavior where these affect user decisions.
+- Required: describe supported versions, capture defaults, significant limitations, process-wide effects, and repeated-call behavior where these affect user decisions. A lower bound that is enforced by the extra (e.g. a minimum version of `opentelemetry-instrumentation-fastapi` as opposed to `fastapi` itself) doesn't need to be documented since the user doesn't have to think about it. A lower bound that is at least a year old doesn't need to be documented unless it is a significant limitation. Supporting all versions doesn't need to be documented.
 - Required: provide a concrete verification step with expected telemetry and troubleshooting for likely failures.
 - Required: provide a minimal, complete, runnable python code example that users can copy and run to verify the integration works.
   - This should be a 'hello world' intended to demonstrate the integration, not the library.
