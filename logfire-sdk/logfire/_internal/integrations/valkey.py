@@ -22,6 +22,7 @@ except ModuleNotFoundError as exc:
     ) from exc
 
 from opentelemetry.trace import Span, SpanKind, StatusCode, Tracer
+from opentelemetry.util.types import AttributeValue
 from wrapt import FunctionWrapper
 
 from logfire._internal.constants import ATTRIBUTES_MESSAGE_KEY, ATTRIBUTES_MESSAGE_TEMPLATE_KEY
@@ -106,54 +107,56 @@ def _span_name(tokens: list[str]) -> str:
     return 'valkey'
 
 
-def _set_attributes(
-    span: Span,
-    instance: Valkey | AsyncValkey,
+def _command_attributes(
+    client: Valkey | AsyncValkey,
     args: tuple[Any, ...],
     tokens: list[str],
     command: str,
-    capture_statement: bool,
-) -> None:
-    if not span.is_recording():
-        return
-    try:
-        _record_attributes(span, instance, args, tokens, command, capture_statement)
-    except Exception:
-        log_internal_error()
-
-
-def _record_attributes(
-    span: Span,
-    instance: Valkey | AsyncValkey,
-    args: tuple[Any, ...],
-    tokens: list[str],
-    command: str,
-    capture_statement: bool,
-) -> None:
+) -> dict[str, AttributeValue]:
+    # The unpublished Valkey proposal also identifies these as sampling-relevant attributes:
+    # https://github.com/open-telemetry/semantic-conventions/pull/4128
     arg_count = len(args) + max(0, len(tokens) - 1)
     display = (
         ' '.join([command] + ['?'] * (arg_count - 1)) if tokens and command != 'valkey' else ' '.join(['?'] * arg_count)
     )
-    span.set_attribute('db.system.name', 'valkey')
+    attributes: dict[str, AttributeValue] = {
+        'db.system.name': 'valkey',
+        'db.query.text': display,
+        'db.valkey.args_length': arg_count,
+        ATTRIBUTES_MESSAGE_TEMPLATE_KEY: '{db.query.text}',
+        ATTRIBUTES_MESSAGE_KEY: display,
+    }
     if command != 'valkey':
-        span.set_attribute('db.operation.name', tokens[0])
-    span.set_attribute('db.query.text', display)
+        attributes['db.operation.name'] = tokens[0]
+    try:
+        pool = getattr(client, 'connection_pool', None)
+        connection_kwargs: dict[str, Any] = getattr(pool, 'connection_kwargs', {})
+        address = connection_kwargs.get('host', connection_kwargs.get('path'))
+        if address is not None:
+            attributes['server.address'] = address
+            port = connection_kwargs.get('port')
+            if port is not None and port != 6379:
+                attributes['server.port'] = port
+        db = connection_kwargs.get('db')
+        if db is not None:
+            attributes['db.namespace'] = str(db)
+    except Exception:
+        log_internal_error()
+    return attributes
+
+
+def _capture_statement(span: Span, args: tuple[Any, ...], command: str, capture_statement: bool) -> None:
     # These commands can carry credentials without recognizable secret names.
-    if capture_statement and command not in {'ACL', 'AUTH', 'CONFIG', 'HELLO', 'MIGRATE', 'valkey'}:
+    if (
+        not capture_statement
+        or not span.is_recording()
+        or command in {'ACL', 'AUTH', 'CONFIG', 'HELLO', 'MIGRATE', 'valkey'}
+    ):
+        return
+    try:
         span.set_attribute('db.valkey.command', ' '.join(map(_arg_to_str, args)))
-    span.set_attribute('db.valkey.args_length', arg_count)
-    span.set_attribute(ATTRIBUTES_MESSAGE_KEY, display)
-    pool = getattr(instance, 'connection_pool', None)
-    connection_kwargs: dict[str, Any] = getattr(pool, 'connection_kwargs', {})
-    host = connection_kwargs.get('host')
-    if host is not None:
-        span.set_attribute('server.address', host)
-    port = connection_kwargs.get('port')
-    if port is not None and port != 6379:
-        span.set_attribute('server.port', port)
-    db = connection_kwargs.get('db')
-    if db is not None:
-        span.set_attribute('db.namespace', str(db))
+    except Exception:
+        log_internal_error()
 
 
 T = TypeVar('T')
@@ -167,11 +170,11 @@ def _execute_hook(hook: Callable[[T], None], context: T) -> None:
 
 
 @contextmanager
-def _command_span(tracer: Tracer, command: str) -> Generator[Span, None, None]:
+def _command_span(tracer: Tracer, command: str, attributes: dict[str, AttributeValue]) -> Generator[Span, None, None]:
     with tracer.start_as_current_span(
         command,
         kind=SpanKind.CLIENT,
-        attributes={ATTRIBUTES_MESSAGE_TEMPLATE_KEY: '{db.query.text}'},
+        attributes=attributes,
         record_exception=False,
         set_status_on_exception=False,
     ) as span:
@@ -201,8 +204,9 @@ def _traced_sync_wrapper(
             return wrapped(*args, **kwargs)
         tokens = _command_tokens(args)
         command = _span_name(tokens)
-        with _command_span(tracer, command) as span:
-            _set_attributes(span, instance, args, tokens, command, capture_statement)
+        attributes = _command_attributes(instance, args, tokens, command)
+        with _command_span(tracer, command, attributes) as span:
+            _capture_statement(span, args, command, capture_statement)
             if request_hook is not None:
                 _execute_hook(request_hook, RequestHookContext(span, instance, args, kwargs.copy()))
             response = wrapped(*args, **kwargs)
@@ -224,8 +228,9 @@ def _traced_async_wrapper(
             return await wrapped(*args, **kwargs)
         tokens = _command_tokens(args)
         command = _span_name(tokens)
-        with _command_span(tracer, command) as span:
-            _set_attributes(span, instance, args, tokens, command, capture_statement)
+        attributes = _command_attributes(instance, args, tokens, command)
+        with _command_span(tracer, command, attributes) as span:
+            _capture_statement(span, args, command, capture_statement)
             if request_hook is not None:
                 _execute_hook(request_hook, RequestHookContext(span, instance, args, kwargs.copy()))
             response = await wrapped(*args, **kwargs)

@@ -534,6 +534,8 @@ def test_valkey_non_recording_command_keeps_client_behavior(
 ) -> None:
     from valkey import Valkey
 
+    uninstrument_valkey()
+    logfire.instrument_valkey(capture_statement=True)
     logfire.configure(**config_kwargs, sampling=logfire.SamplingOptions(head=0))
     assert _sync_execute(Valkey(), 'PING') == 'OK'
     assert not exporter.exported_spans_as_dict()
@@ -576,3 +578,52 @@ def test_valkey_instruments_existing_client_at_transport_boundary(
     span = exporter.exported_spans[-1]
     assert span.name == 'PING'
     assert span.kind.name == 'CLIENT'
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('asynchronous', [False, True])
+async def test_valkey_attributes_available_to_sampler(
+    asynchronous: bool, valkey_behavior: dict[str, Any], config_kwargs: dict[str, Any]
+) -> None:
+    from opentelemetry.sdk.trace.sampling import ALWAYS_ON
+    from valkey import Valkey
+    from valkey.asyncio import Valkey as AsyncValkey
+
+    logfire.configure(**config_kwargs, sampling=logfire.SamplingOptions(head=ALWAYS_ON))
+    with mock.patch.object(ALWAYS_ON, 'should_sample', wraps=ALWAYS_ON.should_sample) as sample:
+        if asynchronous:
+            assert await _async_execute(AsyncValkey(host='cache.example', port=6380, db=3), 'get', 'key') == 'OK'
+        else:
+            assert _sync_execute(Valkey(host='cache.example', port=6380, db=3), 'get', 'key') == 'OK'
+
+    sample.assert_called_once()
+    attributes = sample.call_args.args[4]
+    assert attributes['db.system.name'] == 'valkey'
+    assert attributes['db.operation.name'] == 'get'
+    assert attributes['db.query.text'] == 'GET ?'
+    assert attributes['db.namespace'] == '3'
+    assert attributes['server.address'] == 'cache.example'
+    assert attributes['server.port'] == 6380
+
+
+def test_valkey_unix_socket_address(valkey_behavior: dict[str, Any], exporter: TestExporter) -> None:
+    from valkey import Valkey
+
+    assert _sync_execute(Valkey(unix_socket_path='/tmp/valkey.sock'), 'PING') == 'OK'
+    (span,) = exporter.exported_spans_as_dict()
+    assert span['attributes']['server.address'] == '/tmp/valkey.sock'
+    assert 'server.port' not in span['attributes']
+
+
+def test_internal_exception_reading_valkey_metadata(
+    monkeypatch: pytest.MonkeyPatch, valkey_behavior: dict[str, Any], exporter: TestExporter
+) -> None:
+    from valkey import ConnectionPool, Valkey
+
+    pool = ConnectionPool()
+    client = Valkey(connection_pool=pool)
+    monkeypatch.setattr(pool, 'connection_kwargs', None)
+    assert _sync_execute(client, 'PING') == 'OK'
+    (span,) = exporter.exported_spans_as_dict()
+    assert span['attributes']['db.system.name'] == 'valkey'
+    assert span['attributes']['db.operation.name'] == 'PING'
