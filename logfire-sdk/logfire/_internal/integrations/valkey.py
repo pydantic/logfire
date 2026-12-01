@@ -9,7 +9,7 @@ from typing import Any, TypeVar
 from logfire.integrations.valkey import RequestHook, RequestHookContext, ResponseHook, ResponseHookContext
 
 try:
-    from valkey import Valkey
+    from valkey import Valkey, exceptions
     from valkey.asyncio import Valkey as AsyncValkey
     from valkey.exceptions import ResponseError
 except ModuleNotFoundError as exc:
@@ -31,6 +31,24 @@ from logfire._internal.utils import is_instrumentation_suppressed, log_internal_
 _logger = logging.getLogger(__name__)
 
 _METHOD = 'execute_command'
+
+# valkey-py strips these prefixes while constructing the corresponding exception classes.
+_ERROR_CODES: dict[type[ResponseError], str] = {
+    exceptions.NoScriptError: 'NOSCRIPT',
+    exceptions.OutOfMemoryError: 'OOM',
+    exceptions.ExecAbortError: 'EXECABORT',
+    exceptions.ReadOnlyError: 'READONLY',
+    exceptions.NoPermissionError: 'NOPERM',
+    exceptions.ModuleError: 'ERR',
+    exceptions.AuthenticationWrongNumberOfArgsError: 'ERR',
+    exceptions.ClusterDownError: 'CLUSTERDOWN',
+    exceptions.ClusterCrossSlotError: 'CROSSSLOT',
+    exceptions.MasterDownError: 'MASTERDOWN',
+    exceptions.TryAgainError: 'TRYAGAIN',
+    exceptions.MovedError: 'MOVED',
+    exceptions.AskError: 'ASK',
+}
+_KNOWN_ERROR_PREFIXES = set(_ERROR_CODES.values()) | {'WRONGTYPE', 'BUSY', 'NOREPLICAS'}
 
 _lock = Lock()
 _active_installation: Event | None = None
@@ -169,6 +187,17 @@ def _execute_hook(hook: Callable[[T], None], context: T) -> None:
         _logger.warning('Exception raised by hook %r', hook, exc_info=True)
 
 
+def _response_error_code(error: ResponseError) -> str | None:
+    if code := _ERROR_CODES.get(type(error)):
+        return code
+    if error.args and isinstance(error.args[0], str):
+        # Only capture known protocol prefixes, never arbitrary words from an error message.
+        prefix = str.partition(error.args[0], ' ')[0]
+        if prefix in _KNOWN_ERROR_PREFIXES:
+            return prefix
+    return None
+
+
 @contextmanager
 def _command_span(tracer: Tracer, command: str, attributes: dict[str, AttributeValue]) -> Generator[Span, None, None]:
     with tracer.start_as_current_span(
@@ -183,7 +212,10 @@ def _command_span(tracer: Tracer, command: str, attributes: dict[str, AttributeV
         except ResponseError as exc:
             # Valkey can include raw command arguments in server error messages.
             span.set_status(StatusCode.ERROR)
-            span.set_attribute('error.type', type(exc).__qualname__)
+            code = _response_error_code(exc)
+            if code is not None:
+                span.set_attribute('db.response.status_code', code)
+            span.set_attribute('error.type', code or type(exc).__qualname__)
             span.add_event('exception', {'exception.type': type(exc).__qualname__})
             raise
         except Exception as exc:

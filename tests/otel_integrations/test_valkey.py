@@ -627,3 +627,48 @@ def test_internal_exception_reading_valkey_metadata(
     (span,) = exporter.exported_spans_as_dict()
     assert span['attributes']['db.system.name'] == 'valkey'
     assert span['attributes']['db.operation.name'] == 'PING'
+
+
+@pytest.mark.parametrize(
+    ('wire_error', 'expected_code'),
+    [
+        ('WRONGTYPE Operation against the wrong kind of value', 'WRONGTYPE'),
+        ('NOSCRIPT No matching script', 'NOSCRIPT'),
+        ('OOM command not allowed', 'OOM'),
+        ('EXECABORT transaction discarded', 'EXECABORT'),
+        ('READONLY replica is read only', 'READONLY'),
+        ('NOPERM missing permission', 'NOPERM'),
+        ("ERR wrong number of arguments for 'auth' command", 'ERR'),
+        ('ERR unknown command with private arguments', None),
+        ('PRIVATE-CREDENTIAL secret value', None),
+        (None, None),
+        (123, None),
+    ],
+)
+def test_valkey_response_error_codes(
+    wire_error: str | int | None,
+    expected_code: str | None,
+    valkey_behavior: dict[str, Any],
+    exporter: TestExporter,
+) -> None:
+    from valkey import Valkey
+    from valkey._parsers.base import BaseParser
+    from valkey.exceptions import ResponseError
+
+    if isinstance(wire_error, str):
+        error = BaseParser.parse_error(wire_error)  # pyright: ignore[reportUnknownMemberType]
+    elif wire_error is None:
+        error = ResponseError()
+    else:
+        error = ResponseError(wire_error)
+    valkey_behavior['error'] = error
+    with pytest.raises(ResponseError) as exc_info:
+        _sync_execute(Valkey(), 'GET', 'key')
+    assert exc_info.value is error
+
+    (span,) = exporter.exported_spans_as_dict()
+    attributes = span['attributes']
+    assert attributes.get('db.response.status_code') == expected_code
+    assert attributes['error.type'] == (expected_code or type(error).__qualname__)
+    assert 'PRIVATE-CREDENTIAL' not in str(span)
+    assert 'private arguments' not in str(span)
