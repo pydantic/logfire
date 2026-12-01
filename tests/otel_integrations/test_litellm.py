@@ -521,3 +521,62 @@ def test_litellm_stream_without_usage(exporter: TestExporter) -> None:
             }
         ]
     )
+
+
+def _record_litellm_span(attributes: dict[str, Any], name: str = 'completion') -> None:
+    from opentelemetry.trace import get_tracer
+
+    tracer = get_tracer('openinference.instrumentation.litellm')
+    with tracer.start_as_current_span(name, attributes=attributes):
+        pass
+
+
+def _litellm_attributes(**token_counts: int) -> dict[str, Any]:
+    return {
+        'llm.model_name': 'claude-sonnet-4',
+        'input.value': json.dumps({'messages': [{'role': 'user', 'content': 'hello'}]}),
+        'output.value': 'hi',
+        'llm.output_messages.0.message.content': 'hi',
+        **token_counts,
+    }
+
+
+def test_litellm_span_cache_tokens(exporter: TestExporter) -> None:
+    _record_litellm_span(
+        _litellm_attributes(
+            **{
+                'llm.token_count.prompt': 1200,
+                'llm.token_count.completion': 20,
+                'llm.token_count.prompt_details.cache_read': 1000,
+                'llm.token_count.prompt_details.cache_write': 100,
+            }
+        )
+    )
+
+    [span] = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    assert {k: v for k, v in span['attributes'].items() if k.startswith('gen_ai.usage.')} == snapshot(
+        {
+            'gen_ai.usage.input_tokens': 1200,
+            'gen_ai.usage.output_tokens': 20,
+            'gen_ai.usage.cache_read.input_tokens': 1000,
+            'gen_ai.usage.cache_creation.input_tokens': 100,
+        }
+    )
+
+
+def test_litellm_span_zero_cache_tokens_omitted(exporter: TestExporter) -> None:
+    _record_litellm_span(
+        _litellm_attributes(
+            **{
+                'llm.token_count.prompt': 80,
+                'llm.token_count.completion': 18,
+                'llm.token_count.prompt_details.cache_read': 0,
+                'llm.token_count.prompt_details.cache_write': 0,
+            }
+        )
+    )
+
+    [span] = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    assert {k: v for k, v in span['attributes'].items() if k.startswith('gen_ai.usage.')} == snapshot(
+        {'gen_ai.usage.input_tokens': 80, 'gen_ai.usage.output_tokens': 18}
+    )
