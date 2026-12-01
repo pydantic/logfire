@@ -16,18 +16,11 @@ one request), so a slow outgoing call shows up next to the code that triggered i
 - Errors that occur before urllib3 returns a response
 - Metrics for request duration and body sizes
 
-URLs, including query parameters, are recorded using OpenTelemetry's defaults. Use `url_filter`
-to remove sensitive values before recording URLs. Header capture is off by default, and the
-integration records body sizes without recording body contents.
-For streamed responses, the span ends when urllib3 returns the response object. Errors while
-reading the body later are outside that span.
-
 {{ before_you_start() }}
 
 ## Installation
 
-Install Logfire with the `urllib3` extra. The integration supports urllib3 1.x and 2.x and
-requires OpenTelemetry's urllib3 instrumentor version `0.61b0` or later.
+Install Logfire with the `urllib3` extra.
 
 {{ install_logfire(extras=['urllib3']) }}
 
@@ -69,20 +62,22 @@ Not seeing your urllib3 requests in Logfire? Check these first:
 - **Your write token is set.** In local development, run `logfire projects use <your-project>`; in
   production, set the `LOGFIRE_TOKEN` environment variable. See [Getting Started](../../index.md).
 - **You actually made a request.** Spans appear only after a request completes.
-- **A request raises `ValueError` while processing `Content-Length`.** OpenTelemetry urllib3
-  instrumentation versions `0.61b0` through `0.66b0` can raise this error when the server sends an
-  invalid length. Correct the server response or use `excluded_urls` to skip instrumentation for
-  that URL.
-
 ## Advanced
 
-### Passing options to the OpenTelemetry instrumentor
+### Capture controls
 
-[`logfire.instrument_urllib3()`][logfire.Logfire.instrument_urllib3] accepts `excluded_urls`,
-`request_hook`, `response_hook`, and `url_filter`. Use `captured_request_headers` and
-`captured_response_headers` to opt in to recording selected headers. Set `sensitive_headers` to
-redact values for matching header names. OpenTelemetry also accepts environment variables for these
-settings. Additional keyword arguments go to OpenTelemetry. See [their documentation][opentelemetry-urllib3] for details.
+URLs can include query parameters. Use `url_filter` to remove sensitive values before recording
+them. Request and response bodies are not captured. Use `captured_request_headers` and
+`captured_response_headers` to opt in to recording selected headers, and `sensitive_headers`
+to redact matching header values.
+
+The integration passes these options and other keyword arguments to OpenTelemetry. See
+[the upstream documentation][opentelemetry-urllib3] for exclusions, hooks, and environment settings.
+
+### Streaming responses
+
+For streamed responses, the span ends when urllib3 returns the response object. Errors while
+reading the body later are outside that span.
 
 ## Reference
 
