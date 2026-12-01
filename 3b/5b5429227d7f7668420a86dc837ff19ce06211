@@ -1,0 +1,24 @@
+logfire-sdk/logfire/_internal/main.py
+  s_e78fde1c7727ce::t_f1499f0171730f 356,390,424,458,494,530,564,592
+  s_e78fde1c7727ce::t_26be673342651c 338,372,406,440,474,512,546,580
+  s_e78fde1c7727ce::t_16c027ec146372 364,398,432,466,502,538,572,598
+tests/test_logfire.py
+  s_e78fde1c7727ce::t_05bf15d1634d6e 858-868
+  s_e78fde1c7727ce::t_f9ae322f30d587 869-870
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3b5b5429227d7f7668420a86dc837ff19ce06211",
+  "prompts": {},
+  "sessions": {
+    "s_e78fde1c7727ce": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2318a-883b-7a93-b9a7-6680f588e34c",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
