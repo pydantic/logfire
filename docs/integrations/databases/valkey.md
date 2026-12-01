@@ -80,7 +80,7 @@ Not seeing your commands in Logfire? Check these first:
 
 ### Capturing the command
 
-Logfire replaces each argument with `?` in the span message and `db.statement` attribute. To
+Logfire replaces each argument with `?` in the span message and `db.query.text` attribute. To
 include arguments in a separate `db.valkey.command` attribute, pass `capture_statement=True`.
 
 ```py skip-run="true" skip-reason="external-connection"
@@ -136,7 +136,7 @@ hook exceptions and lets the command continue.
 The integration records commands from `valkey.Valkey` and `valkey.asyncio.Valkey`, including clients
 created before instrumentation. Pipelines, cluster clients, and publish/subscribe operations are
 outside its scope. See the [Valkey client documentation](https://valkey-py.readthedocs.io/en/stable/connections.html#valkey.Valkey)
-for connection options.
+for connection options. The `db.namespace` attribute records the client's configured database index.
 
 The first `instrument_valkey()` call sets the configuration for the whole process. Later calls
 leave those settings in place. `logfire run` enables this integration with the default settings when

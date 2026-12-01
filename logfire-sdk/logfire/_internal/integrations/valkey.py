@@ -134,8 +134,10 @@ def _record_attributes(
     display = (
         ' '.join([command] + ['?'] * (arg_count - 1)) if tokens and command != 'valkey' else ' '.join(['?'] * arg_count)
     )
-    span.set_attribute('db.system', 'valkey')
-    span.set_attribute('db.statement', display)
+    span.set_attribute('db.system.name', 'valkey')
+    if command != 'valkey':
+        span.set_attribute('db.operation.name', tokens[0])
+    span.set_attribute('db.query.text', display)
     # These commands can carry credentials without recognizable secret names.
     if capture_statement and command not in {'ACL', 'AUTH', 'CONFIG', 'HELLO', 'MIGRATE', 'valkey'}:
         span.set_attribute('db.valkey.command', ' '.join(map(_arg_to_str, args)))
@@ -147,11 +149,11 @@ def _record_attributes(
     if host is not None:
         span.set_attribute('server.address', host)
     port = connection_kwargs.get('port')
-    if port is not None:
+    if port is not None and port != 6379:
         span.set_attribute('server.port', port)
     db = connection_kwargs.get('db')
     if db is not None:
-        span.set_attribute('db.valkey.database_index', db)
+        span.set_attribute('db.namespace', str(db))
 
 
 T = TypeVar('T')
@@ -169,7 +171,7 @@ def _command_span(tracer: Tracer, command: str) -> Generator[Span, None, None]:
     with tracer.start_as_current_span(
         command,
         kind=SpanKind.CLIENT,
-        attributes={ATTRIBUTES_MESSAGE_TEMPLATE_KEY: '{db.statement}'},
+        attributes={ATTRIBUTES_MESSAGE_TEMPLATE_KEY: '{db.query.text}'},
         record_exception=False,
         set_status_on_exception=False,
     ) as span:
@@ -178,10 +180,12 @@ def _command_span(tracer: Tracer, command: str) -> Generator[Span, None, None]:
         except ResponseError as exc:
             # Valkey can include raw command arguments in server error messages.
             span.set_status(StatusCode.ERROR)
+            span.set_attribute('error.type', type(exc).__qualname__)
             span.add_event('exception', {'exception.type': type(exc).__qualname__})
             raise
         except Exception as exc:
             span.set_status(StatusCode.ERROR)
+            span.set_attribute('error.type', type(exc).__qualname__)
             span.record_exception(exc, escaped=True)
             raise
 
