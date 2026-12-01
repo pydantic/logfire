@@ -1,0 +1,24 @@
+dev-docs/integration-guidelines.md
+  s_6b2297ee9c2884::t_04977f7326fab7 20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "183957cc3ed997303d1bad12b4f6a7919a6948df",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_6b2297ee9c2884": {
+      "agent_id": {
+        "tool": "github-copilot-jetbrains",
+        "id": "1796127566080",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
