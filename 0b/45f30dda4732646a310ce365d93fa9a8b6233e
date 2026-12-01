@@ -1,0 +1,30 @@
+tests/test_cli.py
+  s_7afc822a35ae57::t_83cafaa8d87e6b 356-375
+logfire-sdk/logfire/_internal/cli/run.py
+  s_7afc822a35ae57::t_83cafaa8d87e6b 420
+  s_3bc6e06f6c34c7::t_3aa36553ddea74 425
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0b45f30dda4732646a310ce365d93fa9a8b6233e",
+  "prompts": {},
+  "sessions": {
+    "s_3bc6e06f6c34c7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a736-8b01-7eb1-91dc-45c367ff317d",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    },
+    "s_7afc822a35ae57": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2322f-4b1e-76e2-be1d-5428a6d47467",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
