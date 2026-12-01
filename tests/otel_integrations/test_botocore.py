@@ -3,6 +3,7 @@ from __future__ import annotations
 import sys
 from contextlib import closing
 from dataclasses import replace
+from io import BytesIO
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 from unittest import mock
@@ -10,6 +11,8 @@ from unittest import mock
 import opentelemetry.instrumentation as instrumentation
 import pytest
 from botocore import UNSIGNED
+from botocore.awsrequest import AWSPreparedRequest, AWSResponse
+from botocore.compat import HTTPHeaders
 from botocore.config import Config
 from botocore.exceptions import ClientError
 from botocore.session import get_session
@@ -19,7 +22,9 @@ from opentelemetry.instrumentation.botocore import BotocoreInstrumentor
 from opentelemetry.sdk._logs.export import InMemoryLogRecordExporter, SimpleLogRecordProcessor
 from opentelemetry.sdk.metrics.export import ExponentialHistogram, Histogram, InMemoryMetricReader
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
-from opentelemetry.trace import SpanKind, StatusCode
+from opentelemetry.trace import Span, SpanKind, StatusCode
+from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
+from urllib3 import HTTPResponse
 
 import logfire
 from logfire.testing import TestExporter
@@ -238,3 +243,69 @@ def test_broken_opentelemetry_dependency(
         with pytest.raises(error_type) as exc_info:
             logfire.instrument_botocore()
         assert exc_info.value.name == missing_name
+
+
+def test_botocore_hooks_and_propagator_on_existing_client(
+    exporter: TestExporter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = cast(
+        'S3Client',
+        get_session().create_client(
+            's3',
+            region_name='us-east-1',
+            aws_access_key_id='testing',
+            aws_secret_access_key='testing',
+            config=Config(signature_version=UNSIGNED),
+        ),
+    )
+    requests: list[tuple[str, str, dict[str, Any]]] = []
+    responses: list[dict[str, Any] | None] = []
+    headers: list[dict[str, Any]] = []
+
+    def request_hook(span: Span, service: str, operation: str, params: dict[str, Any]) -> None:
+        assert span.is_recording()
+        requests.append((service, operation, params))
+        span.set_attribute('hook.called', True)
+
+    def response_hook(span: Span, service: str, operation: str, result: dict[str, Any] | None) -> None:
+        assert span.is_recording()
+        assert (service, operation) == ('s3', 'ListBuckets')
+        responses.append(result)
+
+    def send(request: AWSPreparedRequest, **kwargs: Any) -> AWSResponse:
+        headers.append(dict(request.headers))
+        return AWSResponse(
+            request.url,
+            200,
+            HTTPHeaders(),
+            HTTPResponse(
+                body=BytesIO(b'<ListAllMyBucketsResult><Buckets/></ListAllMyBucketsResult>'),
+                preload_content=False,
+            ),
+        )
+
+    instrumentor = BotocoreInstrumentor()
+    # Upstream retains the propagator on its singleton after uninstrumenting.
+    monkeypatch.setattr(instrumentor, 'propagator', instrumentor.propagator)
+    with closing(client):
+        # Botocore's before-send event accepts a response, despite the stub's None return type.
+        client.meta.events.register('before-send.s3.ListBuckets', send)  # pyright: ignore[reportArgumentType]
+        logfire.instrument_botocore(
+            request_hook=request_hook,
+            response_hook=response_hook,
+            propagator=TraceContextTextMapPropagator(),
+        )
+        try:
+            result = client.list_buckets()
+        finally:
+            instrumentor.uninstrument()
+
+    assert requests == [('s3', 'ListBuckets', {})]
+    assert len(responses) == 1
+    assert responses[0] is result
+    assert result['Buckets'] == []
+    assert headers[0]['traceparent'].startswith(b'00-00000000000000000000000000000001-')
+    assert 'X-Amzn-Trace-Id' not in headers[0]
+    spans = exporter.exported_spans_as_dict()
+    assert len(spans) == 1
+    assert spans[0]['attributes']['hook.called'] is True
