@@ -1,0 +1,19 @@
+docs/integrations/http-clients/urllib3.md
+  s_51dccb1b30b69d::t_c4c3737a10c579 70-78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "47ea7a0bed0b580ec6a0993cf8016f0082e7ce93",
+  "prompts": {},
+  "sessions": {
+    "s_51dccb1b30b69d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a231ad-40b3-7b91-9023-7bdcaf4cb115",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
