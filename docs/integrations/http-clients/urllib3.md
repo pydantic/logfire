@@ -59,9 +59,11 @@ Not seeing your urllib3 requests in Logfire? Check these first:
 - **Check whether urllib3 is already instrumented.** Installation applies across the process,
   including to pools created before installation. If OpenTelemetry already instrumented urllib3,
   later calls keep the first installation's settings.
-- **Your write token is set.** In local development, run `uvx logfire-cli auth` if needed, then
-  `uvx logfire-cli init use` from your application's directory; in production, set the
-  `LOGFIRE_TOKEN` environment variable. See [Getting Started](../../index.md).
+- **Your write token is set.** In local development, install
+  [uv](https://docs.astral.sh/uv/getting-started/installation/) if needed, then run
+  `uvx logfire-cli auth` if needed, followed by `uvx logfire-cli init use` from your application's
+  directory; in production, set the `LOGFIRE_TOKEN` environment variable. See
+  [Getting Started](../../index.md).
 - **You actually made a request.** Spans appear only after a request completes.
 ## Advanced
 
