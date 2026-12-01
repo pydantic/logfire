@@ -2364,8 +2364,7 @@ class Logfire:
         library, specifically `RedisInstrumentor().instrument()`, to which it passes `**kwargs`.
 
         Args:
-            capture_statement: Include command arguments in the `db.valkey.command` span attribute
-                when the command is eligible for capture.
+            capture_statement: Set to `True` to capture the statement in the span attributes.
             request_hook: A function that is called before performing the request.
             response_hook: A function that is called after receiving the response.
             **kwargs: Additional keyword arguments to pass to the OpenTelemetry `instrument` methods for future compatibility.
