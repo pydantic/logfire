@@ -17,7 +17,7 @@ Use this checklist when creating, changing, reviewing, or auditing a Logfire int
 - Conditional: add or update the method on `Logfire` in `logfire-sdk/logfire/_internal/main.py` when Logfire owns a public instrumentation entry point.
   - External types for this method should be imported under `if TYPE_CHECKING` to avoid runtime dependencies on optional libraries.
 - Conditional: expose new public methods through the module-level aliases and `__all__` in `logfire-sdk/logfire/__init__.py`.
-- Conditional: update the `logfire-api` no-op implementation and forwarding aliases, preserving behavior both with and without the real SDK installed. Do not hand-edit generated `.pyi` stubs.
+- Conditional: update the `logfire-api` no-op implementation and forwarding aliases, preserving behavior both with and without the real SDK installed. Do not hand-edit generated `.pyi` stubs. If it's easy, ensure that the no-op shim returns an appropriate object so that subsequent operations don't cause errors when using the shims. For example, if the real method returns a wrapper around its argument, the no-op shim should return the argument itself. If the real method returns a string, return an empty string. If the real method returns a context manager, return `nullcontext()`.
 - Required: use consistent names, defaults, parameter types, return types, and docstrings; describe side effects and the meaning of returned wrappers or handles.
 - Required: preserve established public behavior unless a deliberate compatibility change is justified and documented.
 - Conditional: expose useful upstream options and hooks through explicit parameters or passthrough arguments. Verify their actual signatures and availability in supported upstream versions.
