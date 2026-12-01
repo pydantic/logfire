@@ -3,6 +3,7 @@ from __future__ import annotations
 import sys
 from contextlib import closing
 from dataclasses import replace
+from importlib.metadata import version as package_version
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 from unittest import mock
@@ -79,6 +80,12 @@ def test_instrument_botocore_uses_local_provider(config_kwargs: dict[str, Any]) 
     assert clients[1].status.status_code == StatusCode.ERROR
 
 
+# The SDK-only CI downgrade leaves the newest instrumentor with older semantic conventions.
+# A dedicated CI step exercises Bedrock with the matching instrumentor for OpenTelemetry 1.39.
+@pytest.mark.skipif(
+    package_version('opentelemetry-semantic-conventions') != package_version('opentelemetry-instrumentation-botocore'),
+    reason='Bedrock requires the semantic conventions declared by its instrumentor',
+)
 def test_instrument_botocore_uses_local_bedrock_providers(
     config_kwargs: dict[str, Any], logs_exporter: InMemoryLogRecordExporter, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -225,6 +225,15 @@ jobs:
       - run: uv run --no-sync coverage run -m pytest -n logical --dist=loadgroup
         env:
           COVERAGE_FILE: coverage/.coverage.${{ runner.os }}-py${{ matrix.python-version }}-pydantic-${{ matrix.pydantic-version }}-otel-${{ matrix.otel-version }}
+      - name: Test Botocore with OpenTelemetry 1.39
+        if: matrix.otel-version == '1.39'
+        run: >-
+          uv run --no-sync --with 'opentelemetry-sdk==1.39.*'
+          --with 'opentelemetry-exporter-otlp-proto-http==1.39.*'
+          --with 'opentelemetry-instrumentation-botocore>=0.60b0,<0.61'
+          coverage run -m pytest tests/otel_integrations/test_botocore.py --record-mode=none
+        env:
+          COVERAGE_FILE: coverage/.coverage.botocore-otel-1.39
       - name: Test Litestar 2.11 compatibility
         if: matrix.python-version == '3.12' && matrix.pydantic-version == '2'
         run: >-
