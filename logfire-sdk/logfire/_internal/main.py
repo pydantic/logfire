@@ -2389,20 +2389,21 @@ class Logfire:
         request_hook: ValkeyRequestHook | None = None,
         response_hook: ValkeyResponseHook | None = None,
     ) -> None:
-        """Instrument the `valkey` module so that spans are automatically created for each operation.
+        """Instrument synchronous and asynchronous Valkey clients.
 
-        Valkey is a Redis-compatible in-memory store with its own client package
-        ([`valkey-py`](https://valkey-py.readthedocs.io/en/stable/)). The OpenTelemetry
-        Redis instrumentation only patches the `redis` package, so Valkey commands would
-        otherwise produce no spans. This method applies the same style of instrumentation
-        to `valkey.Valkey` and `valkey.asyncio.Valkey`. The first call sets the
-        options process-wide, including for clients that already exist.
+        See the [Valkey integration guide](../../integrations/databases/valkey.md) and the
+        [Valkey client reference](https://valkey-py.readthedocs.io/en/stable/connections.html#valkey.Valkey).
+        The first call sets options for the whole process, including clients that already exist.
+        Later calls leave those settings in place.
 
         Args:
-            capture_statement: Include command arguments in the `db.valkey.command` span attribute
-                when the command is eligible for capture.
-            request_hook: A function that is called before performing the request.
-            response_hook: A function that is called after receiving the response.
+            capture_statement: Include command arguments in the `db.valkey.command` span attribute.
+                Defaults to `False`. Logfire scrubs captured values and excludes credential commands.
+                See [capturing the command](../../integrations/databases/valkey.md#capturing-the-command).
+            request_hook: A synchronous callback called before a command runs with a `RequestHookContext`.
+                Defaults to `None`. See [hooks](../../integrations/databases/valkey.md#adding-attributes-with-hooks).
+            response_hook: A synchronous callback called after a successful command with a `ResponseHookContext`.
+                Defaults to `None`. See [hooks](../../integrations/databases/valkey.md#adding-attributes-with-hooks).
         """
         from .integrations.valkey import instrument_valkey
 
