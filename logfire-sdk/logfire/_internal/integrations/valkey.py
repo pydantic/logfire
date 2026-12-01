@@ -26,7 +26,7 @@ from opentelemetry.util.types import AttributeValue
 from wrapt import FunctionWrapper
 
 from logfire._internal.constants import ATTRIBUTES_MESSAGE_KEY, ATTRIBUTES_MESSAGE_TEMPLATE_KEY
-from logfire._internal.utils import is_instrumentation_suppressed, log_internal_error, truncate_string
+from logfire._internal.utils import handle_internal_errors, is_instrumentation_suppressed, truncate_string
 
 _logger = logging.getLogger(__name__)
 
@@ -154,7 +154,7 @@ def _command_attributes(
     }
     if command != 'valkey':
         attributes['db.operation.name'] = tokens[0]
-    try:
+    with handle_internal_errors:
         pool = getattr(client, 'connection_pool', None)
         connection_kwargs: dict[str, Any] = getattr(pool, 'connection_kwargs', {})
         address = connection_kwargs.get('host', connection_kwargs.get('path'))
@@ -170,11 +170,10 @@ def _command_attributes(
             procedure = tokens[1:2] or args[1:2]
             if procedure:
                 attributes['db.stored_procedure.name'] = _arg_to_str(procedure[0])
-    except Exception:
-        log_internal_error()
     return attributes
 
 
+@handle_internal_errors
 def _capture_statement(span: Span, args: tuple[Any, ...], command: str, capture_statement: bool) -> None:
     # These commands can carry credentials without recognizable secret names.
     if (
@@ -183,19 +182,16 @@ def _capture_statement(span: Span, args: tuple[Any, ...], command: str, capture_
         or command in {'ACL', 'AUTH', 'CONFIG', 'HELLO', 'MIGRATE', 'valkey'}
     ):
         return
-    try:
-        parts: list[str] = []
-        length = 0
-        for arg in args:
-            part = _arg_to_str(arg)[: _MAX_QUERY_TEXT_LENGTH + 1]
-            parts.append(part)
-            length += len(part) + 1
-            if length > _MAX_QUERY_TEXT_LENGTH + 1:
-                break
-        statement = truncate_string(' '.join(parts), max_length=_MAX_QUERY_TEXT_LENGTH)
-        span.set_attribute('db.valkey.command', statement)
-    except Exception:
-        log_internal_error()
+    parts: list[str] = []
+    length = 0
+    for arg in args:
+        part = _arg_to_str(arg)[: _MAX_QUERY_TEXT_LENGTH + 1]
+        parts.append(part)
+        length += len(part) + 1
+        if length > _MAX_QUERY_TEXT_LENGTH + 1:
+            break
+    statement = truncate_string(' '.join(parts), max_length=_MAX_QUERY_TEXT_LENGTH)
+    span.set_attribute('db.valkey.command', statement)
 
 
 T = TypeVar('T')
