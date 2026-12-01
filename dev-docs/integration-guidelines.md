@@ -154,6 +154,8 @@ Use this checklist when creating, changing, reviewing, or auditing a Logfire int
   - Avoid manual spans unless they demonstrate context the integration does not already capture. In particular,
     do not wrap an instrumented operation in a second span that describes the same operation.
   - Use `hl_lines` to highlight the instrumentation method calls, particularly `logfire.configure()` and `logfire.instrument_*()`.
+- Conditional: mention `logfire run` on an integration page only when there is integration-specific behavior,
+  setup, or a limitation to explain. Omit generic auto-instrumentation instructions from the page.
 - Required: keep install commands, method signatures, examples, API-reference links, and actual behavior consistent.
 - Required: use source-relative `.md` links without a deployment-specific `/docs` prefix; verify affected pages and anchors in a rendered preview using the unified-docs workflow, not MkDocs.
 - Nice to have: include a representative trace, screenshot, or worked output where it helps users recognize success.
