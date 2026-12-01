@@ -57,7 +57,7 @@ graph
 * Background work: `logfire-ff-maintenance-worker` and `logfire-ff-compaction-worker` handle maintenance and compaction.
 * Identity: `logfire-dex` integrates Logfire with your identity provider.
 * Internal telemetry: `logfire-otel-collector` sends Logfire's own telemetry to the meta project.
-* Optional features: the chart can render feature-specific workloads such as `logfire-remote-mcp`, `logfire-ai-gateway`, `logfire-opamp` and `logfire-fleet-control` (Fleet), and `logfire-source-maps`.
+* Optional features: the chart can render feature-specific workloads such as `logfire-remote-mcp`, `logfire-ai-gateway`, `logfire-source-maps`, and the Fleet workloads `logfire-opamp` and `logfire-fleet-control`.
 
 ## External Dependencies
 

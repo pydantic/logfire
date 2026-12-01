@@ -23,7 +23,7 @@ Use the [Logfire Helm chart README](https://github.com/pydantic/logfire-helm-cha
 
 ## Chart Configuration Guides
 
-Chart-version-specific configuration lives in the [Logfire Helm chart](https://github.com/pydantic/logfire-helm-chart/tree/main/charts/logfire) (and is packaged under `docs/` inside the chart archive):
+Chart-version-specific configuration lives in the [Logfire Helm chart](https://github.com/pydantic/logfire-helm-chart/tree/main/charts/logfire) and is packaged under `docs/` inside the chart archive. The links below open the `main` branch, which can describe a newer chart than the one you install, so open the `logfire-<version>` tag from the [list of chart tags](https://github.com/pydantic/logfire-helm-chart/tags) for your installed release:
 
 * [Networking & Istio](https://github.com/pydantic/logfire-helm-chart/blob/main/charts/logfire/docs/networking.md): hostnames, Gateway API, Ingress, ingest-only hostnames (`public.intake`), strict host enforcement, WebSockets, and Istio service mesh.
 * [Databases, Storage & Sizing](https://github.com/pydantic/logfire-helm-chart/blob/main/charts/logfire/docs/databases-and-storage.md): PostgreSQL, post-deploy migrations, PgBouncer connection poolers, object storage bucket settings, Redis / Valkey, sizing presets, and bcache PVC resizing.
