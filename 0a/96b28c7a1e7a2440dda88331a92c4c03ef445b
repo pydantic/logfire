@@ -1,0 +1,19 @@
+docs/integrations/databases/valkey.md
+  s_24475900226bf0::t_d1d3890b1c45e0 28,34-35,44,47-48,92-146
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0a96b28c7a1e7a2440dda88331a92c4c03ef445b",
+  "prompts": {},
+  "sessions": {
+    "s_24475900226bf0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a738-ba7e-7d13-9243-3f06f3635be2",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
