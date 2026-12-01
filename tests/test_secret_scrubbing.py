@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import gc
 import json
 import re
+import weakref
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
@@ -2898,6 +2900,40 @@ def test_disabled_scrubbing_preserves_validation_error_text(exporter: TestExport
 
     [span] = exporter.exported_spans_as_dict(parse_json_attributes=True)
     assert password in span['events'][0]['attributes']['exception.message']
+
+
+@pytest.mark.parametrize('scrubbing', [True, False], ids=['default', 'disabled'])
+def test_recorded_exception_releases_traceback_locals(
+    exporter: TestExporter, config_kwargs: dict[str, Any], scrubbing: bool
+) -> None:
+    if not scrubbing:
+        logfire.configure(**config_kwargs, scrubbing=False)
+
+    class Payload:
+        pass
+
+    def fail() -> weakref.ReferenceType[Payload]:
+        payload = Payload()
+        ref = weakref.ref(payload)
+        try:
+            with logfire.span('work'):
+                raise RuntimeError('boom')
+        except RuntimeError:
+            pass
+        return ref
+
+    gc_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        ref = fail()
+        assert ref() is None
+    finally:
+        if gc_enabled:
+            gc.enable()
+
+    [span] = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    [event] = span['events']
+    assert event['attributes']['exception.message'] == 'boom'
 
 
 def test_exception_recording_without_pydantic(exporter: TestExporter, monkeypatch: pytest.MonkeyPatch):

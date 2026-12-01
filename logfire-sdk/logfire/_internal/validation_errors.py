@@ -174,4 +174,12 @@ def replace_validation_errors(exc: BaseException, scrubber: BaseScrubber, path: 
         memo[key] = result
         return result
 
-    return replace(exc)
+    def clear_replace() -> None:
+        nonlocal replace
+        # Break the recursive closure's cycle so its memo releases the exceptions and tracebacks.
+        del replace
+
+    try:
+        return replace(exc)
+    finally:
+        clear_replace()
