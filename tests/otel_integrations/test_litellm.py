@@ -246,6 +246,7 @@ def test_litellm_instrumentation(exporter: TestExporter) -> None:
                     'gen_ai.usage.output_tokens': 18,
                     'gen_ai.system': 'openai',
                     'gen_ai.provider.name': 'openai',
+                    'gen_ai.operation.name': 'chat',
                     'gen_ai.response.finish_reasons': ['tool_calls'],
                     'logfire.tags': ['LLM'],
                     'logfire.json_schema': {
@@ -402,6 +403,7 @@ def test_litellm_instrumentation(exporter: TestExporter) -> None:
                     'gen_ai.usage.input_tokens': 62,
                     'gen_ai.usage.output_tokens': 26,
                     'gen_ai.provider.name': 'openai',
+                    'gen_ai.operation.name': 'chat',
                     'gen_ai.response.finish_reasons': ['stop'],
                     'gen_ai.system': 'openai',
                     'logfire.tags': ['LLM'],
@@ -510,6 +512,7 @@ def test_litellm_stream_without_usage(exporter: TestExporter) -> None:
                     'gen_ai.request.model': 'gpt-4o-mini',
                     'gen_ai.system': 'openai',
                     'gen_ai.provider.name': 'openai',
+                    'gen_ai.operation.name': 'chat',
                     'gen_ai.response.finish_reasons': ['stop'],
                     'logfire.tags': ['LLM'],
                     'logfire.json_schema': {
@@ -521,3 +524,31 @@ def test_litellm_stream_without_usage(exporter: TestExporter) -> None:
             }
         ]
     )
+
+
+@pytest.mark.parametrize(
+    ('span_name', 'operation_name'),
+    [
+        ('completion', 'chat'),
+        ('completion_with_retries', 'chat'),
+        ('acompletion', None),
+        ('CreateEmbeddings', None),
+    ],
+)
+def test_litellm_span_operation_name(exporter: TestExporter, span_name: str, operation_name: str | None) -> None:
+    from opentelemetry.trace import get_tracer
+
+    tracer = get_tracer('openinference.instrumentation.litellm')
+    with tracer.start_as_current_span(
+        span_name,
+        attributes={
+            'llm.model_name': 'text-embedding-3-small',
+            'input.value': json.dumps({'input': 'hello'}),
+            'output.value': 'hi',
+            'llm.output_messages.0.message.content': 'hi',
+        },
+    ):
+        pass
+
+    [span] = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    assert span['attributes'].get('gen_ai.operation.name') == operation_name
