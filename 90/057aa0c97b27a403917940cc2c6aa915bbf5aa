@@ -1,0 +1,23 @@
+tests/otel_integrations/test_botocore.py
+  s_3bc6e06f6c34c7::t_b549cd34af523f 15,280,291-292
+  s_3bc6e06f6c34c7::t_ca08f9af4e881f 281-284
+  s_3bc6e06f6c34c7::t_181201f826a0a7 6,14,25-27,246-279,285-290,293-311
+logfire-sdk/logfire/_internal/main.py
+  s_3bc6e06f6c34c7::t_221f8316da36d0 92,2305-2312,2315-2321,2324-2334,2339-2343,2349
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "90057aa0c97b27a403917940cc2c6aa915bbf5aa",
+  "prompts": {},
+  "sessions": {
+    "s_3bc6e06f6c34c7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a736-8b01-7eb1-91dc-45c367ff317d",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
