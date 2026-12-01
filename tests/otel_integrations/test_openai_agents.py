@@ -2928,6 +2928,38 @@ def test_generation_span_operation_name_and_cache_read_tokens() -> None:
     assert attributes['gen_ai.usage.cache_read.input_tokens'] == 5
 
 
+@pytest.mark.parametrize(
+    ('model', 'expected'),
+    [
+        ('anthropic/claude-3-5-sonnet-20240620', 'anthropic'),
+        ('gemini/gemini-1.5-pro', 'google'),
+        ('mistral/mistral-large', 'litellm'),
+        (None, 'litellm'),
+    ],
+)
+def test_litellm_generation_span_provider(model: str | None, expected: str) -> None:
+    attributes = openai_agents.attributes_from_span_data(
+        GenerationSpanData(model=model, model_config={'model_impl': 'litellm'}), 'Chat completion'
+    )
+    assert attributes['gen_ai.system'] == expected
+    assert attributes['gen_ai.provider.name'] == expected
+
+
+def test_openai_generation_span_provider() -> None:
+    cases: list[tuple[str, dict[str, str] | None]] = [
+        ('gpt-4o', None),
+        ('gpt-4o', {'model_impl': 'openai'}),
+        ('claude-3-5-sonnet', None),
+        ('anthropic/claude-3-5-sonnet', {'model_impl': 'any-llm'}),
+    ]
+    for model, model_config in cases:
+        attributes = openai_agents.attributes_from_span_data(
+            GenerationSpanData(model=model, model_config=model_config), 'Chat completion'
+        )
+        assert attributes['gen_ai.system'] == 'openai'
+        assert attributes['gen_ai.provider.name'] == 'openai'
+
+
 def test_generation_span_zero_cached_tokens_omitted() -> None:
     attributes = openai_agents.attributes_from_span_data(
         GenerationSpanData(
