@@ -28,6 +28,8 @@ def instrument_urllib3(**kwargs: Any) -> None:
         )
 
     url_filter = kwargs.get('url_filter')
+    if url_filter is not None and not callable(url_filter):
+        raise TypeError('url_filter must be callable')
     if callable(url_filter):
 
         def safe_url_filter(url: str) -> str:

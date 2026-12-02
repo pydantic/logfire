@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from typing import Any, cast
 from unittest import mock
 
 import pytest
@@ -297,6 +298,13 @@ def test_urllib3_default_does_not_install_url_filter() -> None:
     with mock.patch.object(URLLib3Instrumentor, 'instrument') as instrument:
         logfire.instrument_urllib3()
     assert 'url_filter' not in instrument.call_args.kwargs
+
+
+def test_urllib3_rejects_noncallable_url_filter() -> None:
+    with mock.patch.object(URLLib3Instrumentor, 'instrument') as instrument:
+        with pytest.raises(TypeError, match='url_filter must be callable'):
+            logfire.instrument_urllib3(url_filter=cast(Any, 1))
+    instrument.assert_not_called()
 
 
 def test_urllib3_options_forwarded():
