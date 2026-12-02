@@ -6,7 +6,7 @@ import importlib
 import inspect
 import sys
 from collections.abc import Iterator
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 from unittest import mock
 
@@ -84,14 +84,14 @@ async def test_arq_jobs_keep_results_errors_and_distributed_parents(
                 value=7,
                 _job_id='success',
                 _queue_name=queue,
-                _defer_until=datetime(2020, 1, 1, tzinfo=timezone.utc),
+                _defer_until=datetime(2020, 1, 1, tzinfo=UTC),
                 _expires=60,
             )
             failure = await redis.enqueue_job(
                 'fails',
                 _job_id='failure',
                 _queue_name=queue,
-                _defer_until=datetime(2020, 1, 2, tzinfo=timezone.utc),
+                _defer_until=datetime(2020, 1, 2, tzinfo=UTC),
                 _expires=60,
             )
         assert success is not None and failure is not None
