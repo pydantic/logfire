@@ -86,8 +86,9 @@ comma-separated patterns.
 Pass `[]` to either capture option to disable capture even when an environment variable enables it.
 Pass `sensitive_headers=[]` to disable OpenTelemetry's header redaction even when the environment
 variable enables it.
-Use [Logfire's scrubbing settings](../../how-to-guides/scrubbing.md) to control redaction of
-captured headers.
+Prefer [Logfire's scrubbing settings](../../how-to-guides/scrubbing.md) to redact captured headers
+consistently with other telemetry. Use `sensitive_headers` when you need OpenTelemetry to redact
+specific captured headers before they reach Logfire.
 
 The integration passes these options and other keyword arguments to OpenTelemetry. See
 [OpenTelemetry's configuration reference][opentelemetry-urllib3-configuration] for exclusions, hooks, and environment settings.
