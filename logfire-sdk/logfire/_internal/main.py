@@ -2318,7 +2318,6 @@ class Logfire:
         Repeated calls warn and keep the first installation's settings.
 
         Omitted options use upstream defaults, which may change between versions.
-        The defaults described below were checked with OpenTelemetry instrumentation 0.66b2.
 
         Args:
             request_hook: Called before the AWS request with the span, service name, operation name,
