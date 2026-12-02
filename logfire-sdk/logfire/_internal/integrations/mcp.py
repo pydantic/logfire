@@ -13,6 +13,7 @@ from mcp.types import (
 )
 from pydantic import TypeAdapter
 
+from logfire._internal.integrations.llm_providers.semconv import ERROR_TYPE
 from logfire._internal.utils import handle_internal_errors
 from logfire.propagate import attach_context, get_context
 
@@ -72,13 +73,17 @@ def instrument_mcp(logfire_instance: Logfire, propagate_otel_context: bool):
         if method := getattr(root, 'method', None):  # pragma: no branch
             span_name += f': {method}'
             attributes['rpc.method'] = method
-            if isinstance(root, CallToolRequest):
-                span_name += f' {root.params.name}'
 
-        with logfire_instance.span(span_name, **attributes) as span:
+        message_template = span_name
+        if isinstance(root, CallToolRequest):
+            message_template += ' {request.params.name}'
+            span_name += f' {root.params.name}'
+
+        with logfire_instance.span(message_template, _span_name=span_name, **attributes) as span:
             _attach_context_to_request(root)
             result = await original_send_request(self, request, *args, **kwargs)
             span.set_attribute('response', result)
+            _mark_tool_error(span, result)
             return result
 
     BaseSession.send_request = send_request
@@ -150,6 +155,7 @@ def instrument_mcp(logfire_instance: Logfire, propagate_otel_context: bool):
 
                     def _respond_with_logging(response: Any, *respond_args: Any, **respond_kwargs: Any) -> Any:
                         span.set_attribute('response', response)
+                        _mark_tool_error(span, response)
                         return original_respond(response, *respond_args, **respond_kwargs)
 
                     responder.respond = _respond_with_logging
@@ -191,3 +197,12 @@ def instrument_mcp(logfire_instance: Logfire, propagate_otel_context: bool):
 def _request_params_type_adapter(root_type: Any):
     params_type = root_type.model_fields['params'].annotation
     return TypeAdapter(params_type)
+
+
+def _mark_tool_error(span: Any, result: Any) -> None:
+    # A failed tool call is a successful JSON-RPC response with `isError` set.
+    # The GenAI MCP semantic conventions ask for error.type=tool_error:
+    # https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/mcp.md
+    if getattr(getattr(result, 'root', result), 'isError', False) is True:
+        span.set_attribute(ERROR_TYPE, 'tool_error')
+        span.set_level('error')

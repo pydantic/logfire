@@ -134,6 +134,8 @@ trace is guesswork. Here's how to see exactly what it did."
 - **Progressive disclosure.** Basic path up top; advanced below the fold; reference at the bottom or
   a linked page.
 - **Scannable.** Short paragraphs, meaningful headings, lists for parallel items.
+- **One point per paragraph.** Keep related facts together. Move a new topic to its own paragraph
+  or section instead of appending it to the end of a paragraph about something else.
 - **Finish the page.** Every page ends deliberately: a Verify step, Next-steps, a Troubleshooting
   list. It must never trail off mid-thought.
 
@@ -363,6 +365,7 @@ Every page must pass this before it merges. Skip a line only if it doesn't apply
 - [ ] No other product is named outside the dedicated comparisons page.
 
 **Craft**
+- [ ] Each paragraph stays on one subject; unrelated facts are placed with their own topic.
 - [ ] Overview/concept pages are **300–800 words**; the page doesn't mix an overview with a full how-to.
 - [ ] The page **ends deliberately** (verify / next steps / troubleshooting); it doesn't trail off.
 - [ ] First mentions of other features **link** to their home page; there's a short reasoned fan-out.
@@ -411,6 +414,18 @@ Every page must pass this before it merges. Skip a line only if it doesn't apply
     then only the delta.
 12. **Filler and hype.** "It is simple as that! Cool, right?"; "powerful, seamless observability." →
     Delete, or replace with a concrete checkpoint sentence.
+13. **Excessive detail.** Often when an AI makes a change, it feels it has to document it somewhere. →
+    Check if additions just look like an AI trying to be helpful, rather than actually improving documentation.
+    Does the reader need to know this? Would they have assumed it was true anyway?
+14. **Technical details too early.** Caveats, edge cases, and advanced knobs before the common path.
+    → Lead with the 95% paths; demote the rest below the fold. Don't simply put details in the section where they seem
+    the most relevant if other more important sections and common cases still need covering. For example, explain
+    what happens when setup is repeated only after the first runnable example, if the reader needs that detail at all.
+    A warning caused by uncommon misuse usually belongs in troubleshooting or nowhere, not in the basic setup.
+15. **Packed or drifting paragraphs.** A URL-filter paragraph ends with a header-capture default,
+    or a header-pattern paragraph runs through overrides and scrubbing advice without a break. →
+    Move each fact beside the guidance it belongs to. Split paragraphs when the subject changes;
+    use a short heading when the reader moves to a different task.
 
 ### Reviewer rubric
 When reviewing a docs PR, grade five qualities and block on any red:
@@ -453,6 +468,9 @@ one canonical home per concept.
 5. **Lightweight disclosure.** When a page is substantially AI-drafted, note it in the PR (which
    model, how much human editing) so reviewers calibrate scrutiny.
 6. **Ban the "README dialect"** (see §4).
+7. **Check that it makes sense in isolation.** AI often mentions details that come from the context of a chat.
+   Check what it's like to read the page without that context. Is everything clear, and clearly relevant?
+   Do some parts look out of place? Would a reader wonder "why are they mentioning that?"
 
 ### Automation: deterministic tools first, LLM to filter
 Docs are code; gate them like code, in this order: **deterministic checks first, then let an LLM
