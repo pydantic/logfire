@@ -1,0 +1,19 @@
+docs/integrations/event-streams/arq.md
+  s_4eaaff465eb0c1::t_b5e1b456dee6c9 21-22,32,47,51,53-57,60,86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "21474dafe538e741a37c90e744b2cd979530d115",
+  "prompts": {},
+  "sessions": {
+    "s_4eaaff465eb0c1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a738-76fb-7b43-86c6-f8ea6ad472c0",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
