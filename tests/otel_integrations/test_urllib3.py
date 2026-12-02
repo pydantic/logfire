@@ -10,6 +10,7 @@ from inline_snapshot import snapshot
 from opentelemetry.instrumentation.requests import RequestsInstrumentor
 from opentelemetry.instrumentation.urllib3 import RequestInfo, URLLib3Instrumentor
 from opentelemetry.trace import Span
+from opentelemetry.util.http import redact_url
 
 import logfire
 from logfire.testing import TestExporter
@@ -276,26 +277,26 @@ def test_unsupported_opentelemetry_version() -> None:
             logfire.instrument_urllib3()
 
 
-@pytest.mark.parametrize('filtered', [False, True])
-def test_url_credentials_redacted(exporter: TestExporter, filtered: bool):
-    secret_url = 'https://alice:secret@example.com/path'
-    if filtered:
-        logfire.instrument_urllib3(url_filter=lambda _: secret_url)
-    else:
-        logfire.instrument_urllib3()
+def test_url_redaction_with_upstream_filter(exporter: TestExporter):
+    secret_url = 'https://alice:secret@example.com/path?sig=sensitive&x=ok'
+    logfire.instrument_urllib3(url_filter=redact_url)
     try:
         with mock.patch(
             'urllib3.connectionpool.HTTPConnectionPool._make_request',
             return_value=urllib3.HTTPResponse(status=200),
         ):
-            urllib3.HTTPSConnectionPool('example.com').urlopen(
-                'GET', 'https://example.com/path' if filtered else secret_url
-            )
+            urllib3.HTTPSConnectionPool('example.com').urlopen('GET', secret_url)
         (span,) = exporter.exported_spans_as_dict()
         for key in ('http.url', 'url.full'):
-            assert span['attributes'][key] == 'https://REDACTED:REDACTED@example.com/path'
+            assert span['attributes'][key] == 'https://REDACTED:REDACTED@example.com/path?sig=REDACTED&x=ok'
     finally:
         URLLib3Instrumentor().uninstrument()
+
+
+def test_urllib3_default_does_not_install_url_filter() -> None:
+    with mock.patch.object(URLLib3Instrumentor, 'instrument') as instrument:
+        logfire.instrument_urllib3()
+    assert 'url_filter' not in instrument.call_args.kwargs
 
 
 def test_urllib3_options_forwarded():
@@ -316,7 +317,7 @@ def test_urllib3_options_forwarded():
         )
     options = dict(instrument.call_args.kwargs)
     filter_url = options.pop('url_filter')
-    assert filter_url('https://example.com/original') == 'https://REDACTED:REDACTED@example.com/filtered'
+    assert filter_url('https://example.com/original') == 'https://user:secret@example.com/filtered'
     url_filter.assert_called_once_with('https://example.com/original')
     assert options.pop('request_hook').__wrapped__ is request_hook
     assert options.pop('response_hook').__wrapped__ is response_hook
@@ -408,14 +409,15 @@ def test_internal_exception_in_urllib3_hooks(
 
 
 @pytest.mark.parametrize('request_failure', [False, True])
+@pytest.mark.parametrize('invalid_result', [False, True])
 def test_internal_exception_in_urllib3_url_filter(
-    exporter: TestExporter, caplog: pytest.LogCaptureFixture, request_failure: bool
+    exporter: TestExporter, caplog: pytest.LogCaptureFixture, request_failure: bool, invalid_result: bool
 ) -> None:
-    def url_filter(url: str) -> str:
-        raise RuntimeError('url filter failed')
-
+    url_filter = (
+        mock.Mock(return_value=None) if invalid_result else mock.Mock(side_effect=RuntimeError('url filter failed'))
+    )
     error = urllib3.exceptions.ProtocolError('connection dropped')
-    secret_url = 'https://alice:secret@example.com/path?sig=sensitive&x=ok'
+    url = 'https://example.com/path?x=ok'
     logfire.instrument_urllib3(url_filter=url_filter)
     try:
         with mock.patch.object(
@@ -427,19 +429,19 @@ def test_internal_exception_in_urllib3_url_filter(
             pool = urllib3.HTTPSConnectionPool('example.com')
             if request_failure:
                 with pytest.raises(urllib3.exceptions.ProtocolError) as exc_info:
-                    pool.urlopen('GET', secret_url, retries=False)
+                    pool.urlopen('GET', url, retries=False)
                 assert exc_info.value is error
             else:
-                assert pool.urlopen('GET', secret_url).status == 200
+                assert pool.urlopen('GET', url).status == 200
     finally:
         URLLib3Instrumentor().uninstrument()
 
-    assert [str(record.exc_info[1]) for record in caplog.records if record.exc_info] == ['url filter failed']
+    url_filter.assert_called_once_with(url)
+    expected_error = 'url_filter must return a string' if invalid_result else 'url filter failed'
+    assert [str(record.exc_info[1]) for record in caplog.records if record.exc_info] == [expected_error]
     (span,) = exporter.exported_spans_as_dict()
-    assert span['attributes']['http.url'] == 'https://REDACTED:REDACTED@example.com/path?sig=REDACTED&x=ok'
-    assert span['attributes']['url.full'] == 'https://REDACTED:REDACTED@example.com/path?sig=REDACTED&x=ok'
-    assert 'secret' not in repr(span)
-    assert 'sensitive' not in repr(span)
+    assert span['attributes']['http.url'] == url
+    assert span['attributes']['url.full'] == url
 
 
 def test_urllib3_request_failure_restores_context(exporter: TestExporter, instrument_urllib3: None):

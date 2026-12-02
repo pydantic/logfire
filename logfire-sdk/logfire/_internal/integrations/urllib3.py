@@ -27,25 +27,23 @@ def instrument_urllib3(**kwargs: Any) -> None:
             + _INSTALL_INSTRUCTIONS
         )
 
-    from opentelemetry.util.http import redact_url, remove_url_credentials
+    url_filter = kwargs.get('url_filter')
+    if callable(url_filter):
 
-    url_filter = kwargs.pop('url_filter', None)
+        def safe_url_filter(url: str) -> str:
+            filtered_url = url
+            with handle_internal_errors:
+                candidate = url_filter(url)
+                if not isinstance(candidate, str):
+                    raise TypeError('url_filter must return a string')
+                filtered_url = candidate
+            return filtered_url
 
-    def redact_url_credentials(url: str) -> str:
-        if url_filter is None:
-            return remove_url_credentials(url)
-
-        filtered_url = redact_url(url)
-        with handle_internal_errors:
-            candidate = url_filter(url)
-            if not isinstance(candidate, str):
-                raise TypeError('url_filter must return a string')
-            filtered_url = candidate
-        return remove_url_credentials(filtered_url)
+        kwargs['url_filter'] = safe_url_filter
 
     for name in ('request_hook', 'response_hook'):
         hook = kwargs.get(name)
         if callable(hook):
             kwargs[name] = handle_internal_errors(hook)
 
-    URLLib3Instrumentor().instrument(url_filter=redact_url_credentials, **kwargs)
+    URLLib3Instrumentor().instrument(**kwargs)
