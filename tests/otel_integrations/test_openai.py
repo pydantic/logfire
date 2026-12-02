@@ -996,6 +996,32 @@ def test_semconv_version_defaults() -> None:
     ]
 
 
+def test_chat_completions_input_reasoning() -> None:
+    from logfire._internal.integrations.llm_providers.openai import get_endpoint_config
+
+    class MockOptions:
+        url = '/chat/completions'
+        json_data = {
+            'model': 'deepseek-reasoner',
+            'messages': [
+                {'role': 'assistant', 'content': 'Eight'},
+                {'role': 'assistant', 'content': 'Nine', 'reasoning_content': 'Four plus five is nine.'},
+            ],
+        }
+
+    config = get_endpoint_config(MockOptions())  # type: ignore
+    assert config.span_data['gen_ai.input.messages'] == [
+        {'role': 'assistant', 'parts': [{'type': 'text', 'content': 'Eight'}]},
+        {
+            'role': 'assistant',
+            'parts': [
+                {'type': 'reasoning', 'content': 'Four plus five is nine.'},
+                {'type': 'text', 'content': 'Nine'},
+            ],
+        },
+    ]
+
+
 async def test_async_chat_completions(instrumented_async_client: openai.AsyncClient, exporter: TestExporter) -> None:
     response = await instrumented_async_client.chat.completions.create(
         model='gpt-4',
