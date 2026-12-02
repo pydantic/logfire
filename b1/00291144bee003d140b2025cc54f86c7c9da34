@@ -1,0 +1,22 @@
+.agents/skills/review-integration/SKILL.md
+  h_d9dd17644dded9 1-16
+.github/workflows/docs-navigation.yml
+  h_d9dd17644dded9 88
+CLAUDE.md
+  h_d9dd17644dded9 109-112
+dev-docs/documentation-style-guide.md
+  h_d9dd17644dded9 417-425,471-473
+dev-docs/integration-guidelines.md
+  h_d9dd17644dded9 1-172
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b100291144bee003d140b2025cc54f86c7c9da34",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
