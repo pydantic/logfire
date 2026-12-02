@@ -1,0 +1,21 @@
+dev-docs/integration-guidelines.md
+  s_e2116d63118b61::t_ac134fcdc8b0fb 147
+docs/integrations/boto3.md
+  s_e2116d63118b61::t_c37964c829c8f4 123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "70d4bf3c3e437e24993c2e467f10bc1fdf1bc4e1",
+  "prompts": {},
+  "sessions": {
+    "s_e2116d63118b61": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2366b-7a23-7301-a771-b7c10ea6fbd3",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
