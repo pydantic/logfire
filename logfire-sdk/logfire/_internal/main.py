@@ -2329,7 +2329,9 @@ class Logfire:
                 The upstream default is no hook.
                 See [request and response hooks](../../integrations/boto3.md#request-and-response-hooks).
             propagator: Injects trace context into outgoing request headers. The upstream default is
-                `AwsXRayPropagator`. See [trace context propagation](../../integrations/boto3.md#trace-context-propagation).
+                `AwsXRayPropagator`. This controls outgoing headers independently of the
+                `distributed_tracing` configuration, which controls incoming context extraction.
+                See [trace context propagation](../../integrations/boto3.md#trace-context-propagation).
             **kwargs: Additional keyword arguments passed to the
                 [OpenTelemetry instrument method](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/botocore/botocore.html#api).
         """

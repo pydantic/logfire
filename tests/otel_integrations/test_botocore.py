@@ -280,8 +280,14 @@ def test_broken_opentelemetry_dependency(
         assert exc_info.value.name == missing_name
 
 
+@pytest.mark.parametrize('distributed_tracing', [None, False, True])
+@pytest.mark.parametrize('custom_propagator', [False, True])
 def test_botocore_hooks_and_propagator_on_existing_client(
-    exporter: TestExporter, monkeypatch: pytest.MonkeyPatch
+    exporter: TestExporter,
+    monkeypatch: pytest.MonkeyPatch,
+    config_kwargs: dict[str, Any],
+    distributed_tracing: bool | None,
+    custom_propagator: bool,
 ) -> None:
     client = cast(
         'S3Client',
@@ -293,6 +299,8 @@ def test_botocore_hooks_and_propagator_on_existing_client(
             config=Config(signature_version=UNSIGNED),
         ),
     )
+    kwargs: dict[str, Any] = {**config_kwargs, 'distributed_tracing': distributed_tracing}
+    logfire.configure(**kwargs)
     requests: list[tuple[str, str, dict[str, Any]]] = []
     responses: list[dict[str, Any] | None] = []
     headers: list[dict[str, Any]] = []
@@ -325,11 +333,8 @@ def test_botocore_hooks_and_propagator_on_existing_client(
     with closing(client):
         # Botocore's before-send event accepts a response, despite the stub's None return type.
         client.meta.events.register('before-send.s3.ListBuckets', send)  # pyright: ignore[reportArgumentType]
-        logfire.instrument_botocore(
-            request_hook=request_hook,
-            response_hook=response_hook,
-            propagator=TraceContextTextMapPropagator(),
-        )
+        options = {'propagator': TraceContextTextMapPropagator()} if custom_propagator else {}
+        logfire.instrument_botocore(request_hook=request_hook, response_hook=response_hook, **options)
         try:
             result = client.list_buckets()
         finally:
@@ -339,8 +344,12 @@ def test_botocore_hooks_and_propagator_on_existing_client(
     assert len(responses) == 1
     assert responses[0] is result
     assert result['Buckets'] == []
-    assert headers[0]['traceparent'].startswith(b'00-00000000000000000000000000000001-')
-    assert 'X-Amzn-Trace-Id' not in headers[0]
+    if custom_propagator:
+        assert headers[0]['traceparent'].startswith(b'00-00000000000000000000000000000001-')
+        assert 'X-Amzn-Trace-Id' not in headers[0]
+    else:
+        assert headers[0]['X-Amzn-Trace-Id'].startswith(b'Root=1-00000000-000000000000000000000001;Parent=')
+        assert 'traceparent' not in headers[0]
     spans = exporter.exported_spans_as_dict()
     assert len(spans) == 1
     assert spans[0]['attributes']['hook.called'] is True

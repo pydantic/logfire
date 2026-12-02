@@ -135,13 +135,19 @@ Hook failures do not replace exceptions raised by the AWS call.
 
 ### Trace context propagation
 
-The `propagator` option controls the trace-context headers sent with AWS requests, which let
-another service connect its work to the caller's trace. The default is
+Trace-context headers let another service connect its work to the caller's trace. See
+[distributed tracing](../how-to-guides/distributed-tracing.md) for how Logfire connects work across services.
+The `propagator` option controls how this integration writes those headers on outgoing AWS requests. The default is
 `opentelemetry.propagators.aws.aws_xray_propagator.AwsXRayPropagator`, which writes the
 `X-Amzn-Trace-Id` header understood by AWS services.
 
 Advanced users can pass another OpenTelemetry `TextMapPropagator`. AWS services require the
 X-Ray header to continue the trace, so replacing the default can prevent that connection.
+
+The `distributed_tracing` option of `logfire.configure()` controls **incoming** context extraction.
+It does not disable outgoing AWS trace headers, even when set to `False`. See
+[unintentional distributed tracing](../how-to-guides/distributed-tracing.md#unintentional-distributed-tracing)
+for when to accept incoming context.
 
 [boto3]: https://docs.aws.amazon.com/boto3/latest/index.html
 [credentials]: https://docs.aws.amazon.com/boto3/latest/guide/credentials.html
