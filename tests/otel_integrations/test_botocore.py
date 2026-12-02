@@ -3,6 +3,7 @@ from __future__ import annotations
 import sys
 from contextlib import closing
 from dataclasses import replace
+from importlib import import_module
 from io import BytesIO
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
@@ -404,3 +405,48 @@ def test_internal_exception_in_botocore_hooks(
     assert len(completed_spans) == 1
     expected_status = StatusCode.ERROR if aws_error else StatusCode.UNSET
     assert completed_spans[0].status.status_code == expected_status
+
+
+def test_botocore_without_incubating_gen_ai_module(monkeypatch: pytest.MonkeyPatch, exporter: TestExporter) -> None:
+    incubating_attributes = import_module('opentelemetry.semconv._incubating.attributes')
+    monkeypatch.delattr(incubating_attributes, 'gen_ai_attributes')
+    monkeypatch.setitem(sys.modules, 'opentelemetry.semconv._incubating.attributes.gen_ai_attributes', None)
+    client = cast(
+        'S3Client',
+        get_session().create_client(
+            's3', region_name='us-east-1', aws_access_key_id='testing', aws_secret_access_key='testing'
+        ),
+    )
+    with closing(client), Stubber(client) as stubber:
+        stubber.add_response('list_buckets', {'Buckets': []})
+        logfire.instrument_botocore()
+        try:
+            assert client.list_buckets()['Buckets'] == []
+        finally:
+            BotocoreInstrumentor().uninstrument()
+    assert [span['name'] for span in exporter.exported_spans_as_dict()] == ['S3.ListBuckets']
+
+
+@pytest.mark.parametrize(
+    'statement, error_type, missing_name',
+    [
+        ('from math import missing_gen_ai_symbol', ImportError, 'math'),
+        ('import missing_gen_ai_dependency', ModuleNotFoundError, 'missing_gen_ai_dependency'),
+    ],
+)
+def test_botocore_preserves_incubating_import_errors(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    statement: str,
+    error_type: type[ImportError],
+    missing_name: str,
+) -> None:
+    (tmp_path / 'gen_ai_attributes.py').write_text(statement + '\n')
+    incubating_attributes = import_module('opentelemetry.semconv._incubating.attributes')
+    monkeypatch.delattr(incubating_attributes, 'gen_ai_attributes')
+    monkeypatch.setattr(incubating_attributes, '__path__', [str(tmp_path)])
+    with mock.patch.dict(sys.modules):
+        sys.modules.pop('opentelemetry.semconv._incubating.attributes.gen_ai_attributes', None)
+        with pytest.raises(error_type) as exc:
+            logfire.instrument_botocore()
+        assert exc.value.name == missing_name
