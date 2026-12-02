@@ -1,0 +1,19 @@
+.github/workflows/docs-navigation.yml
+  s_b700ae4d0601c4::t_f0730f510b9d0b 88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6a3d5a7cb562e1876e228000aac00d6a87967288",
+  "prompts": {},
+  "sessions": {
+    "s_b700ae4d0601c4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2324f-952a-71b2-911f-5d3e37d14fb7",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
