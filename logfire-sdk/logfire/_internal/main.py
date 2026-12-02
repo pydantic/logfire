@@ -1975,8 +1975,8 @@ class Logfire:
             url_filter: Transforms the URL recorded by OpenTelemetry.
                 Defaults to no user-supplied transformation.
                 Logfire removes embedded URL credentials after applying this filter.
-                If the filter raises, Logfire logs the error and records the original URL with
-                embedded credentials removed, without interrupting the request.
+                If the filter raises, Logfire logs the error and records the URL after OpenTelemetry
+                redacts embedded credentials and recognized sensitive query parameters.
                 See [URL filtering](../../integrations/http-clients/urllib3.md#capture-controls).
             captured_request_headers: Header name patterns to record from requests.
                 See [capture controls](../../integrations/http-clients/urllib3.md#capture-controls).

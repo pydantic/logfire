@@ -72,8 +72,8 @@ Not seeing your urllib3 requests in Logfire? Check these first:
 Logfire removes usernames and passwords embedded in URLs. URLs can also include sensitive query
 parameters; use `url_filter` to remove those before recording them. Request and response bodies are
 not captured. Header capture is off by default.
-If `url_filter` raises an exception, Logfire logs the error and records the original URL with
-embedded credentials removed. The HTTP request continues.
+If `url_filter` raises an exception, Logfire logs the error and records the URL after OpenTelemetry
+redacts embedded credentials and recognized sensitive query parameters. The HTTP request continues.
 
 - `captured_request_headers` selects request headers to record, for example `['content-type']`.
   When omitted, reads the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_REQUEST` environment variable.
