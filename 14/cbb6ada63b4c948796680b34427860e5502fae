@@ -1,0 +1,28 @@
+docs/how-to-guides/distributed-tracing.md
+  s_3bc6e06f6c34c7::t_6047a4908f3486 45,87-90
+  s_3bc6e06f6c34c7::t_1357c422076316 91
+docs/integrations/boto3.md
+  s_3bc6e06f6c34c7::t_22d34bba2e1eb1 138-140,147-150
+  s_3bc6e06f6c34c7::t_ca6cd6794a6472 151
+tests/otel_integrations/test_botocore.py
+  s_3bc6e06f6c34c7::t_22d34bba2e1eb1 283-284,286-290,336-337,347-352
+  s_3bc6e06f6c34c7::t_fa504a0475780e 302-303
+logfire-sdk/logfire/_internal/main.py
+  s_3bc6e06f6c34c7::t_22d34bba2e1eb1 2332-2334
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "14cbb6ada63b4c948796680b34427860e5502fae",
+  "prompts": {},
+  "sessions": {
+    "s_3bc6e06f6c34c7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a736-8b01-7eb1-91dc-45c367ff317d",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
