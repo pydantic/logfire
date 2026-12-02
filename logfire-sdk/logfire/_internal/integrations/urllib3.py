@@ -27,15 +27,20 @@ def instrument_urllib3(**kwargs: Any) -> None:
             + _INSTALL_INSTRUCTIONS
         )
 
-    from opentelemetry.util.http import remove_url_credentials
+    from opentelemetry.util.http import redact_url, remove_url_credentials
 
     url_filter = kwargs.pop('url_filter', None)
 
     def redact_url_credentials(url: str) -> str:
-        filtered_url = url
-        if url_filter is not None:
-            with handle_internal_errors:
-                filtered_url = url_filter(url)
+        if url_filter is None:
+            return remove_url_credentials(url)
+
+        filtered_url = redact_url(url)
+        with handle_internal_errors:
+            candidate = url_filter(url)
+            if not isinstance(candidate, str):
+                raise TypeError('url_filter must return a string')
+            filtered_url = candidate
         return remove_url_credentials(filtered_url)
 
     for name in ('request_hook', 'response_hook'):

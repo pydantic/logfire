@@ -415,7 +415,7 @@ def test_internal_exception_in_urllib3_url_filter(
         raise RuntimeError('url filter failed')
 
     error = urllib3.exceptions.ProtocolError('connection dropped')
-    secret_url = 'https://alice:secret@example.com/path'
+    secret_url = 'https://alice:secret@example.com/path?sig=sensitive&x=ok'
     logfire.instrument_urllib3(url_filter=url_filter)
     try:
         with mock.patch.object(
@@ -436,8 +436,10 @@ def test_internal_exception_in_urllib3_url_filter(
 
     assert [str(record.exc_info[1]) for record in caplog.records if record.exc_info] == ['url filter failed']
     (span,) = exporter.exported_spans_as_dict()
-    assert span['attributes']['http.url'] == 'https://REDACTED:REDACTED@example.com/path'
-    assert span['attributes']['url.full'] == 'https://REDACTED:REDACTED@example.com/path'
+    assert span['attributes']['http.url'] == 'https://REDACTED:REDACTED@example.com/path?sig=REDACTED&x=ok'
+    assert span['attributes']['url.full'] == 'https://REDACTED:REDACTED@example.com/path?sig=REDACTED&x=ok'
+    assert 'secret' not in repr(span)
+    assert 'sensitive' not in repr(span)
 
 
 def test_urllib3_request_failure_restores_context(exporter: TestExporter, instrument_urllib3: None):
