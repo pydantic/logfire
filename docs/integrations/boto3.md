@@ -18,8 +18,8 @@ duration), nested in the **trace** (the journey of a request) that triggered it.
 
 !!! note "AWS request details are sent to Logfire"
     Operation names, resource identifiers, and error details can be recorded as span attributes and
-    stored in Logfire. Use [scrubbing](../how-to-guides/scrubbing.md) to redact sensitive values before
-    they leave your application.
+    stored in Logfire. Use [scrubbing](../how-to-guides/scrubbing.md) to redact values that match its
+    rules before they leave your application.
 
 {{ before_you_start() }}
 
