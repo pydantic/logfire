@@ -487,7 +487,14 @@ def convert_openai_response_to_semconv(
     finish_reason: str | None = None,
 ) -> OutputMessage:
     """Convert an OpenAI ChatCompletionMessage to OTel Gen AI Semantic Convention format."""
-    parts: list[MessagePart] = _convert_content_part_or_parts(message.content)
+    parts: list[MessagePart] = []
+    extra = message.model_extra or {}
+    for field in ('reasoning', 'reasoning_content'):
+        reasoning = extra.get(field)
+        if isinstance(reasoning, str) and reasoning:
+            parts.append(ReasoningPart(type='reasoning', content=reasoning))
+            break
+    parts.extend(_convert_content_part_or_parts(message.content))
 
     # A refused request carries its text in `refusal` and leaves `content` empty.
     if refusal := getattr(message, 'refusal', None):

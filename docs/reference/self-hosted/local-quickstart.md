@@ -4,7 +4,7 @@ description: "Run self-hosted Pydantic Logfire locally with the Helm chart's dev
 ---
 # Local Quickstart
 
-Use this path to evaluate a first self-hosted install on a local or test Kubernetes cluster. It uses the Helm chart's `values.dev.yaml` file, which deploys development-grade PostgreSQL, MinIO, and MailDev in the cluster.
+Use this path to evaluate a first self-hosted install on a local or test Kubernetes cluster. It uses the Helm chart's `values.dev.yaml` file, which deploys development-grade PostgreSQL, RustFS, and MailDev in the cluster.
 
 !!! warning
     `values.dev.yaml` is only for local evaluation and testing. Do not use it for production deployments.

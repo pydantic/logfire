@@ -18,7 +18,7 @@ graph
     Processor[logfire-ff-ingest-processor]
     Query[logfire-ff-query-api]
     Crud[logfire-ff-crud-api]
-    Cache[logfire-ff-cache-byte]
+    Cache[logfire-ff-bcache]
     Workers[maintenance and compaction workers]
     Dex[logfire-dex]
     Redis[logfire-redis]
@@ -53,11 +53,11 @@ graph
 * Ingest path: `logfire-ff-ingest` receives telemetry; `logfire-ff-ingest-processor` processes and writes it.
 * Query path: `logfire-ff-query-api` reads telemetry from object storage and metadata from PostgreSQL. Some deployments can also render `logfire-ff-query-worker`.
 * Metadata APIs: `logfire-ff-crud-api` handles project, organization, dashboard, and related metadata operations.
-* Cache and coordination: `logfire-ff-cache-byte` backs query caching; `logfire-redis` supports live query streaming and autocomplete cache.
+* Cache and coordination: `logfire-ff-bcache` backs query caching; `logfire-redis` supports live query streaming and autocomplete cache.
 * Background work: `logfire-ff-maintenance-worker` and `logfire-ff-compaction-worker` handle maintenance and compaction.
 * Identity: `logfire-dex` integrates Logfire with your identity provider.
 * Internal telemetry: `logfire-otel-collector` sends Logfire's own telemetry to the meta project.
-* Optional features: the chart can render feature-specific workloads such as `logfire-remote-mcp` and `logfire-ai-gateway`.
+* Optional features: the chart can render feature-specific workloads such as `logfire-remote-mcp`, `logfire-ai-gateway`, `logfire-source-maps`, and the Fleet workloads `logfire-opamp` and `logfire-fleet-control`.
 
 ## External Dependencies
 
