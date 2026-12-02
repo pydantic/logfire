@@ -1,0 +1,30 @@
+from __future__ import annotations
+
+from typing import Any
+
+from ..utils import get_version
+
+_MINIMUM_VERSION = '0.61b0'
+_INSTALL_INSTRUCTIONS = "\nYou can install a compatible version with:\n    pip install -U 'logfire[urllib3]'"
+
+
+def instrument_urllib3(**kwargs: Any) -> None:
+    """Instrument urllib3 using the supplied Logfire providers and upstream options."""
+    try:
+        from opentelemetry.instrumentation.urllib3 import URLLib3Instrumentor
+        from opentelemetry.instrumentation.urllib3.version import __version__
+    except ModuleNotFoundError as exc:
+        if exc.name != 'opentelemetry.instrumentation.urllib3':
+            raise
+        raise RuntimeError(
+            '`logfire.instrument_urllib3()` requires the `opentelemetry-instrumentation-urllib3` package.'
+            + _INSTALL_INSTRUCTIONS
+        ) from exc
+
+    if get_version(__version__) < get_version(_MINIMUM_VERSION):
+        raise RuntimeError(
+            f'`logfire.instrument_urllib3()` requires `opentelemetry-instrumentation-urllib3 >= {_MINIMUM_VERSION}`.'
+            + _INSTALL_INSTRUCTIONS
+        )
+
+    URLLib3Instrumentor().instrument(**kwargs)

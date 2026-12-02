@@ -88,6 +88,7 @@ if TYPE_CHECKING:
     from flask.app import Flask
     from litestar import Litestar
     from opentelemetry.instrumentation.asgi.types import ClientRequestHook, ClientResponseHook, ServerRequestHook
+    from opentelemetry.instrumentation.urllib3 import RequestInfo
     from opentelemetry.metrics import _Gauge as Gauge
     from pydantic_evals.reporting import EvaluationReport
     from pydantic_monty import AsyncMontyRemote
@@ -102,6 +103,8 @@ if TYPE_CHECKING:
     from surrealdb.connections.async_template import AsyncTemplate
     from surrealdb.connections.sync_template import SyncTemplate
     from typing_extensions import Unpack
+    from urllib3.connectionpool import HTTPConnectionPool
+    from urllib3.response import HTTPResponse
 
     from ..integrations.aiohttp_client import (
         RequestHook as AiohttpClientRequestHook,
@@ -1937,6 +1940,71 @@ class Logfire:
                 **kwargs,
             },
         )
+
+    def instrument_urllib3(
+        self,
+        *,
+        excluded_urls: str = _UNSET,
+        request_hook: Callable[[trace_api.Span, HTTPConnectionPool, RequestInfo], None] = _UNSET,
+        response_hook: Callable[[trace_api.Span, HTTPConnectionPool, HTTPResponse], None] = _UNSET,
+        url_filter: Callable[[str], str] = _UNSET,
+        captured_request_headers: list[str] = _UNSET,
+        captured_response_headers: list[str] = _UNSET,
+        sensitive_headers: list[str] = _UNSET,
+        **kwargs: Any,
+    ) -> None:
+        """Instrument urllib3 connection pools throughout the process.
+
+        See the [urllib3 integration guide](../../integrations/http-clients/urllib3.md) for setup
+        and the [OpenTelemetry urllib3 reference](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html)
+        for upstream configuration.
+
+        OpenTelemetry keeps the first active installation and ignores later calls.
+        Omitted options use OpenTelemetry's defaults, which may change between releases.
+
+        Args:
+            excluded_urls: Comma-separated regular expressions for URLs to skip.
+                See [URL exclusions](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html#exclude-lists).
+                Defaults to the `OTEL_PYTHON_URLLIB3_EXCLUDED_URLS` environment variable,
+                falling back to `OTEL_PYTHON_EXCLUDED_URLS`.
+            request_hook: Called after creating the request span. Defaults to no hook.
+                See [request and response hooks](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html#request-response-hooks).
+            response_hook: Called before ending the response span. Defaults to no hook.
+                See [request and response hooks](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html#request-response-hooks).
+            url_filter: Transforms the URL recorded by OpenTelemetry.
+                Defaults to no user-supplied transformation.
+                See [URL filtering](../../integrations/http-clients/urllib3.md#capture-controls).
+            captured_request_headers: Header name patterns to record from requests.
+                See [capture controls](../../integrations/http-clients/urllib3.md#capture-controls).
+                An empty list disables capture, overriding environment settings.
+                Defaults to the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_REQUEST` environment variable.
+            captured_response_headers: Header name patterns to record from responses.
+                See [capture controls](../../integrations/http-clients/urllib3.md#capture-controls).
+                An empty list disables capture, overriding environment settings.
+                Defaults to the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_RESPONSE` environment variable.
+            sensitive_headers: Case-insensitive regular expressions matching captured header names
+                whose values OpenTelemetry replaces with `[REDACTED]` before adding them to spans.
+                See [header sanitization](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html#sanitizing-headers).
+                An empty list disables upstream header redaction, overriding environment settings.
+                Defaults to the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SANITIZE_FIELDS` environment variable.
+            **kwargs: Additional keyword arguments for the OpenTelemetry instrumentor.
+        """
+        from .integrations.urllib3 import instrument_urllib3
+
+        self._warn_if_not_initialized_for_instrumentation()
+        options = {
+            'excluded_urls': excluded_urls,
+            'request_hook': request_hook,
+            'response_hook': response_hook,
+            'url_filter': url_filter,
+            'captured_request_headers': captured_request_headers,
+            'captured_response_headers': captured_response_headers,
+            'sensitive_headers': sensitive_headers,
+            'tracer_provider': self._config.get_tracer_provider(),
+            'meter_provider': self._config.get_meter_provider(),
+            **kwargs,
+        }
+        instrument_urllib3(**{name: value for name, value in options.items() if value is not _UNSET})
 
     @overload
     def instrument_psycopg(self, conn_or_module: PsycopgConnection | Psycopg2Connection, **kwargs: Any) -> None: ...
