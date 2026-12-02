@@ -1,0 +1,25 @@
+dev-docs/integration-guidelines.md
+  s_24475900226bf0::t_5845ee05063d79 1-172
+.agents/skills/review-integration/SKILL.md
+  s_24475900226bf0::t_5845ee05063d79 1-16
+dev-docs/documentation-style-guide.md
+  s_24475900226bf0::t_5845ee05063d79 414-421,464-466
+CLAUDE.md
+  s_24475900226bf0::t_5845ee05063d79 109-112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3d0de69a115d39ba55863b656dfd69c59d1fe390",
+  "prompts": {},
+  "sessions": {
+    "s_24475900226bf0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a738-ba7e-7d13-9243-3f06f3635be2",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
