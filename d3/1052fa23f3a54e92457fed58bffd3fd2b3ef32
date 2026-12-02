@@ -1,0 +1,58 @@
+docs/reference/self-hosted/troubleshooting.md
+  s_3bc6e06f6c34c7::t_45a0fe507e422e 69-70
+docs/evaluate/human-review.md
+  s_3bc6e06f6c34c7::t_45a0fe507e422e 32,38-78
+  s_3bc6e06f6c34c7::t_84981f91a536dd 79
+CLAUDE.md
+  s_3bc6e06f6c34c7::t_45a0fe507e422e 109-112
+docs/reference/self-hosted/local-quickstart.md
+  s_3bc6e06f6c34c7::t_45a0fe507e422e 7
+docs/reference/self-hosted/bucket-migration.md
+  s_3bc6e06f6c34c7::t_45a0fe507e422e 140
+docs/reference/self-hosted/installation.md
+  s_3bc6e06f6c34c7::t_45a0fe507e422e 9,32,42,48,56,67,78
+dev-docs/integration-guidelines.md
+  s_3bc6e06f6c34c7::t_45a0fe507e422e 1-172
+dev-docs/documentation-style-guide.md
+  s_3bc6e06f6c34c7::t_45a0fe507e422e 414-421,464-466
+docs/reference/self-hosted/architecture.md
+  s_3bc6e06f6c34c7::t_45a0fe507e422e 21,56,60
+docs/reference/self-hosted/ff-database-migration.md
+  s_3bc6e06f6c34c7::t_45a0fe507e422e 27,36-37,41,171,199,205,208-209,223
+.agents/skills/review-integration/SKILL.md
+  s_3bc6e06f6c34c7::t_45a0fe507e422e 1-16
+tests/otel_integrations/test_openai_agents_mcp.py
+  s_3bc6e06f6c34c7::t_45a0fe507e422e 117-147
+docs/reference/self-hosted/overview.md
+  s_3bc6e06f6c34c7::t_45a0fe507e422e 11,24-31
+  s_3bc6e06f6c34c7::t_13918964315078 32
+docs/navigation.yml
+  s_3bc6e06f6c34c7::t_45a0fe507e422e 782-784
+docs/evaluate/live-evals.md
+  s_3bc6e06f6c34c7::t_45a0fe507e422e 40-41
+logfire-sdk/logfire/_internal/integrations/llm_providers/openai.py
+  s_3bc6e06f6c34c7::t_45a0fe507e422e 490-497
+tests/otel_integrations/test_openai.py
+  s_3bc6e06f6c34c7::t_45a0fe507e422e 4309-4317,4329,6630-6755
+  s_3bc6e06f6c34c7::t_6e5150dc54a4c2 4308
+docs/agent-sandboxes/material-discovery.md
+  s_3bc6e06f6c34c7::t_45a0fe507e422e 1-342
+logfire-sdk/logfire/_internal/integrations/mcp.py
+  s_3bc6e06f6c34c7::t_45a0fe507e422e 16,86,158,200-208
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d31052fa23f3a54e92457fed58bffd3fd2b3ef32",
+  "prompts": {},
+  "sessions": {
+    "s_3bc6e06f6c34c7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a736-8b01-7eb1-91dc-45c367ff317d",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
