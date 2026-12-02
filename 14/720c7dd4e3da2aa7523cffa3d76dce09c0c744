@@ -1,0 +1,21 @@
+tests/otel_integrations/cassettes/test_urllib3/test_urllib3_instrumentation.yaml
+  s_04039d883f490b::t_1f87b425a59334 1-30
+tests/otel_integrations/test_urllib3.py
+  s_04039d883f490b::t_1f87b425a59334 1-421
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "14720c7dd4e3da2aa7523cffa3d76dce09c0c744",
+  "prompts": {},
+  "sessions": {
+    "s_04039d883f490b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23667-3b3e-7780-93d5-fc427fa6294e",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
