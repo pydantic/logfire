@@ -1,0 +1,19 @@
+dev-docs/integration-guidelines.md
+  s_96362696633dbc::t_972943b2f449cc 146
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ff6987fd8147c69bba01f0138574b5c7be502046",
+  "prompts": {},
+  "sessions": {
+    "s_96362696633dbc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a236a5-223d-7602-a9dd-3818bbcb25a6",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
