@@ -1,0 +1,110 @@
+---
+title: "Instrument urllib3: see outgoing HTTP requests"
+description: "Add a few lines to your urllib3 code and see every outgoing HTTP request in Logfire: the URL, status, how long it took, and any errors."
+integration: otel
+---
+# urllib3
+
+See outgoing HTTP requests made with [`urllib3`][urllib3]: the URL, the response status, how
+long it took, and any errors, as a **span** (one unit of work: a single operation, with a name, a
+start, and a duration) in Logfire. Related spans link together into a **trace** (the full journey of
+one request), so a slow outgoing call shows up next to the code that triggered it.
+
+## What you'll capture
+
+- Each request as a span, with its URL, method, response status, and duration
+- Errors that occur before urllib3 returns a response
+- Metrics for request duration and body sizes
+
+{{ before_you_start() }}
+
+## Installation
+
+Install Logfire with the `urllib3` extra.
+
+{{ install_logfire(extras=['urllib3']) }}
+
+## Usage
+
+Add two lines to your app: `logfire.configure()` to connect to your project, and
+[`logfire.instrument_urllib3()`][logfire.Logfire.instrument_urllib3] to record every request.
+
+```py title="main.py" hl_lines="5-6" skip-run="true" skip-reason="external-connection"
+import urllib3
+
+import logfire
+
+logfire.configure()
+logfire.instrument_urllib3()
+
+http = urllib3.PoolManager()
+http.request('GET', 'https://httpbin.org/get')
+```
+
+Run it with `python main.py`.
+
+## Verify it worked
+
+Run your program, then open your project in the
+[Logfire web app](https://logfire.pydantic.dev/) and go to the **Live** view. Within a few seconds you
+should see a span for the `GET` request. Click it to see the URL, response status, and how long it
+took.
+
+## Troubleshooting
+
+Not seeing your urllib3 requests in Logfire? Check these first:
+
+- **`logfire.configure()` runs before `logfire.instrument_urllib3()`.** Configure the connection
+  first, then instrument.
+- **Check whether urllib3 is already instrumented.** Installation applies across the process,
+  including to pools created before installation. If OpenTelemetry already instrumented urllib3,
+  later calls keep the first installation's settings.
+- **Your write token is set.** In local development, install
+  [uv](https://docs.astral.sh/uv/getting-started/installation/) if needed, then run
+  `uvx logfire-cli auth` if needed, followed by `uvx logfire-cli init use` from your application's
+  directory; in production, set the `LOGFIRE_TOKEN` environment variable. See
+  [Getting Started](../../index.md).
+- **You actually made a request.** Spans appear only after a request completes.
+## Advanced
+
+### Capture controls
+
+URLs can include query parameters. Use `url_filter` to remove sensitive values before recording
+them. Request and response bodies are not captured. Header capture is off by default.
+
+- `captured_request_headers` selects request headers to record, for example `['content-type']`.
+  When omitted, reads the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_REQUEST` environment variable.
+- `captured_response_headers` selects response headers to record.
+  When omitted, reads the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_RESPONSE` environment variable.
+
+Both options accept a list of case-insensitive regular expressions for header names. For example,
+`['x-.*']` matches all headers whose names start with `x-`. The environment variables accept
+comma-separated patterns.
+Pass `[]` to either capture option to disable capture even when an environment variable enables it.
+Use [Logfire's scrubbing settings](../../how-to-guides/scrubbing.md) to control redaction of
+captured headers.
+
+The integration passes these options and other keyword arguments to OpenTelemetry. See
+[OpenTelemetry's configuration reference][opentelemetry-urllib3-configuration] for exclusions, hooks, and environment settings.
+
+### Streaming responses
+
+For streamed responses, the span ends when urllib3 returns the response object. Errors while
+reading the body later are outside that span.
+
+### Using Requests as well
+
+Requests uses urllib3 internally. If you enable both this integration and
+[`logfire.instrument_requests()`](requests.md), OpenTelemetry records a Requests span for a
+Requests call and suppresses the inner urllib3 span. Calls made directly through urllib3 still
+produce urllib3 spans.
+
+## Reference
+
+- API reference: [`logfire.instrument_urllib3()`][logfire.Logfire.instrument_urllib3]
+- Underlying OpenTelemetry package: [urllib3 instrumentation][opentelemetry-urllib3]
+
+[opentelemetry-urllib3]: https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html
+[urllib3]: https://urllib3.readthedocs.io/
+
+[opentelemetry-urllib3-configuration]: https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html#configuration
