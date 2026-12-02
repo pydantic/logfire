@@ -50,7 +50,7 @@ print([bucket['Name'] for bucket in response['Buckets']])
 
 ## Verify it worked
 
-Open [Live view](../guides/web-ui/live.md) and look for the `S3.ListBuckets` span. Expand it to see
+Open [the live view](../guides/web-ui/live.md) and look for the `S3.ListBuckets` span. Expand it to see
 the AWS service, operation, and region. A failed AWS API call records an error on its span and still
 raises the original exception in your application.
 
