@@ -86,7 +86,7 @@ dev = [
     "anthropic>=0.27.0",
     "sqlmodel>=0.0.15",
     "arq>=0.26,<1.0.0",
-    "celery>=5.4.0",
+    "celery[redis]>=5.4.0",
     "faststream[redis]>=0.5.0",
     # https://github.com/testcontainers/testcontainers-python/issues/874
     "testcontainers<4.13",
