@@ -48,7 +48,6 @@ Use this checklist when creating, changing, reviewing, or auditing a Logfire int
 - Required: declare packages needed by tests and type checking in the root development dependencies, with appropriate Python and platform markers, and update `uv.lock` when dependencies change.
 - Conditional: add or update an install extra in `logfire-sdk/pyproject.toml` when users need an additional instrumentation package. Do not require an extra merely because another integration has one; integrations relying only on the user's existing library may not need one.
 - Conditional: when extra dependencies are needed to use the integration, make missing-dependency and unsupported-version errors actionable, with the correct distribution name and install command. The error message should suggest installing the extra if one exists. For example, `logfire.instrument_fastapi()` suggests `pip install logfire[fastapi]` if the `opentelemetry-instrumentation-fastapi` package is not installed. It doesn't need to check if `fastapi` itself is installed or make suggestions about that, the user is assumed to have already installed the library they are trying to instrument.
-- Conditional: inspect whether upstream instrumentation catches exceptions raised by user hooks. If it does not, wrap the hooks with `handle_internal_errors` so hook failures are logged without interrupting application operations or replacing their exceptions. Test both successful and failed operations.
 - Required: avoid disguising an upstream package's internal or transitive import failure as a missing optional dependency.
 - Conditional: account for package-name/import-name differences, binary alternatives, and upstream version ranges that cannot coexist with supported Logfire dependencies.
 
@@ -76,6 +75,7 @@ Use this checklist when creating, changing, reviewing, or auditing a Logfire int
 
 - Required: preserve arguments, return values, object identity where significant, exceptions, and library side effects.
 - Required: keep instrumentation failures from breaking otherwise successful application work, using the repository's internal-error handling conventions where appropriate. Do not swallow application exceptions.
+  - Inspect whether upstream instrumentation catches exceptions raised by user hooks. If it does not, wrap the hooks with `handle_internal_errors` so hook failures are logged without interrupting application operations or replacing their exceptions. Test both successful and failed operations.
 - Required: preserve function metadata and binding behavior where wrapping affects them.
 - Conditional: preserve positional arguments, keyword arguments, custom subclasses, inherited methods, and calls through `super()` for APIs that allow them.
 - Conditional: do not eagerly consume iterators, streams, generators, or lazy response bodies, issue hidden requests, or parse twice merely to obtain telemetry.
