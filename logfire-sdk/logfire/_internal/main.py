@@ -1961,6 +1961,7 @@ class Logfire:
 
         OpenTelemetry keeps the first active installation and ignores later calls.
         Omitted options use OpenTelemetry's defaults, which may change between releases.
+        Exceptions raised by request and response hooks are logged without interrupting the request.
 
         Args:
             excluded_urls: Comma-separated regular expressions for URLs to skip.

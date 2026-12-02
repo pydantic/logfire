@@ -93,6 +93,8 @@ specific captured headers before they reach Logfire.
 
 The integration passes these options and other keyword arguments to OpenTelemetry. See
 [OpenTelemetry's configuration reference][opentelemetry-urllib3-configuration] for exclusions, hooks, and environment settings.
+If a request or response hook raises an exception, Logfire logs it without interrupting the HTTP
+request. An error from the request itself still reaches your application.
 
 ### Streaming responses
 
