@@ -1,0 +1,62 @@
+docs/evaluate/human-review.md
+  s_24475900226bf0::t_f5335fdcaa99a4 32,38-78
+  s_24475900226bf0::t_7fa62ebf994a19 79
+docs/agent-sandboxes/material-discovery.md
+  s_24475900226bf0::t_f5335fdcaa99a4 1-342
+logfire-sdk/logfire/_internal/main.py
+  s_24475900226bf0::t_f5335fdcaa99a4 339,357,365,373,391,399,407,425,433,441,459,467,475,495,503,513,531,539,547,565,573,581,593,599,766,789,855
+tests/test_logfire.py
+  s_24475900226bf0::t_f5335fdcaa99a4 848-871
+tests/otel_integrations/test_openai_agents_mcp.py
+  s_24475900226bf0::t_f5335fdcaa99a4 117-147
+logfire-sdk/logfire/_internal/integrations/mcp.py
+  s_24475900226bf0::t_f5335fdcaa99a4 16,86,158,200-208
+docs/evaluate/live-evals.md
+  s_24475900226bf0::t_f5335fdcaa99a4 40-41
+CLAUDE.md
+  s_24475900226bf0::t_35cbb7d2cc8403 109-112
+docs/navigation.yml
+  s_24475900226bf0::t_f5335fdcaa99a4 782-784
+docs/reference/self-hosted/local-quickstart.md
+  s_24475900226bf0::t_f5335fdcaa99a4 7
+docs/reference/self-hosted/overview.md
+  s_24475900226bf0::t_f5335fdcaa99a4 11,24-31
+  s_24475900226bf0::t_beeef7f1f181fa 32
+docs/reference/self-hosted/bucket-migration.md
+  s_24475900226bf0::t_f5335fdcaa99a4 140
+logfire-sdk/logfire/_internal/integrations/llm_providers/openai.py
+  s_24475900226bf0::t_f5335fdcaa99a4 490-497
+docs/reference/self-hosted/architecture.md
+  s_24475900226bf0::t_f5335fdcaa99a4 21,56,60
+.agents/skills/review-integration/SKILL.md
+  s_24475900226bf0::t_35cbb7d2cc8403 1-16
+docs/reference/self-hosted/installation.md
+  s_24475900226bf0::t_f5335fdcaa99a4 9,32,42,48,56,67,78
+tests/otel_integrations/test_openai.py
+  s_24475900226bf0::t_f5335fdcaa99a4 4309-4317,4329,6630-6755
+  s_24475900226bf0::t_e45fb6b298bb3b 4308
+dev-docs/integration-guidelines.md
+  s_24475900226bf0::t_35cbb7d2cc8403 1-172
+docs/reference/self-hosted/troubleshooting.md
+  s_24475900226bf0::t_f5335fdcaa99a4 69-70
+docs/reference/self-hosted/ff-database-migration.md
+  s_24475900226bf0::t_f5335fdcaa99a4 27,36-37,41,171,199,205,208-209,223
+dev-docs/documentation-style-guide.md
+  s_24475900226bf0::t_35cbb7d2cc8403 414-421,464-466
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c235215aace3839a7767c40cdf203a36d9f7d65d",
+  "prompts": {},
+  "sessions": {
+    "s_24475900226bf0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a738-ba7e-7d13-9243-3f06f3635be2",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
