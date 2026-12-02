@@ -1,0 +1,19 @@
+.agents/skills/review-integration/SKILL.md
+  s_04039d883f490b::t_5a575436f5406c 16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3921d8a053dc1174a1529ece41e7a5ebe77ffe34",
+  "prompts": {},
+  "sessions": {
+    "s_04039d883f490b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23667-3b3e-7780-93d5-fc427fa6294e",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
