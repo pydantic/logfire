@@ -48,8 +48,6 @@ response = s3.list_buckets()
 print([bucket['Name'] for bucket in response['Buckets']])
 ```
 
-Run it with `python main.py`.
-
 ## Verify it worked
 
 Open [Live view](../guides/web-ui/live.md) and look for the `S3.ListBuckets` span. Expand it to see

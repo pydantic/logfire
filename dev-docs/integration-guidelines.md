@@ -151,6 +151,7 @@ Use this checklist when creating, changing, reviewing, or auditing a Logfire int
 - Required: provide a minimal, complete, runnable python code example that users can copy and run to verify the integration works.
   - This should be a 'hello world' intended to demonstrate the integration, not the library. Assume readers already know basic usage of the integrated library. Omit explanations of ordinary library setup, authentication, or API usage; keep the runnable example complete and focus on adding and verifying instrumentation.
   - Aim for one file, or as few as possible.
+  - Omit trivial run instructions such as `python main.py`. Include a run command only when it conveys non-obvious details, such as a framework-specific entry point, required arguments, or multiple processes.
   - If other processes are needed, like a database, try providing a simple docker command.
   - Keep cleanup proportional to the example. A short-lived script can let process exit release clients;
     use a client's context manager when it is supported and reads naturally. Avoid `closing()` or explicit
