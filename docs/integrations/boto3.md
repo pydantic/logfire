@@ -29,13 +29,6 @@ Install `logfire` with the `botocore` extra:
 
 {{ install_logfire(extras=['botocore']) }}
 
-This extra installs the OpenTelemetry instrumentor, not Boto3 itself. If Boto3 isn't already a
-project dependency, install it too:
-
-```bash
-uv add boto3
-```
-
 ## Usage
 
 Configure [AWS credentials][credentials] before running this example. For local development, you can
