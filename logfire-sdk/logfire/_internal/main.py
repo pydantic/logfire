@@ -1973,6 +1973,7 @@ class Logfire:
                 See [request and response hooks](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html#request-response-hooks).
             url_filter: Transforms the URL recorded by OpenTelemetry.
                 Defaults to no user-supplied transformation.
+                Logfire removes embedded URL credentials after applying this filter.
                 See [URL filtering](../../integrations/http-clients/urllib3.md#capture-controls).
             captured_request_headers: Header name patterns to record from requests.
                 See [capture controls](../../integrations/http-clients/urllib3.md#capture-controls).

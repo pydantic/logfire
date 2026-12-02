@@ -69,8 +69,9 @@ Not seeing your urllib3 requests in Logfire? Check these first:
 
 ### Capture controls
 
-URLs can include query parameters. Use `url_filter` to remove sensitive values before recording
-them. Request and response bodies are not captured. Header capture is off by default.
+Logfire removes usernames and passwords embedded in URLs. URLs can also include sensitive query
+parameters; use `url_filter` to remove those before recording them. Request and response bodies are
+not captured. Header capture is off by default.
 
 - `captured_request_headers` selects request headers to record, for example `['content-type']`.
   When omitted, reads the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_REQUEST` environment variable.
