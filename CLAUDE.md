@@ -1,4 +1,4 @@
-**Pydantic Logfire** is an observability platform built on OpenTelemetry. This repository contains the Python SDK for Logfire and documentation. The server application for recording and displaying data is closed source.
+**Pydantic Logfire** is an observability platform built on OpenTelemetry. This repository contains the Python SDK for Logfire and documentation. The server application for recording and displaying data is closed source. For Logfire developers, the backend typically lives in a sibling directory named `platform` (`../platform`).
 
 Key aspects:
 - Opinionated wrapper around OpenTelemetry (traces, metrics, logs)
@@ -105,6 +105,10 @@ Tests should use user-facing APIs as much as possible. Minimize mocking and reac
 Avoid constructing `LogfireConfig` or `Logfire` instances unless absolutely necessary. Use `logfire.configure()` instead, typically with the `config_kwargs` fixture, and even then only if the default configuration done for each test doesn't already suffice.
 
 There's no need to write `lf = logfire.configure(...); lf.foo()`. Write `logfire.configure(...); logfire.foo()`. There's also generally no need to explicitly call `logfire.shutdown()`.
+
+# Writing/reviewing integrations/instrumentations
+
+Refer to the [integration guidelines](dev-docs/integration-guidelines.md) when creating, changing, reviewing, or auditing a Logfire integration (an instrumentation of a library or framework), including integrations without an `instrument_*` method.
 
 # logfire-api
 

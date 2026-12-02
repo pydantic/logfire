@@ -114,6 +114,37 @@ async def test_mcp_tool_name_is_data(exporter: TestExporter, tool_name: str):
     assert attributes['request']['params']['name'] == tool_name
 
 
+@pytest.mark.anyio
+async def test_mcp_tool_error_marks_spans(exporter: TestExporter):
+    fastmcp = FastMCP()
+
+    async def failing_tool() -> str:
+        raise ValueError('card declined')
+
+    fastmcp.tool(name='failing_tool')(failing_tool)
+    ClientSession = import_module('mcp.client.session').ClientSession
+    async with create_client_server_memory_streams() as (client_streams, server_streams):
+        async with anyio.create_task_group() as task_group:
+            server = fastmcp._mcp_server
+            task_group.start_soon(server.run, *server_streams, server.create_initialization_options())
+            async with ClientSession(*client_streams) as session:
+                await session.initialize()
+                result = await session.call_tool('failing_tool', {})
+                assert result.isError
+            task_group.cancel_scope.cancel()
+    spans = {
+        span['name']: (span['attributes'].get('error.type'), span['attributes'].get('logfire.level_num'))
+        for span in exporter.exported_spans_as_dict(parse_json_attributes=True)
+        if span['name'] in ('MCP request: tools/call failing_tool', 'MCP server handle request: tools/call')
+    }
+    assert spans == snapshot(
+        {
+            'MCP request: tools/call failing_tool': ('tool_error', 17),
+            'MCP server handle request: tools/call': ('tool_error', 17),
+        }
+    )
+
+
 @pytest.mark.vcr()
 @pytest.mark.anyio
 async def test_mcp(exporter: TestExporter):
@@ -268,6 +299,7 @@ async def test_mcp(exporter: TestExporter):
                     'server': 'MyMCPServer',
                     'result': ['random_number'],
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'logfire.msg': 'MCP: list tools from server MyMCPServer',
                 },
             },
@@ -300,6 +332,7 @@ async def test_mcp(exporter: TestExporter):
                         'output_tokens_details': {'reasoning_tokens': 0},
                     },
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'gen_ai.response.model': 'gpt-4o-2024-08-06',
                     'gen_ai.operation.name': 'chat',
                     'raw_input': [{'content': 'Give me a random number', 'role': 'user'}],
@@ -445,6 +478,7 @@ async def test_mcp(exporter: TestExporter):
                     'output': {'type': 'text', 'text': '4'},
                     'mcp_data': {'server': 'MyMCPServer'},
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'logfire.msg': 'Function: random_number',
                 },
             },
@@ -462,6 +496,7 @@ async def test_mcp(exporter: TestExporter):
                     'type': 'custom',
                     'name': 'turn',
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'sdk_span_type': 'turn',
                     'turn': 1,
                     'agent_name': 'Assistant',
@@ -564,6 +599,7 @@ async def test_mcp(exporter: TestExporter):
                     'result': ['random_number'],
                     'logfire.span_type': 'span',
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'logfire.msg': 'MCP: list tools from server MyMCPServer',
                 },
             },
@@ -642,6 +678,7 @@ async def test_mcp(exporter: TestExporter):
                     'gen_ai.usage.input_tokens': 83,
                     'gen_ai.usage.output_tokens': 11,
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'gen_ai.usage.raw': {
                         'input_tokens': 83,
                         'input_tokens_details': {'cached_tokens': 0},
@@ -666,6 +703,7 @@ async def test_mcp(exporter: TestExporter):
                     'name': 'turn',
                     'type': 'custom',
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'logfire.msg_template': 'Turn {turn} for agent Assistant',
                     'sdk_span_type': 'turn',
                     'turn': 2,
@@ -696,6 +734,7 @@ async def test_mcp(exporter: TestExporter):
                     'tools': ['random_number'],
                     'output_type': 'str',
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'logfire.msg': "Agent run: 'Assistant'",
                     'logfire.span_type': 'span',
                 },
@@ -713,6 +752,7 @@ async def test_mcp(exporter: TestExporter):
                     'type': 'custom',
                     'name': 'Agent workflow',
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'logfire.msg_template': 'Task: Agent workflow',
                     'sdk_span_type': 'task',
                     'usage': {

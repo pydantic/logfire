@@ -88,7 +88,9 @@ if TYPE_CHECKING:
     from flask.app import Flask
     from litestar import Litestar
     from opentelemetry.instrumentation.asgi.types import ClientRequestHook, ClientResponseHook, ServerRequestHook
+    from opentelemetry.instrumentation.urllib3 import RequestInfo
     from opentelemetry.metrics import _Gauge as Gauge
+    from opentelemetry.propagators.textmap import TextMapPropagator
     from pydantic_evals.reporting import EvaluationReport
     from pydantic_monty import AsyncMontyRemote
     from pymongo.monitoring import CommandFailedEvent, CommandStartedEvent, CommandSucceededEvent
@@ -102,6 +104,8 @@ if TYPE_CHECKING:
     from surrealdb.connections.async_template import AsyncTemplate
     from surrealdb.connections.sync_template import SyncTemplate
     from typing_extensions import Unpack
+    from urllib3.connectionpool import HTTPConnectionPool
+    from urllib3.response import HTTPResponse
 
     from ..integrations.aiohttp_client import (
         RequestHook as AiohttpClientRequestHook,
@@ -161,8 +165,15 @@ class _Unset(Enum):
     UNSET = 'UNSET'
 
 
-_UNSET = _Unset.UNSET
+_UNSET: Any = _Unset.UNSET
 """Distinguish omitted pool options from explicit values, including `None`."""
+
+
+def _tags_tuple(tags: Sequence[str] | None) -> tuple[str, ...]:
+    """Convert tags to a tuple, treating a single string as one tag and an empty string as no tags."""
+    if isinstance(tags, str):
+        return (tags,) if tags else ()
+    return tuple(tags or ())
 
 
 class Logfire:
@@ -177,7 +188,7 @@ class Logfire:
         console_log: bool = True,
         otel_scope: str = 'logfire',
     ) -> None:
-        self._tags = tuple(tags)
+        self._tags = _tags_tuple(tags)
         self._config = config
         self._sample_rate = sample_rate
         self._console_log = console_log
@@ -268,7 +279,7 @@ class Logfire:
             if json_schema_properties := attributes_json_schema_properties(attributes):
                 otlp_attributes[ATTRIBUTES_JSON_SCHEMA_KEY] = attributes_json_schema(json_schema_properties)
 
-            tags = (self._tags or ()) + tuple(_tags or ())
+            tags = (self._tags or ()) + _tags_tuple(_tags)
             if tags:
                 otlp_attributes[ATTRIBUTES_TAGS_KEY] = uniquify_sequence(tags)
 
@@ -333,6 +344,7 @@ class Logfire:
         /,
         *,
         _tags: Sequence[str] | None = None,
+        _span_name: str | None = None,
         _exc_info: ExcInfo = False,
         **attributes: Any,
     ) -> None:
@@ -350,6 +362,7 @@ class Logfire:
             msg_template: The message to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
 
@@ -357,7 +370,7 @@ class Logfire:
         """
         if any(k.startswith('_') for k in attributes):
             raise ValueError('Attribute keys cannot start with an underscore.')
-        self.log('trace', msg_template, attributes, tags=_tags, exc_info=_exc_info)
+        self.log('trace', msg_template, attributes, tags=_tags, exc_info=_exc_info, _span_name=_span_name)
 
     def debug(
         self,
@@ -365,6 +378,7 @@ class Logfire:
         /,
         *,
         _tags: Sequence[str] | None = None,
+        _span_name: str | None = None,
         _exc_info: ExcInfo = False,
         **attributes: Any,
     ) -> None:
@@ -382,6 +396,7 @@ class Logfire:
             msg_template: The message to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
 
@@ -389,7 +404,7 @@ class Logfire:
         """
         if any(k.startswith('_') for k in attributes):
             raise ValueError('Attribute keys cannot start with an underscore.')
-        self.log('debug', msg_template, attributes, tags=_tags, exc_info=_exc_info)
+        self.log('debug', msg_template, attributes, tags=_tags, exc_info=_exc_info, _span_name=_span_name)
 
     def info(
         self,
@@ -397,6 +412,7 @@ class Logfire:
         /,
         *,
         _tags: Sequence[str] | None = None,
+        _span_name: str | None = None,
         _exc_info: ExcInfo = False,
         **attributes: Any,
     ) -> None:
@@ -414,6 +430,7 @@ class Logfire:
             msg_template: The message to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
 
@@ -421,7 +438,7 @@ class Logfire:
         """
         if any(k.startswith('_') for k in attributes):
             raise ValueError('Attribute keys cannot start with an underscore.')
-        self.log('info', msg_template, attributes, tags=_tags, exc_info=_exc_info)
+        self.log('info', msg_template, attributes, tags=_tags, exc_info=_exc_info, _span_name=_span_name)
 
     def notice(
         self,
@@ -429,6 +446,7 @@ class Logfire:
         /,
         *,
         _tags: Sequence[str] | None = None,
+        _span_name: str | None = None,
         _exc_info: ExcInfo = False,
         **attributes: Any,
     ) -> None:
@@ -446,6 +464,7 @@ class Logfire:
             msg_template: The message to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
 
@@ -453,7 +472,7 @@ class Logfire:
         """
         if any(k.startswith('_') for k in attributes):
             raise ValueError('Attribute keys cannot start with an underscore.')
-        self.log('notice', msg_template, attributes, tags=_tags, exc_info=_exc_info)
+        self.log('notice', msg_template, attributes, tags=_tags, exc_info=_exc_info, _span_name=_span_name)
 
     def warning(
         self,
@@ -461,6 +480,7 @@ class Logfire:
         /,
         *,
         _tags: Sequence[str] | None = None,
+        _span_name: str | None = None,
         _exc_info: ExcInfo = False,
         **attributes: Any,
     ) -> None:
@@ -480,6 +500,7 @@ class Logfire:
             msg_template: The message to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
 
@@ -487,7 +508,7 @@ class Logfire:
         """
         if any(k.startswith('_') for k in attributes):
             raise ValueError('Attribute keys cannot start with an underscore.')
-        self.log('warn', msg_template, attributes, tags=_tags, exc_info=_exc_info)
+        self.log('warn', msg_template, attributes, tags=_tags, exc_info=_exc_info, _span_name=_span_name)
 
     warn = warning
 
@@ -497,6 +518,7 @@ class Logfire:
         /,
         *,
         _tags: Sequence[str] | None = None,
+        _span_name: str | None = None,
         _exc_info: ExcInfo = False,
         **attributes: Any,
     ) -> None:
@@ -514,6 +536,7 @@ class Logfire:
             msg_template: The message to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
 
@@ -521,7 +544,7 @@ class Logfire:
         """
         if any(k.startswith('_') for k in attributes):
             raise ValueError('Attribute keys cannot start with an underscore.')
-        self.log('error', msg_template, attributes, tags=_tags, exc_info=_exc_info)
+        self.log('error', msg_template, attributes, tags=_tags, exc_info=_exc_info, _span_name=_span_name)
 
     def fatal(
         self,
@@ -529,6 +552,7 @@ class Logfire:
         /,
         *,
         _tags: Sequence[str] | None = None,
+        _span_name: str | None = None,
         _exc_info: ExcInfo = False,
         **attributes: Any,
     ) -> None:
@@ -546,6 +570,7 @@ class Logfire:
             msg_template: The message to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
 
@@ -553,7 +578,7 @@ class Logfire:
         """
         if any(k.startswith('_') for k in attributes):
             raise ValueError('Attribute keys cannot start with an underscore.')
-        self.log('fatal', msg_template, attributes, tags=_tags, exc_info=_exc_info)
+        self.log('fatal', msg_template, attributes, tags=_tags, exc_info=_exc_info, _span_name=_span_name)
 
     def exception(
         self,
@@ -561,6 +586,7 @@ class Logfire:
         /,
         *,
         _tags: Sequence[str] | None = None,
+        _span_name: str | None = None,
         _exc_info: ExcInfo = True,
         **attributes: Any,
     ) -> None:
@@ -572,12 +598,13 @@ class Logfire:
             msg_template: The message to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
         """
         if any(k.startswith('_') for k in attributes):  # pragma: no cover
             raise ValueError('Attribute keys cannot start with an underscore.')
-        self.log('error', msg_template, attributes, tags=_tags, exc_info=_exc_info)
+        self.log('error', msg_template, attributes, tags=_tags, exc_info=_exc_info, _span_name=_span_name)
 
     def span(
         self,
@@ -744,6 +771,7 @@ class Logfire:
         tags: Sequence[str] | None = None,
         exc_info: ExcInfo = False,
         console_log: bool | None = None,
+        _span_name: str | None = None,
     ) -> None:
         """Log a message.
 
@@ -766,6 +794,7 @@ class Logfire:
 
                 Set to `True` to use the currently handled exception.
             console_log: Whether to log to the console, defaults to `True`.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
         """
         with handle_internal_errors:
             level_attributes = log_level_attributes(level)
@@ -814,7 +843,7 @@ class Logfire:
             if json_schema_properties := attributes_json_schema_properties(attributes):
                 otlp_attributes[ATTRIBUTES_JSON_SCHEMA_KEY] = attributes_json_schema(json_schema_properties)
 
-            tags = self._tags + tuple(tags or ())
+            tags = self._tags + _tags_tuple(tags)
             if tags:
                 otlp_attributes[ATTRIBUTES_TAGS_KEY] = uniquify_sequence(tags)
 
@@ -831,7 +860,7 @@ class Logfire:
             start_time = self._config.advanced.ns_timestamp_generator()
 
             span = self._logs_tracer.start_span(
-                msg_template,
+                _span_name or msg_template,
                 attributes=otlp_attributes,
                 start_time=start_time,
             )
@@ -918,7 +947,7 @@ class Logfire:
         # TODO add sample_rate once it's more stable
         return Logfire(
             config=self._config,
-            tags=self._tags + tuple(tags),
+            tags=self._tags + _tags_tuple(tags),
             sample_rate=self._sample_rate,
             console_log=self._console_log if console_log is None else console_log,
             otel_scope=self._otel_scope if custom_scope_suffix is None else f'logfire.{custom_scope_suffix}',
@@ -1244,14 +1273,14 @@ class Logfire:
         *,
         api_key: str | None = None,
         url: str | None = None,
-        max_processes: int | None | _Unset = _UNSET,
-        checkout_timeout: float | None | _Unset = _UNSET,
-        request_timeout: float | None | _Unset = _UNSET,
-        metadata: Callable[[], Mapping[str, str]] | None | _Unset = _UNSET,
-        connect_headers: Callable[[], Mapping[str, str]] | None | _Unset = _UNSET,
-        feed_duration_limit_grace: float | None | _Unset = _UNSET,
-        turn_duration_limit_grace: float | None | _Unset = _UNSET,
-        auto_resume: bool | _Unset = _UNSET,
+        max_processes: int | None = _UNSET,
+        checkout_timeout: float | None = _UNSET,
+        request_timeout: float | None = _UNSET,
+        metadata: Callable[[], Mapping[str, str]] | None = _UNSET,
+        connect_headers: Callable[[], Mapping[str, str]] | None = _UNSET,
+        feed_duration_limit_grace: float | None = _UNSET,
+        turn_duration_limit_grace: float | None = _UNSET,
+        auto_resume: bool = _UNSET,
         **kwargs: Any,
     ) -> AsyncMontyRemote:
         """Connect to Logfire Agent Sandboxes, remote Pydantic Monty workers hosted by Logfire.
@@ -1918,6 +1947,75 @@ class Logfire:
             },
         )
 
+    def instrument_urllib3(
+        self,
+        *,
+        excluded_urls: str = _UNSET,
+        request_hook: Callable[[trace_api.Span, HTTPConnectionPool, RequestInfo], None] = _UNSET,
+        response_hook: Callable[[trace_api.Span, HTTPConnectionPool, HTTPResponse], None] = _UNSET,
+        url_filter: Callable[[str], str] = _UNSET,
+        captured_request_headers: list[str] = _UNSET,
+        captured_response_headers: list[str] = _UNSET,
+        sensitive_headers: list[str] = _UNSET,
+        **kwargs: Any,
+    ) -> None:
+        """Instrument urllib3 connection pools throughout the process.
+
+        See the [urllib3 integration guide](../../integrations/http-clients/urllib3.md) for setup
+        and the [OpenTelemetry urllib3 reference](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html)
+        for upstream configuration.
+
+        OpenTelemetry keeps the first active installation and ignores later calls.
+        Omitted options use OpenTelemetry's defaults, which may change between releases.
+        Exceptions raised by request and response hooks are logged without interrupting the request.
+
+        Args:
+            excluded_urls: Comma-separated regular expressions for URLs to skip.
+                See [URL exclusions](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html#exclude-lists).
+                Defaults to the `OTEL_PYTHON_URLLIB3_EXCLUDED_URLS` environment variable,
+                falling back to `OTEL_PYTHON_EXCLUDED_URLS`.
+            request_hook: Called after creating the request span. Defaults to no hook.
+                See [request and response hooks](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html#request-response-hooks).
+            response_hook: Called before ending the response span. Defaults to no hook.
+                See [request and response hooks](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html#request-response-hooks).
+            url_filter: Transforms the URL recorded by OpenTelemetry.
+                Defaults to no filter. Pass `opentelemetry.util.http.redact_url` to redact embedded
+                credentials and recognized sensitive query parameters, or `remove_url_credentials`
+                from the same module to remove only embedded credentials.
+                If the filter raises, Logfire logs the error and records the unfiltered URL.
+                See [URL filtering](../../integrations/http-clients/urllib3.md#capture-controls).
+            captured_request_headers: Header name patterns to record from requests.
+                See [capture controls](../../integrations/http-clients/urllib3.md#capture-controls).
+                An empty list disables capture, overriding environment settings.
+                Defaults to the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_REQUEST` environment variable.
+            captured_response_headers: Header name patterns to record from responses.
+                See [capture controls](../../integrations/http-clients/urllib3.md#capture-controls).
+                An empty list disables capture, overriding environment settings.
+                Defaults to the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_RESPONSE` environment variable.
+            sensitive_headers: Case-insensitive regular expressions matching captured header names
+                whose values OpenTelemetry replaces with `[REDACTED]` before adding them to spans.
+                See [header sanitization](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html#sanitizing-headers).
+                An empty list disables upstream header redaction, overriding environment settings.
+                Defaults to the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SANITIZE_FIELDS` environment variable.
+            **kwargs: Additional keyword arguments for the OpenTelemetry instrumentor.
+        """
+        from .integrations.urllib3 import instrument_urllib3
+
+        self._warn_if_not_initialized_for_instrumentation()
+        options = {
+            'excluded_urls': excluded_urls,
+            'request_hook': request_hook,
+            'response_hook': response_hook,
+            'url_filter': url_filter,
+            'captured_request_headers': captured_request_headers,
+            'captured_response_headers': captured_response_headers,
+            'sensitive_headers': sensitive_headers,
+            'tracer_provider': self._config.get_tracer_provider(),
+            'meter_provider': self._config.get_meter_provider(),
+            **kwargs,
+        }
+        instrument_urllib3(**{name: value for name, value in options.items() if value is not _UNSET})
+
     @overload
     def instrument_psycopg(self, conn_or_module: PsycopgConnection | Psycopg2Connection, **kwargs: Any) -> None: ...
 
@@ -2280,6 +2378,57 @@ class Logfire:
 
         self._warn_if_not_initialized_for_instrumentation()
         return instrument_sqlite3(conn=conn, **{'tracer_provider': self._config.get_tracer_provider(), **kwargs})
+
+    def instrument_botocore(
+        self,
+        *,
+        request_hook: Callable[[trace_api.Span, str, str, dict[str, Any]], None] = _UNSET,
+        response_hook: Callable[[trace_api.Span, str, str, dict[str, Any] | None], None] = _UNSET,
+        propagator: TextMapPropagator = _UNSET,
+        **kwargs: Any,
+    ) -> None:
+        """Instrument boto3 and botocore so that spans are created for AWS API calls.
+
+        See the [Boto3 guide](../../integrations/boto3.md) and the
+        [OpenTelemetry Botocore documentation](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/botocore/botocore.html#api).
+        Instrumentation applies to all synchronous clients in the process, including existing clients.
+        Repeated calls warn and keep the first installation's settings.
+
+        Omitted options use upstream defaults, which may change between versions.
+        Exceptions raised by request and response hooks are logged without interrupting the AWS call.
+
+        Args:
+            request_hook: Called before the AWS request with the span, service name, operation name,
+                and request parameters. The upstream default is no hook.
+                See [request and response hooks](../../integrations/boto3.md#request-and-response-hooks).
+            response_hook: Called after the AWS request with the span, service name, operation name,
+                and response dictionary, or `None` when no response is available.
+                The upstream default is no hook.
+                See [request and response hooks](../../integrations/boto3.md#request-and-response-hooks).
+            propagator: Injects trace context into outgoing request headers. The upstream default is
+                `AwsXRayPropagator`. This controls outgoing headers independently of the
+                `distributed_tracing` configuration, which controls incoming context extraction.
+                See [trace context propagation](../../integrations/boto3.md#trace-context-propagation).
+            **kwargs: Additional keyword arguments passed to the
+                [OpenTelemetry instrument method](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/botocore/botocore.html#api).
+        """
+        from .integrations.botocore import instrument_botocore
+
+        self._warn_if_not_initialized_for_instrumentation()
+        options = {
+            'request_hook': request_hook,
+            'response_hook': response_hook,
+            'propagator': propagator,
+        }
+        return instrument_botocore(
+            **{
+                'tracer_provider': self._config.get_tracer_provider(),
+                'meter_provider': self._config.get_meter_provider(),
+                'logger_provider': self._config.get_logger_provider(),
+                **{name: value for name, value in options.items() if value is not _UNSET},
+                **kwargs,
+            },
+        )
 
     def instrument_aws_lambda(
         self,
@@ -3431,9 +3580,7 @@ class LogfireSpan(ReadableSpan):
     @handle_internal_errors
     def tags(self, new_tags: Sequence[str]) -> None:
         """Set or add tags to the span."""
-        if isinstance(new_tags, str):
-            new_tags = (new_tags,)
-        self._set_attribute(ATTRIBUTES_TAGS_KEY, tuple(uniquify_sequence(new_tags)))
+        self._set_attribute(ATTRIBUTES_TAGS_KEY, tuple(uniquify_sequence(_tags_tuple(new_tags))))
 
     @property
     def message(self) -> str:

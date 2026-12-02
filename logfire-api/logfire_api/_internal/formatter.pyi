@@ -10,8 +10,8 @@ from collections.abc import Iterator
 from functools import lru_cache
 from string import Formatter
 from types import CodeType
-from typing import Any, Literal
-from typing_extensions import NotRequired, TypedDict
+from typing import Any, Literal, NotRequired
+from typing_extensions import TypedDict
 
 class LiteralChunk(TypedDict):
     t: Literal['lit']

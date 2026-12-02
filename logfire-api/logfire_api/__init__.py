@@ -91,6 +91,13 @@ except ImportError:
 
             def set_attribute(self, key: str, value: Any) -> None: ...  # pragma: no cover
 
+        class _NoopInstrument:
+            def add(self, *args, **kwargs) -> None: ...
+
+            def record(self, *args, **kwargs) -> None: ...
+
+            def set(self, *args, **kwargs) -> None: ...
+
         class Logfire:
             def __getattr__(self, attr):
                 return MagicMock()  # pragma: no cover
@@ -155,7 +162,8 @@ except ImportError:
 
             def instrument_pydantic(self, *args, **kwargs) -> None: ...
 
-            def instrument_pydantic_ai(self, *args, **kwargs) -> None: ...
+            def instrument_pydantic_ai(self, obj=None, /, *args, **kwargs):
+                return obj
 
             def instrument_monty(self, *args, **kwargs) -> None: ...
 
@@ -176,6 +184,8 @@ except ImportError:
 
             def instrument_aws_lambda(self, *args, **kwargs) -> None: ...
 
+            def instrument_botocore(self, *args, **kwargs) -> None: ...
+
             def instrument_redis(self, *args, **kwargs) -> None: ...
 
             def instrument_flask(self, *args, **kwargs) -> None: ...
@@ -194,6 +204,8 @@ except ImportError:
             def instrument_snowflake(self, *args, **kwargs) -> None: ...
 
             def instrument_requests(self, *args, **kwargs) -> None: ...
+
+            def instrument_urllib3(self, *args, **kwargs) -> None: ...
 
             def instrument_httpx(self, *args, **kwargs) -> None: ...
 
@@ -238,6 +250,15 @@ except ImportError:
             def shutdown(self, *args, **kwargs) -> bool:
                 return True
 
+            def metric_counter(self, *args, **kwargs) -> _NoopInstrument:
+                return _NoopInstrument()
+
+            metric_histogram = metric_up_down_counter = metric_gauge = metric_counter
+
+            def metric_counter_callback(self, *args, **kwargs) -> None: ...
+
+            metric_gauge_callback = metric_up_down_counter_callback = metric_counter_callback
+
         DEFAULT_LOGFIRE_INSTANCE = Logfire()
         span = DEFAULT_LOGFIRE_INSTANCE.span
         log = DEFAULT_LOGFIRE_INSTANCE.log
@@ -274,6 +295,7 @@ except ImportError:
         instrument_celery = DEFAULT_LOGFIRE_INSTANCE.instrument_celery
         instrument_httpx = DEFAULT_LOGFIRE_INSTANCE.instrument_httpx
         instrument_requests = DEFAULT_LOGFIRE_INSTANCE.instrument_requests
+        instrument_urllib3 = DEFAULT_LOGFIRE_INSTANCE.instrument_urllib3
         instrument_surrealdb = DEFAULT_LOGFIRE_INSTANCE.instrument_surrealdb
         instrument_snowflake = DEFAULT_LOGFIRE_INSTANCE.instrument_snowflake
         instrument_psycopg = DEFAULT_LOGFIRE_INSTANCE.instrument_psycopg
@@ -286,6 +308,7 @@ except ImportError:
         instrument_sqlalchemy = DEFAULT_LOGFIRE_INSTANCE.instrument_sqlalchemy
         instrument_sqlite3 = DEFAULT_LOGFIRE_INSTANCE.instrument_sqlite3
         instrument_aws_lambda = DEFAULT_LOGFIRE_INSTANCE.instrument_aws_lambda
+        instrument_botocore = DEFAULT_LOGFIRE_INSTANCE.instrument_botocore
         instrument_redis = DEFAULT_LOGFIRE_INSTANCE.instrument_redis
         instrument_pymongo = DEFAULT_LOGFIRE_INSTANCE.instrument_pymongo
         instrument_mysql = DEFAULT_LOGFIRE_INSTANCE.instrument_mysql
@@ -297,6 +320,13 @@ except ImportError:
         url_from_eval = DEFAULT_LOGFIRE_INSTANCE.url_from_eval
         forward_export_request = DEFAULT_LOGFIRE_INSTANCE.forward_export_request
         forward_export_request_starlette = DEFAULT_LOGFIRE_INSTANCE.forward_export_request_starlette
+        metric_counter = DEFAULT_LOGFIRE_INSTANCE.metric_counter
+        metric_histogram = DEFAULT_LOGFIRE_INSTANCE.metric_histogram
+        metric_up_down_counter = DEFAULT_LOGFIRE_INSTANCE.metric_up_down_counter
+        metric_gauge = DEFAULT_LOGFIRE_INSTANCE.metric_gauge
+        metric_counter_callback = DEFAULT_LOGFIRE_INSTANCE.metric_counter_callback
+        metric_gauge_callback = DEFAULT_LOGFIRE_INSTANCE.metric_gauge_callback
+        metric_up_down_counter_callback = DEFAULT_LOGFIRE_INSTANCE.metric_up_down_counter_callback
 
         def loguru_handler(*, console_log: bool = True) -> dict[str, Any]:
             return {'sink': lambda message: None, 'format': '{message}'}

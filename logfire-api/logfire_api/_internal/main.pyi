@@ -63,8 +63,8 @@ from starlette.websockets import WebSocket as WebSocket
 from surrealdb.connections.async_template import AsyncTemplate
 from surrealdb.connections.sync_template import SyncTemplate
 from types import ModuleType
-from typing import Any, Callable, Literal, TypeVar, overload
-from typing_extensions import LiteralString, ParamSpec, Unpack
+from typing import Any, Callable, Literal, LiteralString, TypeVar, overload
+from typing_extensions import ParamSpec, Unpack
 from wsgiref.types import WSGIApplication
 
 ExcInfo = SysExcInfo | BaseException | bool | None
@@ -1700,6 +1700,7 @@ def prepare_otlp_attributes(attributes: dict[str, Any]) -> dict[str, otel_types.
     """
 def prepare_otlp_attribute(value: Any) -> otel_types.AttributeValue:
     """Convert a user attribute to an OpenTelemetry compatible type."""
+@handle_internal_errors
 def set_user_attributes_on_raw_span(span: Span, attributes: dict[str, Any]) -> None: ...
 P = ParamSpec('P')
 R = TypeVar('R')
