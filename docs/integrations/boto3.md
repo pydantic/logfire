@@ -31,12 +31,6 @@ Install `logfire` with the `botocore` extra:
 
 ## Usage
 
-Configure [AWS credentials][credentials] before running this example. For local development, you can
-use an AWS CLI profile and select it with the `AWS_PROFILE` environment variable. In a deployed
-application, use its AWS role.
-The example needs permission to list S3 buckets and explicitly selects the `us-east-1` region.
-Don't put AWS access keys in your source code.
-
 Call [`logfire.instrument_botocore()`][logfire.Logfire.instrument_botocore] once, after
 `logfire.configure()` and before making AWS API calls. Botocore is the library Boto3 uses to make
 those calls, so the same integration covers both libraries.
@@ -89,8 +83,6 @@ events through this Logfire instance. They can contain sensitive data. Review yo
 - **No AWS spans:** check that the `botocore` extra is installed in the environment running your app,
   and enable instrumentation before the first API call. Check that other Logfire spans reach Live
   view too, so you can distinguish an instrumentation problem from an export problem.
-- **Credentials or permissions errors:** follow Boto3's [credentials guide][credentials] and check the
-  AWS principal's permissions. Instrumentation doesn't grant access to AWS resources.
 - **Upload or download spans lose their parent:** Boto3's `upload_file()` and `download_file()` use
   background threads. Install `opentelemetry-instrumentation-threading` with
   `uv add opentelemetry-instrumentation-threading`, then enable the [threading instrumentor][threading]
@@ -144,7 +136,6 @@ It does not disable outgoing AWS trace headers, even when set to `False`. See
 for when to accept incoming context.
 
 [boto3]: https://docs.aws.amazon.com/boto3/latest/index.html
-[credentials]: https://docs.aws.amazon.com/boto3/latest/guide/credentials.html
 [otel]: https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/botocore/botocore.html
 [otel-api]: https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/botocore/botocore.html#api
 [threading]: https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/threading/threading.html
