@@ -69,11 +69,21 @@ Not seeing your urllib3 requests in Logfire? Check these first:
 
 ### Capture controls
 
-Logfire removes usernames and passwords embedded in URLs. URLs can also include sensitive query
-parameters; use `url_filter` to remove those before recording them. Request and response bodies are
-not captured. Header capture is off by default.
-If `url_filter` raises an exception, Logfire logs the error and records the URL after OpenTelemetry
-redacts embedded credentials and recognized sensitive query parameters. The HTTP request continues.
+OpenTelemetry records URLs by default, including embedded credentials and query parameters. To
+redact embedded credentials and recognized sensitive query parameters, pass its URL helper:
+
+```py
+from opentelemetry.util.http import redact_url
+
+import logfire
+
+logfire.instrument_urllib3(url_filter=redact_url)
+```
+
+To remove only embedded credentials, use `remove_url_credentials` from the same module. Use a
+custom `url_filter` for sensitive parameters that OpenTelemetry does not recognize. If a filter
+raises an exception, Logfire logs the error and records the unfiltered URL; the HTTP request
+continues. Request and response bodies are not captured. Header capture is off by default.
 
 - `captured_request_headers` selects request headers to record, for example `['content-type']`.
   When omitted, reads the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_REQUEST` environment variable.

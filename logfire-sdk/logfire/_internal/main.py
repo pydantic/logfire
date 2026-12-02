@@ -1973,10 +1973,10 @@ class Logfire:
             response_hook: Called before ending the response span. Defaults to no hook.
                 See [request and response hooks](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html#request-response-hooks).
             url_filter: Transforms the URL recorded by OpenTelemetry.
-                Defaults to no user-supplied transformation.
-                Logfire removes embedded URL credentials after applying this filter.
-                If the filter raises, Logfire logs the error and records the URL after OpenTelemetry
-                redacts embedded credentials and recognized sensitive query parameters.
+                Defaults to no filter. Pass `opentelemetry.util.http.redact_url` to redact embedded
+                credentials and recognized sensitive query parameters, or `remove_url_credentials`
+                from the same module to remove only embedded credentials.
+                If the filter raises, Logfire logs the error and records the unfiltered URL.
                 See [URL filtering](../../integrations/http-clients/urllib3.md#capture-controls).
             captured_request_headers: Header name patterns to record from requests.
                 See [capture controls](../../integrations/http-clients/urllib3.md#capture-controls).
