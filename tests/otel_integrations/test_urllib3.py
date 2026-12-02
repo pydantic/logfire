@@ -276,8 +276,30 @@ def test_unsupported_opentelemetry_version() -> None:
             logfire.instrument_urllib3()
 
 
+@pytest.mark.parametrize('filtered', [False, True])
+def test_url_credentials_redacted(exporter: TestExporter, filtered: bool):
+    secret_url = 'https://alice:secret@example.com/path'
+    if filtered:
+        logfire.instrument_urllib3(url_filter=lambda _: secret_url)
+    else:
+        logfire.instrument_urllib3()
+    try:
+        with mock.patch(
+            'urllib3.connectionpool.HTTPConnectionPool._make_request',
+            return_value=urllib3.HTTPResponse(status=200),
+        ):
+            urllib3.HTTPSConnectionPool('example.com').urlopen(
+                'GET', 'https://example.com/path' if filtered else secret_url
+            )
+        (span,) = exporter.exported_spans_as_dict()
+        for key in ('http.url', 'url.full'):
+            assert span['attributes'][key] == 'https://REDACTED:REDACTED@example.com/path'
+    finally:
+        URLLib3Instrumentor().uninstrument()
+
+
 def test_urllib3_options_forwarded():
-    url_filter = mock.Mock(return_value='https://example.com/filtered')
+    url_filter = mock.Mock(return_value='https://user:secret@example.com/filtered')
     request_hook = mock.Mock()
     response_hook = mock.Mock()
     tracer_provider = mock.Mock()
@@ -293,8 +315,10 @@ def test_urllib3_options_forwarded():
             captured_request_headers=['content-type'],
         )
     options = dict(instrument.call_args.kwargs)
+    filter_url = options.pop('url_filter')
+    assert filter_url('https://example.com/original') == 'https://REDACTED:REDACTED@example.com/filtered'
+    url_filter.assert_called_once_with('https://example.com/original')
     assert options == {
-        'url_filter': url_filter,
         'excluded_urls': 'health',
         'request_hook': request_hook,
         'response_hook': response_hook,

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from opentelemetry.util.http import remove_url_credentials
+
 from ..utils import get_version
 
 _MINIMUM_VERSION = '0.61b0'
@@ -27,4 +29,9 @@ def instrument_urllib3(**kwargs: Any) -> None:
             + _INSTALL_INSTRUCTIONS
         )
 
-    URLLib3Instrumentor().instrument(**kwargs)
+    url_filter = kwargs.pop('url_filter', None)
+
+    def redact_url_credentials(url: str) -> str:
+        return remove_url_credentials(url_filter(url) if url_filter is not None else url)
+
+    URLLib3Instrumentor().instrument(url_filter=redact_url_credentials, **kwargs)
