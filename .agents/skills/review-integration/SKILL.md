@@ -5,6 +5,7 @@ description: "Review a PR which adds an integration/instrumentation. Only use wh
 
 Don't use this skill implicitly when asked to review an integration. In that case, just read dev-docs/integration-guidelines.md.
 Do all this in a separate worktree.
+Place supporting repository checkouts, including those used for documentation previews, in sibling directories outside the reviewed checkout so test discovery does not collect their tests.
 First, make obvious fixes to the original PR: fix failing CI and fix merge conflicts.
 Read dev-docs/integration-guidelines.md in the root of the repo.
 Systematically ensure that every item on the list is checked.
