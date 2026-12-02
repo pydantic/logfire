@@ -1834,6 +1834,9 @@ class Logfire:
     def instrument_arq(self, **kwargs: Any) -> None:
         """Instrument ARQ globally so that jobs and enqueueing calls create spans.
 
+        See the [ARQ integration guide](../../integrations/event-streams/arq.md) for setup,
+        captured data, and the community instrumentor's compatibility limitations.
+
         Install `logfire[arq]` to include the community
         [OpenTelemetry ARQ instrumentation](https://pypi.org/project/opentelemetry-instrumentation-arq/).
 
