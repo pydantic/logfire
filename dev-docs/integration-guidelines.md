@@ -11,7 +11,7 @@ Use this checklist when creating, changing, reviewing, or auditing a Logfire int
 - Check current repository conventions and upstream APIs rather than assuming examples or review comments are correct.
 - Stay within the scope of a PR. It's normal that integrations don't satisfy this whole checklist, don't suggest unrelated changes when editing a PR to fix the checklist.
 - If you don't have access to external resources required to verify a checklist item, don't comment "this should be checked but I can't", just leave it be.
-- When reading review comments from a maintainer, if asked to add/update a guideline, add it to this file or another appropriate dev-docs file to aid in future reviews. A comment starting with "guideline:" indicates this. Then make sure the PR satisfies the new guideline. Keep the guidelines generic and applicable to future situations, don't just document the specific PR. If a guideline is already covered by an existing item, assume that the existing text wasn't enough and add clarity and/or emphasis.
+- When reading review comments from a maintainer, if asked to add/update a guideline, add it to this file or another appropriate dev-docs file to aid in future reviews. A comment starting with "guideline:" indicates this. Make the guideline update in the PR being reviewed, alongside any changes needed to satisfy it. Keep the guidelines generic and applicable to future situations, don't just document the specific PR. If a guideline is already covered by an existing item, assume that the existing text wasn't enough and add clarity and/or emphasis.
 
 ## Public API and typing
 
@@ -75,6 +75,7 @@ Use this checklist when creating, changing, reviewing, or auditing a Logfire int
 
 - Required: preserve arguments, return values, object identity where significant, exceptions, and library side effects.
 - Required: keep instrumentation failures from breaking otherwise successful application work, using the repository's internal-error handling conventions where appropriate. Do not swallow application exceptions.
+  - Inspect whether upstream instrumentation catches exceptions raised by user hooks. If it does not, wrap the hooks with `handle_internal_errors` so hook failures are logged without interrupting application operations or replacing their exceptions. Test both successful and failed operations.
 - Required: preserve function metadata and binding behavior where wrapping affects them.
 - Conditional: preserve positional arguments, keyword arguments, custom subclasses, inherited methods, and calls through `super()` for APIs that allow them.
 - Conditional: do not eagerly consume iterators, streams, generators, or lazy response bodies, issue hidden requests, or parse twice merely to obtain telemetry.
@@ -142,12 +143,15 @@ Use this checklist when creating, changing, reviewing, or auditing a Logfire int
 - Required: follow `dev-docs/documentation-style-guide.md` for public documentation, including plain-language explanations of unfamiliar terms.
 - Conditional: add or update the integration page, integrations index, and `docs/navigation.yml` when introducing or changing a public integration. An existing general page may suffice when it accurately covers the feature.
 - Use `{{ install_logfire(extras=['...']) }}` in the docs when an extra is required for the integration, and `{{ install_logfire() }}` when no extra is required. Do not hardcode `pip install logfire[extra]` in the docs.
+  - Assume the integrated library is already installed; omit separate instructions to install it. Include it only in combined installation instructions for a larger demo that also needs packages beyond Logfire and the integrated library.
 - Required: explain what users will capture, prerequisites, installation, configuration order, and a complete runnable example with the instrumentation change easy to spot.
 - Required: describe supported versions, capture defaults, significant limitations, process-wide effects, and repeated-call behavior where these affect user decisions. A lower bound that is enforced by the extra (e.g. a minimum version of `opentelemetry-instrumentation-fastapi` as opposed to `fastapi` itself) doesn't need to be documented since the user doesn't have to think about it. A lower bound that is at least a year old doesn't need to be documented unless it is a significant limitation. Supporting all versions doesn't need to be documented.
+  - Don't state which upstream package version was used to verify documented defaults, either in guides or API docstrings. Check both when updating this wording. Include version details only when they explain behavior users need to account for.
 - Required: provide a concrete verification step with expected telemetry and troubleshooting for likely failures.
 - Required: provide a minimal, complete, runnable python code example that users can copy and run to verify the integration works.
-  - This should be a 'hello world' intended to demonstrate the integration, not the library.
+  - This should be a 'hello world' intended to demonstrate the integration, not the library. Assume readers already know basic usage of the integrated library. Omit explanations of ordinary library setup, authentication, or API usage; keep the runnable example complete and focus on adding and verifying instrumentation.
   - Aim for one file, or as few as possible.
+  - Omit trivial run instructions such as `python main.py`. Include a run command only when it conveys non-obvious details, such as a framework-specific entry point, required arguments, or multiple processes.
   - If other processes are needed, like a database, try providing a simple docker command.
   - Keep cleanup proportional to the example. A short-lived script can let process exit release clients;
     use a client's context manager when it is supported and reads naturally. Avoid `closing()` or explicit
