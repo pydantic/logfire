@@ -1,0 +1,58 @@
+docs/how-to-guides/distributed-tracing.md
+  s_104e76326273a6::t_d237622c25f756 45,87-90
+  s_104e76326273a6::t_febf90d3cc9e4a 91
+tests/test_docs.py
+  s_104e76326273a6::t_d237622c25f756 228-241,244
+dev-docs/integration-guidelines.md
+  s_104e76326273a6::t_d237622c25f756 14,43,78,146,149,152,154
+tests/otel_integrations/test_botocore.py
+  s_104e76326273a6::t_d237622c25f756 1-452
+tests/test_cli.py
+  s_104e76326273a6::t_d237622c25f756 263
+logfire-sdk/pyproject.toml
+  s_104e76326273a6::t_d237622c25f756 70
+logfire-sdk/logfire/_internal/cli/run.py
+  s_104e76326273a6::t_d237622c25f756 97
+docs/integrations/index.md
+  s_104e76326273a6::t_d237622c25f756 70
+logfire-api/logfire_api/__init__.py
+  s_104e76326273a6::t_d237622c25f756 187-188,311
+pyproject.toml
+  s_104e76326273a6::t_d237622c25f756 69,110-112,145
+logfire/pyproject.toml
+  s_104e76326273a6::t_d237622c25f756 64
+logfire-sdk/logfire/_internal/main.py
+  s_104e76326273a6::t_d237622c25f756 93,2377-2426
+  s_104e76326273a6::t_f6730afa3e3089 2427
+logfire-sdk/logfire/_internal/integrations/botocore.py
+  s_104e76326273a6::t_d237622c25f756 1-49
+docs/navigation.yml
+  s_104e76326273a6::t_d237622c25f756 347-349
+docs/integrations/boto3.md
+  s_104e76326273a6::t_d237622c25f756 1-139
+logfire-sdk/logfire/__init__.py
+  s_104e76326273a6::t_d237622c25f756 69,197
+uv.lock
+  s_104e76326273a6::t_8523a2d1b4728a 673-681,2912-2914,3004,3033,3129,3162-3163,3192,3253,3285-3286,3315,3403-3405,3513,3548,4056-4079,4881-4894
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d9edfc46017d13b58cc05f7e2cfdc79ee31e6050",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_104e76326273a6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a236ea-eb9d-7d12-a70f-7b8fea26c37c",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
