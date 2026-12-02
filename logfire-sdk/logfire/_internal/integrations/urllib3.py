@@ -2,8 +2,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from opentelemetry.util.http import remove_url_credentials
-
 from ..utils import get_version
 
 _MINIMUM_VERSION = '0.61b0'
@@ -28,6 +26,8 @@ def instrument_urllib3(**kwargs: Any) -> None:
             f'`logfire.instrument_urllib3()` requires `opentelemetry-instrumentation-urllib3 >= {_MINIMUM_VERSION}`.'
             + _INSTALL_INSTRUCTIONS
         )
+
+    from opentelemetry.util.http import remove_url_credentials
 
     url_filter = kwargs.pop('url_filter', None)
 
