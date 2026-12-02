@@ -1,0 +1,21 @@
+docs/integrations/http-clients/urllib3.md
+  s_04039d883f490b::t_486e235ec93634 72-86
+logfire-sdk/logfire/_internal/main.py
+  s_04039d883f490b::t_97b02d8f4a148c 1976-1979
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "18cf9b3c7adb6919b9534b9bc5aedf14746396c9",
+  "prompts": {},
+  "sessions": {
+    "s_04039d883f490b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23667-3b3e-7780-93d5-fc427fa6294e",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
