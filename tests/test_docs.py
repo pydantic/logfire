@@ -3,9 +3,9 @@
 import gc
 import os
 import re
-import sys
 from collections.abc import Iterator
 from pathlib import Path
+from tomllib import loads
 
 import pydantic
 import pytest
@@ -13,11 +13,6 @@ from packaging.utils import canonicalize_name
 from pytest_examples import CodeExample, EvalExample, find_examples
 
 from logfire._internal.utils import get_version
-
-if sys.version_info >= (3, 11):
-    from tomllib import loads
-else:
-    from tomli import loads
 
 # Prevent accidental live API calls during testing
 os.environ.setdefault('LOGFIRE_SEND_TO_LOGFIRE', 'false')
@@ -67,7 +62,7 @@ def set_eval_config(eval_example: EvalExample):
         quotes='single',
         isort=True,
         ruff_ignore=ruff_ignore,
-        target_version='py310',
+        target_version='py311',  # pyright: ignore[reportArgumentType]  # pytest-examples types stop at py310
     )
 
 
@@ -220,7 +215,7 @@ def test_skill_examples_formatting(eval_example: EvalExample):
         quotes='either',
         isort=False,
         ruff_ignore=[*ruff_ignore, 'F821', 'I001', 'Q'],
-        target_version='py310',
+        target_version='py311',  # pyright: ignore[reportArgumentType]  # pytest-examples types stop at py310
     )
 
     for example in examples:
@@ -230,8 +225,23 @@ def test_skill_examples_formatting(eval_example: EvalExample):
             eval_example.lint_ruff(example)
 
 
+@pytest.fixture
+def restore_aws_instrumentation() -> Iterator[None]:
+    # Runnable Boto3 examples install process-wide wrappers that must not affect later tests.
+    from opentelemetry.instrumentation.botocore import BotocoreInstrumentor
+    from opentelemetry.instrumentation.threading import ThreadingInstrumentor
+
+    instrumentors = [BotocoreInstrumentor(), ThreadingInstrumentor()]
+    initially_active = [instrumentor.is_instrumented_by_opentelemetry for instrumentor in instrumentors]
+    yield
+    for instrumentor, was_active in zip(instrumentors, initially_active):
+        if not was_active and instrumentor.is_instrumented_by_opentelemetry:
+            instrumentor.uninstrument()
+
+
 @pytest.mark.parametrize('example', _get_runnable_examples(), ids=str)
 @pytest.mark.timeout(10)
+@pytest.mark.usefixtures('restore_aws_instrumentation')
 def test_runnable(example: CodeExample, eval_example: EvalExample):
     """Ensure examples in documentation are runnable."""
     if 'from fastapi' in example.source and get_version(pydantic.__version__) < get_version('2.7.0'):

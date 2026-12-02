@@ -11,7 +11,6 @@ from . import variables as variables
 from ._internal.auto_trace import AutoTraceModule
 from ._internal.auto_trace.rewrite_ast import no_auto_trace
 from ._internal.baggage import get_baggage, set_baggage
-from ._internal.cli import logfire_info
 from ._internal.config import (
     AdvancedOptions,
     CodeSource,
@@ -23,6 +22,7 @@ from ._internal.config import (
     configure,
 )
 from ._internal.constants import LevelName
+from ._internal.logfire_info import logfire_info
 from ._internal.main import Logfire, LogfireSpan
 from ._internal.scrubbing import ScrubbingOptions, ScrubMatch
 from ._internal.stack_info import add_non_user_code_prefix
@@ -56,6 +56,7 @@ instrument_httpx = DEFAULT_LOGFIRE_INSTANCE.instrument_httpx
 instrument_arq = DEFAULT_LOGFIRE_INSTANCE.instrument_arq
 instrument_celery = DEFAULT_LOGFIRE_INSTANCE.instrument_celery
 instrument_requests = DEFAULT_LOGFIRE_INSTANCE.instrument_requests
+instrument_urllib3 = DEFAULT_LOGFIRE_INSTANCE.instrument_urllib3
 instrument_psycopg = DEFAULT_LOGFIRE_INSTANCE.instrument_psycopg
 instrument_django = DEFAULT_LOGFIRE_INSTANCE.instrument_django
 instrument_flask = DEFAULT_LOGFIRE_INSTANCE.instrument_flask
@@ -66,6 +67,7 @@ instrument_aiohttp_server = DEFAULT_LOGFIRE_INSTANCE.instrument_aiohttp_server
 instrument_sqlalchemy = DEFAULT_LOGFIRE_INSTANCE.instrument_sqlalchemy
 instrument_sqlite3 = DEFAULT_LOGFIRE_INSTANCE.instrument_sqlite3
 instrument_aws_lambda = DEFAULT_LOGFIRE_INSTANCE.instrument_aws_lambda
+instrument_botocore = DEFAULT_LOGFIRE_INSTANCE.instrument_botocore
 instrument_redis = DEFAULT_LOGFIRE_INSTANCE.instrument_redis
 instrument_pymongo = DEFAULT_LOGFIRE_INSTANCE.instrument_pymongo
 instrument_mysql = DEFAULT_LOGFIRE_INSTANCE.instrument_mysql
@@ -154,6 +156,13 @@ __all__ = (
     'error',
     'exception',
     'fatal',
+    'metric_counter',
+    'metric_histogram',
+    'metric_up_down_counter',
+    'metric_gauge',
+    'metric_counter_callback',
+    'metric_gauge_callback',
+    'metric_up_down_counter_callback',
     'force_flush',
     'log_slow_async_callbacks',
     'install_auto_tracing',
@@ -176,6 +185,7 @@ __all__ = (
     'instrument_arq',
     'instrument_celery',
     'instrument_requests',
+    'instrument_urllib3',
     'instrument_psycopg',
     'instrument_django',
     'instrument_flask',
@@ -186,6 +196,7 @@ __all__ = (
     'instrument_sqlalchemy',
     'instrument_sqlite3',
     'instrument_aws_lambda',
+    'instrument_botocore',
     'instrument_redis',
     'instrument_pymongo',
     'instrument_mysql',

@@ -4,10 +4,10 @@ import contextvars
 import inspect
 import sys
 from abc import abstractmethod
-from contextlib import nullcontext
+from contextlib import nullcontext, suppress
 from dataclasses import dataclass
 from types import TracebackType
-from typing import TYPE_CHECKING, Any, Generic, TypeVar, cast
+from typing import TYPE_CHECKING, Any, Generic, Self, TypeVar, cast
 
 import agents
 from agents import (
@@ -32,8 +32,8 @@ from agents.tracing.scope import Scope
 from agents.tracing.spans import NoOpSpan, SpanError, TSpanData
 from agents.tracing.traces import NoOpTrace
 from opentelemetry.trace import NonRecordingSpan, use_span
-from typing_extensions import Self
 
+from logfire._internal.exporters.processor_wrapper import guess_system
 from logfire._internal.formatter import logfire_format
 from logfire._internal.integrations.llm_providers.openai import (
     get_openai_usage_attributes,
@@ -41,7 +41,12 @@ from logfire._internal.integrations.llm_providers.openai import (
     responses_finish_reasons,
     responses_output_events,
 )
-from logfire._internal.integrations.llm_providers.semconv import RESPONSE_FINISH_REASONS, RESPONSE_ID
+from logfire._internal.integrations.llm_providers.semconv import (
+    CACHE_READ_INPUT_TOKENS,
+    RESPONSE_FINISH_REASONS,
+    RESPONSE_ID,
+    provider_attrs,
+)
 from logfire._internal.scrubbing import NOOP_SCRUBBER
 from logfire._internal.utils import handle_internal_errors, log_internal_error, truncate_string
 
@@ -231,9 +236,16 @@ class LogfireWrapperBase(Generic[T]):
     def __exit__(self, exc_type: type[BaseException], exc_val: BaseException, exc_tb: TracebackType) -> None:
         self.on_ending()
         self.span_helper.__exit__(exc_type, exc_val, exc_tb)
-        self.wrapped.finish()
-        if exc_type is not GeneratorExit:  # pragma: no branch
-            self.detach()
+        try:
+            self.wrapped.finish()
+        finally:
+            if exc_type is GeneratorExit:
+                # A generator closed from the context that advanced it must still reset the current trace/span.
+                # One finalized from another context can't: a token can only be reset in the context that created it.
+                with suppress(ValueError):
+                    self.detach()
+            else:
+                self.detach()
 
     @abstractmethod
     def on_ending(self): ...
@@ -370,7 +382,10 @@ def attributes_from_span_data(
         attributes = span_data.export()
         if '{type}' not in msg_template and attributes.get('type') == span_data.type:
             del attributes['type']
-        attributes['gen_ai.system'] = 'openai'
+        if isinstance(span_data, GenerationSpanData) and (span_data.model_config or {}).get('model_impl') == 'litellm':
+            attributes.update(provider_attrs(guess_system(span_data.model or '', 'litellm')))
+        else:
+            attributes.update(provider_attrs('openai'))
         if isinstance(attributes.get('model'), str):
             attributes['gen_ai.request.model'] = attributes['gen_ai.response.model'] = attributes.pop('model')
         if isinstance(span_data, ResponseSpanData):
@@ -383,12 +398,19 @@ def attributes_from_span_data(
             if (usage := getattr(span_data.response, 'usage', None)) and getattr(usage, 'total_tokens', None):
                 attributes.update(get_openai_usage_attributes(span_data.response, openai_cost_provider_url))
         elif isinstance(span_data, GenerationSpanData):
+            attributes['gen_ai.operation.name'] = 'chat'
             attributes['request_data'] = dict(
                 messages=list(span_data.input or []) + list(span_data.output or []), model=span_data.model
             )
             if usage := span_data.usage:
                 attributes['gen_ai.usage.input_tokens'] = usage['input_tokens']
                 attributes['gen_ai.usage.output_tokens'] = usage['output_tokens']
+                details = usage.get('input_tokens_details')
+                cached_tokens = (
+                    cast('dict[str, Any]', details).get('cached_tokens') if isinstance(details, dict) else None
+                )
+                if isinstance(cached_tokens, int) and cached_tokens:
+                    attributes[CACHE_READ_INPUT_TOKENS] = cached_tokens
         elif isinstance(span_data, TranscriptionSpanData):
             if 'input' in attributes:  # pragma: no branch
                 attributes['input'] = {k: v for k, v in attributes['input'].items() if k != 'data'}
@@ -412,7 +434,7 @@ def get_basic_response_attributes(response: Response):
         RESPONSE_ID: response.id,
         'gen_ai.response.model': getattr(response, 'model', None),
         'response': response,
-        'gen_ai.system': 'openai',
+        **provider_attrs('openai'),
         'gen_ai.operation.name': 'chat',
     }
     if finish_reasons := responses_finish_reasons(response):

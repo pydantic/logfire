@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import importlib
 import inspect
+import logging
 import sys
 import warnings
 from collections.abc import Callable
@@ -12,6 +13,7 @@ from types import ModuleType
 from unittest.mock import MagicMock
 
 import pytest
+from loguru import logger as loguru_logger
 from opentelemetry.instrumentation.instrumentor import BaseInstrumentor
 from pydantic import __version__ as pydantic_version
 
@@ -137,7 +139,11 @@ def test_runtime(logfire_api_factory: Callable[[], ModuleType], module_name: str
     assert hasattr(logfire_api, 'configure')
     # inspect_arguments=False: f-string introspection has dedicated coverage elsewhere,
     # and `executing` can sporadically fail to match a node under a heavily loaded machine.
-    logfire_api.configure(send_to_logfire=False, console=False, inspect_arguments=False)
+    configured = logfire_api.configure(send_to_logfire=False, console=False, inspect_arguments=False)
+    assert configured is logfire_api.DEFAULT_LOGFIRE_INSTANCE
+    local_configured = logfire_api.configure(local=True, send_to_logfire=False, console=False, inspect_arguments=False)
+    assert isinstance(local_configured, logfire_api.Logfire)
+    assert local_configured is not logfire_api.DEFAULT_LOGFIRE_INSTANCE
     logfire__all__.remove('configure')
 
     assert hasattr(logfire_api, 'VERSION')
@@ -173,6 +179,23 @@ def test_runtime(logfire_api_factory: Callable[[], ModuleType], module_name: str
         assert hasattr(logfire_api, log_method)
         getattr(logfire_api, log_method)('test log')
         logfire__all__.remove(log_method)
+
+    assert logfire_api.metric_counter('test_logfire_api.counter', unit='1').add(1) is None
+    assert logfire_api.metric_histogram('test_logfire_api.histogram', unit='ms').record(1) is None
+    assert logfire_api.metric_up_down_counter('test_logfire_api.up_down_counter').add(-1) is None
+    assert logfire_api.metric_gauge('test_logfire_api.gauge').set(1) is None
+    for metric_method in ['metric_counter_callback', 'metric_gauge_callback', 'metric_up_down_counter_callback']:
+        assert getattr(logfire_api, metric_method)(f'test_logfire_api.{metric_method}', callbacks=[]) is None
+    for metric_method in [
+        'metric_counter',
+        'metric_histogram',
+        'metric_up_down_counter',
+        'metric_gauge',
+        'metric_counter_callback',
+        'metric_gauge_callback',
+        'metric_up_down_counter_callback',
+    ]:
+        logfire__all__.remove(metric_method)
 
     assert hasattr(logfire_api, 'with_settings')
     assert isinstance(logfire_api.with_settings(), logfire_api.Logfire)
@@ -302,6 +325,9 @@ def test_runtime(logfire_api_factory: Callable[[], ModuleType], module_name: str
     # pydantic-ai-slim 2.54 requires pydantic >=2.12.
     if get_version(pydantic_version) >= get_version('2.12.0'):
         logfire_api.instrument_pydantic_ai()
+    if module_name == 'logfire_api.':
+        model = MagicMock()
+        assert logfire_api.instrument_pydantic_ai(model) is model
     logfire__all__.remove('instrument_pydantic_ai')
 
     assert hasattr(logfire_api, 'instrument_mcp')
@@ -358,6 +384,15 @@ def test_runtime(logfire_api_factory: Callable[[], ModuleType], module_name: str
             logfire_api.agent_sandboxes()
     logfire__all__.remove('agent_sandboxes')
 
+    for member in ('instrument_sqlite3', 'instrument_mysql'):
+        assert hasattr(logfire_api, member), member
+        if module_name == 'logfire_api.':
+            conn = MagicMock()
+            assert getattr(logfire_api, member)(conn) is conn
+            assert getattr(logfire_api, member)(conn=conn) is conn
+        assert getattr(logfire_api, member)() is None
+        logfire__all__.remove(member)
+
     for member in [m for m in logfire__all__ if m.startswith('instrument_')]:
         assert hasattr(logfire_api, member), member
         if member == 'instrument_monty' and module_name == 'logfire.':
@@ -370,7 +405,7 @@ def test_runtime(logfire_api_factory: Callable[[], ModuleType], module_name: str
         logfire__all__.remove(member)
 
     assert hasattr(logfire_api, 'shutdown')
-    logfire_api.shutdown()
+    assert logfire_api.shutdown() is True
     logfire__all__.remove('shutdown')
 
     assert hasattr(logfire_api, 'AutoTraceModule')
@@ -378,16 +413,28 @@ def test_runtime(logfire_api_factory: Callable[[], ModuleType], module_name: str
     logfire__all__.remove('AutoTraceModule')
 
     assert hasattr(logfire_api, 'LogfireLoggingHandler')
-    logfire_api.LogfireLoggingHandler()
+    logging_handler = logfire_api.LogfireLoggingHandler()
+    assert isinstance(logging_handler, logging.Handler)
+    stdlib_logger = logging.getLogger('test_logfire_api')
+    stdlib_logger.addHandler(logging_handler)
+    try:
+        stdlib_logger.warning('stdlib logging message')
+    finally:
+        stdlib_logger.removeHandler(logging_handler)
     logfire__all__.remove('LogfireLoggingHandler')
 
     assert hasattr(logfire_api, 'loguru_handler')
     logfire_api.loguru_handler()
-    logfire_api.loguru_handler(console_log=False)
+    handler_id = loguru_logger.add(**logfire_api.loguru_handler(console_log=False))
+    try:
+        loguru_logger.info('loguru message')
+    finally:
+        loguru_logger.remove(handler_id)
     logfire__all__.remove('loguru_handler')
 
     assert hasattr(logfire_api, 'StructlogProcessor')
-    logfire_api.StructlogProcessor()
+    event_dict = {'event': 'structlog message', 'level': 'info'}
+    assert logfire_api.StructlogProcessor()(None, 'info', event_dict) is event_dict
     logfire__all__.remove('StructlogProcessor')
 
     assert hasattr(logfire_api, 'SamplingOptions')
@@ -449,7 +496,6 @@ def test_runtime(logfire_api_factory: Callable[[], ModuleType], module_name: str
     assert logfire__all__ == set(), logfire__all__
 
 
-@pytest.mark.skipif(sys.version_info < (3, 11), reason='We only need this test for a single Python version.')
 def test_match_version_on_pyproject() -> None:
     import tomllib
 

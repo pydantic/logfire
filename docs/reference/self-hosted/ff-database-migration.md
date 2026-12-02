@@ -24,7 +24,7 @@ The migration consists of three steps:
 2. **Copy** the database to the new instance, with one of these methods:
     * **Dump and restore.** This method is the simplest. Queries are unavailable for as long as the dump and restore take.
     * **Promote a replica.** Queries are unavailable for a few minutes. This method needs a physical replica of the old instance, for example a read replica from your PostgreSQL provider.
-3. **Deploy** the Helm chart with the new `postgresFFDsn` and start the workloads again.
+3. **Deploy** the Helm chart with the new `postgres.ffDsn` (or `postgresFFDsn` on chart `0.15`) and start the workloads again.
 
 `logfire-ff-ingest` keeps running through all steps. It does not connect to PostgreSQL. It accepts telemetry and buffers it on disk until the other workloads start again. By default, it keeps retrying a batch for only 10 minutes, so Step 1 raises that limit for the length of the migration.
 
@@ -33,12 +33,12 @@ The migration consists of three steps:
 - Admin access to your **Kubernetes** cluster.
 - The [Helm](https://helm.sh) CLI installed.
 - `pg_dump`, `pg_restore`, and `psql` with the same major version as the new instance.
-- A new PostgreSQL instance that meets the [PostgreSQL requirements](installation.md#postgresql). For dump and restore, it must run the same or a newer PostgreSQL major version than the old instance. A physical replica must run the same major version.
-- An empty `ff` database on the new instance, owned by the user in the new `postgresFFDsn`. That user must be able to create the `intarray` and `btree_gist` extensions.
+- A new PostgreSQL instance that meets the [PostgreSQL requirements](https://github.com/pydantic/logfire-helm-chart/blob/main/charts/logfire/docs/databases-and-storage.md#postgresql) in the chart docs. For dump and restore, it must run the same or a newer PostgreSQL major version than the old instance. A physical replica must run the same major version.
+- An empty `ff` database on the new instance, owned by the user in the new `postgres.ffDsn`. That user must be able to create the `intarray` and `btree_gist` extensions.
 - Enough disk on the `logfire-ff-ingest` volumes to buffer incoming data for the length of the migration.
 - An estimate of how long the migration takes. Use a value that is longer than that estimate for `FF_INGEST_REMOTE_RETRY_MAX_DURATION` in Step 1.
 
-Use the same chart version and the same values before and after the migration, except for `postgresFFDsn`. Do not upgrade the chart in the same window. Record the installed chart version, and pass it to every `helm upgrade` in this guide:
+Use the same chart version and the same values before and after the migration, except for `postgres.ffDsn`. Do not upgrade the chart in the same window. Record the installed chart version, and pass it to every `helm upgrade` in this guide:
 
 ```bash
 CHART_VERSION=$(helm list -n logfire -f '^logfire$' -o json | jq -r '.[0].chart | sub("^logfire-"; "")')
@@ -168,7 +168,7 @@ pg_dump \
   --file=ff-dump
 ```
 
-Restore it into the empty `ff` database on the new instance. Connect as the user in the new `postgresFFDsn`, so that this user owns the restored tables:
+Restore it into the empty `ff` database on the new instance. Connect as the user in the new `postgres.ffDsn`, so that this user owns the restored tables:
 
 ```bash
 pg_restore \
@@ -196,16 +196,17 @@ After Step 1 is complete:
 
 1. Wait until the replica has replayed every change from the old instance. Your provider shows this as a replication lag of zero. On a self-managed replica, run `SELECT pg_current_wal_lsn();` on the old instance after Step 1. Then wait until `SELECT pg_wal_lsn_diff(pg_last_wal_replay_lsn(), '<LSN>') >= 0;` returns `true` on the replica.
 2. Promote the replica to a standalone instance, with your provider's promote action or with `pg_promote()`.
-3. Make sure that the user in the new `postgresFFDsn` can sign in to the promoted instance and owns the `ff` database.
+3. Make sure that the user in the new `postgres.ffDsn` can sign in to the promoted instance and owns the `ff` database.
 
 ---
 
 ## Step 3: Deploy Updated Configuration and Scale Up
 
-Update `postgresFFDsn` in your values, or the `postgresFFDsn` key of the Secret that `postgresSecret.name` references:
+Update `postgres.ffDsn` in your values (or `postgresFFDsn` on chart `0.15`), or the `postgresFFDsn` key of the Secret that `postgres.existingSecret.name` (or `postgresSecret.name` on `0.15`) references:
 
 ```yaml
-postgresFFDsn: postgresql://logfire_ff:PASSWORD@new-postgres.example.com:5432/ff
+postgres:
+  ffDsn: postgresql://logfire_ff:PASSWORD@new-postgres.example.com:5432/ff
 ```
 
 Deploy the updated Helm chart without `migration-pause-ff.yaml`, so Helm restores the autoscaling, replica, and ingest retry settings from your production values:
@@ -219,7 +220,7 @@ helm upgrade logfire pydantic/logfire \
 
 The FusionFire migration job runs against the new database first. The chart version did not change, so the job has no migration to apply.
 
-The chart restarts every pod that receives `postgresFFDsn`. That includes `logfire-ff-ingest`, which receives the value but does not use it. Its buffer is on a persistent volume, so the restart does not lose buffered data. If an external tool manages the Secret and the pods did not restart, restart the FusionFire deployments and the `logfire-ff-ingest` StatefulSet with `kubectl rollout restart`.
+The chart restarts every pod that receives `postgres.ffDsn`. That includes `logfire-ff-ingest`, which receives the value but does not use it. Its buffer is on a persistent volume, so the restart does not lose buffered data. If an external tool manages the Secret and the pods did not restart, restart the FusionFire deployments and the `logfire-ff-ingest` StatefulSet with `kubectl rollout restart`.
 
 If the Helm upgrade does not restore the workloads, scale them back up manually to your previous replica counts.
 
