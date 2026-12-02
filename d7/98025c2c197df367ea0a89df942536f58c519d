@@ -1,0 +1,28 @@
+docs/navigation.yml
+  s_3bc6e06f6c34c7::t_6ac87908923c05 344-346
+docs/integrations/boto3.md
+  s_3bc6e06f6c34c7::t_5336d34cf41d24 1-156
+tests/test_docs.py
+  s_3bc6e06f6c34c7::t_6ac87908923c05 228-241,244
+docs/how-to-guides/distributed-tracing.md
+  s_3bc6e06f6c34c7::t_6ac87908923c05 45,87-90
+  s_3bc6e06f6c34c7::t_ea3f78a7a72c21 91
+docs/integrations/index.md
+  s_3bc6e06f6c34c7::t_6ac87908923c05 70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d798025c2c197df367ea0a89df942536f58c519d",
+  "prompts": {},
+  "sessions": {
+    "s_3bc6e06f6c34c7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a736-8b01-7eb1-91dc-45c367ff317d",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
