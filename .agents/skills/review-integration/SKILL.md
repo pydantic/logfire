@@ -13,4 +13,4 @@ Fix anything that is obviously wrong, such as failing tests.
 If CI doesn't run in the PR because it's in a fork, run the full test suite locally, ensure 100% coverage as CI would, and ensure linting, formatting, and type checking pass. Commit any fixes to the new PR.
 Add an inline comment to a file in the new PR for each remaining issue not addressed that needs maintainer input, whether it relates to the checklist or just anything else you notice. The comment should start with "(AI) ".
 For a stacked PR, merge main into its base branch as well, then merge the updated base into the review branch. Push both branches and verify the GitHub diff contains only the intended review changes.
-When either PR is being
+When either PR is being reviewed, include any requested integration-guideline additions directly in that PR.
