@@ -76,11 +76,16 @@ them. Request and response bodies are not captured. Header capture is off by def
   When omitted, reads the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_REQUEST` environment variable.
 - `captured_response_headers` selects response headers to record.
   When omitted, reads the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_RESPONSE` environment variable.
+- `sensitive_headers` selects captured header names whose values OpenTelemetry replaces with
+  `[REDACTED]`. When omitted, reads the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SANITIZE_FIELDS`
+  environment variable.
 
-Both options accept a list of case-insensitive regular expressions for header names. For example,
+All three options accept a list of case-insensitive regular expressions for header names. For example,
 `['x-.*']` matches all headers whose names start with `x-`. The environment variables accept
 comma-separated patterns.
 Pass `[]` to either capture option to disable capture even when an environment variable enables it.
+Pass `sensitive_headers=[]` to disable OpenTelemetry's header redaction even when the environment
+variable enables it.
 Use [Logfire's scrubbing settings](../../how-to-guides/scrubbing.md) to control redaction of
 captured headers.
 
