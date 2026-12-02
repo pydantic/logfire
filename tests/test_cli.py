@@ -258,6 +258,7 @@ def test_inspect(tmp_dir_cwd: Path, capsys: pytest.CaptureFixture[str]) -> None:
     ('installed', 'requirements'),
     [
         (['requests'], ["'logfire[requests]'"]),
+        (['urllib3'], ["'logfire[urllib3]'", "'opentelemetry-instrumentation-urllib3>=0.61b0'"]),
         (['pymysql'], ['opentelemetry-instrumentation-pymysql']),
         (['boto3', 'botocore'], ["'logfire[botocore]'"]),
         (['requests', 'pymysql'], ["'logfire[requests]'", 'opentelemetry-instrumentation-pymysql']),
@@ -351,6 +352,26 @@ def test_recommended_packages_with_dependencies(
 ) -> None:
     recommendations = find_recommended_instrumentations_to_install(otel_instrumentation_map, set(), installed)
     assert recommendations == should_install
+
+
+def test_urllib3_recommendations_when_requests_is_excluded_or_urllib3_needs_upgrade() -> None:
+    urllib3_package = 'opentelemetry-instrumentation-urllib3'
+    requests_package = 'opentelemetry-instrumentation-requests'
+    installed_clients = {'requests', 'urllib3'}
+
+    assert find_recommended_instrumentations_to_install({urllib3_package: 'urllib3'}, set(), installed_clients) == {
+        InstrumentationRecommendation(urllib3_package, ('urllib3',), '0.61b0')
+    }
+
+    assert find_recommended_instrumentations_to_install(
+        {urllib3_package: 'urllib3', requests_package: 'requests'},
+        {urllib3_package},
+        installed_clients,
+        {urllib3_package: '0.60b0'},
+    ) == {
+        InstrumentationRecommendation(requests_package, ('requests',)),
+        InstrumentationRecommendation(urllib3_package, ('urllib3',), '0.61b0', already_installed=True),
+    }
 
 
 @pytest.mark.parametrize(
@@ -928,8 +949,7 @@ def test_split_args_action() -> None:
     assert args.foo == ['a', 'b', 'c']
 
 
-def test_instrumented_packages_text_filters_starlette_and_urllib3():
-    # Both special cases: fastapi/starlette and requests/urllib3
+def test_instrumented_packages_text_filters_starlette_and_shows_urllib3():
     installed_otel_pkgs = {
         'opentelemetry-instrumentation-fastapi',
         'opentelemetry-instrumentation-starlette',
@@ -946,6 +966,7 @@ Your instrumentation checklist:
 
 ✓ fastapi (installed and instrumented)
 ✓ requests (installed and instrumented)
+✓ urllib3 (installed and instrumented)
 """
     )
 

@@ -134,6 +134,8 @@ trace is guesswork. Here's how to see exactly what it did."
 - **Progressive disclosure.** Basic path up top; advanced below the fold; reference at the bottom or
   a linked page.
 - **Scannable.** Short paragraphs, meaningful headings, lists for parallel items.
+- **One point per paragraph.** Keep related facts together. Move a new topic to its own paragraph
+  or section instead of appending it to the end of a paragraph about something else.
 - **Finish the page.** Every page ends deliberately: a Verify step, Next-steps, a Troubleshooting
   list. It must never trail off mid-thought.
 
@@ -363,6 +365,7 @@ Every page must pass this before it merges. Skip a line only if it doesn't apply
 - [ ] No other product is named outside the dedicated comparisons page.
 
 **Craft**
+- [ ] Each paragraph stays on one subject; unrelated facts are placed with their own topic.
 - [ ] Overview/concept pages are **300–800 words**; the page doesn't mix an overview with a full how-to.
 - [ ] The page **ends deliberately** (verify / next steps / troubleshooting); it doesn't trail off.
 - [ ] First mentions of other features **link** to their home page; there's a short reasoned fan-out.
@@ -419,6 +422,10 @@ Every page must pass this before it merges. Skip a line only if it doesn't apply
     the most relevant if other more important sections and common cases still need covering. For example, explain
     what happens when setup is repeated only after the first runnable example, if the reader needs that detail at all.
     A warning caused by uncommon misuse usually belongs in troubleshooting or nowhere, not in the basic setup.
+15. **Packed or drifting paragraphs.** A URL-filter paragraph ends with a header-capture default,
+    or a header-pattern paragraph runs through overrides and scrubbing advice without a break. →
+    Move each fact beside the guidance it belongs to. Split paragraphs when the subject changes;
+    use a short heading when the reader moves to a different task.
 
 ### Reviewer rubric
 When reviewing a docs PR, grade five qualities and block on any red:
