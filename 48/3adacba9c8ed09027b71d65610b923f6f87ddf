@@ -1,0 +1,54 @@
+docs/reference/self-hosted/local-quickstart.md
+  s_24475900226bf0::t_eedbf087a1605c 7
+docs/reference/self-hosted/overview.md
+  s_24475900226bf0::t_eedbf087a1605c 11,24-31
+  s_24475900226bf0::t_313634013b4d59 32
+tests/otel_integrations/test_openai.py
+  s_24475900226bf0::t_eedbf087a1605c 4309-4317,4329,6630-6755
+  s_24475900226bf0::t_a72e57c19d8ddb 4308
+docs/reference/self-hosted/troubleshooting.md
+  s_24475900226bf0::t_eedbf087a1605c 69-70
+tests/otel_integrations/test_openai_agents_mcp.py
+  s_24475900226bf0::t_eedbf087a1605c 117-147
+docs/agent-sandboxes/material-discovery.md
+  s_24475900226bf0::t_eedbf087a1605c 1-342
+tests/test_logfire.py
+  s_24475900226bf0::t_eedbf087a1605c 848-871
+docs/evaluate/live-evals.md
+  s_24475900226bf0::t_eedbf087a1605c 40-41
+docs/reference/self-hosted/architecture.md
+  s_24475900226bf0::t_eedbf087a1605c 21,56,60
+logfire-sdk/logfire/_internal/integrations/mcp.py
+  s_24475900226bf0::t_eedbf087a1605c 16,86,158,200-208
+docs/navigation.yml
+  s_24475900226bf0::t_eedbf087a1605c 782-784
+logfire-sdk/logfire/_internal/integrations/llm_providers/openai.py
+  s_24475900226bf0::t_eedbf087a1605c 490-497
+docs/evaluate/human-review.md
+  s_24475900226bf0::t_eedbf087a1605c 32,38-78
+  s_24475900226bf0::t_b1e16e7fcdfdd5 79
+docs/reference/self-hosted/bucket-migration.md
+  s_24475900226bf0::t_eedbf087a1605c 140
+docs/reference/self-hosted/installation.md
+  s_24475900226bf0::t_eedbf087a1605c 9,32,42,48,56,67,78
+logfire-sdk/logfire/_internal/main.py
+  s_24475900226bf0::t_eedbf087a1605c 339,357,365,373,391,399,407,425,433,441,459,467,475,495,503,513,531,539,547,565,573,581,593,599,766,789,855
+docs/reference/self-hosted/ff-database-migration.md
+  s_24475900226bf0::t_eedbf087a1605c 27,36-37,41,171,199,205,208-209,223
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "483adacba9c8ed09027b71d65610b923f6f87ddf",
+  "prompts": {},
+  "sessions": {
+    "s_24475900226bf0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a738-ba7e-7d13-9243-3f06f3635be2",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
