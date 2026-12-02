@@ -70,6 +70,19 @@ raises the original exception in your application.
 
 ## Amazon Bedrock
 
+Choose the integration for the client your application calls:
+
+- **Boto3 or Botocore:** use `logfire.instrument_botocore()` for calls through a
+  `bedrock-runtime` client, as well as other AWS services such as S3.
+- **Anthropic SDK:** use [`logfire.instrument_anthropic(client)`](llms/anthropic.md#amazon-bedrock)
+  with `anthropic.AnthropicBedrock` or `anthropic.AsyncAnthropicBedrock` for Claude model calls.
+  These clients send their own HTTP requests; Botocore instrumentation does not trace them.
+- **Pydantic AI:** use the [Pydantic AI integration](llms/pydanticai.md) to record agent runs,
+  model calls, and tool calls, including agents using Bedrock models.
+
+An application can use more than one integration when it uses different clients, such as an
+Anthropic Bedrock client for Claude and Boto3 for S3.
+
 For supported Bedrock models and instrumentor versions, OpenTelemetry adds `gen_ai.*` attributes
 to `Converse` and `InvokeModel` spans, including the model and input/output token counts. Enable
 `instrument_botocore()` before using your `bedrock-runtime` client.
