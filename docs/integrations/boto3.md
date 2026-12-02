@@ -120,8 +120,7 @@ events through this Logfire instance. They can contain sensitive data. Review yo
 
 [`instrument_botocore()`][logfire.Logfire.instrument_botocore] accepts the options below and additional
 keyword arguments supported by the [OpenTelemetry instrumentor's API][otel-api].
-Omitted options use upstream defaults, which may change between versions. The defaults below
-were checked with OpenTelemetry instrumentation 0.66b2.
+Omitted options use upstream defaults, which may change between versions.
 
 ### Request and response hooks
 
