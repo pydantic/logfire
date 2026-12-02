@@ -11,7 +11,7 @@ Use this checklist when creating, changing, reviewing, or auditing a Logfire int
 - Check current repository conventions and upstream APIs rather than assuming examples or review comments are correct.
 - Stay within the scope of a PR. It's normal that integrations don't satisfy this whole checklist, don't suggest unrelated changes when editing a PR to fix the checklist.
 - If you don't have access to external resources required to verify a checklist item, don't comment "this should be checked but I can't", just leave it be.
-- When reading review comments from a maintainer, if asked to add/update a guideline, add it to this file or another appropriate dev-docs file to aid in future reviews. A comment starting with "guideline:" indicates this. Then make sure the PR satisfies the new guideline. Keep the guidelines generic and applicable to future situations, don't just document the specific PR. If a guideline is already covered by an existing item, assume that the existing text wasn't enough and add clarity and/or emphasis.
+- When reading review comments from a maintainer, if asked to add/update a guideline, add it to this file or another appropriate dev-docs file to aid in future reviews. A comment starting with "guideline:" indicates this. Make the guideline update in the PR being reviewed, alongside any changes needed to satisfy it. Keep the guidelines generic and applicable to future situations, don't just document the specific PR. If a guideline is already covered by an existing item, assume that the existing text wasn't enough and add clarity and/or emphasis.
 
 ## Public API and typing
 
