@@ -16,6 +16,8 @@ one request), so a slow outgoing call shows up next to the code that triggered i
 - Errors that occur before urllib3 returns a response
 - Metrics for request duration and body sizes
 
+Logfire does not capture request or response bodies.
+
 {{ before_you_start() }}
 
 ## Installation
@@ -65,9 +67,12 @@ Not seeing your urllib3 requests in Logfire? Check these first:
   directory; in production, set the `LOGFIRE_TOKEN` environment variable. See
   [Getting Started](../../index.md).
 - **You actually made a request.** Spans appear only after a request completes.
+
 ## Advanced
 
 ### Capture controls
+
+#### Filter recorded URLs
 
 OpenTelemetry records URLs by default, including embedded credentials and query parameters. To
 redact embedded credentials and recognized sensitive query parameters, pass its URL helper:
@@ -81,9 +86,14 @@ logfire.instrument_urllib3(url_filter=redact_url)
 ```
 
 To remove only embedded credentials, use `remove_url_credentials` from the same module. Use a
-custom `url_filter` for sensitive parameters that OpenTelemetry does not recognize. If a filter
-raises an exception, Logfire logs the error and records the unfiltered URL; the HTTP request
-continues. Request and response bodies are not captured. Header capture is off by default.
+custom `url_filter` for sensitive parameters that OpenTelemetry does not recognize.
+
+If a filter raises an exception, Logfire logs the error and records the unfiltered URL. The HTTP
+request continues.
+
+#### Capture headers
+
+Header capture is off by default. Select the headers to record with these options:
 
 - `captured_request_headers` selects request headers to record, for example `['content-type']`.
   When omitted, reads the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_REQUEST` environment variable.
@@ -93,18 +103,24 @@ continues. Request and response bodies are not captured. Header capture is off b
   `[REDACTED]`. When omitted, reads the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SANITIZE_FIELDS`
   environment variable.
 
-All three options accept a list of case-insensitive regular expressions for header names. For example,
-`['x-.*']` matches all headers whose names start with `x-`. The environment variables accept
-comma-separated patterns.
+All three options accept case-insensitive regular expressions for header names. For example,
+`['x-.*']` matches names starting with `x-`. The environment variables accept comma-separated
+patterns.
+
 Pass `[]` to either capture option to disable capture even when an environment variable enables it.
 Pass `sensitive_headers=[]` to disable OpenTelemetry's header redaction even when the environment
 variable enables it.
+
 Prefer [Logfire's scrubbing settings](../../how-to-guides/scrubbing.md) to redact captured headers
 consistently with other telemetry. Use `sensitive_headers` when you need OpenTelemetry to redact
 specific captured headers before they reach Logfire.
 
-The integration passes these options and other keyword arguments to OpenTelemetry. See
-[OpenTelemetry's configuration reference][opentelemetry-urllib3-configuration] for exclusions, hooks, and environment settings.
+#### Configure exclusions and hooks
+
+The integration passes additional keyword arguments to OpenTelemetry. See
+[OpenTelemetry's configuration reference][opentelemetry-urllib3-configuration] for exclusions, hooks,
+and environment settings.
+
 If a request or response hook raises an exception, Logfire logs it without interrupting the HTTP
 request. An error from the request itself still reaches your application.
 
