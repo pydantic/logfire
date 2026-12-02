@@ -2984,7 +2984,7 @@ class TestFeatureFlag:
         logfire.configure(**config_kwargs)
         flag = create_flag('new_checkout', default=False)
 
-        with feature_context('user-123', attributes={'plan': 'free', 'region': 'us'}):
+        with feature_context('user-3', attributes={'plan': 'free', 'region': 'us'}):
             details = flag.details()
             assert details.value is False
             assert details.variant == 'disabled'
@@ -2992,14 +2992,14 @@ class TestFeatureFlag:
             # Invocation attributes take precedence over request-local attributes.
             assert flag.value(attributes={'plan': 'team'}) is True
 
-            with feature_context('user-456', attributes={'region': 'eu'}):
+            with feature_context('user-4', attributes={'region': 'eu'}):
                 assert flag.value() is True
 
             # Leaving the nested context restores the outer key and attributes.
             assert flag.value() is False
 
         # Leaving the outer context restores the base rollout and does not retain plan='free'.
-        assert flag.details(targeting_key='user-123').variant == 'enabled'
+        assert flag.details(targeting_key='user-3').variant == 'enabled'
 
     @pytest.mark.anyio
     async def test_feature_context_is_isolated_between_tasks(self, config_kwargs: dict[str, Any]):
@@ -3091,12 +3091,12 @@ class TestFeatureFlag:
         logfire.configure(**config_kwargs)
         flag = create_flag('new_checkout', default=False)
 
-        with feature_context('user-12'):
-            details = flag.details(targeting_key='user-123')
+        with feature_context('user-16'):
+            details = flag.details(targeting_key='user-3')
 
         config = feature_flags_config.variables['new_checkout']
-        assert config.resolve_label('user-12') == 'disabled'
-        expected_label = config.resolve_label('user-123')
+        assert config.resolve_label('user-16') == 'disabled'
+        expected_label = config.resolve_label('user-3')
         assert expected_label == 'enabled'
         assert details.variant == expected_label
 
@@ -3186,14 +3186,14 @@ class TestFeatureFlag:
         logfire.configure(**config_kwargs)
         flag = create_flag('new_checkout', default=False)
 
-        # user-123 resolves differently for the base rollout and the free-plan override.
-        assert flag.details(targeting_key='user-123').variant == 'enabled'
+        # user-3 resolves differently for the base rollout and the free-plan override.
+        assert flag.details(targeting_key='user-3').variant == 'enabled'
         with logfire.set_baggage(plan='free'):
             # Baggage set higher up the call stack in this service targets the flag.
-            assert flag.details(targeting_key='user-123').variant == 'disabled'
+            assert flag.details(targeting_key='user-3').variant == 'disabled'
             # An attribute passed explicitly takes precedence over baggage.
-            assert flag.details(targeting_key='user-123', attributes={'plan': 'team'}).variant == 'enabled'
-            with feature_context('user-123', attributes={'plan': 'team'}):
+            assert flag.details(targeting_key='user-3', attributes={'plan': 'team'}).variant == 'enabled'
+            with feature_context('user-3', attributes={'plan': 'team'}):
                 assert flag.details().variant == 'enabled'
 
     def test_baggage_can_be_excluded_from_feature_flag_targeting(
@@ -3206,7 +3206,7 @@ class TestFeatureFlag:
         flag = create_flag('new_checkout', default=False)
 
         with logfire.set_baggage(plan='free'):
-            assert flag.details(targeting_key='user-123').variant == 'enabled'
+            assert flag.details(targeting_key='user-3').variant == 'enabled'
 
     def test_resource_attributes_can_be_excluded_from_feature_flag_targeting(
         self,
@@ -3223,8 +3223,8 @@ class TestFeatureFlag:
         flag = create_flag('new_checkout', default=False)
 
         # The resource attribute would select the free-plan override if the opt-out were ignored.
-        assert flag.details(targeting_key='user-123').variant == 'enabled'
-        assert flag.details(targeting_key='user-123', attributes={'plan': 'free'}).variant == 'disabled'
+        assert flag.details(targeting_key='user-3').variant == 'enabled'
+        assert flag.details(targeting_key='user-3', attributes={'plan': 'free'}).variant == 'disabled'
 
 
 class TestVariable:
