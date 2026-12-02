@@ -44,7 +44,7 @@ classifiers = [
     "Framework :: OpenTelemetry :: Exporters",
     "Framework :: OpenTelemetry :: Instrumentations",
 ]
-dependencies = ["logfire-sdk==6.1.0", "logfire-cli>=0.1.20"]
+dependencies = ["logfire-sdk[rich]==6.1.0", "logfire-cli>=0.1.20"]
 
 # This package owns the `logfire` command; logfire-cli 0.1.20+ installs only `logfire-cli`.
 # Pip uninstalls monolithic logfire v5, which also owned `logfire`, immediately before
@@ -53,7 +53,7 @@ dependencies = ["logfire-sdk==6.1.0", "logfire-cli>=0.1.20"]
 logfire = "logfire_cli:main"
 
 [project.optional-dependencies]
-gateway = ["logfire-sdk[gateway]==6.1.0"]
+rich = ["logfire-sdk[rich]==6.1.0"]
 agent-sandboxes = ["logfire-sdk[agent-sandboxes]==6.1.0"]
 system-metrics = ["logfire-sdk[system-metrics]==6.1.0"]
 asgi = ["logfire-sdk[asgi]==6.1.0"]
@@ -61,6 +61,7 @@ wsgi = ["logfire-sdk[wsgi]==6.1.0"]
 aiohttp = ["logfire-sdk[aiohttp]==6.1.0"]
 aiohttp-client = ["logfire-sdk[aiohttp-client]==6.1.0"]
 aiohttp-server = ["logfire-sdk[aiohttp-server]==6.1.0"]
+botocore = ["logfire-sdk[botocore]==6.1.0"]
 celery = ["logfire-sdk[celery]==6.1.0"]
 django = ["logfire-sdk[django]==6.1.0"]
 fastapi = ["logfire-sdk[fastapi]==6.1.0"]
@@ -75,6 +76,7 @@ psycopg2 = ["logfire-sdk[psycopg2]==6.1.0"]
 pymongo = ["logfire-sdk[pymongo]==6.1.0"]
 redis = ["logfire-sdk[redis]==6.1.0"]
 requests = ["logfire-sdk[requests]==6.1.0"]
+urllib3 = ["logfire-sdk[urllib3]==6.1.0"]
 mysql = ["logfire-sdk[mysql]==6.1.0"]
 sqlite3 = ["logfire-sdk[sqlite3]==6.1.0"]
 urllib = ["logfire-sdk[urllib]==6.1.0"]

@@ -671,6 +671,15 @@ wheels = [
 ]
 
 [[package]]
+name = "botocore-stubs"
+version = "1.43.126"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/8c/7a/717e3dec2e4721f76621ddb397b4035ec1aff0c174b80f5c439512a352e9/botocore_stubs-1.43.126.tar.gz", hash = "sha256:15b14ba9066f6eec50a5861407fede151b4395e986036c8d564f4b908835f820", size = 42882, upload-time = "2026-11-06T22:57:14.723Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/66/23/10b0f6ce12d3d85cfaf24d2e420f76e8e744970289e447d43846e51db32d/botocore_stubs-1.43.126-py3-none-any.whl", hash = "sha256:07f1b96c89d787b95ebf0cc5f22fc2b7f61c179e704c289b377505d8d61d5d49", size = 67248, upload-time = "2026-11-06T22:57:12.732Z" },
+]
+
+[[package]]
 name = "cachetools"
 version = "8.0.2"
 source = { registry = "https://pypi.org/simple" }
@@ -2875,7 +2884,7 @@ version = "6.1.0"
 source = { editable = "logfire" }
 dependencies = [
     { name = "logfire-cli" },
-    { name = "logfire-sdk" },
+    { name = "logfire-sdk", extra = ["rich"] },
 ]
 
 [package.optional-dependencies]
@@ -2900,6 +2909,9 @@ asyncpg = [
 aws-lambda = [
     { name = "logfire-sdk", extra = ["aws-lambda"] },
 ]
+botocore = [
+    { name = "logfire-sdk", extra = ["botocore"] },
+]
 celery = [
     { name = "logfire-sdk", extra = ["celery"] },
 ]
@@ -2920,9 +2932,6 @@ flask = [
 ]
 fleet = [
     { name = "logfire-sdk", extra = ["fleet"] },
-]
-gateway = [
-    { name = "logfire-sdk", extra = ["gateway"] },
 ]
 google-genai = [
     { name = "logfire-sdk", extra = ["google-genai"] },
@@ -2954,6 +2963,9 @@ redis = [
 requests = [
     { name = "logfire-sdk", extra = ["requests"] },
 ]
+rich = [
+    { name = "logfire-sdk", extra = ["rich"] },
+]
 sqlalchemy = [
     { name = "logfire-sdk", extra = ["sqlalchemy"] },
 ]
@@ -2969,6 +2981,9 @@ system-metrics = [
 urllib = [
     { name = "logfire-sdk", extra = ["urllib"] },
 ]
+urllib3 = [
+    { name = "logfire-sdk", extra = ["urllib3"] },
+]
 variables = [
     { name = "logfire-sdk", extra = ["variables"] },
 ]
@@ -2979,7 +2994,6 @@ wsgi = [
 [package.metadata]
 requires-dist = [
     { name = "logfire-cli", specifier = ">=0.1.20" },
-    { name = "logfire-sdk", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["agent-sandboxes"], marker = "extra == 'agent-sandboxes'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["aiohttp"], marker = "extra == 'aiohttp'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["aiohttp-client"], marker = "extra == 'aiohttp-client'", editable = "logfire-sdk" },
@@ -2987,6 +3001,7 @@ requires-dist = [
     { name = "logfire-sdk", extras = ["asgi"], marker = "extra == 'asgi'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["asyncpg"], marker = "extra == 'asyncpg'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["aws-lambda"], marker = "extra == 'aws-lambda'", editable = "logfire-sdk" },
+    { name = "logfire-sdk", extras = ["botocore"], marker = "extra == 'botocore'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["celery"], marker = "extra == 'celery'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["datasets"], marker = "extra == 'datasets'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["django"], marker = "extra == 'django'", editable = "logfire-sdk" },
@@ -2994,7 +3009,6 @@ requires-dist = [
     { name = "logfire-sdk", extras = ["fastapi"], marker = "extra == 'fastapi'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["flask"], marker = "extra == 'flask'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["fleet"], marker = "extra == 'fleet'", editable = "logfire-sdk" },
-    { name = "logfire-sdk", extras = ["gateway"], marker = "extra == 'gateway'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["google-genai"], marker = "extra == 'google-genai'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["httpx"], marker = "extra == 'httpx'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["litellm"], marker = "extra == 'litellm'", editable = "logfire-sdk" },
@@ -3005,15 +3019,18 @@ requires-dist = [
     { name = "logfire-sdk", extras = ["pymongo"], marker = "extra == 'pymongo'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["redis"], marker = "extra == 'redis'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["requests"], marker = "extra == 'requests'", editable = "logfire-sdk" },
+    { name = "logfire-sdk", extras = ["rich"], editable = "logfire-sdk" },
+    { name = "logfire-sdk", extras = ["rich"], marker = "extra == 'rich'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["sqlalchemy"], marker = "extra == 'sqlalchemy'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["sqlite3"], marker = "extra == 'sqlite3'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["starlette"], marker = "extra == 'starlette'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["system-metrics"], marker = "extra == 'system-metrics'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["urllib"], marker = "extra == 'urllib'", editable = "logfire-sdk" },
+    { name = "logfire-sdk", extras = ["urllib3"], marker = "extra == 'urllib3'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["variables"], marker = "extra == 'variables'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["wsgi"], marker = "extra == 'wsgi'", editable = "logfire-sdk" },
 ]
-provides-extras = ["gateway", "agent-sandboxes", "system-metrics", "asgi", "wsgi", "aiohttp", "aiohttp-client", "aiohttp-server", "celery", "django", "fastapi", "flask", "httpx", "starlette", "litestar", "sqlalchemy", "asyncpg", "psycopg", "psycopg2", "pymongo", "redis", "requests", "mysql", "sqlite3", "urllib", "aws-lambda", "google-genai", "litellm", "dspy", "datasets", "variables", "fleet"]
+provides-extras = ["rich", "agent-sandboxes", "system-metrics", "asgi", "wsgi", "aiohttp", "aiohttp-client", "aiohttp-server", "botocore", "celery", "django", "fastapi", "flask", "httpx", "starlette", "litestar", "sqlalchemy", "asyncpg", "psycopg", "psycopg2", "pymongo", "redis", "requests", "urllib3", "mysql", "sqlite3", "urllib", "aws-lambda", "google-genai", "litellm", "dspy", "datasets", "variables", "fleet"]
 
 [[package]]
 name = "logfire-api"
@@ -3109,6 +3126,7 @@ dev = [
     { name = "backports-zstd", marker = "python_full_version < '3.14'" },
     { name = "boto3" },
     { name = "botocore" },
+    { name = "botocore-stubs" },
     { name = "celery" },
     { name = "claude-agent-sdk" },
     { name = "cloudpickle" },
@@ -3141,6 +3159,8 @@ dev = [
     { name = "logfire-fleet-otel" },
     { name = "loguru" },
     { name = "mypy" },
+    { name = "mypy-boto3-bedrock-runtime" },
+    { name = "mypy-boto3-s3" },
     { name = "mysql-connector-python" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "openai" },
@@ -3169,6 +3189,8 @@ dev = [
     { name = "opentelemetry-instrumentation-sqlite3" },
     { name = "opentelemetry-instrumentation-starlette" },
     { name = "opentelemetry-instrumentation-system-metrics" },
+    { name = "opentelemetry-instrumentation-threading" },
+    { name = "opentelemetry-instrumentation-urllib3" },
     { name = "opentelemetry-instrumentation-wsgi" },
     { name = "packaging" },
     { name = "pandas" },
@@ -3228,6 +3250,7 @@ dev = [
     { name = "backports-zstd", marker = "python_full_version < '3.14'", specifier = ">=1.7.0" },
     { name = "boto3", specifier = ">=1.28.57" },
     { name = "botocore", specifier = ">=1.31.57" },
+    { name = "botocore-stubs" },
     { name = "celery", specifier = ">=5.4.0" },
     { name = "claude-agent-sdk", specifier = ">=0" },
     { name = "cloudpickle", specifier = ">=3.0.0" },
@@ -3259,6 +3282,8 @@ dev = [
     { name = "logfire-fleet-otel", specifier = ">=0.2.1,<0.3" },
     { name = "loguru", specifier = ">=0.7.3" },
     { name = "mypy", specifier = ">=1.10.0" },
+    { name = "mypy-boto3-bedrock-runtime" },
+    { name = "mypy-boto3-s3" },
     { name = "mysql-connector-python", specifier = ">=8.0" },
     { name = "numpy", marker = "python_full_version < '3.12'", specifier = ">=2.0" },
     { name = "openai", specifier = ">=1.108.1" },
@@ -3287,6 +3312,8 @@ dev = [
     { name = "opentelemetry-instrumentation-sqlite3", specifier = ">=0.42b0" },
     { name = "opentelemetry-instrumentation-starlette", specifier = ">=0.42b0" },
     { name = "opentelemetry-instrumentation-system-metrics", specifier = ">=0.42b0" },
+    { name = "opentelemetry-instrumentation-threading", specifier = ">=0.46b0" },
+    { name = "opentelemetry-instrumentation-urllib3", specifier = ">=0.61b0" },
     { name = "opentelemetry-instrumentation-wsgi", specifier = ">=0.42b0" },
     { name = "packaging" },
     { name = "pandas", specifier = ">=2.1.2" },
@@ -3348,7 +3375,6 @@ dependencies = [
     { name = "opentelemetry-semantic-conventions" },
     { name = "protobuf" },
     { name = "requests" },
-    { name = "rich" },
     { name = "typing-extensions" },
 ]
 
@@ -3374,6 +3400,9 @@ asyncpg = [
 aws-lambda = [
     { name = "opentelemetry-instrumentation-aws-lambda" },
 ]
+botocore = [
+    { name = "opentelemetry-instrumentation-botocore" },
+]
 celery = [
     { name = "opentelemetry-instrumentation-celery" },
 ]
@@ -3397,11 +3426,6 @@ flask = [
 ]
 fleet = [
     { name = "logfire-fleet-otel" },
-]
-gateway = [
-    { name = "httpx" },
-    { name = "starlette" },
-    { name = "uvicorn" },
 ]
 google-genai = [
     { name = "opentelemetry-instrumentation-google-genai" },
@@ -3437,6 +3461,9 @@ redis = [
 requests = [
     { name = "opentelemetry-instrumentation-requests" },
 ]
+rich = [
+    { name = "rich" },
+]
 sqlalchemy = [
     { name = "opentelemetry-instrumentation-sqlalchemy" },
 ]
@@ -3452,6 +3479,9 @@ system-metrics = [
 urllib = [
     { name = "opentelemetry-instrumentation-urllib" },
 ]
+urllib3 = [
+    { name = "opentelemetry-instrumentation-urllib3" },
+]
 variables = [
     { name = "pydantic" },
     { name = "pydantic-handlebars" },
@@ -3465,7 +3495,6 @@ requires-dist = [
     { name = "certifi", specifier = ">=2026.10.19" },
     { name = "executing", specifier = ">=2.0.1" },
     { name = "httpx", marker = "extra == 'datasets'", specifier = ">=0.27.2" },
-    { name = "httpx", marker = "extra == 'gateway'", specifier = ">=0.27.0" },
     { name = "litestar", marker = "extra == 'litestar'", specifier = ">=2.11.0" },
     { name = "logfire-fleet-otel", marker = "extra == 'fleet'", specifier = ">=0.2.1,<0.3" },
     { name = "openinference-instrumentation-dspy", marker = "extra == 'dspy'", specifier = ">=0" },
@@ -3481,6 +3510,7 @@ requires-dist = [
     { name = "opentelemetry-instrumentation-asgi", marker = "extra == 'litestar'", specifier = ">=0.42b0" },
     { name = "opentelemetry-instrumentation-asyncpg", marker = "extra == 'asyncpg'", specifier = ">=0.42b0" },
     { name = "opentelemetry-instrumentation-aws-lambda", marker = "extra == 'aws-lambda'", specifier = ">=0.42b0" },
+    { name = "opentelemetry-instrumentation-botocore", marker = "extra == 'botocore'", specifier = ">=0.42b0" },
     { name = "opentelemetry-instrumentation-celery", marker = "extra == 'celery'", specifier = ">=0.42b0" },
     { name = "opentelemetry-instrumentation-django", marker = "extra == 'django'", specifier = ">=0.42b0" },
     { name = "opentelemetry-instrumentation-fastapi", marker = "extra == 'fastapi'", specifier = ">=0.42b0" },
@@ -3498,6 +3528,7 @@ requires-dist = [
     { name = "opentelemetry-instrumentation-starlette", marker = "extra == 'starlette'", specifier = ">=0.42b0" },
     { name = "opentelemetry-instrumentation-system-metrics", marker = "extra == 'system-metrics'", specifier = ">=0.42b0" },
     { name = "opentelemetry-instrumentation-urllib", marker = "extra == 'urllib'", specifier = ">=0.42b0" },
+    { name = "opentelemetry-instrumentation-urllib3", marker = "extra == 'urllib3'", specifier = ">=0.61b0" },
     { name = "opentelemetry-instrumentation-wsgi", marker = "extra == 'wsgi'", specifier = ">=0.42b0" },
     { name = "opentelemetry-sdk", specifier = ">=1.39.0,<1.46.0" },
     { name = "opentelemetry-semantic-conventions", specifier = ">=0.60b0,<0.67b0" },
@@ -3511,12 +3542,10 @@ requires-dist = [
     { name = "pydantic-handlebars", marker = "extra == 'variables'", specifier = ">=0.2.1" },
     { name = "pydantic-monty-client", marker = "extra == 'agent-sandboxes'", specifier = ">=1.6.0" },
     { name = "requests", specifier = ">=2.31.0" },
-    { name = "rich", specifier = ">=13.4.2" },
-    { name = "starlette", marker = "extra == 'gateway'", specifier = ">=0.37.0" },
+    { name = "rich", marker = "extra == 'rich'", specifier = ">=13.4.2" },
     { name = "typing-extensions", specifier = ">=4.13.0" },
-    { name = "uvicorn", marker = "extra == 'gateway'", specifier = ">=0.30.0" },
 ]
-provides-extras = ["gateway", "agent-sandboxes", "system-metrics", "asgi", "wsgi", "aiohttp", "aiohttp-client", "aiohttp-server", "celery", "django", "fastapi", "flask", "httpx", "starlette", "litestar", "sqlalchemy", "asyncpg", "psycopg", "psycopg2", "pymongo", "redis", "requests", "mysql", "sqlite3", "urllib", "aws-lambda", "google-genai", "litellm", "dspy", "datasets", "variables", "fleet"]
+provides-extras = ["rich", "agent-sandboxes", "system-metrics", "asgi", "wsgi", "aiohttp", "aiohttp-client", "aiohttp-server", "botocore", "celery", "django", "fastapi", "flask", "httpx", "starlette", "litestar", "sqlalchemy", "asyncpg", "psycopg", "psycopg2", "pymongo", "redis", "requests", "urllib3", "mysql", "sqlite3", "urllib", "aws-lambda", "google-genai", "litellm", "dspy", "datasets", "variables", "fleet"]
 
 [[package]]
 name = "loguru"
@@ -4022,6 +4051,30 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/42/2f/005185e6ab4752fd6cc2d1a6d1421fe21979770afe2490c00c555f34a913/mypy-2.4.1-cp315-cp315t-win_amd64.whl", hash = "sha256:de95648e0a6d46fa9929b956ed2c87c5dc9933d4d59945e6390e9d753c74e7c1", size = 12353324, upload-time = "2026-10-28T19:22:51.481Z" },
     { url = "https://files.pythonhosted.org/packages/a1/d6/20420cc9c780087139662534d128c2f3274361f8bb7e9cf0d5495a846ed5/mypy-2.4.1-cp315-cp315t-win_arm64.whl", hash = "sha256:ef8d5be90032261197ac388d945d8ff4f476c95880798a1911760af64ddfe71f", size = 11845599, upload-time = "2026-10-28T19:22:23.136Z" },
     { url = "https://files.pythonhosted.org/packages/21/5c/6e8010f8f2c4ad817364592d4b3883633417269b913fc9d5174fdeb7e565/mypy-2.4.1-py3-none-any.whl", hash = "sha256:1784648d6ec8c2b5465e3f26241b845a0b3cb4e56c993c64abe16989e7698999", size = 2801286, upload-time = "2026-10-28T19:21:19.516Z" },
+]
+
+[[package]]
+name = "mypy-boto3-bedrock-runtime"
+version = "1.44.8"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "typing-extensions", marker = "python_full_version < '3.12'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/51/2a/94f764c7bc1deb4ecccad92510ddff90cd22b74c0e39bcf3d49ef38c8353/mypy_boto3_bedrock_runtime-1.44.8.tar.gz", hash = "sha256:9096147504c87bff54db7b2508ebee74a48dcee2c97ebbb88e6bb48bff501640", size = 31694, upload-time = "2026-11-20T21:38:31.888Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/af/4b/04c50838d8cff08be78e6e51d023a082a36d01f370985f05a256831c8265/mypy_boto3_bedrock_runtime-1.44.8-py3-none-any.whl", hash = "sha256:a9e7f480be733a959cba3ffc0857c453d1687a800c32fbf16c90fe063dca72dc", size = 38097, upload-time = "2026-11-20T21:38:30.542Z" },
+]
+
+[[package]]
+name = "mypy-boto3-s3"
+version = "1.44.6"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "typing-extensions", marker = "python_full_version < '3.12'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/1b/34/2cfc7c13650830a2d6ab593218a09dbb7fed9bdcfca229f8206c3f1a52a8/mypy_boto3_s3-1.44.6.tar.gz", hash = "sha256:82149e61a10ba7e1cab3a2d2c6333370d81143bb93ee2ae2348c355e7df2b7ef", size = 79839, upload-time = "2026-11-19T00:42:58.138Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f9/ac/cf28701919efa40816ed4ea429a85b4877862a45db9b1d36089eeb0e03e5/mypy_boto3_s3-1.44.6-py3-none-any.whl", hash = "sha256:d36c7214d8f030d078176dc608666e4cdde0c9b9577ca99d723a7e3bc10e7428", size = 87230, upload-time = "2026-11-19T00:42:55.968Z" },
 ]
 
 [[package]]
@@ -4826,6 +4879,20 @@ wheels = [
 ]
 
 [[package]]
+name = "opentelemetry-instrumentation-threading"
+version = "0.66b2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "opentelemetry-api" },
+    { name = "opentelemetry-instrumentation" },
+    { name = "wrapt" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/8c/bc/7e342fed05def315771aca1e7c4f1ab9efc7bf31da6775a890d965888f2a/opentelemetry_instrumentation_threading-0.66b2.tar.gz", hash = "sha256:512e0d4b568eff36ca15a977b507ddc1e64a38f93dbcafa4e701b3555b066991", size = 9032, upload-time = "2026-10-29T17:38:48.386Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/36/e3/667156215ae69ec6290573da351365e4787f09f89a9b9304d1e5248f491a/opentelemetry_instrumentation_threading-0.66b2-py3-none-any.whl", hash = "sha256:647480ef889595d577fea66d0cfcec395cf5d89888bbe05ca9919355797c85a3", size = 8491, upload-time = "2026-10-29T17:37:57.742Z" },
+]
+
+[[package]]
 name = "opentelemetry-instrumentation-urllib"
 version = "0.66b2"
 source = { registry = "https://pypi.org/simple" }
@@ -4838,6 +4905,22 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/91/8e/73a441b9c1d65fb7aaa19bc1f6226a73019cddc96f5a10f207fd7695cc3a/opentelemetry_instrumentation_urllib-0.66b2.tar.gz", hash = "sha256:12259042b0db0ea3d11e0353c1acb3d3b73c0c8b7ac4a26b36e8c71db610171f", size = 16576, upload-time = "2026-10-29T17:38:51.187Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ae/5a/ee8b08e494a1ec120cc26929a4dc7a996cb409cf7fd77329eb2d83731536/opentelemetry_instrumentation_urllib-0.66b2-py3-none-any.whl", hash = "sha256:0d360688189c9216de773e4c56eb2418e7a1c2ef15742be68e2cba5be1fabc8e", size = 13077, upload-time = "2026-10-29T17:38:01.078Z" },
+]
+
+[[package]]
+name = "opentelemetry-instrumentation-urllib3"
+version = "0.65b0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "opentelemetry-api" },
+    { name = "opentelemetry-instrumentation" },
+    { name = "opentelemetry-semantic-conventions" },
+    { name = "opentelemetry-util-http" },
+    { name = "wrapt" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/44/62/b0bb0b4952720640e9627eeaa185d6948ea9d1528e16f6828372b2d4a8ca/opentelemetry_instrumentation_urllib3-0.65b0.tar.gz", hash = "sha256:6345f5c38785801e1a112895967eabec4e1076e30ecc7e9bd2af87dffc541bf9", size = 18949, upload-time = "2026-07-16T15:26:24.815Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/65/c5/e8aed121604c378b6a196568cef166a976a274231cee2ffc7a3b5f29f14e/opentelemetry_instrumentation_urllib3-0.65b0-py3-none-any.whl", hash = "sha256:696f3a59f153f23771dfadc826b03c548a2a308984987da9a094aeae23d609ca", size = 13516, upload-time = "2026-07-16T15:25:41.924Z" },
 ]
 
 [[package]]

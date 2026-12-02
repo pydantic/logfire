@@ -258,7 +258,9 @@ def test_inspect(tmp_dir_cwd: Path, capsys: pytest.CaptureFixture[str]) -> None:
     ('installed', 'requirements'),
     [
         (['requests'], ["'logfire[requests]'"]),
+        (['urllib3'], ["'logfire[urllib3]'", "'opentelemetry-instrumentation-urllib3>=0.61b0'"]),
         (['pymysql'], ['opentelemetry-instrumentation-pymysql']),
+        (['boto3', 'botocore'], ["'logfire[botocore]'"]),
         (['requests', 'pymysql'], ["'logfire[requests]'", 'opentelemetry-instrumentation-pymysql']),
         (['psycopg', 'psycopg2'], ["'logfire[psycopg,psycopg2]'"]),
         (['psycopg', 'psycopg2', 'opentelemetry-instrumentation-psycopg'], ["'logfire[psycopg2]'"]),
@@ -350,6 +352,26 @@ def test_recommended_packages_with_dependencies(
 ) -> None:
     recommendations = find_recommended_instrumentations_to_install(otel_instrumentation_map, set(), installed)
     assert recommendations == should_install
+
+
+def test_urllib3_recommendations_when_requests_is_excluded_or_urllib3_needs_upgrade() -> None:
+    urllib3_package = 'opentelemetry-instrumentation-urllib3'
+    requests_package = 'opentelemetry-instrumentation-requests'
+    installed_clients = {'requests', 'urllib3'}
+
+    assert find_recommended_instrumentations_to_install({urllib3_package: 'urllib3'}, set(), installed_clients) == {
+        InstrumentationRecommendation(urllib3_package, ('urllib3',), '0.61b0')
+    }
+
+    assert find_recommended_instrumentations_to_install(
+        {urllib3_package: 'urllib3', requests_package: 'requests'},
+        {urllib3_package},
+        installed_clients,
+        {urllib3_package: '0.60b0'},
+    ) == {
+        InstrumentationRecommendation(requests_package, ('requests',)),
+        InstrumentationRecommendation(urllib3_package, ('urllib3',), '0.61b0', already_installed=True),
+    }
 
 
 @pytest.mark.parametrize(
@@ -927,8 +949,7 @@ def test_split_args_action() -> None:
     assert args.foo == ['a', 'b', 'c']
 
 
-def test_instrumented_packages_text_filters_starlette_and_urllib3():
-    # Both special cases: fastapi/starlette and requests/urllib3
+def test_instrumented_packages_text_filters_starlette_and_shows_urllib3():
     installed_otel_pkgs = {
         'opentelemetry-instrumentation-fastapi',
         'opentelemetry-instrumentation-starlette',
@@ -945,6 +966,7 @@ Your instrumentation checklist:
 
 ✓ fastapi (installed and instrumented)
 ✓ requests (installed and instrumented)
+✓ urllib3 (installed and instrumented)
 """
     )
 
@@ -1329,6 +1351,41 @@ def test_parse_run_console_entry_point_is_loaded_before_working_directory(
     main(['run', '--no-summary', 'demo-cli'])
 
     assert marker.exists()
+
+
+def test_parse_run_prefers_console_entry_point_over_same_named_local_file(
+    tmp_dir_cwd: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_dir_cwd / 'demo-cli').write_text("raise AssertionError('ran local file')\n")
+    console_main = Mock(return_value=None)
+    entry_point = Mock()
+    entry_point.load.return_value = console_main
+    context = Mock(installed_otel_pkgs=set(), instrument_pkg_map={})
+    monkeypatch.setattr('logfire.configure', Mock())
+    monkeypatch.setattr('logfire._internal.cli.run.collect_instrumentation_context', Mock(return_value=context))
+    monkeypatch.setattr('logfire._internal.cli.run.importlib.metadata.entry_points', Mock(return_value=[entry_point]))
+
+    main(['run', '--no-summary', 'demo-cli'])
+
+    console_main.assert_called_once_with()
+
+
+@pytest.mark.parametrize('target', ['demo-cli', './demo-cli'])
+def test_parse_run_local_file_named_like_a_command(
+    tmp_dir_cwd: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], target: str
+) -> None:
+    (tmp_dir_cwd / 'demo-cli').write_text("print('ran local file')\n")
+    context = Mock(installed_otel_pkgs=set(), instrument_pkg_map={})
+    monkeypatch.setattr('logfire.configure', Mock())
+    monkeypatch.setattr('logfire._internal.cli.run.collect_instrumentation_context', Mock(return_value=context))
+    # No installed command for a bare name; a path never looks one up.
+    entry_points = Mock(return_value=[])
+    monkeypatch.setattr('logfire._internal.cli.run.importlib.metadata.entry_points', entry_points)
+
+    main(['run', '--no-summary', target])
+
+    assert capsys.readouterr().out == 'ran local file\n'
+    assert entry_points.call_count == (target == 'demo-cli')
 
 
 def test_parse_run_instruments_packages_before_working_directory(

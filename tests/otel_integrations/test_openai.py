@@ -998,6 +998,32 @@ def test_semconv_version_defaults() -> None:
     ]
 
 
+def test_chat_completions_input_reasoning() -> None:
+    from logfire._internal.integrations.llm_providers.openai import get_endpoint_config
+
+    class MockOptions:
+        url = '/chat/completions'
+        json_data = {
+            'model': 'deepseek-reasoner',
+            'messages': [
+                {'role': 'assistant', 'content': 'Eight'},
+                {'role': 'assistant', 'content': 'Nine', 'reasoning_content': 'Four plus five is nine.'},
+            ],
+        }
+
+    config = get_endpoint_config(MockOptions())  # type: ignore
+    assert config.span_data['gen_ai.input.messages'] == [
+        {'role': 'assistant', 'parts': [{'type': 'text', 'content': 'Eight'}]},
+        {
+            'role': 'assistant',
+            'parts': [
+                {'type': 'reasoning', 'content': 'Four plus five is nine.'},
+                {'type': 'text', 'content': 'Nine'},
+            ],
+        },
+    ]
+
+
 async def test_async_chat_completions(instrumented_async_client: openai.AsyncClient, exporter: TestExporter) -> None:
     response = await instrumented_async_client.chat.completions.create(
         model='gpt-4',
@@ -4308,6 +4334,16 @@ I'm zeroing in on the core of the query. The "how are you" is basic, but the "tr
                             'role': 'assistant',
                             'parts': [
                                 {
+                                    'type': 'reasoning',
+                                    'content': """\
+**Interpreting User Intent**
+
+I'm zeroing in on the core of the query. The "how are you" is basic, but the "trick question" label is key. My focus is on decoding what the user *really* wants. I'm anticipating something beyond a simple pleasantry.
+
+
+""",
+                                },
+                                {
                                     'type': 'text',
                                     'content': """\
 That's a clever way to put it! You're right, it is a bit of a trick question for an AI.
@@ -4318,7 +4354,7 @@ However, I am fully operational, my systems are running smoothly, and I'm ready 
 
 So, while I can't genuinely answer it for myself, how are *you* doing today, and what can I help you with?\
 """,
-                                }
+                                },
                             ],
                             'finish_reason': 'stop',
                         }
@@ -7277,5 +7313,131 @@ async def test_responses_websocket_async(exporter: TestExporter) -> None:
                 'response_id': None,
                 'error_type': None,
             },
+        ]
+    )
+
+
+def test_sync_chat_completions_reasoning_content(exporter: TestExporter) -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
+            200,
+            json={
+                'id': 'test_id',
+                'object': 'chat.completion',
+                'created': 1634720000,
+                'model': 'deepseek-reasoner',
+                'choices': [
+                    {
+                        'index': 0,
+                        'finish_reason': 'stop',
+                        'message': {
+                            'role': 'assistant',
+                            'content': 'Nine',
+                            'reasoning_content': 'Four plus five is nine.',
+                        },
+                    }
+                ],
+                'usage': {'completion_tokens': 1, 'prompt_tokens': 2, 'total_tokens': 3},
+            },
+        )
+
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as httpx_client:
+        client = openai.Client(api_key='foobar', http_client=httpx_client)
+        with logfire.instrument_openai(client, version=[1, 'latest']):
+            client.chat.completions.create(
+                model='deepseek-reasoner', messages=[{'role': 'user', 'content': 'What is four plus five?'}]
+            )
+
+    [span] = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    assert span['attributes']['gen_ai.output.messages'] == snapshot(
+        [
+            {
+                'role': 'assistant',
+                'parts': [
+                    {'type': 'reasoning', 'content': 'Four plus five is nine.'},
+                    {'type': 'text', 'content': 'Nine'},
+                ],
+                'finish_reason': 'stop',
+            }
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    ('extra', 'expected_parts'),
+    [
+        (
+            {'reasoning': '', 'reasoning_content': 'rc'},
+            [{'type': 'reasoning', 'content': 'rc'}, {'type': 'text', 'content': 'Nine'}],
+        ),
+        (
+            {'reasoning': 'r', 'reasoning_content': 'rc'},
+            [{'type': 'reasoning', 'content': 'r'}, {'type': 'text', 'content': 'Nine'}],
+        ),
+        ({'reasoning': {'summary': 'x'}}, [{'type': 'text', 'content': 'Nine'}]),
+    ],
+)
+def test_convert_openai_response_reasoning_extras(extra: dict[str, Any], expected_parts: list[dict[str, str]]) -> None:
+    from logfire._internal.integrations.llm_providers.openai import convert_openai_response_to_semconv
+
+    message = chat_completion_message.ChatCompletionMessage.model_validate(
+        {'role': 'assistant', 'content': 'Nine', **extra}
+    )
+    assert convert_openai_response_to_semconv(message, 'stop') == {
+        'role': 'assistant',
+        'parts': expected_parts,
+        'finish_reason': 'stop',
+    }
+
+
+@pytest.mark.parametrize('field', ['reasoning', 'reasoning_content'])
+def test_sync_chat_completions_streaming_reasoning_deltas(exporter: TestExporter, field: str) -> None:
+    def chunk(delta: dict[str, Any], finish_reason: str | None = None) -> dict[str, Any]:
+        return {
+            'id': 'test_id',
+            'object': 'chat.completion.chunk',
+            'created': 1634720000,
+            'model': 'deepseek-reasoner',
+            'choices': [{'index': 0, 'delta': delta, 'finish_reason': finish_reason}],
+        }
+
+    chunks = [
+        chunk({'role': 'assistant', 'content': '', field: 'Four '}),
+        chunk({'content': '', field: 'plus five '}),
+        chunk({'content': '', field: 'is nine.'}),
+        chunk({'content': 'Ni'}),
+        chunk({'content': 'ne'}),
+        chunk({}, 'stop'),
+    ]
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
+            200,
+            text=''.join(f'data: {json.dumps(c)}\n\n' for c in chunks) + 'data: [DONE]\n\n',
+            headers={'content-type': 'text/event-stream'},
+        )
+
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as httpx_client:
+        client = openai.Client(api_key='foobar', http_client=httpx_client)
+        with logfire.instrument_openai(client, version=[1, 'latest']):
+            response = client.chat.completions.create(
+                model='deepseek-reasoner',
+                messages=[{'role': 'user', 'content': 'What is four plus five?'}],
+                stream=True,
+            )
+            for _ in response:
+                ...
+
+    span = exporter.exported_spans_as_dict(parse_json_attributes=True)[-1]
+    assert span['attributes']['gen_ai.output.messages'] == snapshot(
+        [
+            {
+                'role': 'assistant',
+                'parts': [
+                    {'type': 'reasoning', 'content': 'Four plus five is nine.'},
+                    {'type': 'text', 'content': 'Nine'},
+                ],
+                'finish_reason': 'stop',
+            }
         ]
     )

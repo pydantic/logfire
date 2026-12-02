@@ -288,6 +288,14 @@ def get_endpoint_config(
         )
 
 
+def _chat_reasoning_part(message: dict[str, Any]) -> ReasoningPart | None:
+    for field in ('reasoning', 'reasoning_content'):
+        reasoning = message.get(field)
+        if isinstance(reasoning, str) and reasoning:
+            return ReasoningPart(type='reasoning', content=reasoning)
+    return None
+
+
 def convert_chat_completions_to_semconv(
     messages: list[dict[str, Any]],
 ) -> InputMessages:
@@ -321,7 +329,9 @@ def convert_chat_completions_to_semconv(
                 )
             )
         else:
-            # Regular messages: build parts from content and tool calls
+            if role == 'assistant' and (reasoning_part := _chat_reasoning_part(msg)) is not None:
+                parts.append(reasoning_part)
+
             # Add content parts
             if content is not None:
                 parts.extend(_convert_content_part_or_parts(content))
@@ -514,7 +524,10 @@ def convert_openai_response_to_semconv(
     finish_reason: str | None = None,
 ) -> OutputMessage:
     """Convert an OpenAI ChatCompletionMessage to OTel Gen AI Semantic Convention format."""
-    parts: list[MessagePart] = _convert_content_part_or_parts(message.content)
+    parts: list[MessagePart] = []
+    if (reasoning_part := _chat_reasoning_part(message.model_extra or {})) is not None:
+        parts.append(reasoning_part)
+    parts.extend(_convert_content_part_or_parts(message.content))
 
     # A refused request carries its text in `refusal` and leaves `content` empty.
     if refusal := getattr(message, 'refusal', None):
