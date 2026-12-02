@@ -1,0 +1,28 @@
+.agents/skills/review-integration/SKILL.md
+  h_d9dd17644dded9 16
+  s_6b2297ee9c2884::t_b22853d7c37161 6
+  h_d9dd17644dded9 3
+dev-docs/integration-guidelines.md
+  h_d9dd17644dded9 14,91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8ef6be8cf3452d1e6742bdf6d24f4807f9aa8840",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_6b2297ee9c2884": {
+      "agent_id": {
+        "tool": "github-copilot-jetbrains",
+        "id": "1796127566080",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
