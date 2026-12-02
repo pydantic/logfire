@@ -32,7 +32,11 @@ def instrument_urllib3(**kwargs: Any) -> None:
     url_filter = kwargs.pop('url_filter', None)
 
     def redact_url_credentials(url: str) -> str:
-        return remove_url_credentials(url_filter(url) if url_filter is not None else url)
+        filtered_url = url
+        if url_filter is not None:
+            with handle_internal_errors:
+                filtered_url = url_filter(url)
+        return remove_url_credentials(filtered_url)
 
     for name in ('request_hook', 'response_hook'):
         hook = kwargs.get(name)

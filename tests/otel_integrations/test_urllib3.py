@@ -407,6 +407,39 @@ def test_internal_exception_in_urllib3_hooks(
     assert len(exporter.exported_spans_as_dict()) == 1
 
 
+@pytest.mark.parametrize('request_failure', [False, True])
+def test_internal_exception_in_urllib3_url_filter(
+    exporter: TestExporter, caplog: pytest.LogCaptureFixture, request_failure: bool
+) -> None:
+    def url_filter(url: str) -> str:
+        raise RuntimeError('url filter failed')
+
+    error = urllib3.exceptions.ProtocolError('connection dropped')
+    secret_url = 'https://alice:secret@example.com/path'
+    logfire.instrument_urllib3(url_filter=url_filter)
+    try:
+        with mock.patch.object(
+            urllib3.HTTPConnectionPool,
+            '_make_request',
+            side_effect=error if request_failure else None,
+            return_value=urllib3.HTTPResponse(status=200),
+        ):
+            pool = urllib3.HTTPSConnectionPool('example.com')
+            if request_failure:
+                with pytest.raises(urllib3.exceptions.ProtocolError) as exc_info:
+                    pool.urlopen('GET', secret_url, retries=False)
+                assert exc_info.value is error
+            else:
+                assert pool.urlopen('GET', secret_url).status == 200
+    finally:
+        URLLib3Instrumentor().uninstrument()
+
+    assert [str(record.exc_info[1]) for record in caplog.records if record.exc_info] == ['url filter failed']
+    (span,) = exporter.exported_spans_as_dict()
+    assert span['attributes']['http.url'] == 'https://REDACTED:REDACTED@example.com/path'
+    assert span['attributes']['url.full'] == 'https://REDACTED:REDACTED@example.com/path'
+
+
 def test_urllib3_request_failure_restores_context(exporter: TestExporter, instrument_urllib3: None):
     error = urllib3.exceptions.ProtocolError('connection dropped')
     with logfire.span('parent'):
