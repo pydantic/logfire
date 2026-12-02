@@ -1,0 +1,19 @@
+docs/how-to-guides/distributed-tracing.md
+  s_b700ae4d0601c4::t_22a48a560b9eee 45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "97322cc3c8a9196859b199af32e6e718c3696d31",
+  "prompts": {},
+  "sessions": {
+    "s_b700ae4d0601c4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2324f-952a-71b2-911f-5d3e37d14fb7",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
