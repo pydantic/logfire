@@ -89,6 +89,7 @@ if TYPE_CHECKING:
     from litestar import Litestar
     from opentelemetry.instrumentation.asgi.types import ClientRequestHook, ClientResponseHook, ServerRequestHook
     from opentelemetry.metrics import _Gauge as Gauge
+    from opentelemetry.propagators.textmap import TextMapPropagator
     from pydantic_evals.reporting import EvaluationReport
     from pydantic_monty import AsyncMontyRemote
     from pymongo.monitoring import CommandFailedEvent, CommandStartedEvent, CommandSucceededEvent
@@ -2300,6 +2301,57 @@ class Logfire:
 
         self._warn_if_not_initialized_for_instrumentation()
         return instrument_sqlite3(conn=conn, **{'tracer_provider': self._config.get_tracer_provider(), **kwargs})
+
+    def instrument_botocore(
+        self,
+        *,
+        request_hook: Callable[[trace_api.Span, str, str, dict[str, Any]], None] = _UNSET,
+        response_hook: Callable[[trace_api.Span, str, str, dict[str, Any] | None], None] = _UNSET,
+        propagator: TextMapPropagator = _UNSET,
+        **kwargs: Any,
+    ) -> None:
+        """Instrument boto3 and botocore so that spans are created for AWS API calls.
+
+        See the [Boto3 guide](../../integrations/boto3.md) and the
+        [OpenTelemetry Botocore documentation](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/botocore/botocore.html#api).
+        Instrumentation applies to all synchronous clients in the process, including existing clients.
+        Repeated calls warn and keep the first installation's settings.
+
+        Omitted options use upstream defaults, which may change between versions.
+        Exceptions raised by request and response hooks are logged without interrupting the AWS call.
+
+        Args:
+            request_hook: Called before the AWS request with the span, service name, operation name,
+                and request parameters. The upstream default is no hook.
+                See [request and response hooks](../../integrations/boto3.md#request-and-response-hooks).
+            response_hook: Called after the AWS request with the span, service name, operation name,
+                and response dictionary, or `None` when no response is available.
+                The upstream default is no hook.
+                See [request and response hooks](../../integrations/boto3.md#request-and-response-hooks).
+            propagator: Injects trace context into outgoing request headers. The upstream default is
+                `AwsXRayPropagator`. This controls outgoing headers independently of the
+                `distributed_tracing` configuration, which controls incoming context extraction.
+                See [trace context propagation](../../integrations/boto3.md#trace-context-propagation).
+            **kwargs: Additional keyword arguments passed to the
+                [OpenTelemetry instrument method](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/botocore/botocore.html#api).
+        """
+        from .integrations.botocore import instrument_botocore
+
+        self._warn_if_not_initialized_for_instrumentation()
+        options = {
+            'request_hook': request_hook,
+            'response_hook': response_hook,
+            'propagator': propagator,
+        }
+        return instrument_botocore(
+            **{
+                'tracer_provider': self._config.get_tracer_provider(),
+                'meter_provider': self._config.get_meter_provider(),
+                'logger_provider': self._config.get_logger_provider(),
+                **{name: value for name, value in options.items() if value is not _UNSET},
+                **kwargs,
+            },
+        )
 
     def instrument_aws_lambda(
         self,
