@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..utils import get_version
+from ..utils import get_version, handle_internal_errors
 
 _MINIMUM_VERSION = '0.61b0'
 _INSTALL_INSTRUCTIONS = "\nYou can install a compatible version with:\n    pip install -U 'logfire[urllib3]'"
@@ -33,5 +33,10 @@ def instrument_urllib3(**kwargs: Any) -> None:
 
     def redact_url_credentials(url: str) -> str:
         return remove_url_credentials(url_filter(url) if url_filter is not None else url)
+
+    for name in ('request_hook', 'response_hook'):
+        hook = kwargs.get(name)
+        if callable(hook):
+            kwargs[name] = handle_internal_errors(hook)
 
     URLLib3Instrumentor().instrument(url_filter=redact_url_credentials, **kwargs)

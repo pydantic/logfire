@@ -318,10 +318,10 @@ def test_urllib3_options_forwarded():
     filter_url = options.pop('url_filter')
     assert filter_url('https://example.com/original') == 'https://REDACTED:REDACTED@example.com/filtered'
     url_filter.assert_called_once_with('https://example.com/original')
+    assert options.pop('request_hook').__wrapped__ is request_hook
+    assert options.pop('response_hook').__wrapped__ is response_hook
     assert options == {
         'excluded_urls': 'health',
-        'request_hook': request_hook,
-        'response_hook': response_hook,
         'tracer_provider': tracer_provider,
         'meter_provider': meter_provider,
         'captured_request_headers': ['content-type'],
@@ -366,6 +366,45 @@ def test_urllib3_hooks_exclusion_and_repeated_installation(exporter: TestExporte
         assert 'private-credential' not in repr(span)
     finally:
         URLLib3Instrumentor().uninstrument()
+
+
+@pytest.mark.parametrize('request_failure', [False, True])
+def test_internal_exception_in_urllib3_hooks(
+    exporter: TestExporter, caplog: pytest.LogCaptureFixture, request_failure: bool
+) -> None:
+    calls: list[str] = []
+
+    def request_hook(span: Span, pool: urllib3.HTTPConnectionPool, request: RequestInfo) -> None:
+        calls.append('request')
+        raise RuntimeError('request hook failed')
+
+    def response_hook(span: Span, pool: urllib3.HTTPConnectionPool, response: urllib3.HTTPResponse) -> None:
+        calls.append('response')
+        raise RuntimeError('response hook failed')
+
+    error = urllib3.exceptions.ProtocolError('connection dropped')
+    logfire.instrument_urllib3(request_hook=request_hook, response_hook=response_hook)
+    try:
+        with mock.patch.object(
+            urllib3.HTTPConnectionPool,
+            '_make_request',
+            side_effect=error if request_failure else None,
+            return_value=urllib3.HTTPResponse(status=200),
+        ):
+            if request_failure:
+                with pytest.raises(urllib3.exceptions.ProtocolError) as exc_info:
+                    urllib3.PoolManager().request('GET', 'https://example.com/', retries=False)
+                assert exc_info.value is error
+            else:
+                assert urllib3.PoolManager().request('GET', 'https://example.com/').status == 200
+    finally:
+        URLLib3Instrumentor().uninstrument()
+
+    assert calls == (['request'] if request_failure else ['request', 'response'])
+    assert [str(record.exc_info[1]) for record in caplog.records if record.exc_info] == [
+        f'{name} hook failed' for name in calls
+    ]
+    assert len(exporter.exported_spans_as_dict()) == 1
 
 
 def test_urllib3_request_failure_restores_context(exporter: TestExporter, instrument_urllib3: None):
