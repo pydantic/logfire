@@ -1,0 +1,19 @@
+dev-docs/documentation-style-guide.md
+  s_04039d883f490b::t_f83cad69799341 137-138,368,417-420
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9e25730fac22bb33619ce07d2f74b0ea461a2d48",
+  "prompts": {},
+  "sessions": {
+    "s_04039d883f490b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23667-3b3e-7780-93d5-fc427fa6294e",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
