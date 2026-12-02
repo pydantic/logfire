@@ -13,7 +13,8 @@ duration), nested in the **trace** (the journey of a request) that triggered it.
 
 - The AWS service and operation, such as `S3.ListBuckets`
 - The region, duration, and errors for each API call
-- Model and token-usage attributes for supported Amazon Bedrock model calls
+- Model and token-usage attributes for supported Amazon Bedrock model calls, plus input/output
+  token measurements in the `gen_ai.client.token.usage` metric
 
 !!! note "AWS request details are sent to Logfire"
     Operation names, resource identifiers, and error details can be recorded as span attributes and
