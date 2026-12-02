@@ -344,3 +344,54 @@ def test_botocore_hooks_and_propagator_on_existing_client(
     spans = exporter.exported_spans_as_dict()
     assert len(spans) == 1
     assert spans[0]['attributes']['hook.called'] is True
+
+
+@pytest.mark.parametrize('aws_error', [False, True])
+def test_internal_exception_in_botocore_hooks(
+    aws_error: bool, caplog: pytest.LogCaptureFixture, exporter: TestExporter
+) -> None:
+    calls: list[str] = []
+
+    def request_hook(span: Span, service: str, operation: str, params: dict[str, Any]) -> None:
+        calls.append('request')
+        raise RuntimeError('request hook failed')
+
+    def response_hook(span: Span, service: str, operation: str, result: dict[str, Any] | None) -> None:
+        calls.append('response')
+        raise RuntimeError('response hook failed')
+
+    client = cast(
+        'S3Client',
+        get_session().create_client(
+            's3',
+            region_name='us-east-1',
+            aws_access_key_id='testing',
+            aws_secret_access_key='testing',
+        ),
+    )
+    with closing(client), Stubber(client) as stubber:
+        logfire.instrument_botocore(request_hook=request_hook, response_hook=response_hook)
+        try:
+            if aws_error:
+                stubber.add_client_error('list_buckets', service_error_code='AccessDenied', http_status_code=403)
+                with pytest.raises(ClientError) as exc:
+                    client.list_buckets()
+                assert exc.value.response.get('Error', {}).get('Code') == 'AccessDenied'
+            else:
+                stubber.add_response('list_buckets', {'Buckets': []})
+                assert client.list_buckets()['Buckets'] == []
+            stubber.assert_no_pending_responses()
+        finally:
+            BotocoreInstrumentor().uninstrument()
+
+    assert calls == ['request', 'response']
+    assert [str(record.exc_info[1]) for record in caplog.records if record.exc_info] == [
+        'request hook failed',
+        'response hook failed',
+    ]
+    completed_spans = [
+        span for span in exporter.exported_spans if (span.attributes or {}).get('logfire.span_type') != 'pending_span'
+    ]
+    assert len(completed_spans) == 1
+    expected_status = StatusCode.ERROR if aws_error else StatusCode.UNSET
+    assert completed_spans[0].status.status_code == expected_status

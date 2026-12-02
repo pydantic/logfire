@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..utils import handle_internal_errors
+
 try:
     from opentelemetry.instrumentation.botocore import BotocoreInstrumentor
 except ModuleNotFoundError as exc:
@@ -29,5 +31,10 @@ def instrument_botocore(**kwargs: Any) -> None:
     }.items():
         if not hasattr(gen_ai_attributes, name):
             setattr(gen_ai_attributes, name, value)
+
+    for name in ('request_hook', 'response_hook'):
+        hook = kwargs.get(name)
+        if callable(hook):
+            kwargs[name] = handle_internal_errors(hook)
 
     return BotocoreInstrumentor().instrument(**kwargs)

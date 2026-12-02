@@ -130,8 +130,8 @@ Use `request_hook` or `response_hook` to add attributes to an AWS span. Both def
 - `response_hook(span, service_name, operation_name, result)` runs after the request, including
   when it fails. `result` is the response dictionary, or `None` when no response is available.
 
-Exceptions raised by these hooks propagate to the caller. A request hook can prevent the AWS call,
-and a response hook can replace the exception raised by a failed call.
+Logfire logs exceptions raised by these hooks and allows the AWS call to continue.
+Hook failures do not replace exceptions raised by the AWS call.
 
 ### Trace context propagation
 
