@@ -18,9 +18,8 @@ application data.
 
 {{ install_logfire(extras=['arq']) }}
 
-The extra supports ARQ 0.26 and later, below 1.0, and installs the
-[community OpenTelemetry instrumentor][instrumentor]. Its dependencies currently require Redis
-Python client versions below 6 and wrapt versions below 2.
+The extra installs the [community OpenTelemetry instrumentor][instrumentor]. ARQ requires
+Redis Python client versions below 6, and the instrumentor requires wrapt versions below 2.
 
 ## Queue and run a job
 
@@ -30,8 +29,7 @@ Start a local Redis server for ARQ to store jobs:
 docker run --rm -p 127.0.0.1:6379:6379 redis:7
 ```
 
-Save this as `arq_demo.py` and run `python arq_demo.py`. The script queues a job and runs a worker
-until the queue is empty.
+This script queues a job and runs a worker until the queue is empty.
 
 ```py title="arq_demo.py" hl_lines="8-9" skip-run="true" skip-reason="external-connection"
 import asyncio
@@ -46,23 +44,20 @@ logfire.instrument_arq()
 
 
 async def greet(ctx, name):
-    return f"Hello, {name}!"
+    return f'Hello, {name}!'
 
 
 async def main():
-    queue = "arq:queue:logfire-demo"
+    queue = 'arq:queue:logfire-demo'
     redis = await create_pool()
-    try:
-        job = await redis.enqueue_job("greet", "World", _queue_name=queue)
-        assert job is not None
-        worker = Worker([greet], redis_pool=redis, queue_name=queue, burst=True, handle_signals=False)
-        await worker.async_run()
-        print(await job.result(timeout=5))
-    finally:
-        await redis.aclose(close_connection_pool=True)
+    job = await redis.enqueue_job('greet', 'World', _queue_name=queue)
+    assert job is not None
+    worker = Worker([greet], redis_pool=redis, queue_name=queue, burst=True, handle_signals=False)
+    await worker.async_run()
+    print(await job.result(timeout=5))
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     asyncio.run(main())
 ```
 
@@ -88,7 +83,7 @@ the same job ID.
 - **Enqueue raises `IndexError`.** With instrumentor version 0.50b1, pass the job name as the
   first positional argument, as in the example.
 - **A job fails with an unexpected `_carrier` keyword.** With instrumentor version 0.50b1,
-  leave `OTEL_PYTHON_ARQ_EXCLUDED_TASKS` unset when producers and workers are instrumented.
+  leave the `OTEL_PYTHON_ARQ_EXCLUDED_TASKS` environment variable unset when producers and workers are instrumented.
 - **The spans appear in separate traces.** Check that both processes are instrumented and that
   the worker accepts distributed trace context.
 
