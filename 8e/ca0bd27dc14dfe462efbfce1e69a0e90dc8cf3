@@ -1,0 +1,35 @@
+logfire-sdk/logfire/_internal/integrations/asyncio_.py
+  s_a276502efc0a02::t_5e3a9fbfb7d5f3 36-37,39
+  s_a276502efc0a02::t_530fe2690d0e91 4,35,38,40-48
+logfire-sdk/logfire/_internal/async_.py
+  s_a276502efc0a02::t_f90f8d43f6ff06 102
+  s_a276502efc0a02::t_5e3a9fbfb7d5f3 46,48
+  s_a276502efc0a02::t_530fe2690d0e91 14,17-18,24-29,41-45,47,63,108
+docs/integrations/asyncio.md
+  s_a276502efc0a02::t_9cb0160391e34f 86-88
+tests/otel_integrations/test_asyncio.py
+  s_a276502efc0a02::t_530fe2690d0e91 17,156-168,171
+  s_a276502efc0a02::t_9cb0160391e34f 169-170
+  s_a276502efc0a02::t_cd1944e5d79fe9 172-173
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8eca0bd27dc14dfe462efbfce1e69a0e90dc8cf3",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_a276502efc0a02": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b81-94ae-74e0-8aa4-4bddca1aefad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
