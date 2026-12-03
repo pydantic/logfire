@@ -142,6 +142,14 @@ Use this checklist when creating, changing, reviewing, or auditing a Logfire int
 
 - Required: follow `dev-docs/documentation-style-guide.md` for public documentation, including plain-language explanations of unfamiliar terms.
 - Conditional: add or update the integration page, integrations index, and `docs/navigation.yml` when introducing or changing a public integration. An existing general page may suffice when it accurately covers the feature.
+- For Python integration guides, use this structure by default:
+
+  1. **What you'll capture** explains what Logfire records by default and what readers must opt into.
+  2. `{{ before_you_start() }}` provides shared prerequisites before installation when the example assumes a Logfire project and credentials.
+  3. **Installation** gives the install instructions.
+  4. **Usage** shows the runnable example and highlights the instrumentation calls.
+
+  Use task-specific headings when they help readers find a step, and keep installation and usage in separate sections.
 - Use `{{ install_logfire(extras=['...']) }}` in the docs when an extra is required for the integration, and `{{ install_logfire() }}` when no extra is required. Do not hardcode `pip install logfire[extra]` in the docs.
   - Assume the integrated library is already installed; omit separate instructions to install it. Include it only in combined installation instructions for a larger demo that also needs packages beyond Logfire and the integrated library.
 - Required: explain what users will capture, prerequisites, installation, configuration order, and a complete runnable example with the instrumentation change easy to spot.
