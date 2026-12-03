@@ -157,8 +157,8 @@ SELECT
 FROM metrics
 WHERE metric_name = 'asyncio.process.duration'
   AND otel_scope_name = 'opentelemetry.instrumentation.asyncio'
-  AND (attributes->>'type') = 'coroutine'
-  AND (attributes->>'state') = 'finished'
+  AND attributes->>'type' = 'coroutine'
+  AND attributes->>'state' = 'finished'
 GROUP BY attributes->>'name'
 ORDER BY mean_seconds DESC
 ```
