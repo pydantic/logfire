@@ -1,0 +1,19 @@
+dev-docs/specs/arq-instrumentation.md
+  s_377024ee443397::t_af0ab2c5f4d6b5 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a0cff6820884d0325c7a85a1accc9595572cd274",
+  "prompts": {},
+  "sessions": {
+    "s_377024ee443397": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23bbf-0dff-73e3-aa0b-ef14a617e07e",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
