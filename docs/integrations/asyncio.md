@@ -13,6 +13,7 @@ take turns while they wait for things like network responses.
 
 - **Metrics** are numbers tracked over time. The integration counts operations and measures their
   durations at supported `asyncio` API calls, including in libraries that use those APIs.
+  Metrics are recorded even when span capture is off.
 - **Spans** record individual operations with a name, start time, and duration. Enable them for
   selected coroutines, futures, or functions run with `asyncio.to_thread()`.
 - **Warnings** identify callbacks that hold up the event loop. To get these warnings on their own,
@@ -92,8 +93,6 @@ Pass the operation as a positional argument as shown. Calls to the event loop's
 `loop.create_task()` and `loop.run_in_executor()` directly bypass these hooks.
 
 ## Query asyncio metrics
-
-The integration records operation durations even when span capture is off.
 
 | Metric | What it records |
 | --- | --- |
