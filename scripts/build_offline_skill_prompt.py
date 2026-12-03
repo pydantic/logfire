@@ -43,17 +43,10 @@ SKILL_ORDER = [
     'logfire-evals',
 ]
 
-# Every skill body links to this one, by relative path, from its very first
-# step -- it is not an optional deep-dive, it is the auth command sequence
-# every skill's Step 1 depends on. `--no-references` is meant to cut the
-# language-specific deep dives (roughly half the bundle's size), not leave
-# the one reference every skill needs unreachable: a `--no-references` build
-# used to keep the "[Authenticate...](.../references/auth.md)" links from
-# every skill while omitting the file they point at, so the one artifact
-# whose whole point is "works with no fetching" sent a reader straight into
-# a dead link for the most safety-critical reference in the bundle.
+# Keep the shared authentication steps and the hub's project workflows available offline.
 MANDATORY_REFERENCES = [
-    'logfire-instrumentation/references/auth.md',
+    AUTH_REFERENCE_PATH,
+    'logfire-setup/references/project-features.md',
 ]
 RELATIVE_MARKDOWN_LINK = re.compile(
     r'(?P<prefix>\]\()(?P<target>\.\.?/[^)#\s]+\.md)(?P<fragment>#[^)\s]+)?(?P<suffix>\))'
@@ -211,6 +204,7 @@ def _render_appendix(name: str, *, bundled_references: frozenset[str]) -> str:
 
 def _preamble(*, include_references: bool) -> str:
     references_note = ' Authentication links jump directly to the inlined authentication appendix.'
+    references_note += ' The project feature guide is also included in full.'
     references_note += (
         ' Links to the other bundled reference files jump to their inlined entries in the '
         '**Reference Files** appendix at the end.'
@@ -260,11 +254,7 @@ def main() -> None:
     parser.add_argument(
         '--no-references',
         action='store_true',
-        help=(
-            'skill bodies only -- skip the deep-dive reference-file appendix (roughly half the '
-            'size), except the mandatory auth reference every skill depends on, which is always '
-            'kept'
-        ),
+        help='include skill bodies, authentication, and project workflows, but omit optional reference files',
     )
     args = parser.parse_args()
 
