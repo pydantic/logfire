@@ -18,8 +18,8 @@ take turns while they wait for things like network responses.
 - **Warnings** identify callbacks that hold up the event loop. To get these warnings on their own,
   use [`logfire.log_slow_async_callbacks()`][logfire.Logfire.log_slow_async_callbacks].
 
-The metrics and spans come from [OpenTelemetry][opentelemetry-asyncio], the open standard for
-collecting traces, metrics, and logs.
+The [OpenTelemetry Python Contrib asyncio instrumentor][opentelemetry-asyncio] produces these metrics
+and spans. It uses OpenTelemetry, the open standard for collecting traces, metrics, and logs.
 
 {{ before_you_start() }}
 
@@ -29,7 +29,7 @@ collecting traces, metrics, and logs.
 
 ## Usage
 
-Start with metrics. In this example, `create_task()` is the call OpenTelemetry intercepts.
+Start with metrics. In this example, `create_task()` is the call the instrumentor intercepts.
 The task runs the coroutine produced by `do_work()`. A direct `await do_work()` bypasses that
 hook and produces no asyncio metric or span of its own.
 
@@ -78,7 +78,7 @@ row, it is the counter value.
 
 ## What gets measured
 
-OpenTelemetry wraps specific API calls. It measures the coroutine, future, or thread function
+The asyncio instrumentor wraps specific API calls. It measures the coroutine, future, or thread function
 passed into the call. When you pass an existing task to `gather()`, its telemetry comes from
 the call that created it, if that call was instrumented. A nested direct `await` contributes
 to the outer operation's duration.
@@ -154,7 +154,7 @@ supported API, especially when you can't edit the function. Use
 including when it is directly awaited. The decorator can capture selected arguments and puts
 the span in context so spans created inside the function become its children.
 
-The OpenTelemetry span uses the current span as its parent when one exists, while work inside
+The instrumentor's span uses the current span as its parent when one exists, while work inside
 the coroutine keeps the original context. Successful spans show the operation name and timing.
 Failures can add an exception event.
 
@@ -219,7 +219,7 @@ excluded from the slow-callback timer.
 
 [`logfire.instrument_asyncio()`][logfire.Logfire.instrument_asyncio] enables warnings by default
 with a threshold of 0.1 seconds. Pass `slow_duration` in seconds to change it. If you only
-need these warnings or already manage asyncio instrumentation through OpenTelemetry, call
+need these warnings or already install the OpenTelemetry asyncio instrumentor separately, call
 [`logfire.log_slow_async_callbacks()`][logfire.Logfire.log_slow_async_callbacks] to enable
 the check without the asyncio OpenTelemetry extra. Use one setup call per process to avoid
 duplicate warnings.
