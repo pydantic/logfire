@@ -18,8 +18,7 @@ their own integration.
 ## What you'll capture
 
 - Each command a synchronous or asynchronous client runs, with its duration
-- The error type, plus the server error code when Valkey returns one. Server error messages are
-  left out because they can contain command arguments.
+- The exception type, message, and traceback when a command fails
 - The server address, plus the port when it isn't the default
 - The command name, with arguments replaced by `?`
 - The name of the stored function or script a command runs
@@ -161,9 +160,8 @@ logfire run --exclude valkey main.py
 
 Attribute names follow the [proposed Valkey semantic conventions](https://github.com/open-telemetry/semantic-conventions/pull/4128),
 which are still under review. The `db.namespace` attribute is the client's configured database
-index. When Logfire can recover a server error code, it records the code in
-`db.response.status_code` and `error.type`; otherwise, `error.type` contains the exception class
-name.
+index. Failed commands record exceptions normally. Valkey error messages can contain command
+arguments, even when `capture_statement` is `False`.
 
 ::: logfire.Logfire.instrument_valkey
     options:
