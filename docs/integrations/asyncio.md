@@ -35,7 +35,7 @@ Call [`logfire.instrument_asyncio()`][logfire.Logfire.instrument_asyncio] after 
 Logfire. This example produces one warning when the event loop is blocked and one duration
 measurement for a task.
 
-```py title="main.py" hl_lines="6 7" skip-run="true" skip-reason="external-connection"
+```py title="main.py" hl_lines="6 7" skip-lint="true" skip-run="true" skip-reason="external-connection"
 import asyncio
 import time
 
@@ -47,7 +47,7 @@ logfire.instrument_asyncio()
 
 async def do_work():
     # Deliberately block the event loop to trigger a warning.
-    time.sleep(0.2)  # noqa: ASYNC251
+    time.sleep(0.2)
 
 
 async def main():
