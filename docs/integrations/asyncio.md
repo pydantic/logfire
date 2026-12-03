@@ -57,6 +57,8 @@ async def main():
 asyncio.run(main())
 ```
 
+The default warning threshold is 0.1 seconds. Set `slow_duration` to change it.
+
 ??? question "What does a slow callback warning measure?"
 
     For a coroutine, Logfire times how long it runs before it pauses at an `await` that lets
@@ -67,8 +69,6 @@ asyncio.run(main())
     For example, `time.sleep(0.2)` keeps other tasks waiting for 200 milliseconds, so its
     time counts toward the warning. With `await asyncio.sleep(0.2)`, the task pauses and
     other tasks can run during the wait.
-
-    The default warning threshold is 0.1 seconds. Set `slow_duration` to change it.
 
 The duration metric in this example comes from passing `do_work()` to `create_task()`.
 A direct `await do_work()` bypasses that hook and produces no separate asyncio metric or span.
