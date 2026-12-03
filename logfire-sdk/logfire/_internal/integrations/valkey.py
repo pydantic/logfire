@@ -198,7 +198,14 @@ def _capture_statement(span: LogfireSpan, args: tuple[Any, ...], command: str, c
     parts: list[str] = []
     length = 0
     for arg in args:
-        part = _arg_to_str(arg)[: _MAX_QUERY_TEXT_LENGTH + 1]
+        if isinstance(arg, bytes):
+            part = bytes.decode(bytes.__getitem__(arg, slice(None, _MAX_QUERY_TEXT_LENGTH + 1)), errors='replace')
+        elif isinstance(arg, bytearray):
+            part = bytearray.decode(
+                bytearray.__getitem__(arg, slice(None, _MAX_QUERY_TEXT_LENGTH + 1)), errors='replace'
+            )
+        else:
+            part = _arg_to_str(arg)[: _MAX_QUERY_TEXT_LENGTH + 1]
         parts.append(part)
         length += len(part) + 1
         if length > _MAX_QUERY_TEXT_LENGTH + 1:

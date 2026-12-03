@@ -806,3 +806,20 @@ def test_valkey_captured_command_is_bounded(
     assert len(captured) <= 2048
     assert captured.startswith(f'{command} ')
     assert '...' in captured
+
+
+@pytest.mark.parametrize('payload', [b'x' * 10_000, bytearray(b'x' * 10_000)], ids=['bytes', 'bytearray'])
+def test_valkey_captured_binary_command_is_bounded(
+    payload: bytes | bytearray, valkey_behavior: dict[str, Any], exporter: TestExporter
+) -> None:
+    from valkey import Valkey
+
+    uninstrument_valkey()
+    logfire.instrument_valkey(capture_statement=True)
+    assert _sync_execute(Valkey(), 'SET', 'key', payload) == 'OK'
+
+    (span,) = exporter.exported_spans_as_dict()
+    captured = span['attributes']['db.valkey.command']
+    assert len(captured) <= 2048
+    assert captured.startswith('SET key ')
+    assert '...' in captured
