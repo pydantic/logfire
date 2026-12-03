@@ -117,20 +117,20 @@ Open [the SQL Workbench](../guides/web-ui/explore.md) in your Logfire project, s
 that includes the run, and query the `metrics` table:
 
 ```sql
-SELECT metric_name, attributes, metric_avg(value) AS reading
+SELECT metric_name, attributes, ROUND(metric_avg(value), 2) AS reading
 FROM metrics
 WHERE otel_scope_name = 'opentelemetry.instrumentation.asyncio'
 ORDER BY recorded_timestamp DESC
 LIMIT 10
 ```
 
-After one run in a fresh project, expect data like this. The exact duration will vary.
+After one run in a fresh project, the result looks like this:
 
 | `metric_name` | `attributes` | `reading` |
 | --- | --- | ---: |
-| `asyncio.process.duration` | `{"type": "coroutine", "name": "do_work", "state": "finished"}` | ~0.10 |
+| `asyncio.process.duration` | `{"type": "coroutine", "name": "do_work", "state": "finished"}` | 0.1 |
 
-`reading` is the average duration in seconds within that data point.
+`reading` is the average duration in seconds within that data point, rounded to two decimal places.
 
 ## What gets measured
 
@@ -237,23 +237,23 @@ SELECT
     attributes->>'name' AS coroutine,
     attributes->>'state' AS state,
     SUM(metric_count(value)) AS observations,
-    SUM(metric_sum(value)) / NULLIF(SUM(metric_count(value)), 0) AS mean_seconds
+    ROUND(SUM(metric_sum(value)) / NULLIF(SUM(metric_count(value)), 0), 2) AS mean_seconds
 FROM metrics
 WHERE metric_name = 'asyncio.process.duration'
   AND otel_scope_name = 'opentelemetry.instrumentation.asyncio'
   AND attributes->>'type' = 'coroutine'
 GROUP BY bucket, attributes->>'name', attributes->>'state'
-ORDER BY bucket, mean_seconds DESC
+ORDER BY bucket, mean_seconds DESC, coroutine, state
 ```
 
-If the sample falls within one five-minute bucket, expect rows like these. The exact
-durations and the order of rows with similar durations can vary.
+If the sample falls within one five-minute bucket, expect rows like these. Mean durations
+are rounded to two decimal places.
 
 | `bucket` (example) | `coroutine` | `state` | `observations` | `mean_seconds` |
 | --- | --- | --- | ---: | ---: |
-| 14:00 | `refresh_cache` | `finished` | 2 | ~0.04 |
-| 14:00 | `quick_check` | `finished` | 3 | ~0.01 |
-| 14:00 | `refresh_cache` | `cancelled` | 1 | ~0.01 |
+| 14:00 | `refresh_cache` | `finished` | 2 | 0.04 |
+| 14:00 | `quick_check` | `finished` | 3 | 0.01 |
+| 14:00 | `refresh_cache` | `cancelled` | 1 | 0.01 |
 
 Here, `wait_for()` raises `TimeoutError` in the caller after cancelling the coroutine, so
 the coroutine's metric records `cancelled`.
