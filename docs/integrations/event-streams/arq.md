@@ -1,6 +1,7 @@
 ---
 title: Trace ARQ background jobs
 description: Follow jobs from enqueueing through execution in an ARQ worker.
+integration: logfire
 ---
 
 # ARQ
