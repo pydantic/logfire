@@ -32,8 +32,6 @@ def instrument_asyncio(
     if instrumentor.is_instrumented_by_opentelemetry:
         return nullcontext()
 
-    instrumentor.instrument(**kwargs)
-
     original_trace_coroutine = cast(
         'Callable[[Any], CoroutineType[Any, Any, Any]]',
         instrumentor.trace_coroutine,  # pyright: ignore[reportUnknownMemberType]
@@ -56,6 +54,11 @@ def instrument_asyncio(
             return original() or code
 
     instrumentor.trace_coroutine = trace_coroutine
+    try:
+        instrumentor.instrument(**kwargs)
+    except BaseException:
+        del instrumentor.trace_coroutine
+        raise
 
     slow_callbacks = log_slow_callbacks(logfire_instance, slow_duration, get_coroutine_source=get_coroutine_source)
 

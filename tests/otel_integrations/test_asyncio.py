@@ -239,6 +239,22 @@ def test_instrument_asyncio_cleanup_after_error() -> None:
     assert not instrumentor.is_instrumented_by_opentelemetry
 
 
+def test_instrument_asyncio_restores_coroutine_hook_if_setup_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    instrumentor = AsyncioInstrumentor()
+    original_run = Handle._run
+
+    def fail(**kwargs: Any) -> None:
+        assert 'trace_coroutine' in vars(instrumentor)
+        raise RuntimeError('setup failed')
+
+    monkeypatch.setattr(instrumentor, 'instrument', fail)
+    with pytest.raises(RuntimeError, match='setup failed'):
+        logfire.instrument_asyncio()
+
+    assert 'trace_coroutine' not in vars(instrumentor)
+    assert Handle._run is original_run
+
+
 def test_instrument_asyncio_missing_dependency(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, 'opentelemetry.instrumentation.asyncio', None)
     with pytest.raises(RuntimeError, match=r'pip install .*logfire\[asyncio\]'):
