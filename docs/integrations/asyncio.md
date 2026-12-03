@@ -55,8 +55,8 @@ asyncio.run(main())
 
 ## Verify
 
-Open [Explore](../guides/web-ui/explore.md) in your Logfire project, select a time range that includes
-the run, and query the `metrics` table:
+Open [the SQL Workbench](../guides/web-ui/explore.md) in your Logfire project, select a time range
+that includes the run, and query the `metrics` table:
 
 ```sql
 SELECT metric_name, attributes, metric_avg(value) AS reading
@@ -254,8 +254,8 @@ thread with `asyncio.to_thread()`.
 
 ## Troubleshooting
 
-- **The metrics query is empty.** Check the project and time range in Explore, and check that the
-  example passed work to a supported API. The SDK sends metrics on collection, so data can
+- **The metrics query is empty.** Check the project and time range in the SQL Workbench, and confirm
+  the example passed work to a supported API. The SDK sends metrics on collection, so data can
   arrive separately from spans and warnings.
 - **There are metrics but the expected span is missing.** Check the environment variable and
   the exact bare function name. Pass the coroutine through a supported API such as
