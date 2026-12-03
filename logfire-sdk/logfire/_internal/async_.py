@@ -11,15 +11,22 @@ from typing import TYPE_CHECKING, Any
 
 from .constants import ONE_SECOND_IN_NANOSECONDS
 from .stack_info import StackInfo, get_code_object_info, get_stack_info_from_frame
-from .utils import safe_repr
+from .utils import handle_internal_errors, safe_repr
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from .main import Logfire
 
 ASYNCIO_PATH = str(Path(asyncio.__file__).parent.absolute())
 
 
-def log_slow_callbacks(logfire: Logfire, slow_duration: float) -> AbstractContextManager[None]:
+def log_slow_callbacks(
+    logfire: Logfire,
+    slow_duration: float,
+    *,
+    unwrap_task_coroutine: Callable[[CoroutineType[Any, Any, Any]], CoroutineType[Any, Any, Any] | None] | None = None,
+) -> AbstractContextManager[None]:
     """Log a warning whenever a function running in the asyncio event loop blocks for too long.
 
     See Logfire.log_slow_async_callbacks.
@@ -31,6 +38,14 @@ def log_slow_callbacks(logfire: Logfire, slow_duration: float) -> AbstractContex
     slow_duration *= ONE_SECOND_IN_NANOSECONDS
 
     def patched_run(self: asyncio.events.Handle) -> Any:
+        original_coroutine = None
+        if unwrap_task_coroutine is not None:
+            with handle_internal_errors:
+                task = getattr(self._callback, '__self__', None)
+                if isinstance(task, asyncio.tasks.Task):
+                    coro: Any = task.get_coro()
+                    if isinstance(coro, CoroutineType):  # pragma: no branch
+                        original_coroutine = unwrap_task_coroutine(coro)
         start_time = timer()
         # Handle._run currently doesn't actually return anything, but maybe it will in the future?
         return_value = original_run(self)
@@ -45,7 +60,7 @@ def log_slow_callbacks(logfire: Logfire, slow_duration: float) -> AbstractContex
                     logfire.warn,
                     'Async {name} blocked for {duration:.3f} seconds',
                     duration=duration,
-                    **_callback_attributes(callback),
+                    **_callback_attributes(callback, original_coroutine),
                 )
             except Exception:  # pragma: no cover
                 # Don't crash the event loop for this.
@@ -84,13 +99,13 @@ def stack_info_from_coroutine(coro: CoroutineType[Any, Any, Any]) -> StackInfo:
         return get_code_object_info(coro.cr_code)
 
 
-def _callback_attributes(callback: Any) -> _CallbackAttributes:
+def _callback_attributes(callback: Any, original_coroutine: CoroutineType[Any, Any, Any] | None) -> _CallbackAttributes:
     task = getattr(callback, '__self__', None)
     if isinstance(task, asyncio.tasks.Task):
         # `callback` is a bound method of a Task.
         # This is the common case for typical user code.
         # In particular this method is usually for advancing an async function (coroutine) to the next `await`.
-        coro: Any = task.get_coro()  # pyright: ignore[reportUnknownVariableType]
+        coro: Any = original_coroutine or task.get_coro()  # pyright: ignore[reportUnknownVariableType]
         result: _CallbackAttributes = {'name': f'task {task.get_name()}'}
         if not isinstance(coro, CoroutineType):  # pragma: no cover
             return result

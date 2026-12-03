@@ -14,7 +14,7 @@ from opentelemetry.sdk.metrics.view import SumAggregation, View
 from opentelemetry.trace import StatusCode
 
 import logfire
-from logfire.testing import TestExporter
+from logfire.testing import TestExporter, TimeGenerator
 
 
 def test_instrument_asyncio(monkeypatch: pytest.MonkeyPatch, exporter: TestExporter) -> None:
@@ -151,6 +151,24 @@ def test_asyncio_metrics_without_spans(
         assert counter_point.value == 1
     else:
         assert 'asyncio.process.created' not in metrics
+
+
+def test_slow_asyncio_warning_names_original_coroutine(exporter: TestExporter, time_generator: TimeGenerator) -> None:
+    async def work() -> None:
+        time_generator()
+
+    async def main() -> None:
+        with logfire.instrument_asyncio(slow_duration=2):
+            await asyncio.create_task(work(), name='instrumented')
+            await asyncio.get_running_loop().create_task(work(), name='direct')
+
+    asyncio.run(main())
+
+    messages = [span['attributes']['logfire.msg'] for span in exporter.exported_spans_as_dict()]
+    assert messages == [
+        f'Async task instrumented ({work.__qualname__}) blocked for 2.000 seconds',
+        f'Async task direct ({work.__qualname__}) blocked for 2.000 seconds',
+    ]
 
 
 def test_asyncio_error_and_cancellation(monkeypatch: pytest.MonkeyPatch, exporter: TestExporter) -> None:

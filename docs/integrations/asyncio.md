@@ -83,9 +83,9 @@ in the base Logfire package. Use one setup call per process to avoid duplicate w
 
 ### Find the warning
 
-In [the Live view](../guides/web-ui/live.md), look for a warning starting with `Async task demo`.
-The task name `demo` identifies the task when the warning shows the instrumentor's wrapper
-function. Open the warning to see its duration and any available source location. For a task, the warning
+In [the Live view](../guides/web-ui/live.md), look for a warning like
+`Async task demo (do_work) blocked for 0.200 seconds`.
+Open the warning to see its duration and any available source location. For a task, the warning
 can include the task name and the chain of coroutines it was awaiting. Use the location to find
 the blocking call. If it is synchronous I/O, look for an async API or move the call to a worker
 thread with `asyncio.to_thread()`.
