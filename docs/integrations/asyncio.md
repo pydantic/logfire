@@ -57,18 +57,16 @@ async def main():
 asyncio.run(main())
 ```
 
-??? question "What is being timed?"
+??? question "What does a slow callback warning measure?"
 
-    A callback is a function the event loop runs when it's ready to do some work. For example, a
-    function scheduled with `loop.call_soon()` is a callback, and the event loop also uses callbacks
-    to resume tasks. While a callback is running, other tasks on that loop have to wait.
+    For a coroutine, Logfire times how long it runs before it pauses at an `await` that lets
+    another task run, or before it finishes. When the coroutine resumes, a new timer starts.
+    An `await` that completes immediately stays in the same timed stretch. Logfire calls each
+    such stretch a callback. A function scheduled with `loop.call_soon()` is also a callback.
 
-    Logfire times each callback, including the stretch of a task from when it resumes until it yields
-    or finishes. A slow callback warning can point to synchronous network or file I/O or a long
-    computation. For example, `time.sleep(0.2)` on the event loop holds it up
-    for 200 milliseconds. With `await asyncio.sleep(0.2)`, the task pauses and the event loop can
-    run other work. The time spent waiting contributes to the coroutine duration metric and is
-    excluded from the slow-callback timer.
+    For example, `time.sleep(0.2)` keeps other tasks waiting for 200 milliseconds, so its
+    time counts toward the warning. With `await asyncio.sleep(0.2)`, the task pauses and
+    other tasks can run during the wait.
 
     The default warning threshold is 0.1 seconds. Set `slow_duration` to change it.
 
