@@ -78,7 +78,8 @@ async def main():
 asyncio.run(main())
 ```
 
-In **Live**, look for a warning like `Async callback blocking_callback blocked for 0.150 seconds`.
+In [the Live view](../guides/web-ui/live.md), look for a warning like
+`Async callback blocking_callback blocked for 0.150 seconds`.
 Open the warning to see its duration and any available source location. For a task, the warning
 can include the task name and the chain of coroutines it was awaiting. Use the location to find
 the blocking call. If it is synchronous I/O, look for an async API or move the call to a worker
@@ -327,7 +328,7 @@ async def main():
 asyncio.run(main())
 ```
 
-In **Live**, look for `asyncio coro-do_work`, `asyncio future`, and
+In [the Live view](../guides/web-ui/live.md), look for `asyncio coro-do_work`, `asyncio future`, and
 `asyncio to_thread-blocking_work` in that order.
 
 ## Troubleshooting
