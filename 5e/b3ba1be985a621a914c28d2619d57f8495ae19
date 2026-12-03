@@ -1,0 +1,21 @@
+logfire-sdk/logfire/_internal/integrations/arq.py
+  s_4eaaff465eb0c1::t_15663f0bc1cee3 91-93,127-128,135
+tests/otel_integrations/test_arq.py
+  s_4eaaff465eb0c1::t_15663f0bc1cee3 201,461-504
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5eb3ba1be985a621a914c28d2619d57f8495ae19",
+  "prompts": {},
+  "sessions": {
+    "s_4eaaff465eb0c1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a738-76fb-7b43-86c6-f8ea6ad472c0",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
