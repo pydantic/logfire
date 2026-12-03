@@ -19,7 +19,8 @@ The extension reports to Fleet, but Fleet cannot change the Collector's configur
 | Listed under **Collectors**, connected or disconnected | Yes | Yes |
 | Health of each component | Yes | Yes |
 | The configuration it runs, and its components | Yes | Yes |
-| Collector policies and **Restart** | No (unless `accepts_restart_command` is enabled) | Yes |
+| Collector policies | No | Yes |
+| **Restart** | No (unless `accepts_restart_command` is enabled) | Yes |
 | Connection key lifetime | Does not expire (replace or revoke anytime) | Renewed automatically (hosts) or 90 days (Kubernetes bridge) |
 | Setup | Edit your Collector's configuration | One command, or the Kubernetes bridge |
 
@@ -75,7 +76,7 @@ Use `wss://logfire-eu.pydantic.dev/v1/opamp` for the EU region, or your self-hos
 - Leave `instance_uid` unset. The extension picks a new ID each time the Collector starts.
 - Leave `accepts_restart_command` off to keep Fleet read-only (if enabled, Fleet exposes a **Restart** action to users with deploy permission). Leave `reports_raw_config` off; Fleet does not use it.
 
-Many Collectors can share one connection key, such as every pod in a Kubernetes Deployment or DaemonSet (one Collector per node). Fleet lists them under one installation. Your plan's Collector limit counts each connected Collector.
+Many Collectors can share one connection key, such as every pod in a Kubernetes Deployment (replicated Collectors) or DaemonSet (one Collector per node). Fleet lists them under one installation. Your plan's Collector limit counts each connected Collector.
 
 To also send the Collector's data to Logfire, add an exporter with a write token. See the [Collector overview](../../../how-to-guides/otel-collector/otel-collector-overview.md).
 

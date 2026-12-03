@@ -90,7 +90,7 @@ When the Supervisor is running and can reach Fleet during uninstall, it notifies
 In a cluster, Fleet manages Collectors through the [OpenTelemetry Operator](https://github.com/open-telemetry/opentelemetry-operator), the standard Kubernetes add-on that runs Collectors from `OpenTelemetryCollector` resources. You install one small Operator bridge in the `logfire-fleet` namespace. It connects to Fleet and creates, updates, and deletes the Collector resources your policy describes.
 
 1. In **Fleet management**, open **Collectors**, select **Add Collector**, then **Kubernetes cluster**.
-2. Enter a **Cluster name** (unique in the project), enter a **Policy name**, and select what to collect (**Application telemetry**, **Kubernetes cluster metrics**, and **Container logs**); if your project already has a Kubernetes Collector policy, choose **Create a new policy** or **Use an existing policy**. Optionally set an **Environment** label (shows **Not set** when left empty).
+2. Enter a **Cluster name** (unique in the project). When creating a new policy (the default if your project has no Kubernetes Collector policies yet, or **Create a new policy** if it does), enter a **Policy name** and select what to collect (**Application telemetry**, **Kubernetes cluster metrics**, and **Container logs**); otherwise select **Use an existing policy**. Optionally set an **Environment** label (shows **Not set** when left empty).
 
     ![The Add Kubernetes Collectors dialog with a cluster name, policy name, What to collect checkboxes, environment field, and setup summary](../../../images/fleet/connect-kubernetes.png)
 

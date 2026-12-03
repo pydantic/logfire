@@ -4,7 +4,7 @@ description: "Connect a Python, Node.js, Java, .NET, or Go application to Fleet,
 ---
 # Manage applications
 
-Change what a running application records and sends: its minimum log level, rate limits, sampling (keeping a representative subset of traces to control cost and volume), data privacy (scrubbing, which automatically finds and hides sensitive values before anything is sent, and attribute redaction), and which signals it exports (traces, metrics, and logs). You change these from Logfire, with no restart or redeploy.
+Change what a running application records and sends: its minimum log level, rate limits, sampling (keeping a representative subset of traces to control cost and volume), data privacy (scrubbing, which hides values matching configured patterns at export once a policy applies, and attribute redaction), and which signals it exports (traces, metrics, and logs). You change these from Logfire, with no restart or redeploy.
 
 !!! note "Beta"
 
