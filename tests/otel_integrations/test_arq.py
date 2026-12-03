@@ -268,3 +268,33 @@ async def test_arq_malformed_metadata(redis_settings: RedisSettings, exporter: T
         assert span['parent'] is None
     finally:
         await cast(ConnectionPool, redis.connection_pool).disconnect()
+
+
+@pytest.mark.anyio
+async def test_arq_cancelled_attempt(redis_settings: RedisSettings, exporter: TestExporter) -> None:
+    async def cancelled(ctx: dict[str, Any]) -> None:
+        raise asyncio.CancelledError()
+
+    redis = await create_pool(redis_settings)
+    worker = Worker(
+        [func(cancelled, name='cancelled')],
+        redis_pool=redis,
+        burst=True,
+        handle_signals=False,
+        max_tries=1,
+    )
+    logfire.instrument_arq(worker)
+    try:
+        await redis.enqueue_job('cancelled')
+        await worker.async_run()
+        assert worker.jobs_retried == 1
+        assert worker.jobs_failed == 1  # ARQ eventually exhausts the single permitted attempt.
+        [span] = exporter.exported_spans_as_dict()
+        assert span['name'] == 'process arq'
+        assert 'events' not in span
+        completed = [
+            s for s in exporter.exported_spans if (s.attributes or {}).get('logfire.span_type') != 'pending_span'
+        ]
+        assert all(s.status.status_code != trace.StatusCode.ERROR for s in completed)
+    finally:
+        await cast(ConnectionPool, redis.connection_pool).disconnect()
