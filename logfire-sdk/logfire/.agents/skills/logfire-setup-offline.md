@@ -20,16 +20,16 @@ read it in place of fetching it. Authentication links jump directly to the inlin
 
 # Set Up Logfire
 
-For a task in the **Project features** row below, start with the matching workflow. Verify the saved configuration in the selected project. Inspect application code only if the workflow needs it.
-
-For instrumentation setup, load the specialist for the requested task. Proceed with reversible setup;
-pause for browser consent, an ambiguous target, materially more telemetry or cost,
-deployment changes, or destructive work.
+For every setup workflow, proceed with reversible steps. Pause for browser consent,
+an ambiguous target, materially more telemetry or cost, deployment changes, or destructive work.
 
 ## Step 1: Authenticate and Select the Exact Project
 
-For frontend, Gateway, coding agents, query or UI work, load that specialist
-first. Do not create an SDK write token just to route a request.
+For a task in the **Project features** row below, use the matching
+[project workflow](#reference-logfire-setup-references-project-features-md) with authorized access to the
+selected project. Verify the saved configuration there. For other tasks, load the
+specialist for the requested surface. Use `logfire-ui` for navigation and links.
+Do not create an SDK write token just to route a request.
 
 Read-only repository inspection does not require login. Before modifying the app
 or sending telemetry, follow [Authenticate and Select the Exact Project](#authenticate-and-select-the-exact-project).
@@ -39,7 +39,7 @@ Never broaden it. Mint a separate credential only if a later task needs one.
 
 ## Step 2: Understand the Repo
 
-Read the repository instructions and identify the runtime and package manager.
+If the task needs application or infrastructure changes, read the repository instructions and identify the runtime and package manager.
 
 | Surface | Covers | Skill |
 |---------|--------|-------|
@@ -618,8 +618,8 @@ Use the instance, organization, and project the user selected. Inspect existing 
 
 ## Service levels
 
-1. On the SLO introduction, choose **Choose a service**, then **Add SLO** on the service row. From the project’s SLO list, **New SLO** also offers a service or an LLM provider. For a service, pick a template such as **Availability**.
-2. Agree on the population, bad events, target percentage, rolling window, environments, and notification channels for the generated burn-rate alerts. For example, an availability target could measure the fraction of checkout requests that succeed over 30 days. Review the live backtest before choosing **Create SLO**. Starting notification channels are optional.
+1. Under **Reliability**, open **SLOs**. On the introduction, select **Choose a service**, then **Add SLO** on the service row. On the populated list, **New SLO** offers a service or an LLM provider. For a service, pick a template such as **Availability**.
+2. Agree on the population, bad events, target percentage, rolling window, environments, and notification channels for the generated burn-rate alerts. For example, an availability target could measure the fraction of checkout requests that succeed over 30 days. For a record-based target, review the live backtest before choosing **Create SLO**. For a metric target, check its burn-rate history after saving. Starting notification channels are optional.
 3. Reopen the saved SLO and verify its scope, target, and window. The burn rate can still be unknown until enough data arrives. [Service levels](https://pydantic.dev/docs/logfire/observe/service-levels/)
 
 <a id="reference-logfire-setup-references-project-features-md--feature-flags"></a>
@@ -628,14 +628,14 @@ Use the instance, organization, and project the user selected. Inspect existing 
 
 1. Choose a flag name, type, and code default that preserve the application's existing behavior. For a Python application, install `logfire[variables]`, call `logfire.configure()`, and declare the flag with `logfire.var()`.
 2. Use a project API key with `project:read_variables` where the application resolves the flag. An authorized writer can create the remote flag and publish the requested value. Keep the existing traffic split unless the user requested a change.
-3. Exercise the code default and a targeted read. For Python, read the resolved value inside `with flag.get(targeting_key=...) as resolved:`. Choose a test context where the remote value differs from the default so a fallback cannot pass as a successful remote read. [Managed variables](https://pydantic.dev/docs/logfire/manage/managed-variables/)
+3. Exercise the code default and a targeted read. For Python, compare `resolved.value` with the expected flag value inside `with flag.get(targeting_key=...) as resolved:`. Choose a test context where the remote value differs from the default so a fallback cannot pass as a successful remote read. [Managed variables](https://pydantic.dev/docs/logfire/manage/managed-variables/)
 
 <a id="reference-logfire-setup-references-project-features-md--error-tracking"></a>
 
 ## Error tracking
 
-1. Open **Error tracking**. On a new project, choose **Set up error tracking**, then **Enable Issue Tracking**. Preserve the requested filters and channels. If the user wants in-app tracking only, leave channels empty and choose **Enable anyway**.
-2. Open an existing grouped exception and its trace. To verify a new setup end to end, exercise a controlled exception in an instrumented development request and allow time for grouping. A plain error-level log lacks the exception data needed to form an issue.
+1. Open **Error tracking**. Select **Set up error tracking** on the introduction, or **Enable Issues** on the disabled issues page. Review the filters and channels, then select **Enable Issue Tracking**. If the user wants in-app tracking only, leave channels empty and choose **Enable anyway**.
+2. Open an existing grouped exception and its trace. To verify new grouping, exercise a controlled exception in a test service and environment included by the active filters, then allow time for grouping. If no suitable test request is available, keep the filters and verify the saved configuration. A plain error-level log lacks the exception data needed to form an issue.
 3. Report the issue and trace you observed. If you could only confirm that tracking is enabled, say so. [Error tracking](https://pydantic.dev/docs/logfire/observe/issues/)
 
 <a id="reference-logfire-setup-references-project-features-md--alerts"></a>
@@ -666,7 +666,7 @@ Use the instance, organization, and project the user selected. Inspect existing 
 
 ## Annotation queues
 
-1. Open **Annotation queues** and choose **New queue**. Select **An agent's runs** for one agent. For **A query**, enter a filter such as `is_exception AND service_name = 'checkout'`. Matching logs contribute their completed parent spans. If the project lacks access to queues, tell the user.
+1. Open **Annotation queues** and choose **New queue**. Select **An agent's runs** for one agent. For **A query**, enter a filter such as `kind = 'span' AND is_exception AND service_name = 'checkout'` to review failed checkout spans. If your filter also selects logs, a matching log adds its immediate parent only when that parent is a completed span in the same trace. If the project lacks access to queues, tell the user.
 2. Name the queue and apply any requested reviewer assignments. Reopen it and verify the source and reviewers.
 3. When matching records exist, check one against the selection criteria. Leave the verdict to the reviewer. An empty queue can still have the correct source and assignments. [Human review](https://pydantic.dev/docs/logfire/evaluate/human-review/)
 

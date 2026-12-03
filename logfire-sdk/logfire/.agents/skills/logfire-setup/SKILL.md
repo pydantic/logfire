@@ -5,16 +5,16 @@ description: Route broad requests to set up Pydantic Logfire across application 
 
 # Set Up Logfire
 
-For a task in the **Project features** row below, start with the matching workflow. Verify the saved configuration in the selected project. Inspect application code only if the workflow needs it.
-
-For instrumentation setup, load the specialist for the requested task. Proceed with reversible setup;
-pause for browser consent, an ambiguous target, materially more telemetry or cost,
-deployment changes, or destructive work.
+For every setup workflow, proceed with reversible steps. Pause for browser consent,
+an ambiguous target, materially more telemetry or cost, deployment changes, or destructive work.
 
 ## Step 1: Authenticate and Select the Exact Project
 
-For frontend, Gateway, coding agents, query or UI work, load that specialist
-first. Do not create an SDK write token just to route a request.
+For a task in the **Project features** row below, use the matching
+[project workflow](./references/project-features.md) with authorized access to the
+selected project. Verify the saved configuration there. For other tasks, load the
+specialist for the requested surface. Use `logfire-ui` for navigation and links.
+Do not create an SDK write token just to route a request.
 
 Read-only repository inspection does not require login. Before modifying the app
 or sending telemetry, follow [Authenticate and Select the Exact Project](https://pydantic.dev/.well-known/agent-skills/logfire-instrumentation/references/auth.md).
@@ -24,7 +24,7 @@ Never broaden it. Mint a separate credential only if a later task needs one.
 
 ## Step 2: Understand the Repo
 
-Read the repository instructions and identify the runtime and package manager.
+If the task needs application or infrastructure changes, read the repository instructions and identify the runtime and package manager.
 
 | Surface | Covers | Skill |
 |---------|--------|-------|
