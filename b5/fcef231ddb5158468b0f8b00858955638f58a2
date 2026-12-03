@@ -1,0 +1,19 @@
+dev-docs/integration-guidelines.md
+  s_10b6e86104e820::t_86aaab1e37ea5a 151-152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b5fcef231ddb5158468b0f8b00858955638f58a2",
+  "prompts": {},
+  "sessions": {
+    "s_10b6e86104e820": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b81-dfa2-75c0-b10b-e2311877d0e9",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
