@@ -228,8 +228,7 @@ asyncio.run(main())
 ### Compare coroutine durations and outcomes
 
 Run this query in the SQL Workbench to see how many coroutines finished, were cancelled, or
-failed in each five-minute window, and how long they took on average. The query weights each
-histogram row by the number of observations it represents.
+failed in each five-minute window, and how long they took on average.
 
 ```sql
 SELECT
