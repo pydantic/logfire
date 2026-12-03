@@ -1,0 +1,25 @@
+logfire-sdk/pyproject.toml
+  s_96ce9f5d71383b::t_7af8008aba5e83 84
+pyproject.toml
+  s_96ce9f5d71383b::t_7af8008aba5e83 19
+logfire/pyproject.toml
+  s_96ce9f5d71383b::t_7af8008aba5e83 78
+uv.lock
+  s_96ce9f5d71383b::t_928bfd66b1a613 2987-2989,3033,3037,3236,3361,3491-3493,3556,3558,4922,4931,4933,7415-7426
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d4c791d5811331d830c4bb2f96b4cf0fe2c95e1b",
+  "prompts": {},
+  "sessions": {
+    "s_96ce9f5d71383b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b77-a83d-7ec3-8553-e54159309696",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
