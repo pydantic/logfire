@@ -1,0 +1,19 @@
+docs/integrations/event-streams/arq.md
+  s_ecd7bb5f72c189::t_2df0b47a17061c 56-58,87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0397b3f42398a1231834499cce842552633db83c",
+  "prompts": {},
+  "sessions": {
+    "s_ecd7bb5f72c189": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b4c-359b-76f2-a0cc-8aa156cc6cca",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
