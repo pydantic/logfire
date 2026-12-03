@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from threading import Event, Lock
 from typing import Any, TypeVar, cast
 
@@ -10,6 +11,7 @@ from logfire.integrations.valkey import RequestHook, RequestHookContext, Respons
 try:
     from valkey import Valkey
     from valkey.asyncio import Valkey as AsyncValkey
+    from valkey.exceptions import ResponseError
 except ModuleNotFoundError as exc:
     if exc.name != 'valkey':
         raise
@@ -30,6 +32,24 @@ _logger = logging.getLogger(__name__)
 
 _METHOD = 'execute_command'
 _MAX_QUERY_TEXT_LENGTH = 2048
+_KNOWN_ERROR_PREFIXES = {
+    'ERR',
+    'WRONGTYPE',
+    'BUSY',
+    'NOREPLICAS',
+    'NOSCRIPT',
+    'LOADING',
+    'OOM',
+    'EXECABORT',
+    'READONLY',
+    'NOPERM',
+    'CLUSTERDOWN',
+    'CROSSSLOT',
+    'MASTERDOWN',
+    'TRYAGAIN',
+    'MOVED',
+    'ASK',
+}
 
 _lock = Lock()
 _active_installation: Event | None = None
@@ -181,10 +201,22 @@ def _execute_hook(hook: Callable[[T], None], context: T) -> None:
         _logger.warning('Exception raised by hook %r', hook, exc_info=True)
 
 
-def _command_span(logfire_instance: Logfire, command: str, attributes: dict[str, AttributeValue]) -> LogfireSpan:
-    return logfire_instance.span(
+@contextmanager
+def _command_span(
+    logfire_instance: Logfire, command: str, attributes: dict[str, AttributeValue]
+) -> Generator[LogfireSpan, None, None]:
+    with logfire_instance.span(
         '{db.query.text}', _span_name=command, _span_kind=SpanKind.CLIENT, **cast(dict[str, Any], attributes)
-    )
+    ) as span:
+        try:
+            yield span
+        except Exception as exc:
+            span.set_attribute('error.type', type(exc).__qualname__)
+            if isinstance(exc, ResponseError) and exc.args and isinstance(exc.args[0], str):
+                prefix = exc.args[0].partition(' ')[0]
+                if prefix in _KNOWN_ERROR_PREFIXES:
+                    span.set_attribute('db.response.status_code', prefix)
+            raise
 
 
 def _traced_sync_wrapper(

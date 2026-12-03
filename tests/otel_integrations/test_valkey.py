@@ -368,6 +368,7 @@ def test_instrument_valkey_error(valkey_behavior: dict[str, Any], exporter: Test
     assert len(spans) == 1
     assert spans[0]['name'] == 'GET'
     assert spans[0]['attributes']['db.system.name'] == 'valkey'
+    assert spans[0]['attributes']['error.type'] == 'ValueError'
     assert [e['name'] for e in spans[0]['events']] == ['exception']
 
 
@@ -383,10 +384,25 @@ def test_valkey_server_error_records_exception_message(valkey_behavior: dict[str
     assert exc_info.value is error
     (span,) = exporter.exported_spans_as_dict()
     (event,) = span['events']
+    assert span['attributes']['error.type'] == 'ResponseError'
+    assert 'db.response.status_code' not in span['attributes']
     assert event['attributes']['exception.type'] == 'valkey.exceptions.ResponseError'
     assert event['attributes']['exception.message'] == str(error)
     assert 'private-key-123' in event['attributes']['exception.stacktrace']
     assert exporter.exported_spans[-1].status.description == f'ResponseError: {error}'
+
+
+def test_valkey_server_error_records_known_status_code(valkey_behavior: dict[str, Any], exporter: TestExporter) -> None:
+    from valkey import Valkey
+    from valkey.exceptions import ResponseError
+
+    valkey_behavior['error'] = ResponseError('WRONGTYPE Operation against a key holding the wrong kind of value')
+    with pytest.raises(ResponseError):
+        _sync_execute(Valkey(), 'GET', 'key')
+
+    (span,) = exporter.exported_spans_as_dict()
+    assert span['attributes']['db.response.status_code'] == 'WRONGTYPE'
+    assert span['attributes']['error.type'] == 'ResponseError'
 
 
 def test_instrument_valkey_with_hooks(valkey_behavior: dict[str, Any], exporter: TestExporter):
