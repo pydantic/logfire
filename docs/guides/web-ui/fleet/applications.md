@@ -1,10 +1,10 @@
 ---
-title: "Change application telemetry settings with Fleet | Logfire"
+title: "Change application telemetry settings with Fleet"
 description: "Connect a Python, Node.js, Java, .NET, or Go application to Fleet, then change its log level, rate limits, sampling, data privacy, and exports from Logfire without a redeploy."
 ---
 # Manage applications
 
-Change what a running application records and sends: its minimum log level, rate limits, sampling (keeping a representative subset of traces to control cost and volume), data privacy (scrubbing, which automatically finds and hides sensitive values before anything is sent, and attribute redaction), and which signals it exports. You change these from Logfire, with no restart or redeploy.
+Change what a running application records and sends: its minimum log level, rate limits, sampling (keeping a representative subset of traces to control cost and volume), data privacy (scrubbing, which automatically finds and hides sensitive values before anything is sent, and attribute redaction), and which signals it exports (traces, metrics, and logs). You change these from Logfire, with no restart or redeploy.
 
 !!! note "Beta"
 
@@ -14,191 +14,223 @@ Each application has its own **SDK policy**, edited directly inside the applicat
 
 ## Before you start
 
-- Your application sends data to Logfire with a [write token](../../../how-to-guides/create-write-tokens.md) (the credential your deployed app uses to send data to a Logfire project) in its environment. If it does not send telemetry yet, you can create a write token and copy its export variables during setup under **Set up telemetry to Logfire**. Fleet manages SDK settings; it does not replace your write token.
+- Your application sends data to Logfire with a [write token](../../../how-to-guides/create-write-tokens.md) (the credential your deployed app uses to send data to a Logfire project) from **Project settings → Write tokens**. If it does not send telemetry yet, you can create a write token and copy its export variables during setup under **Set up telemetry to Logfire**. Fleet manages SDK settings; it does not replace your write token.
 - You can add a Fleet package to the application, as shown below for each language.
 
 ## Connect an application
 
+### 1. Name the application
+
 1. In **Fleet management**, open **SDKs** and select **Add application**.
-2. Enter the **Application name** (unique in the project; Fleet suggests services already sending data, and this becomes `OTEL_SERVICE_NAME`), choose **What does your application use?**, pick when the **Connection key expires after** (90 days, 180 days, or **1 year** by default), and optionally set an **Environment** label. Select **Continue to install** (or **Continue to setup** for **Another application**).
+2. Enter the **Application name** (unique in the project; Fleet suggests services already sending data, and this becomes `OTEL_SERVICE_NAME`), choose **What does your application use?**, pick when the **Connection key expires after** (90 days, 180 days, or **1 year** by default), and optionally set an **Environment** label.
+3. Select **Continue to install** (or **Continue to setup** for **Another application**).
 
-    ![The Connect an application dialog with application name, setup selector, key lifetime, and environment](../../../images/fleet/connect-application.png)
+![The Connect an application dialog with application name, setup selector, key lifetime, and environment](../../../images/fleet/connect-application.png)
 
-3. **Step 1 of 3 (Install)**: install Fleet support and load it as Logfire shows for your setup. Under **Application setup summary**, you can select **Review settings** to inspect or adjust the application's starter SDK policy before setup creates it. Select the continue button to create the application and its connection key.
+### 2. Install Fleet support (Step 1 of 3)
 
-    === "Python with Logfire"
+Install the Fleet package for your language. Under **Application setup summary**, you can select **Review settings** to inspect or adjust the application's starter SDK policy before setup creates it. Then select **Create policy, assignment and key** (or **Create assignment and key** / **Create connection key** when reusing a policy) to move to Step 2, which shows your connection environment variables alongside the code and start commands below.
 
-        Requires Python 3.11+ and Logfire 5.5.0 or later (5.x or 6.x). If you are upgrading from 4.x, read the [5.x upgrade notes](../../../release-notes.md#upgrading-from-4x-to-5x) first.
+=== "Python with Logfire"
 
-        ```bash
-        pip install 'logfire[fleet]>=5.5.0,<7'
-        # or with uv:
-        uv add 'logfire[fleet]>=5.5.0,<7'
-        ```
+    Requires Python 3.11+ and Logfire 5.5.0 or later (5.x or 6.x). If you are upgrading from 4.x, read the [5.x upgrade notes](../../../release-notes.md#upgrading-from-4x-to-5x) first.
 
-        Add `fleet=True` to your `logfire.configure()` call. Keep its other arguments and your instrumentation calls:
+    ```bash
+    pip install 'logfire[fleet]>=5.5.0,<7'
+    # or with uv:
+    uv add 'logfire[fleet]>=5.5.0,<7'
+    ```
 
-        ```py skip-run="true" skip-reason="external-connection"
-        import logfire
+    In Step 2, add `fleet=True` to your `logfire.configure()` call. Keep its other arguments and your instrumentations (the libraries that record what your code does):
 
-        logfire.configure(
-            service_name='checkout-api',  # the application name you entered in Fleet
-            fleet=True,
-        )
-        ```
+    ```py skip-run="true" skip-reason="external-connection" hl_lines="5"
+    import logfire
 
-        Setting `LOGFIRE_FLEET=true` in the environment does the same without a code change. The policy then applies to everything the SDK sends, on every exporter, the console included. Setup also sets `LOGFIRE_CONSOLE=false` to turn off local console output without stopping telemetry export. `configure()` never raises for Fleet: without the `fleet` extra or without a Fleet endpoint (`OTEL_OPAMP_ENDPOINT` or `FleetOptions(endpoint=...)`), it warns with `LogfireFleetWarning` and the SDK runs with its own settings, so you can deploy the code before adding the Fleet environment variables. To set the connection in code instead of the environment, pass `fleet=FleetOptions(...)` from `logfire.fleet`. See the [Python Logfire guide](https://github.com/pydantic/opamp-clients/blob/main/docs/python-otel.md#the-logfire-sdk-logfireconfigurefleettrue) for the full reference.
+    logfire.configure(
+        service_name='checkout-api',  # the application name you entered in Fleet
+        fleet=True,
+    )
+    ```
 
-        On Logfire 5.1 to 5.4, install `'logfire-fleet-otel[logfire]'` and replace `logfire.configure(...)` with `logfire_fleet_otel.configure_logfire(...)`, using the same arguments. See the [Python Logfire guide](https://github.com/pydantic/opamp-clients/blob/main/docs/python-otel.md#the-logfire-sdk-configure_logfire).
+    Setting `LOGFIRE_FLEET=true` in the environment does the same without a code change. The policy then applies to everything the SDK sends, on every exporter, the console included. Setup also sets `LOGFIRE_CONSOLE=false` to turn off local console output without stopping telemetry export.
 
-    === "Python with OpenTelemetry"
+    `configure()` never raises for Fleet: without the `fleet` extra or without a Fleet endpoint (`OTEL_OPAMP_ENDPOINT` or `FleetOptions(endpoint=...)`), it warns with `LogfireFleetWarning` and the SDK runs with its own settings. That lets you deploy the code before adding the Fleet environment variables.
 
-        Requires Python 3.11+. Keeps your existing instrumentations. See the [Python OpenTelemetry guide](https://github.com/pydantic/opamp-clients/blob/main/docs/python-otel.md) for configuration and deployment examples.
+    To set the connection in code instead of the environment, pass `fleet=FleetOptions(...)` from `logfire.fleet`. See the [Python Logfire guide](https://github.com/pydantic/opamp-clients/blob/main/docs/python-otel.md#the-logfire-sdk-logfireconfigurefleettrue) for the full reference. On Logfire 5.1 to 5.4, install `'logfire-fleet-otel[logfire]'` and replace `logfire.configure(...)` with `logfire_fleet_otel.configure_logfire(...)`, using the same arguments; see [configure_logfire](https://github.com/pydantic/opamp-clients/blob/main/docs/python-otel.md#the-logfire-sdk-configure_logfire).
 
-        ```bash
-        pip install logfire-fleet-otel
-        # or with uv:
-        uv add logfire-fleet-otel
+=== "Python with OpenTelemetry"
 
-        export OTEL_PYTHON_DISTRO=opamp
-        export OTEL_PYTHON_CONFIGURATOR=opamp
-        opentelemetry-instrument python app.py
-        ```
+    Requires Python 3.11+. Keeps your existing OpenTelemetry (the open industry standard for collecting traces, metrics, and logs) instrumentations. See the [Python OpenTelemetry guide](https://github.com/pydantic/opamp-clients/blob/main/docs/python-otel.md) for configuration and deployment examples.
 
-        **Set up in code instead?** If your application sets up OpenTelemetry itself, keep that setup and add one call after it. Start the application as usual (`python app.py`), without the two `OTEL_PYTHON_*` variables:
+    ```bash
+    pip install logfire-fleet-otel
+    # or with uv:
+    uv add logfire-fleet-otel
+    ```
 
-        ```py skip-run="true" skip-reason="external-connection"
-        import logfire_fleet_otel
+    In Step 2, after setting the connection variables below, start your application with the OpAMP launcher:
 
-        # ...your existing OpenTelemetry setup...
-        logfire_fleet_otel.manage()
-        ```
+    ```bash
+    export OTEL_PYTHON_DISTRO=opamp
+    export OTEL_PYTHON_CONFIGURATOR=opamp
+    opentelemetry-instrument python app.py
+    ```
 
-        No setup of your own yet? Call `logfire_fleet_otel.configure()` in its place: it builds the SDK from the `OTEL_*` variables and joins Fleet. See [In code](#in-code) for what changes.
+    **Set up in code instead?** If your application sets up OpenTelemetry itself, keep that setup and add one call after it. Start the application as usual (`python app.py`), without the two `OTEL_PYTHON_*` variables:
 
-    === "Node.js"
+    ```py skip-run="true" skip-reason="external-connection"
+    import logfire_fleet_otel
 
-        Requires Node.js 22+. Uses OpenTelemetry automatic instrumentation. See the [Node.js guide](https://github.com/pydantic/opamp-clients/blob/main/docs/node-otel.md) for configuration and deployment examples.
+    # ...your existing OpenTelemetry setup...
+    logfire_fleet_otel.manage()
+    ```
 
-        ```bash
-        npm install @pydantic/logfire-fleet-otel
-        node --import @pydantic/logfire-fleet-otel/register app.js
-        ```
+    No setup of your own yet? Call `logfire_fleet_otel.configure()` in its place: it builds the SDK from the `OTEL_*` variables and joins Fleet. See [In code](#in-code) for what changes.
 
-        **Set up in code instead?** If your application starts its own `NodeSDK`, or the Logfire SDK (`@pydantic/logfire-node`), keep that setup and call `manage()` after it, in place of `--import`. Start the application as usual (`node app.js`):
+=== "Node.js"
 
-        ```js
-        import { manage } from '@pydantic/logfire-fleet-otel'
+    Requires Node.js 22+. Uses OpenTelemetry automatic instrumentation. See the [Node.js guide](https://github.com/pydantic/opamp-clients/blob/main/docs/node-otel.md) for configuration and deployment examples.
 
-        sdk.start() // your existing NodeSDK
-        const fleet = manage()
+    ```bash
+    npm install @pydantic/logfire-fleet-otel
+    ```
 
-        // On shutdown, await fleet.shutdown() before sdk.shutdown().
-        ```
+    In Step 2, after setting the connection variables below, start your application with `--import`:
 
-        With the Logfire SDK, call `manage()` right after `logfire.configure()`, and on shutdown await `fleet.shutdown()` before `logfire.shutdown()`.
+    ```bash
+    node --import @pydantic/logfire-fleet-otel/register app.js
+    ```
 
-        See [In code](#in-code) for what changes.
+    **Set up in code instead?** If your application starts its own `NodeSDK`, or the Logfire SDK (`@pydantic/logfire-node`), keep that setup and call `manage()` after it, in place of `--import`. Start the application as usual (`node app.js`):
 
-    === "Java"
+    ```js
+    import { manage } from '@pydantic/logfire-fleet-otel'
 
-        Requires Java 17+. Adds the Fleet extension to the OpenTelemetry Java agent `2.31.1`.
+    sdk.start() // your existing NodeSDK
+    const fleet = manage()
 
-        ```bash
-        curl -sSfLo opentelemetry-javaagent.jar https://repo1.maven.org/maven2/io/opentelemetry/javaagent/opentelemetry-javaagent/2.31.1/opentelemetry-javaagent-2.31.1.jar
-        curl -sSfLo logfire-fleet-javaagent-extension.jar https://repo1.maven.org/maven2/dev/pydantic/logfire-fleet-javaagent-extension/0.2.0/logfire-fleet-javaagent-extension-0.2.0.jar
-        java -javaagent:opentelemetry-javaagent.jar \
-          -Dotel.javaagent.extensions=logfire-fleet-javaagent-extension.jar \
-          -jar app.jar
-        ```
+    // On shutdown, await fleet.shutdown() before sdk.shutdown().
+    ```
 
-        See the [Java guide](https://github.com/pydantic/opamp-clients/blob/main/docs/javaagent.md) for configuration and deployment examples.
+    With the Logfire SDK, call `manage()` right after `logfire.configure()`, and on shutdown await `fleet.shutdown()` before `logfire.shutdown()`. See [In code](#in-code) for what changes.
 
-    === ".NET"
+=== "Java"
 
-        Requires .NET 8+ on Linux (glibc, x64 or ARM64). Adds the Fleet plugin to OpenTelemetry automatic instrumentation `1.17.0`. For Alpine, macOS, or Windows, follow the [.NET guide](https://github.com/pydantic/opamp-clients/blob/main/docs/dotnet-otel.md).
+    Requires Java 17+. Adds the Fleet extension to the OpenTelemetry Java agent `2.31.1`.
 
-        ```bash
-        dotnet add package OpenTelemetry.AutoInstrumentation --version 1.17.0
-        dotnet add package Logfire.Fleet.AutoInstrumentation
-        export OTEL_DOTNET_AUTO_PLUGINS="Logfire.Fleet.AutoInstrumentation.Plugin, Logfire.Fleet.AutoInstrumentation"
-        dotnet publish -c Release -r "linux-$([ "$(uname -m)" = aarch64 ] && echo arm64 || echo x64)" --self-contained false -o ./publish
-        cd ./publish
-        ./instrument.sh dotnet App.dll
-        ```
+    ```bash
+    curl -sSfLo opentelemetry-javaagent.jar https://repo1.maven.org/maven2/io/opentelemetry/javaagent/opentelemetry-javaagent/2.31.1/opentelemetry-javaagent-2.31.1.jar
+    curl -sSfLo logfire-fleet-javaagent-extension.jar https://repo1.maven.org/maven2/dev/pydantic/logfire-fleet-javaagent-extension/0.2.0/logfire-fleet-javaagent-extension-0.2.0.jar
+    ```
 
-    === "Go"
+    In Step 2, after setting the connection variables below, start your application with the agent and extension:
 
-        Requires Go 1.26+ for the pinned `v0.2.1` module below. One call in `main` sets up OpenTelemetry and keeps your instrumentations.
+    ```bash
+    java -javaagent:opentelemetry-javaagent.jar \
+      -Dotel.javaagent.extensions=logfire-fleet-javaagent-extension.jar \
+      -jar app.jar
+    ```
 
-        ```bash
-        go get github.com/pydantic/opamp-clients/go/opampotel@v0.2.1
-        ```
+    See the [Java guide](https://github.com/pydantic/opamp-clients/blob/main/docs/javaagent.md) for configuration and deployment examples.
 
-        ```go
-        import (
-        	"context"
-        	"log"
+=== ".NET"
 
-        	"github.com/pydantic/opamp-clients/go/opampotel"
-        )
+    Requires .NET 8+ on Linux (glibc, x64 or ARM64). Adds the Fleet plugin to OpenTelemetry automatic instrumentation `1.17.0`. For Alpine, macOS, or Windows, follow the [.NET guide](https://github.com/pydantic/opamp-clients/blob/main/docs/dotnet-otel.md).
 
-        func main() {
-        	ctx := context.Background()
-        	// Replaces your OpenTelemetry SDK setup. Keep your instrumentations.
-        	sdk, err := opampotel.Setup(ctx)
-        	if err != nil {
-        		log.Fatal(err)
-        	}
-        	defer sdk.Shutdown(context.Background())
-        	// ...
-        }
-        ```
+    ```bash
+    dotnet add package OpenTelemetry.AutoInstrumentation --version 1.17.0
+    dotnet add package Logfire.Fleet.AutoInstrumentation
+    dotnet publish -c Release -r "linux-$([ "$(uname -m)" = aarch64 ] && echo arm64 || echo x64)" --self-contained false -o ./publish
+    ```
 
-        See the [Go guide](https://github.com/pydantic/opamp-clients/blob/main/docs/go-otel.md) for configuration and deployment examples.
+    In Step 2, after setting the connection variables below, set the plugin variable and run your published app with `./instrument.sh`:
 
-    === "Another application"
+    ```bash
+    export OTEL_DOTNET_AUTO_PLUGINS="Logfire.Fleet.AutoInstrumentation.Plugin, Logfire.Fleet.AutoInstrumentation"
+    cd ./publish
+    ./instrument.sh dotnet App.dll
+    ```
 
-        Any application that speaks the Open Agent Management Protocol (OpAMP) and implements the [Logfire SDK policy contract](https://github.com/pydantic/opamp-clients/blob/main/docs/sdk-contract.md) can connect using the endpoint and connection key in the next step.
+=== "Go"
 
-4. **Step 2 of 3 (Connect)**: save the **Fleet connection key** (shown once) in your secret manager. Switch between **Local terminal** (prompts for the key without echoing it) and **Secret manager** (deployment assignments) to set these environment variables before starting the application:
+    Requires Go 1.26+ for the pinned `v0.2.1` module below. One call in `main` sets up OpenTelemetry and keeps your instrumentations.
 
-    | Variable | Value |
-    | --- | --- |
-    | `OTEL_OPAMP_ENDPOINT` | US: `wss://logfire-us.pydantic.dev/v1/opamp`. EU: `wss://logfire-eu.pydantic.dev/v1/opamp`. Use your project's region. |
-    | `OTEL_OPAMP_HEADERS` | `Authorization=Bearer%20<Fleet connection key>`. Replace `<Fleet connection key>` with the key from setup. `%20` is the encoded space between `Bearer` and the key, required by OpenTelemetry's header format. |
-    | `OTEL_SERVICE_NAME` | The application name you entered in Fleet, for example `checkout-api`. This names the application in Fleet. |
+    ```bash
+    go get github.com/pydantic/opamp-clients/go/opampotel@v0.2.1
+    ```
 
-    For self-hosted Logfire, use your [Logfire host](../../../reference/self-hosted/overview.md#client-configuration) with `/v1/opamp`, replacing `https://` with `wss://`: for example, `wss://logfire.example.com/v1/opamp`. If setup shows a different URL, use that.
+    ```go
+    package main
 
-    !!! note "Application keys do not renew automatically"
+    import (
+    	"context"
+    	"log"
 
-        Fleet does not renew an application's connection key. [Rotate it](#rotate-an-applications-connection-key) before it expires, or the application stops receiving setting changes. Its telemetry write token continues to work either way.
+    	"github.com/pydantic/opamp-clients/go/opampotel"
+    )
 
-    Select **Continue to check connection**.
+    func main() {
+    	ctx := context.Background()
+    	// Replaces your OpenTelemetry SDK setup. Keep your instrumentations.
+    	sdk, err := opampotel.Setup(ctx)
+    	if err != nil {
+    		log.Fatal(err)
+    	}
+    	defer sdk.Shutdown(context.Background())
+    	// ...
+    }
+    ```
 
-5. **Step 3 of 3 (Check the connection)**: start or restart the application, then wait a few seconds for step 3 to show it as connected.
+    See the [Go guide](https://github.com/pydantic/opamp-clients/blob/main/docs/go-otel.md) for configuration and deployment examples.
+
+=== "Another application"
+
+    Any application that speaks OpAMP and implements the [Logfire SDK policy contract](https://github.com/pydantic/opamp-clients/blob/main/docs/sdk-contract.md) can connect using the endpoint and connection key in the next step.
+
+### 3. Set connection variables and start (Step 2 of 3)
+
+Save the **Fleet connection key** (shown once) in your secret manager. Switch between **Local terminal** (prompts for the key without echoing it) and **Secret manager** (deployment assignments) to set these environment variables before starting the application:
+
+| Variable | Value |
+| --- | --- |
+| `OTEL_OPAMP_ENDPOINT` | US: `wss://logfire-us.pydantic.dev/v1/opamp`. EU: `wss://logfire-eu.pydantic.dev/v1/opamp`. Use your project's region. |
+| `OTEL_OPAMP_HEADERS` | `Authorization=Bearer%20<Fleet connection key>`. Replace `<Fleet connection key>` with the key from setup. `%20` is the encoded space between `Bearer` and the key, required by OpenTelemetry's header format. |
+| `OTEL_SERVICE_NAME` | The application name you entered in Fleet, for example `checkout-api`. This names the application in Fleet. |
+
+For self-hosted Logfire, use your [Logfire host](../../../reference/self-hosted/overview.md#client-configuration) with `/v1/opamp`, replacing `https://` with `wss://`: for example, `wss://logfire.example.com/v1/opamp`. If setup shows a different URL, use that.
+
+!!! note "Application keys do not renew automatically"
+
+    Fleet does not renew an application's connection key. [Rotate it](#rotate-an-applications-connection-key) before it expires, or the application stops receiving setting changes. Its telemetry write token continues to work either way.
+
+Select **Continue to check connection**.
+
+### 4. Check the connection (Step 3 of 3)
+
+Start or restart your application, then wait a few seconds for Step 3 to show it as connected.
 
 Each language has a full guide in [pydantic/opamp-clients](https://github.com/pydantic/opamp-clients), including frameworks and deployment examples.
 
 ### In code
 
-In step 2 of Fleet setup, choose **In my code** for Python with OpenTelemetry or Node.js. With `manage()`, your application keeps its own OpenTelemetry setup, and Fleet places its controls in front of every exporter that setup has:
+In **Step 2 of 3 (Connect)**, choose **In my code** for Python with OpenTelemetry or Node.js. With `manage()`, your application keeps its own OpenTelemetry setup, and Fleet places its controls in front of every exporter that setup has:
 
-- **Applied:** minimum log level, rate limits, data privacy (scrubbing and attribute redaction), and which signals are exported.
-- **Kept in your code:** the sampler and the instrumentations. A policy that changes sampling or instrumentations reports **Failed** for this application, naming the setting, and the application logs a warning at start.
+- **Applied:** minimum log level, log rate limit, data privacy (scrubbing and attribute redaction), and which signals are exported.
+- **Kept in your code:** the sampler (head sampling, sampling rules, and trace rate limit) and the instrumentations. A policy that changes sampling, trace rate limit, or instrumentations reports **Failed** for this application, naming the setting, and the application logs a warning at start.
 
-The connection still comes from `OTEL_OPAMP_ENDPOINT` and `OTEL_OPAMP_HEADERS`. Call `manage()` once, after your setup: with no SDK set up, it warns and the application runs unmanaged. For full control, including sampling, use the launcher (`opentelemetry-instrument` or `--import`) or, in Python, `logfire_fleet_otel.configure()`. The [Python](https://github.com/pydantic/opamp-clients/blob/main/docs/python-otel.md#an-sdk-set-up-already-manage) and [Node.js](https://github.com/pydantic/opamp-clients/blob/main/docs/node-otel.md#an-sdk-set-up-already-manage) guides cover `manage()` in full.
+The connection still comes from `OTEL_OPAMP_ENDPOINT` and `OTEL_OPAMP_HEADERS`. Call `manage()` once, after your setup: with no SDK set up, it warns and the application runs unmanaged. For full control, including sampling and trace rate limits, use the launcher (`opentelemetry-instrument` or `--import`) or, in Python, `logfire_fleet_otel.configure()`. The [Python](https://github.com/pydantic/opamp-clients/blob/main/docs/python-otel.md#an-sdk-set-up-already-manage) and [Node.js](https://github.com/pydantic/opamp-clients/blob/main/docs/node-otel.md#an-sdk-set-up-already-manage) guides cover `manage()` in full.
 
 ## Check the connection
 
-Within a few seconds of starting, step 3 shows the application as connected, reports how many instances applied its policy, and displays a live received-telemetry pulse for spans, logs, and metrics arriving over the last 10 minutes:
+Within a few seconds of starting, Step 3 shows the application as connected and reports how many instances applied its policy:
 
 ![Step 3 of application setup, showing the application connected and its policy applied on one instance](../../../images/fleet/application-connected.png)
 
-The **SDKs** tab lists one row per application (covering every running instance), with its connection, health, policy status, SDK policy, and environment. Select an application to edit its SDK policy inline, inspect running instances and instrumentations, check recent warnings and errors, rename it, or delete it.
+Once telemetry arrives, Step 3 also displays a live received-telemetry pulse for spans (individual units of work inside a trace), logs, and metrics received over the last 10 minutes.
 
-![The SDKs tab listing a connected application with its SDK policy applied](../../../images/fleet/sdks.png)
+The **SDKs** tab summarizes connected applications and data volume, then lists one row per application (covering every running instance) with its **Application** (and environment), **OpenTelemetry SDK versions**, **SDK policy**, **Instances**, **Status**, **Connection / last change**, and **Stored** count for the selected time range. Select an application to edit its SDK policy inline, inspect running instances, health, and instrumentations, check recent warnings and errors, rename it, or delete it.
+
+![The SDKs tab table listing connected applications with their OpenTelemetry SDK versions, SDK policy, instance count, status, connection, and stored volume](../../../images/fleet/sdks.png)
 
 ## Try a policy change
 
@@ -213,7 +245,7 @@ Within seconds the application stops sending info logs to [Live View](../live.md
 Fleet warns 14 days before an application's connection key expires. To rotate it without losing contact:
 
 1. In **Fleet management**, select **Settings** and open the application's connection key (or open it from the application's panel).
-2. Select **Issue replacement key**, choose its lifetime (90 days, 180 days, or 1 year), and copy the new key (shown once).
+2. Choose **Replacement expires after** (90 days, 180 days, or 1 year), select **Issue a replacement key**, and copy the new key (shown once).
 3. Update `OTEL_OPAMP_HEADERS` to `Authorization=Bearer%20<new key>` in your secret manager and restart the application.
 4. Return to the key panel and watch **Key use** (select **Check again** to refresh). Fleet tracks live authenticated connections for **This key** and **Replacement**. Once at least one instance connects with the replacement and zero instances remain on the old key, Fleet allows a planned revocation of the old key.
 
@@ -226,11 +258,11 @@ Fleet warns 14 days before an application's connection key expires. To rotate it
 | Symptom | Check |
 | --- | --- |
 | The application never connects | Check that the Fleet package loads before your application starts, and that `OTEL_OPAMP_ENDPOINT` and `OTEL_OPAMP_HEADERS` (`Authorization=Bearer%20<key>`) are set in the application's environment. Check the application logs for HTTP 401 or 403 authentication errors. |
-| Connected, but **Policy status** shows **Failed** | Open the application on **SDKs**. It reports which setting it could not apply and why. An application set up [in code](#in-code) cannot take sampling or instrumentation changes. |
-| Connected, but **Health** shows **Degraded** | Open the application and check **Export failures**. Its OpenTelemetry SDK export counters reported errors in the last 5 minutes. |
+| Connected, but a policy reports **Failed** | Open the application on **SDKs**. It reports which setting it could not apply and why. An application set up [in code](#in-code) cannot take sampling, trace rate limit, or instrumentation changes. |
+| Connected, but health shows **Degraded** | Check **Overview** for a summary of recent SDK export counter errors (last 5 minutes), or open the application on **SDKs** to inspect each degraded instance's reported health errors and **Logs** (**Warnings and errors**). |
 | A setting shows as unsupported | Not every SDK integration supports every control. Check the language's guide in `pydantic/opamp-clients` for supported controls. |
 | No telemetry arrives | Fleet does not send telemetry. Check the application's write token (`LOGFIRE_TOKEN` or `OTEL_EXPORTER_OTLP_HEADERS`) and region settings. |
-| Node.js prints `MetadataLookupWarning` at start | OpenTelemetry's Google Cloud resource detector found no GCP metadata server, so it is harmless outside GCP. Set `OTEL_NODE_RESOURCE_DETECTORS=host,os,process,serviceinstance,container,env` (and add your cloud provider's detector when running in the cloud). |
+| Node.js prints `MetadataLookupWarning` at start | OpenTelemetry's Google Cloud (GCP) resource detector found no GCP metadata server, so it is harmless outside GCP. Set `OTEL_NODE_RESOURCE_DETECTORS=host,os,process,serviceinstance,container,env` (and add your cloud provider's detector when running in the cloud). |
 
 ## Next steps
 

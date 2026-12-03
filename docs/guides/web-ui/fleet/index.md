@@ -1,5 +1,5 @@
 ---
-title: "Fleet: manage Collectors and SDKs from Logfire | Logfire"
+title: "Fleet: manage Collectors and SDKs from Logfire"
 description: "Change what your OpenTelemetry Collectors and application SDKs collect, and where they send it, from Logfire, without editing files on each machine or redeploying."
 ---
 # Fleet
@@ -8,22 +8,22 @@ Change what your OpenTelemetry Collectors and applications collect, and where th
 
 !!! note "Beta"
 
-    Fleet, and its support for the Open Agent Management Protocol (OpAMP), is in beta. Its features, settings, and packages can change between releases.
+    Fleet, and its support for the Open Agent Management Protocol ([OpAMP](https://opentelemetry.io/docs/specs/opamp/)), is in beta. Its features, settings, and packages can change between releases.
 
 Your telemetry reaches Logfire from two kinds of software, and Fleet manages both:
 
 - **Collectors**: an OpenTelemetry Collector is a separate program that sits between your apps and Logfire, gathering host metrics, log files, or application telemetry and forwarding it. Fleet manages Collectors on hosts (servers, virtual machines, laptops) and in Kubernetes clusters. See [Manage Collectors](collectors.md).
-- **Applications**: the SDK inside your application decides what it records and sends. Fleet changes its settings while it runs: minimum log level, rate limits, sampling (keeping a representative subset of traces to control cost and volume), data privacy (scrubbing and attribute redaction), and signal exports. See [Manage applications](applications.md).
+- **Applications**: the SDK inside your application decides what it records and sends. Fleet changes its settings while it runs: minimum log level, rate limits, sampling (keeping a representative subset of traces to control cost and volume), data privacy (scrubbing, which automatically finds and hides sensitive values before anything is sent, and attribute redaction), and signal exports (traces, metrics, and logs). See [Manage applications](applications.md).
 
-Fleet-managed Collectors and applications take their settings from a **policy**: a versioned set of settings you edit and publish in Logfire. A **Collector policy** holds a Collector's whole pipeline and lives on the **Policies** tab. An **SDK policy** belongs to one application on the **SDKs** tab; it sets only the controls you choose and leaves the rest to the application. A Collector configured elsewhere, such as by Helm or GitOps, can [show in Fleet](existing-collectors.md) as **Report only** while keeping its own configuration. See [Change policies](policies.md).
+Fleet-managed Collectors and applications take their settings from a **policy**: a versioned set of settings you edit and publish in Logfire. A **Collector policy** holds a Collector's whole pipeline (what it receives, how it processes data, and where it sends it) and lives on the **Policies** tab. An **SDK policy** belongs to one application on the **SDKs** tab; it sets only the controls you choose and leaves the rest to the application. A Collector configured elsewhere, such as by Kubernetes tools like Helm or GitOps, can [show in Fleet](existing-collectors.md) as **Report only** while keeping its own configuration. See [Change policies](policies.md).
 
-Clients connect over the Open Agent Management Protocol ([OpAMP](https://opentelemetry.io/docs/specs/opamp/)), the OpenTelemetry standard for managing telemetry software remotely. Each client reports its health and active settings, so Fleet also shows what runs where.
+Clients connect over OpAMP, the OpenTelemetry standard for managing telemetry software remotely. Each client reports its health and active settings, so Fleet also shows what runs where.
 
 ## Find Fleet in Logfire
 
-Fleet is on for every plan. Open **Fleet management** in your project's sidebar. The **Hosts**, **Kubernetes**, and **Services** pages also link to it.
+Fleet is on for every Logfire Cloud plan, and available as an optional feature on Enterprise Self-Hosted. Open **Fleet management** in your project's sidebar. The [Hosts](../hosts.md), [Kubernetes](../kubernetes.md), and [Services](../services.md) pages also link to it.
 
-If you turned Fleet off on its settings page, it stays off for you in that browser; opening any Fleet page offers **Turn on Fleet** to bring it back. Turning Fleet off does not stop your Collectors, applications, or policies.
+If Fleet was turned off in your browser, opening any Fleet URL offers **Turn on Fleet** to bring it back in that browser; hiding Fleet does not stop your Collectors, applications, or policies.
 
 ![The Collectors tab of Fleet management, showing the five tabs and listing each Collector with its connection, health, policy status, and policy](../../../images/fleet/collectors.png)
 
@@ -35,7 +35,7 @@ The page has five tabs:
 - **Collectors**: host and Kubernetes Collectors with connection, health, policy status, and policy. **Add Collector** connects a host, cluster, or existing Collector.
 - **Policies**: Host Collector and Kubernetes Collector policies. **Add policy** creates one.
 
-Use the header time picker (up to the last day) for **Data volume** and **Flows**, **How this works** for a short five-page tour, and **Settings** for keys and **Disconnected hosts** cleanup.
+Use the header time picker (shown on **Overview** and **Flows**, up to the last day) for **Data volume** and **Flows**, **How this works** for a short five-page tour, and **Settings** for keys and **Disconnected hosts** cleanup.
 
 ## When to use Fleet
 
@@ -56,7 +56,7 @@ Your plan sets organization-wide limits across all projects (connected SDK insta
 | Enterprise Dedicated | Custom | Unlimited | Unlimited |
 | Enterprise Self-Hosted | Unlimited | Unlimited | Unlimited |
 
-Fleet shows your usage when you reach a limit; existing clients and policies keep working if a plan change leaves you over it.
+Fleet shows your usage when you reach a limit. If a plan change leaves you over a limit, existing applications and Collector policies keep working, and already-connected Collectors stay connected; however, once over the connected Collector limit, a Collector that disconnects cannot reconnect to Fleet until connected Collectors drop below the limit.
 
 ## Next steps
 

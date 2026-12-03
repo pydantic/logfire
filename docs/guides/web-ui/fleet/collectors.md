@@ -1,5 +1,5 @@
 ---
-title: "Manage OpenTelemetry Collectors with Fleet | Logfire"
+title: "Manage OpenTelemetry Collectors with Fleet"
 description: "Install a managed OpenTelemetry Collector on one or many hosts, or connect a Kubernetes cluster, and change what it collects from Logfire."
 ---
 # Manage Collectors
@@ -10,19 +10,19 @@ Install an OpenTelemetry Collector on one or many hosts, or connect the Collecto
 
     Fleet, and its support for the Open Agent Management Protocol (OpAMP), is in beta. Its features, settings, and packages can change between releases.
 
-Each managed Collector runs the pipeline in its **Collector policy**, which you edit in Logfire: see [Change policies](policies.md).
+Each managed Collector runs the pipeline (receivers that collect data, processors that filter or batch it, and exporters that send it on) in its **Collector policy**, which you edit in Logfire: see [Change policies](policies.md).
 
 Already run a Collector whose configuration you manage yourself? Add the Collector's own `opamp` extension to see it in Fleet without changing how you configure it: see [Connect an existing Collector](existing-collectors.md).
 
 ## Add a host
 
-One command installs a Collector and its Supervisor as a system service and connects it to Fleet. It works on Linux, macOS, and Windows.
+One command installs a Collector and its Supervisor (the helper service that keeps the Collector running and applies policy updates from Fleet) as a system service and connects it to Fleet. It works on Linux, macOS, and Windows.
 
 1. In **Fleet management**, open **Collectors**, select **Add Collector**, then **Host**.
 2. Choose the **Host operating system** (Linux, Windows, or macOS). Fleet lists only policies compatible with that operating system and warns if a policy uses receivers that only run on another operating system.
-3. Under **Policy**, choose **Create a new policy** (from a template such as host monitoring for that operating system, file logs, Prometheus scraping, or OpenTelemetry Protocol (OTLP, the standard wire format Logfire uses to receive telemetry) application telemetry) or **Use an existing policy**. You can edit the policy later.
-4. Optionally set an **Environment** label (defaults to `production`; used for filtering and grouping in Fleet and not added to telemetry) and choose when the **Enrollment key expires after** (24 hours, 7 days, or 30 days). When using an existing policy for more than one host, set **Number of hosts** (up to 100,000); Fleet defaults the key lifetime to 7 days.
-5. Select **Create policy, assignment and key** (or **Create enrollment key** for an existing assignment).
+3. Under **Policy**, choose **Create a new policy** (from a template such as host monitoring for that operating system, file logs, Prometheus scraping (pulling metrics from `/metrics` endpoints), or OpenTelemetry Protocol (OTLP, the standard wire format Logfire uses to receive telemetry) application telemetry) or **Use an existing policy**. You can edit the policy later.
+4. Optionally set an **Environment** label (defaults to `production`; used for filtering and grouping in Fleet and not added to telemetry) and choose when the **Enrollment key expires after** (24 hours, 7 days, or 30 days). To enroll more than one host, set **Number of hosts** (up to 100,000); Fleet defaults the key lifetime to 7 days.
+5. Select **Create policy, assignment and key** (or **Create assignment and key** / **Create enrollment key** for an existing policy).
 6. Run the command Logfire shows on the host. On Linux or macOS, for a project in the US region:
 
     ```bash
@@ -34,16 +34,16 @@ One command installs a Collector and its Supervisor as a system service and conn
     Use `https://logfire-eu.pydantic.dev` for the EU region, or your self-hosted Logfire base URL. On Windows, run the PowerShell command Logfire shows in an administrator PowerShell terminal. The command needs [uv](https://docs.astral.sh/uv/getting-started/installation/), asks for administrator access, prints its steps, and asks for confirmation before changing the host. The host does not need to sign in to Logfire: the enrollment key places it in your project.
 
 7. Copy the **Enrollment key** (shown once) and paste it when the command asks. `--token-stdin` hides the key as you paste and keeps it out of shell history and process arguments. Each enrolled host receives its own connection key, which its Supervisor renews automatically.
-8. Select **Continue to check connection** to watch the host connect, apply its policy, and report a live send pulse for each exporter in the policy.
+8. Select **Continue to check connection** to watch the host connect, apply its policy, and report a live send pulse for each exporter in the policy. Check [Hosts](../hosts.md) or [Live View](../live.md) to confirm data arrives in your project.
 
 ### Install on multiple hosts
 
-To enroll many hosts with the same policy, set **Number of hosts** above 1 during host setup, or open a published host policy under **Policies** and select **Enroll hosts**.
+To enroll many hosts with the same policy, set **Number of hosts** above one during host setup, or open a published host policy under **Policies** and select **Enroll hosts**.
 
 You can run the CLI command on each host, or deploy with your own configuration tool (such as Ansible, Microsoft Intune, or Jamf):
 
 1. Install the native Supervisor package (`.deb` or `.rpm` on Linux, `.pkg` on macOS, or `.msi` on Windows) from [Supervisor releases](https://github.com/pydantic/opamp-clients/releases?q=opampsupervisor&expanded=true). See the [package and enrollment guide](https://github.com/pydantic/opamp-clients/blob/main/go/opampsupervisor/packaging/README.md) for platform details.
-2. Supply the enrollment key from your tool's secret store in `LOGFIRE_ENROLLMENT_KEY` (not in a script or command argument) and run the package's enrollment helper as root or an administrator:
+2. Supply the enrollment key from your tool's secret manager in `LOGFIRE_ENROLLMENT_KEY` (not in a script or command argument) and run the package's enrollment helper as root or an administrator:
 
     === "Linux"
 
@@ -65,7 +65,7 @@ You can run the CLI command on each host, or deploy with your own configuration 
 
     Use `wss://logfire-eu.pydantic.dev/v1/opamp` for the EU region, or the OpAMP endpoint shown in setup. For Linux and macOS, setup also includes a ready-to-use **Use Ansible** task with `no_log: true`.
 
-3. Keep the setup open on step 3 to track each host in the enrollment progress list and verify that data arrives.
+3. Keep step 3 of the setup dialog (**Check connection**) open to track each host in the enrollment progress list and verify that data arrives.
 
 !!! warning "Do not bake Supervisor state into machine images"
 
@@ -78,32 +78,32 @@ The setup dialog and each host's detail panel include service commands (status, 
 To uninstall the Supervisor and Collector from a host:
 
 ```bash
-uvx logfire-cli --beta collector uninstall
+uvx --from 'logfire-cli>=0.1.21' logfire-cli --beta collector uninstall
 ```
 
 On Windows, add `--yes`. Add `--purge` to also delete local configuration and saved credentials.
 
-When a host uninstalls, it notifies Fleet: its connection keys are revoked and the host shows as **Uninstalled** on the **Collectors** tab. Uninstalling removes the local service, not its record in Fleet; open the host in Fleet and delete it to remove its record. If you enroll that machine again later, Fleet creates a new entry.
+When the Supervisor is running and can reach Fleet during uninstall, it notifies Fleet: its connection keys are revoked and the host shows as **Uninstalled** on the **Collectors** tab (otherwise it shows as **Disconnected**). Uninstalling removes the local service, not its record in Fleet; open the host in Fleet and delete it to remove its record. If you enroll that machine again later, Fleet creates a new entry.
 
 ## Connect a Kubernetes cluster
 
 In a cluster, Fleet manages Collectors through the [OpenTelemetry Operator](https://github.com/open-telemetry/opentelemetry-operator), the standard Kubernetes add-on that runs Collectors from `OpenTelemetryCollector` resources. You install one small Operator bridge in the `logfire-fleet` namespace. It connects to Fleet and creates, updates, and deletes the Collector resources your policy describes.
 
 1. In **Fleet management**, open **Collectors**, select **Add Collector**, then **Kubernetes cluster**.
-2. Enter a **Cluster name** (unique in the project) and choose a **Policy**: **Create a new policy** and select what to collect (**Application telemetry**, **Kubernetes cluster metrics**, and **Container logs**), or **Use an existing policy**. Optionally set an **Environment** label.
+2. Enter a **Cluster name** (unique in the project), enter a **Policy name**, and select what to collect (**Application telemetry**, **Kubernetes cluster metrics**, and **Container logs**); if your project already has a Kubernetes Collector policy, choose **Create a new policy** or **Use an existing policy**. Optionally set an **Environment** label (shows **Not set** when left empty).
 
     ![The Add Kubernetes Collectors dialog with a cluster name, policy name, What to collect checkboxes, environment field, and setup summary](../../../images/fleet/connect-kubernetes.png)
 
-3. Under **Advanced**, set the **Collector namespaces** Fleet may run Collectors in (defaults to `observability`). Fleet refuses `logfire-fleet`, `kube-system`, `kube-public`, `kube-node-lease`, and `opentelemetry-operator-system`. Turn on **Limit the bridge to this policy's components** to make the bridge refuse a later policy that uses any other receiver, processor, or exporter.
+3. Under **Advanced**, set the **Collector namespaces** Fleet may run Collectors in (defaults to `observability`). Fleet refuses `logfire-fleet`, `kube-system`, `kube-public`, `kube-node-lease`, and `opentelemetry-operator-system`. **Limit the bridge to this policy's components** is on by default so the bridge refuses a later policy that uses any other receiver, processor, or exporter (turn it off to allow new components without updating the bridge manifest).
 4. Select **Create policy, assignment and key** (or **Create assignment and key** / **Create connection key** for an existing policy), then follow the two steps Logfire shows:
     1. **Install the OpenTelemetry Operator**: check your `kubectl` context and whether the Operator resource definitions (`opentelemetrycollectors.opentelemetry.io` and `opampbridges.opentelemetry.io`) exist. If not, install Operator `v0.160.0` with **Helm** (chart `0.125.0`, which generates its own webhook certificate and does not need `cert-manager`) or **kubectl** (which installs `cert-manager` `v1.21.3` first).
     2. **Connect this cluster**: run the Bash/zsh command block Logfire shows. It prompts (with hidden input) for the **Fleet connection key** (shown once) and a **Logfire write token** (the credential your Collectors use to send data to a Logfire project), creates the `logfire-opamp` and `logfire-write-token` Secrets, and applies the complete Fleet manifest (Collector namespaces, the bridge, and cluster-metrics read access when selected). You can mint a cluster-linked write token directly inside setup with **Create write token**, or use one from **Project settings → Write tokens** (see [Create write tokens](../../../how-to-guides/create-write-tokens.md)).
 
-!!! warning "The bridge can change Collectors in any namespace"
+    !!! warning "The bridge can change Collectors in any namespace"
 
-    The bridge uses the upstream Operator bridge ClusterRole. It can read pod and workload status, and create, update, or delete `OpenTelemetryCollector` resources in any namespace. The namespaces you choose limit where the policy places Collectors, not what the role can reach. A policy describes the cluster's complete set of managed Collectors: a managed Collector you leave out of it can be deleted. The bridge and its connection key live in the `logfire-fleet` namespace, where Fleet never places Collectors.
+        The bridge uses the upstream Operator bridge ClusterRole (a cluster-wide Kubernetes permission role). It can read pod and workload status, and create, update, or delete `OpenTelemetryCollector` resources in any namespace. The namespaces you choose limit where the policy places Collectors, not what the role can reach. A policy describes the cluster's complete set of managed Collectors: a managed Collector you leave out of it can be deleted. The bridge and its connection key live in the `logfire-fleet` namespace, where Fleet never places Collectors.
 
-5. Select **Continue to check connection**. Step 3 verifies **Bridge connection**, **Kubernetes access**, **Policy application**, and **Collector readiness**, then shows **Check delivery**: a live send pulse per workload from each Collector's exporter counters. Send test telemetry and check [Live View](../live.md) to confirm ingestion into your project.
+5. Select **Continue to check connection**. Step 3 of the setup dialog verifies **Bridge connection**, **Kubernetes access**, **Policy application**, and **Collector readiness**, then shows **Check delivery**: a live send pulse per workload from each Collector's exporter counters. Send test telemetry and check [Live View](../live.md) to confirm ingestion into your project.
 
 Do not also run the [Helm-based Kubernetes monitoring setup](../../../how-to-guides/otel-collector/kubernetes-monitoring.md) for the same cluster: both would collect the same data.
 
@@ -114,7 +114,7 @@ To connect additional clusters to the same published Kubernetes policy, open tha
 A Kubernetes bridge connection key lasts 90 days and does not renew automatically. Fleet warns 14 days before it expires. To rotate it:
 
 1. In **Fleet management**, select **Settings** and open the cluster's connection key.
-2. Select **Issue replacement key** and copy the new key (shown once).
+2. Select **Issue a replacement key** and copy the new key (shown once).
 3. Run the `kubectl` command Fleet shows to update the `logfire-opamp` Secret in `logfire-fleet`, then restart the bridge pod. It reconnects within about 30 seconds.
 4. Once connected, select **Revoke key** on the old key.
 
@@ -127,25 +127,27 @@ The **Collectors** tab lists one row per Collector instance (named by the host n
 - **Policy status**: **Applied** when it runs the policy's current version, **Pending** while a new version is on its way, **Failed** when it refused the version, or **Report only** for an [existing Collector](existing-collectors.md).
 - **Policy** and **Environment**.
 
-Select **Needs attention** to show only Collectors that are disconnected, degraded, or failed (unfinished setups and **Report only** Collectors are excluded). By default the list shows Collectors that are connected now or reported in the last hour; turn off **Recently reported** to list all Collectors.
+![The Collectors tab listing host and Kubernetes Collectors with their connection, health, policy status, policy, and environment](../../../images/fleet/collectors.png)
+
+Select **Needs attention** to show Collectors that are disconnected, degraded, or failed (unfinished setups and **Uninstalled** hosts are excluded; a healthy, connected **Report only** Collector is not flagged merely because Fleet does not manage its configuration, though it appears if disconnected or degraded). By default the list shows Collectors that are connected now, or that reported or were added in the last hour; select **Show inactive** to list all Collectors.
 
 Select a Collector to inspect its health per component, running configuration, available components, and warnings and errors from the last hour (with a link to [Live View](../live.md)). From the detail panel you can:
 
 - **Retry now** when a policy failed (outside a rollout, Fleet also retries automatically after 1 minute, 5 minutes, 30 minutes, and then every 2 hours).
 - **Restart** a managed host Collector.
-- **Rename** a host or cluster (display name in Fleet; does not change connection keys or telemetry attributes).
+- **Rename** a cluster (display name in Fleet) or a host's installation (**Rename installation**; a reporting host keeps the name it reports in the **Collectors** list). Renaming does not change connection keys or telemetry attributes.
 - **Remove instance record** for a disconnected instance, or **Delete** the installation.
 
 !!! warning "Deleting a host or cluster revokes its Fleet keys"
 
-    Deleting a host or cluster revokes its Fleet connection keys and deletes any write tokens that Fleet created for it (for Kubernetes clusters, you can choose to keep linked write tokens). Write tokens you created manually stay active. Fleet cannot stop processes already running on your machines or clusters, so also uninstall the Supervisor or delete the Kubernetes resources. Telemetry already sent stays in Logfire.
+    Deleting a host or cluster revokes its Fleet connection keys and deletes any write tokens that Fleet created for it. Write tokens you created manually stay active. Fleet cannot stop processes already running on your machines or clusters, so also uninstall the Supervisor or delete the Kubernetes resources. Telemetry already sent stays in Logfire.
 
 ### Remove disconnected hosts automatically
 
 By default, Fleet removes a disconnected host from inventory after 90 days. To clean up short-lived hosts faster (1 hour, 6 hours, 1 day, 7 days, 30 days, or 90 days):
 
 - Set a project default in **Fleet management → Settings → Disconnected hosts**.
-- Override it for one Collector policy on that policy's page under **Disconnected hosts** (takes effect immediately without publishing a new version).
+- Override it for a Host Collector policy on that policy's page (**Remove this policy's hosts after they disconnect for**; takes effect immediately without publishing a new version).
 
 A removed host that connects again appears as a new entry.
 
@@ -154,11 +156,11 @@ A removed host that connects again appears as a new entry.
 | Symptom | Check |
 | --- | --- |
 | A host never appears | Run the install command again with `--dry-run` to inspect each step. The host needs outbound HTTPS to Logfire. |
-| A host's key was revoked or expired | Open the host or its key in **Settings** and select **Re-enroll this host** to generate a new enrollment key and run the install again. |
+| A host's key was revoked or expired | Open the host's revoked or expired key in **Settings** (switch the status filter from Active if needed) and select **Re-enroll this host** to generate a new enrollment key and run the install again. |
 | **Policy status** shows **Failed** | Open the Collector: Fleet explains the failure code (such as `config_invalid`, `port_in_use`, `host_policy_refused`, or `components_not_allowed`). A host Collector validates each version before running it, refuses incompatible ones, and keeps running its previous configuration. Fix the policy and publish again, or fix the host/bridge and select **Retry now**. |
 | **Failed** says another program holds the port (`port_in_use`) | Another Collector or agent on the host already listens on a port the policy uses, often `4317` or `4318` for OTLP. Stop that program, or change the receiver's port in the policy and publish again. If applications send to that receiver, point their OTLP endpoint at the new port too. A host's first policy has nothing earlier to fall back to, so the Supervisor keeps restarting the Collector until the port is free or you publish a policy it can run. |
-| Connected, but **Health** shows **Degraded** | Open the Collector and check **Export failures**. Its exporter failure counters increased in the last 5 minutes (for example, an invalid write token or unreachable destination). |
-| Kubernetes Collector pods keep restarting after a publish | Kubernetes Collectors do not validate a version before running it. Fleet warns in review when a policy uses components the `otelcol-contrib` image lacks. Publish a fixed version, or restore the previous one (see [roll back](policies.md#see-past-versions-and-roll-back)). |
+| Connected, but **Health** shows **Degraded** | Open the Collector and check **Exporter failures** (exporter failure counters increased in the last 5 minutes, for example from an invalid write token or unreachable destination) and **Component health** (for OpAMP-reported component errors). |
+| Kubernetes Collector pods keep restarting after a publish | Kubernetes Collectors do not validate a version before running it. Fleet warns in review when a policy uses components the Collector Contrib (`otelcol-contrib`) image lacks. Publish a fixed version, or restore the previous one (see [roll back](policies.md#see-past-versions-and-roll-back)). |
 | The Kubernetes bridge never connects | Check the bridge pod's logs in the `logfire-fleet` namespace, and verify that the `logfire-opamp` Secret exists there with a current connection key. |
 | Kubernetes Collectors do not start | Check that the Operator's controller and webhooks are ready, and that the Collector namespaces exist. |
 
