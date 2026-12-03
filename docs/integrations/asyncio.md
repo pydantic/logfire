@@ -94,9 +94,10 @@ Pass the operation as a positional argument as shown. Calls to the event loop's
 
 ## Query asyncio metrics
 
-| Metric | What it records |
-| --- | --- |
-| `asyncio.process.duration` | A histogram, or distribution, of elapsed time in seconds. For coroutines, timing starts when the wrapper begins running and includes time spent awaiting. For futures, it measures from when the integration starts observing the future until its completion callback runs. For `to_thread`, timing starts when the worker runs the function. |
+`asyncio.process.duration` is a histogram, or distribution, of elapsed time in seconds.
+Coroutine timing starts when the wrapper begins running and includes time spent awaiting.
+Future timing runs from when the instrumentor starts observing the future until its completion
+callback runs. For `to_thread()`, timing starts when the worker runs the function.
 
 The metric has a `type` (`coroutine`, `future`, or `to_thread`) and a `state` (`finished`,
 `cancelled`, `timeout`, or `exception`). A named coroutine or thread function also has a
