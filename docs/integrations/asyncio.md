@@ -11,7 +11,7 @@ also measure how long scheduled operations take and how often they get cancelled
 
 ## What you'll capture
 
-- **Warnings** identify callbacks that hold up the event loop. To get these warnings on their own,
+- **Warnings** identify code that keeps other tasks waiting. To get these warnings on their own,
   use [`logfire.log_slow_async_callbacks()`][logfire.Logfire.log_slow_async_callbacks].
 - **Metrics** are numbers tracked over time. The integration counts operations and measures their
   durations at supported `asyncio` API calls, including in libraries that use those APIs.
@@ -36,12 +36,15 @@ For metrics and spans as well, install Logfire with the `asyncio` extra.
 
 ## Usage
 
-### Slow callbacks
+### Find what blocks the event loop
 
-When one callback spends too long running, every other task on the same event loop has to wait.
-Logfire times each callback, including each stretch of a task's execution from when it resumes
-until it yields or finishes. A slow callback warning can point to a synchronous network or file
-operation or a long computation. For example, `time.sleep(0.15)` on the event loop holds it up
+A callback is a function the event loop runs when it's ready to do some work. For example, a
+function scheduled with `loop.call_soon()` is a callback, and the event loop also uses callbacks
+to resume tasks. While a callback is running, other tasks on that loop have to wait.
+
+Logfire times each callback, including the stretch of a task from when it resumes until it yields
+or finishes. A slow callback warning can point to synchronous network or file I/O or a long
+computation. For example, `time.sleep(0.15)` on the event loop holds it up
 for 150 milliseconds. With `await asyncio.sleep(0.15)`, the task pauses and the event loop can
 run other work. The time spent waiting contributes to the coroutine duration metric and is
 excluded from the slow-callback timer.
