@@ -5,16 +5,17 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from opentelemetry.trace import Span
     from valkey import Valkey
     from valkey.asyncio import Valkey as AsyncValkey
+
+    from logfire._internal.main import LogfireSpan
 
 
 @dataclass(frozen=True)
 class RequestHookContext:
     """The span, client, and command arguments passed to a Valkey request hook."""
 
-    span: Span
+    span: LogfireSpan
     client: Valkey | AsyncValkey
     args: tuple[Any, ...]
     kwargs: Mapping[str, Any]
@@ -24,7 +25,7 @@ class RequestHookContext:
 class ResponseHookContext:
     """The span, client, and successful result passed to a Valkey response hook."""
 
-    span: Span
+    span: LogfireSpan
     client: Valkey | AsyncValkey
     response: Any
 

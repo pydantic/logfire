@@ -1,17 +1,15 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Generator
-from contextlib import contextmanager
+from collections.abc import Callable
 from threading import Event, Lock
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
 from logfire.integrations.valkey import RequestHook, RequestHookContext, ResponseHook, ResponseHookContext
 
 try:
-    from valkey import Valkey, exceptions
+    from valkey import Valkey
     from valkey.asyncio import Valkey as AsyncValkey
-    from valkey.exceptions import ResponseError
 except ModuleNotFoundError as exc:
     if exc.name != 'valkey':
         raise
@@ -21,36 +19,17 @@ except ModuleNotFoundError as exc:
         "    pip install 'logfire[valkey]'"
     ) from exc
 
-from opentelemetry.trace import Span, SpanKind, StatusCode, Tracer
+from opentelemetry.trace import SpanKind
 from opentelemetry.util.types import AttributeValue
 from wrapt import FunctionWrapper
 
-from logfire._internal.constants import ATTRIBUTES_MESSAGE_KEY, ATTRIBUTES_MESSAGE_TEMPLATE_KEY
+from logfire._internal.main import Logfire, LogfireSpan
 from logfire._internal.utils import handle_internal_errors, is_instrumentation_suppressed, truncate_string
 
 _logger = logging.getLogger(__name__)
 
 _METHOD = 'execute_command'
 _MAX_QUERY_TEXT_LENGTH = 2048
-
-# valkey-py strips these prefixes while constructing the corresponding exception classes.
-_ERROR_CODES: dict[type[exceptions.ValkeyError], str] = {
-    exceptions.NoScriptError: 'NOSCRIPT',
-    exceptions.BusyLoadingError: 'LOADING',
-    exceptions.OutOfMemoryError: 'OOM',
-    exceptions.ExecAbortError: 'EXECABORT',
-    exceptions.ReadOnlyError: 'READONLY',
-    exceptions.NoPermissionError: 'NOPERM',
-    exceptions.ModuleError: 'ERR',
-    exceptions.AuthenticationWrongNumberOfArgsError: 'ERR',
-    exceptions.ClusterDownError: 'CLUSTERDOWN',
-    exceptions.ClusterCrossSlotError: 'CROSSSLOT',
-    exceptions.MasterDownError: 'MASTERDOWN',
-    exceptions.TryAgainError: 'TRYAGAIN',
-    exceptions.MovedError: 'MOVED',
-    exceptions.AskError: 'ASK',
-}
-_KNOWN_ERROR_PREFIXES = set(_ERROR_CODES.values()) | {'WRONGTYPE', 'BUSY', 'NOREPLICAS'}
 
 _lock = Lock()
 _active_installation: Event | None = None
@@ -62,7 +41,7 @@ def instrument_valkey(
     capture_statement: bool,
     request_hook: RequestHook | None,
     response_hook: ResponseHook | None,
-    tracer: Tracer,
+    logfire_instance: Logfire,
 ) -> None:
     """Instrument the `valkey` module so that spans are automatically created for each operation.
 
@@ -76,8 +55,8 @@ def instrument_valkey(
         installation = Event()
         patches: list[tuple[type[Valkey] | type[AsyncValkey], Any, Any]] = []
         for cls, wrapper in (
-            (Valkey, _traced_sync_wrapper(tracer, capture_statement, request_hook, response_hook)),
-            (AsyncValkey, _traced_async_wrapper(tracer, capture_statement, request_hook, response_hook)),
+            (Valkey, _traced_sync_wrapper(logfire_instance, capture_statement, request_hook, response_hook)),
+            (AsyncValkey, _traced_async_wrapper(logfire_instance, capture_statement, request_hook, response_hook)),
         ):
             original = vars(cls)[_METHOD]
             patched = FunctionWrapper(original, wrapper, enabled=installation.is_set)
@@ -149,8 +128,6 @@ def _command_attributes(
         'db.system.name': 'valkey',
         'db.query.text': display,
         'db.valkey.args_length': arg_count,
-        ATTRIBUTES_MESSAGE_TEMPLATE_KEY: '{db.query.text}',
-        ATTRIBUTES_MESSAGE_KEY: display,
     }
     if command != 'valkey':
         attributes['db.operation.name'] = tokens[0]
@@ -174,7 +151,7 @@ def _command_attributes(
 
 
 @handle_internal_errors
-def _capture_statement(span: Span, args: tuple[Any, ...], command: str, capture_statement: bool) -> None:
+def _capture_statement(span: LogfireSpan, args: tuple[Any, ...], command: str, capture_statement: bool) -> None:
     # These commands can carry credentials without recognizable secret names.
     if (
         not capture_statement
@@ -204,51 +181,14 @@ def _execute_hook(hook: Callable[[T], None], context: T) -> None:
         _logger.warning('Exception raised by hook %r', hook, exc_info=True)
 
 
-def _response_error_code(error: exceptions.ValkeyError) -> str | None:
-    if code := _ERROR_CODES.get(type(error)):
-        return code
-    if error.args and isinstance(error.args[0], str):
-        # Only capture known protocol prefixes, never arbitrary words from an error message.
-        prefix = str.partition(error.args[0], ' ')[0]
-        if prefix in _KNOWN_ERROR_PREFIXES:
-            return prefix
-    return None
-
-
-@contextmanager
-def _command_span(tracer: Tracer, command: str, attributes: dict[str, AttributeValue]) -> Generator[Span, None, None]:
-    with tracer.start_as_current_span(
-        command,
-        kind=SpanKind.CLIENT,
-        attributes=attributes,
-        record_exception=False,
-        set_status_on_exception=False,
-    ) as span:
-        try:
-            yield span
-        except (
-            ResponseError,
-            exceptions.BusyLoadingError,
-            exceptions.AuthenticationError,
-            exceptions.AuthorizationError,
-        ) as exc:
-            # Valkey can include raw command arguments in server error messages.
-            span.set_status(StatusCode.ERROR)
-            code = _response_error_code(exc)
-            if code is not None:
-                span.set_attribute('db.response.status_code', code)
-            span.set_attribute('error.type', code or type(exc).__qualname__)
-            span.add_event('exception', {'exception.type': type(exc).__qualname__})
-            raise
-        except Exception as exc:
-            span.set_status(StatusCode.ERROR)
-            span.set_attribute('error.type', type(exc).__qualname__)
-            span.record_exception(exc, escaped=True)
-            raise
+def _command_span(logfire_instance: Logfire, command: str, attributes: dict[str, AttributeValue]) -> LogfireSpan:
+    return logfire_instance.span(
+        '{db.query.text}', _span_name=command, _span_kind=SpanKind.CLIENT, **cast(dict[str, Any], attributes)
+    )
 
 
 def _traced_sync_wrapper(
-    tracer: Tracer,
+    logfire_instance: Logfire,
     capture_statement: bool,
     request_hook: RequestHook | None,
     response_hook: ResponseHook | None,
@@ -259,7 +199,7 @@ def _traced_sync_wrapper(
         tokens = _command_tokens(args)
         command = _span_name(tokens)
         attributes = _command_attributes(instance, args, tokens, command)
-        with _command_span(tracer, command, attributes) as span:
+        with _command_span(logfire_instance, command, attributes) as span:
             _capture_statement(span, args, command, capture_statement)
             if request_hook is not None:
                 _execute_hook(request_hook, RequestHookContext(span, instance, args, kwargs.copy()))
@@ -272,7 +212,7 @@ def _traced_sync_wrapper(
 
 
 def _traced_async_wrapper(
-    tracer: Tracer,
+    logfire_instance: Logfire,
     capture_statement: bool,
     request_hook: RequestHook | None,
     response_hook: ResponseHook | None,
@@ -283,7 +223,7 @@ def _traced_async_wrapper(
         tokens = _command_tokens(args)
         command = _span_name(tokens)
         attributes = _command_attributes(instance, args, tokens, command)
-        with _command_span(tracer, command, attributes) as span:
+        with _command_span(logfire_instance, command, attributes) as span:
             _capture_statement(span, args, command, capture_statement)
             if request_hook is not None:
                 _execute_hook(request_hook, RequestHookContext(span, instance, args, kwargs.copy()))

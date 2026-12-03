@@ -65,6 +65,9 @@ def test_instrument_valkey(valkey_behavior: dict[str, Any], exporter: TestExport
                 'start_time': 1000000000,
                 'end_time': 2000000000,
                 'attributes': {
+                    'code.filepath': 'test_valkey.py',
+                    'code.function': '_sync_execute',
+                    'code.lineno': 123,
                     'logfire.msg_template': '{db.query.text}',
                     'logfire.span_type': 'span',
                     'logfire.msg': 'SET ? ?',
@@ -73,6 +76,17 @@ def test_instrument_valkey(valkey_behavior: dict[str, Any], exporter: TestExport
                     'db.query.text': 'SET ? ?',
                     'db.valkey.args_length': 3,
                     'db.namespace': '0',
+                    'logfire.json_schema': {
+                        'type': 'object',
+                        'properties': {
+                            'db.system.name': {},
+                            'db.query.text': {},
+                            'db.valkey.args_length': {},
+                            'db.operation.name': {},
+                            'server.address': {},
+                            'db.namespace': {},
+                        },
+                    },
                     'server.address': 'localhost',
                 },
             }
@@ -98,6 +112,9 @@ def test_instrument_valkey_capture_statement(valkey_behavior: dict[str, Any], ex
                 'start_time': 1000000000,
                 'end_time': 2000000000,
                 'attributes': {
+                    'code.filepath': 'test_valkey.py',
+                    'code.function': '_sync_execute',
+                    'code.lineno': 123,
                     'logfire.msg_template': '{db.query.text}',
                     'logfire.span_type': 'span',
                     'logfire.msg': 'SET ? ?',
@@ -108,6 +125,18 @@ def test_instrument_valkey_capture_statement(valkey_behavior: dict[str, Any], ex
                     'db.valkey.args_length': 3,
                     'db.namespace': '0',
                     'server.address': 'localhost',
+                    'logfire.json_schema': {
+                        'type': 'object',
+                        'properties': {
+                            'db.system.name': {},
+                            'db.query.text': {},
+                            'db.valkey.args_length': {},
+                            'db.operation.name': {},
+                            'server.address': {},
+                            'db.namespace': {},
+                            'db.valkey.command': {},
+                        },
+                    },
                 },
             }
         ]
@@ -129,6 +158,9 @@ def test_instrument_valkey_empty_args(valkey_behavior: dict[str, Any], exporter:
                 'start_time': 1000000000,
                 'end_time': 2000000000,
                 'attributes': {
+                    'code.filepath': 'test_valkey.py',
+                    'code.function': '_sync_execute',
+                    'code.lineno': 123,
                     'logfire.msg_template': '{db.query.text}',
                     'logfire.span_type': 'span',
                     'logfire.msg': '',
@@ -136,6 +168,16 @@ def test_instrument_valkey_empty_args(valkey_behavior: dict[str, Any], exporter:
                     'db.query.text': '',
                     'db.valkey.args_length': 0,
                     'db.namespace': '0',
+                    'logfire.json_schema': {
+                        'type': 'object',
+                        'properties': {
+                            'db.system.name': {},
+                            'db.query.text': {},
+                            'db.valkey.args_length': {},
+                            'server.address': {},
+                            'db.namespace': {},
+                        },
+                    },
                     'server.address': 'localhost',
                 },
             }
@@ -159,6 +201,9 @@ def test_instrument_valkey_compound_command_redacted(valkey_behavior: dict[str, 
                 'start_time': 1000000000,
                 'end_time': 2000000000,
                 'attributes': {
+                    'code.filepath': 'test_valkey.py',
+                    'code.function': '_sync_execute',
+                    'code.lineno': 123,
                     'logfire.msg_template': '{db.query.text}',
                     'logfire.span_type': 'span',
                     'logfire.msg': 'AUTH ?',
@@ -167,6 +212,17 @@ def test_instrument_valkey_compound_command_redacted(valkey_behavior: dict[str, 
                     'db.query.text': 'AUTH ?',
                     'db.valkey.args_length': 2,
                     'db.namespace': '0',
+                    'logfire.json_schema': {
+                        'type': 'object',
+                        'properties': {
+                            'db.system.name': {},
+                            'db.query.text': {},
+                            'db.valkey.args_length': {},
+                            'db.operation.name': {},
+                            'server.address': {},
+                            'db.namespace': {},
+                        },
+                    },
                     'server.address': 'localhost',
                 },
             }
@@ -190,6 +246,9 @@ def test_instrument_valkey_whitespace_command(valkey_behavior: dict[str, Any], e
                 'start_time': 1000000000,
                 'end_time': 2000000000,
                 'attributes': {
+                    'code.filepath': 'test_valkey.py',
+                    'code.function': '_sync_execute',
+                    'code.lineno': 123,
                     'logfire.msg_template': '{db.query.text}',
                     'logfire.span_type': 'span',
                     'logfire.msg': '?',
@@ -197,6 +256,16 @@ def test_instrument_valkey_whitespace_command(valkey_behavior: dict[str, Any], e
                     'db.query.text': '?',
                     'db.valkey.args_length': 1,
                     'db.namespace': '0',
+                    'logfire.json_schema': {
+                        'type': 'object',
+                        'properties': {
+                            'db.system.name': {},
+                            'db.query.text': {},
+                            'db.valkey.args_length': {},
+                            'server.address': {},
+                            'db.namespace': {},
+                        },
+                    },
                     'server.address': 'localhost',
                 },
             }
@@ -261,12 +330,24 @@ def test_instrument_valkey_no_connection_attributes(
                 'start_time': 1000000000,
                 'end_time': 2000000000,
                 'attributes': {
+                    'code.filepath': 'test_valkey.py',
+                    'code.function': '_sync_execute',
+                    'code.lineno': 123,
                     'logfire.msg_template': '{db.query.text}',
                     'logfire.span_type': 'span',
                     'logfire.msg': 'GET ?',
                     'db.operation.name': 'GET',
                     'db.system.name': 'valkey',
                     'db.query.text': 'GET ?',
+                    'logfire.json_schema': {
+                        'type': 'object',
+                        'properties': {
+                            'db.system.name': {},
+                            'db.query.text': {},
+                            'db.valkey.args_length': {},
+                            'db.operation.name': {},
+                        },
+                    },
                     'db.valkey.args_length': 2,
                 },
             }
@@ -290,9 +371,7 @@ def test_instrument_valkey_error(valkey_behavior: dict[str, Any], exporter: Test
     assert [e['name'] for e in spans[0]['events']] == ['exception']
 
 
-def test_valkey_server_error_does_not_capture_arguments(
-    valkey_behavior: dict[str, Any], exporter: TestExporter
-) -> None:
+def test_valkey_server_error_records_exception_message(valkey_behavior: dict[str, Any], exporter: TestExporter) -> None:
     from valkey import Valkey
     from valkey.exceptions import ResponseError
 
@@ -303,11 +382,11 @@ def test_valkey_server_error_does_not_capture_arguments(
 
     assert exc_info.value is error
     (span,) = exporter.exported_spans_as_dict()
-    assert 'private-key-123' not in str(span)
     (event,) = span['events']
-    assert event['attributes'] == {'exception.type': 'ResponseError'}
-    assert span['attributes']['error.type'] == 'ResponseError'
-    assert exporter.exported_spans[-1].status.status_code.name == 'ERROR'
+    assert event['attributes']['exception.type'] == 'valkey.exceptions.ResponseError'
+    assert event['attributes']['exception.message'] == str(error)
+    assert 'private-key-123' in event['attributes']['exception.stacktrace']
+    assert exporter.exported_spans[-1].status.description == f'ResponseError: {error}'
 
 
 def test_instrument_valkey_with_hooks(valkey_behavior: dict[str, Any], exporter: TestExporter):
@@ -363,6 +442,9 @@ async def test_instrument_valkey_async(valkey_behavior: dict[str, Any], exporter
                 'start_time': 1000000000,
                 'end_time': 2000000000,
                 'attributes': {
+                    'code.filepath': 'test_valkey.py',
+                    'code.function': '_async_execute',
+                    'code.lineno': 123,
                     'logfire.msg_template': '{db.query.text}',
                     'logfire.span_type': 'span',
                     'logfire.msg': 'SET ? ?',
@@ -371,6 +453,17 @@ async def test_instrument_valkey_async(valkey_behavior: dict[str, Any], exporter
                     'db.query.text': 'SET ? ?',
                     'db.valkey.args_length': 3,
                     'db.namespace': '0',
+                    'logfire.json_schema': {
+                        'type': 'object',
+                        'properties': {
+                            'db.system.name': {},
+                            'db.query.text': {},
+                            'db.valkey.args_length': {},
+                            'db.operation.name': {},
+                            'server.address': {},
+                            'db.namespace': {},
+                        },
+                    },
                     'server.address': 'localhost',
                 },
             }
@@ -627,54 +720,6 @@ def test_internal_exception_reading_valkey_metadata(
     (span,) = exporter.exported_spans_as_dict()
     assert span['attributes']['db.system.name'] == 'valkey'
     assert span['attributes']['db.operation.name'] == 'PING'
-
-
-@pytest.mark.parametrize(
-    ('wire_error', 'expected_code'),
-    [
-        ('WRONGTYPE Operation against the wrong kind of value', 'WRONGTYPE'),
-        ('NOSCRIPT No matching script', 'NOSCRIPT'),
-        ('LOADING the database is loading', 'LOADING'),
-        ('NOAUTH Authentication required', None),
-        ('WRONGPASS invalid username-password pair', None),
-        ('OOM command not allowed', 'OOM'),
-        ('EXECABORT transaction discarded', 'EXECABORT'),
-        ('READONLY replica is read only', 'READONLY'),
-        ('NOPERM missing permission', 'NOPERM'),
-        ("ERR wrong number of arguments for 'auth' command", 'ERR'),
-        ('ERR unknown command with private arguments', None),
-        ('PRIVATE-CREDENTIAL secret value', None),
-        (None, None),
-        (123, None),
-    ],
-)
-def test_valkey_response_error_codes(
-    wire_error: str | int | None,
-    expected_code: str | None,
-    valkey_behavior: dict[str, Any],
-    exporter: TestExporter,
-) -> None:
-    from valkey import Valkey
-    from valkey._parsers.base import BaseParser
-    from valkey.exceptions import ResponseError
-
-    if isinstance(wire_error, str):
-        error = BaseParser.parse_error(wire_error)  # pyright: ignore[reportUnknownMemberType]
-    elif wire_error is None:
-        error = ResponseError()
-    else:
-        error = ResponseError(wire_error)
-    valkey_behavior['error'] = error
-    with pytest.raises(type(error)) as exc_info:
-        _sync_execute(Valkey(), 'GET', 'key')
-    assert exc_info.value is error
-
-    (span,) = exporter.exported_spans_as_dict()
-    attributes = span['attributes']
-    assert attributes.get('db.response.status_code') == expected_code
-    assert attributes['error.type'] == (expected_code or type(error).__qualname__)
-    assert 'PRIVATE-CREDENTIAL' not in str(span)
-    assert 'private arguments' not in str(span)
 
 
 @pytest.mark.parametrize(

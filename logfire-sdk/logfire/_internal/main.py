@@ -2554,7 +2554,7 @@ class Logfire:
             capture_statement=capture_statement,
             request_hook=request_hook,
             response_hook=response_hook,
-            tracer=self.with_settings(custom_scope_suffix='valkey')._spans_tracer,
+            logfire_instance=self.with_settings(custom_scope_suffix='valkey'),
         )
 
     def instrument_mysql(self, conn: MySQLConnection = None, **kwargs: Any) -> MySQLConnection:
