@@ -1,24 +1,25 @@
 ---
-title: Trace asyncio tasks and find slow callbacks
-description: Measure asyncio operations and identify callbacks that block the event loop.
+title: Measure asyncio work and find slow callbacks
+description: Find slow or cancelled asyncio operations, trace selected work, and identify callbacks that block the event loop.
 integration: otel
 ---
 # Asyncio
 
-See which `asyncio` operations take time and which callbacks hold up the event loop, the
-scheduler that runs your asynchronous code. Logfire uses [OpenTelemetry][opentelemetry-asyncio],
-the open industry standard for collecting traces, metrics, and logs, to measure selected
-`asyncio` APIs.
+See which `asyncio` operations take the longest, how often they get cancelled, and which code
+keeps the event loop from running other tasks. The event loop is the scheduler that lets tasks
+take turns while they wait for things like network responses.
 
 ## What you'll capture
 
-- **Metrics** count supported asyncio operations and measure their duration in seconds. Recordings can include
-  the operation name and outcome.
-- **Warnings** identify callbacks that hold up the event loop. A warning can include the task or
-  callback name and source location.
-- **Spans**, records of individual operations with a name, start, and duration, are opt-in. Choose
-  which coroutines, futures, or functions passed to `asyncio.to_thread()` to trace.
-  Error spans can include exception details.
+- **Metrics** are numbers tracked over time. The integration counts operations and measures their
+  durations at supported `asyncio` API calls, including in libraries that use those APIs.
+- **Spans** record individual operations with a name, start time, and duration. Enable them for
+  selected coroutines, futures, or functions run with `asyncio.to_thread()`.
+- **Warnings** identify callbacks that hold up the event loop. To get these warnings on their own,
+  use [`logfire.log_slow_async_callbacks()`][logfire.Logfire.log_slow_async_callbacks].
+
+The metrics and spans come from [OpenTelemetry][opentelemetry-asyncio], the open standard for
+collecting traces, metrics, and logs.
 
 {{ before_you_start() }}
 
@@ -28,16 +29,16 @@ the open industry standard for collecting traces, metrics, and logs, to measure 
 
 ## Usage
 
-This example selects one coroutine by name to record a span for it.
+Start with metrics. In this example, `create_task()` is the call OpenTelemetry intercepts.
+The task runs the coroutine produced by `do_work()`. A direct `await do_work()` bypasses that
+hook and produces no asyncio metric or span of its own.
 
-```py title="main.py" hl_lines="6 7 8" skip-run="true" skip-reason="external-connection"
+```py title="main.py" hl_lines="5 6" skip-run="true" skip-reason="external-connection"
 import asyncio
-import os
 
 import logfire
 
 logfire.configure()
-os.environ['OTEL_PYTHON_ASYNCIO_COROUTINE_NAMES_TO_TRACE'] = 'do_work'
 logfire.instrument_asyncio()
 
 
@@ -54,42 +55,214 @@ asyncio.run(main())
 
 ## Verify
 
-In your project's **Live** view, look for `asyncio coro-do_work`. The span should last about
-0.1 seconds. The integration also records `asyncio.process.duration` in seconds and
-`asyncio.process.created` as an operation count. OpenTelemetry collects these metrics
-for supported operations even when span capture is off.
+Open [Explore](../guides/web-ui/explore.md) in your Logfire project, select a time range that includes
+the run, and query the `metrics` table:
 
-## Choose what to trace
+```sql
+SELECT metric_name, attributes, metric_avg(value) AS reading
+FROM metrics
+WHERE otel_scope_name = 'opentelemetry.instrumentation.asyncio'
+ORDER BY recorded_timestamp DESC
+LIMIT 10
+```
 
-Set these environment variables before calling
-[`logfire.instrument_asyncio()`][logfire.Logfire.instrument_asyncio]:
+After one run in a fresh project, expect data like this. The exact duration will vary.
 
-| Environment variable | Value |
+| `metric_name` | `attributes` | `reading` |
+| --- | --- | ---: |
+| `asyncio.process.duration` | `{"type": "coroutine", "name": "do_work", "state": "finished"}` | ~0.10 |
+| `asyncio.process.created` | `{"type": "coroutine", "name": "do_work", "state": "finished"}` | 1 |
+
+For the duration row, `reading` is the average in seconds within that data point. For the counter
+row, it is the counter value.
+
+## What gets measured
+
+OpenTelemetry wraps specific API calls. It measures the coroutine, future, or thread function
+passed into the call. When you pass an existing task to `gather()`, its telemetry comes from
+the call that created it, if that call was instrumented. A nested direct `await` contributes
+to the outer operation's duration.
+
+| Code you call | Work the integration can see |
 | --- | --- |
-| `OTEL_PYTHON_ASYNCIO_COROUTINE_NAMES_TO_TRACE` | Comma-separated coroutine function names. |
-| `OTEL_PYTHON_ASYNCIO_FUTURE_TRACE_ENABLED` | `true` to trace futures, which represent results that may arrive later. |
-| `OTEL_PYTHON_ASYNCIO_TO_THREAD_FUNCTION_NAMES_TO_TRACE` | Comma-separated names of functions passed to `asyncio.to_thread()`. |
+| `asyncio.create_task(coro)`, `group.create_task(coro)` on a `TaskGroup`, or `asyncio.run_coroutine_threadsafe(coro, loop)` | A coroutine scheduled to run as a task |
+| `asyncio.gather(coro, ...)`, `asyncio.wait_for(coro, timeout)`, or `asyncio.as_completed([coro, ...])` | Coroutines passed to a helper that waits for asynchronous work |
+| `asyncio.ensure_future(future)` or `asyncio.wait([future, ...])` | A future that represents a result that will arrive later |
+| `asyncio.to_thread(func)` | A synchronous function run on a worker thread |
 
-See the [OpenTelemetry asyncio documentation][opentelemetry-asyncio] for the supported APIs.
+Pass the operation as a positional argument as shown. Calls to the event loop's
+`loop.create_task()` and `loop.run_in_executor()` directly bypass these hooks.
+
+## Query asyncio metrics
+
+The integration emits these metrics even when span capture is off.
+
+| Metric | What it records |
+| --- | --- |
+| `asyncio.process.duration` | A histogram, or distribution, of elapsed time in seconds. For coroutines, timing starts when the wrapper begins running and includes time spent awaiting. For futures, it measures from when the integration starts observing the future until its completion callback runs. For `to_thread`, timing starts when the worker runs the function. |
+| `asyncio.process.created` | A counter incremented when an observed operation reports its outcome, including a cancellation observed after the operation starts. Use it for completed observations. To count the observations represented by duration rows, use `metric_count(value)`. |
+
+Both metrics have a `type` (`coroutine`, `future`, or `to_thread`) and a `state` (`finished`,
+`cancelled`, `timeout`, or `exception`). A named coroutine or thread function also has a
+`name` label. Coroutine names are bare function names, so functions with the same name can
+appear in the same group.
+
+### Find the slowest coroutines
+
+This query ranks successful coroutine observations by their mean elapsed duration in the
+selected time range. It weights each histogram row by the number of observations it represents.
+
+```sql
+SELECT
+    attributes->>'name' AS coroutine,
+    SUM(metric_count(value)) AS observations,
+    SUM(metric_sum(value)) / NULLIF(SUM(metric_count(value)), 0) AS mean_seconds
+FROM metrics
+WHERE metric_name = 'asyncio.process.duration'
+  AND otel_scope_name = 'opentelemetry.instrumentation.asyncio'
+  AND (attributes->>'type') = 'coroutine'
+  AND (attributes->>'state') = 'finished'
+GROUP BY attributes->>'name'
+ORDER BY mean_seconds DESC
+```
+
+### Count cancellations and failures over time
+
+Group duration observations by outcome to see when cancellations, timeouts, or exceptions
+increase. Compare them with `finished` to put changes in the context of total activity.
+
+```sql
+SELECT
+    time_bucket('5 minutes', recorded_timestamp) AS bucket,
+    attributes->>'state' AS state,
+    SUM(metric_count(value)) AS observations
+FROM metrics
+WHERE metric_name = 'asyncio.process.duration'
+  AND otel_scope_name = 'opentelemetry.instrumentation.asyncio'
+GROUP BY bucket, attributes->>'state'
+ORDER BY bucket, state
+```
+
+See [Working with metrics](../how-to-guides/write-dashboard-queries.md#working-with-metrics)
+for more ways to aggregate metric data.
+
+## Trace selected operations
+
+Use asyncio spans when you need timing or exception details for work scheduled through a
+supported API, especially when you can't edit the function. Use
+[`@logfire.instrument`][logfire.Logfire.instrument] to trace a specific function you own,
+including when it is directly awaited. The decorator can capture selected arguments and puts
+the span in context so spans created inside the function become its children.
+
+The OpenTelemetry span uses the current span as its parent when one exists, while work inside
+the coroutine keeps the original context. Successful spans show the operation name and timing.
+Failures can add an exception event.
+
+Set the environment variables before calling [`logfire.instrument_asyncio()`][logfire.Logfire.instrument_asyncio].
+The settings control spans. The metrics described above are available with the default settings.
+
+| Environment variable | What it enables |
+| --- | --- |
+| `OTEL_PYTHON_ASYNCIO_COROUTINE_NAMES_TO_TRACE` | A comma-separated list of bare coroutine function names, such as `do_work,refresh_cache`. A shared name selects every matching coroutine passed through a supported API. |
+| `OTEL_PYTHON_ASYNCIO_FUTURE_TRACE_ENABLED` | Set to `true` to trace futures observed by supported calls such as `asyncio.ensure_future(future)`. Spans use the name `asyncio future`. |
+| `OTEL_PYTHON_ASYNCIO_TO_THREAD_FUNCTION_NAMES_TO_TRACE` | A comma-separated list of bare function names to trace when passed to `asyncio.to_thread()`, such as `blocking_work`. |
+
+This example uses all three settings. It passes a coroutine to `wait_for()`, makes a future
+that completes on the event loop, and runs a synchronous function in a worker thread.
+
+```py title="trace_asyncio.py" hl_lines="7-11" skip-run="true" skip-reason="external-connection"
+import asyncio
+import os
+import time
+
+import logfire
+
+logfire.configure()
+os.environ['OTEL_PYTHON_ASYNCIO_COROUTINE_NAMES_TO_TRACE'] = 'do_work'
+os.environ['OTEL_PYTHON_ASYNCIO_FUTURE_TRACE_ENABLED'] = 'true'
+os.environ['OTEL_PYTHON_ASYNCIO_TO_THREAD_FUNCTION_NAMES_TO_TRACE'] = 'blocking_work'
+logfire.instrument_asyncio()
+
+
+async def do_work():
+    await asyncio.sleep(0.02)
+
+
+def blocking_work():
+    time.sleep(0.02)
+
+
+async def main():
+    await asyncio.wait_for(do_work(), timeout=1)
+    loop = asyncio.get_running_loop()
+    future = loop.create_future()
+    loop.call_later(0.02, future.set_result, 'ready')
+    await asyncio.ensure_future(future)
+    await asyncio.to_thread(blocking_work)
+
+
+asyncio.run(main())
+```
+
+In **Live**, look for `asyncio coro-do_work`, `asyncio future`, and
+`asyncio to_thread-blocking_work` in that order.
 
 ## Slow callbacks
 
-The `slow_duration` argument sets the warning threshold in seconds and defaults to `0.1`.
-For example, `logfire.instrument_asyncio(slow_duration=0.5)` logs callbacks that occupy
-the event loop for at least half a second. Waiting in `await asyncio.sleep(...)` yields
-control to the event loop.
+When one callback spends too long running, every other task on the same event loop has to wait.
+Logfire times each callback, including each stretch of a task's execution from when it resumes
+until it yields or finishes. A slow callback warning can point to a synchronous network or file
+operation or a long computation. For example, `time.sleep(0.15)` on the event loop holds it up
+for 150 milliseconds. With `await asyncio.sleep(0.15)`, the task pauses and the event loop can
+run other work. The time spent waiting contributes to the coroutine duration metric and is
+excluded from the slow-callback timer.
 
-Install at application startup. The integration takes effect immediately across the process.
-If you use the return value as a context manager, exiting removes the patches installed by that call.
-Use this form when you control the process-wide lifetime, such as in a test.
+[`logfire.instrument_asyncio()`][logfire.Logfire.instrument_asyncio] enables warnings by default
+with a threshold of 0.1 seconds. Pass `slow_duration` in seconds to change it. If you only
+need these warnings or already manage asyncio instrumentation through OpenTelemetry, call
+[`logfire.log_slow_async_callbacks()`][logfire.Logfire.log_slow_async_callbacks] to enable
+the check without the asyncio OpenTelemetry extra. Use one setup call per process to avoid
+duplicate warnings.
+
+```py title="slow_callbacks.py" hl_lines="6 7" skip-run="true" skip-reason="external-connection"
+import asyncio
+import time
+
+import logfire
+
+logfire.configure()
+logfire.log_slow_async_callbacks(slow_duration=0.1)
+
+
+def blocking_callback():
+    time.sleep(0.15)
+
+
+async def main():
+    asyncio.get_running_loop().call_soon(blocking_callback)
+    await asyncio.sleep(0.15)
+
+
+asyncio.run(main())
+```
+
+In **Live**, look for a warning like `Async callback blocking_callback blocked for 0.150 seconds`.
+Open the warning to see its duration and any available source location. For a task, the warning
+can include the task name and the chain of coroutines it was awaiting. Use the location to find
+the blocking call. If it is synchronous I/O, look for an async API or move the call to a worker
+thread with `asyncio.to_thread()`.
 
 ## Troubleshooting
 
-- **Metrics appear without a span.** Check that the environment variable was set before installation
-  and that the listed name matches the function passed to a supported `asyncio` API.
-- **Changes to the threshold or trace options have no effect.** An active OpenTelemetry asyncio
-  installation takes precedence. Restart with the desired settings and a single installer. If you
-  manage OpenTelemetry's asyncio instrumentation separately, use
-  [`logfire.log_slow_async_callbacks()`][logfire.Logfire.log_slow_async_callbacks] for the slow-callback warnings.
+- **The metrics query is empty.** Check the project and time range in Explore, and check that the
+  example passed work to a supported API. The SDK sends metrics on collection, so data can
+  arrive separately from spans and warnings.
+- **There are metrics but the expected span is missing.** Check the environment variable and
+  the exact bare function name. Pass the coroutine through a supported API such as
+  `asyncio.create_task()`. For a directly awaited function you control, use
+  [`@logfire.instrument`][logfire.Logfire.instrument].
+- **Changes to trace settings have no effect.** The environment is read at installation. An
+  existing OpenTelemetry asyncio installation takes precedence, so restart with the desired
+  settings and a single installer.
 
 [opentelemetry-asyncio]: https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/asyncio/asyncio.html

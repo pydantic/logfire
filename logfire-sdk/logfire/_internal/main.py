@@ -973,7 +973,7 @@ class Logfire:
 
         If OpenTelemetry asyncio instrumentation is already active, this call only
         returns a no-op context manager. To add slow-callback warnings to an existing
-        installation, call `logfire.log_slow_async_callbacks()` directly.
+        installation, see [slow callbacks](../../integrations/asyncio.md#slow-callbacks).
 
         Args:
             slow_duration: The threshold in seconds for [logging slow callbacks](../../integrations/asyncio.md#slow-callbacks).
@@ -1017,12 +1017,13 @@ class Logfire:
         return f'{evals_url}/compare?experiment={trace_id}-{span_id}'
 
     def log_slow_async_callbacks(self, slow_duration: float = 0.1) -> AbstractContextManager[None]:
-        """Log a warning whenever a function running in the asyncio event loop blocks for too long.
+        """Log a warning when a callback or a step of an asyncio task holds up the event loop.
 
-        This works by patching the `asyncio.events.Handle._run` method.
+        See the [slow callbacks guide](../../integrations/asyncio.md#slow-callbacks)
+        for setup, an example, and how to read the warning.
 
         Args:
-            slow_duration: the threshold in seconds for when a callback is considered slow.
+            slow_duration: The minimum blocking duration, in seconds, that triggers a warning.
 
         Returns:
             A context manager that will revert the patch when exited.
