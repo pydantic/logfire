@@ -22,7 +22,7 @@ their own integration.
 - The exception type, message, and traceback when a command fails
 - The server address, plus the port when it isn't the default
 - The command name, with arguments replaced by `?`
-- The name of the stored function or script a command runs
+- Stored function names for `FCALL` and `FCALL_RO`, and script identifiers for `EVALSHA` and `EVALSHA_RO`
 
 {{ before_you_start() }}
 
