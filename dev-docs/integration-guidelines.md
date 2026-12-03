@@ -74,7 +74,9 @@ Use this checklist when creating, changing, reviewing, or auditing a Logfire int
 ## Preserving application behavior
 
 - Required: preserve arguments, return values, object identity where significant, exceptions, and library side effects.
-- Required: keep instrumentation failures from breaking otherwise successful application work, using the repository's internal-error handling conventions where appropriate. Do not swallow application exceptions.
+- Required: use `handle_internal_errors` liberally around instrumentation work that runs alongside application code. Guard wrapper creation, hooks, metadata capture, and telemetry emission wherever a failure could interrupt the application or replace its exception.
+  - Use `@handle_internal_errors` for instrumentation-only hooks whose caller can accept `None`. Use `with handle_internal_errors:` around instrumentation inside a wrapper that must return a value. Establish a fallback first, such as the original callable or coroutine, so the application can continue if instrumentation fails.
+  - Keep application calls and awaits outside the guard so their return values, exceptions, and cancellation propagate normally.
   - Inspect whether upstream instrumentation catches exceptions raised by user hooks. If it does not, wrap the hooks with `handle_internal_errors` so hook failures are logged without interrupting application operations or replacing their exceptions. Test both successful and failed operations.
 - Required: preserve function metadata and binding behavior where wrapping affects them.
 - Conditional: preserve positional arguments, keyword arguments, custom subclasses, inherited methods, and calls through `super()` for APIs that allow them.
