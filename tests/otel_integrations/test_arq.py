@@ -298,3 +298,36 @@ async def test_arq_cancelled_attempt(redis_settings: RedisSettings, exporter: Te
         assert all(s.status.status_code != trace.StatusCode.ERROR for s in completed)
     finally:
         await cast(ConnectionPool, redis.connection_pool).disconnect()
+
+
+@pytest.mark.anyio
+async def test_arq_default_producer_with_plain_worker(redis_settings: RedisSettings, exporter: TestExporter) -> None:
+    import pickle
+
+    async def hello(ctx: dict[str, Any], value: int, **kwargs: Any) -> int:
+        assert kwargs == {'_carrier': 'application-owned'}
+        return value + 1
+
+    redis = await create_pool(redis_settings)
+    logfire.instrument_arq(redis)
+    worker = Worker(
+        [func(hello, name='hello')],
+        redis_settings=redis_settings,
+        burst=True,
+        handle_signals=False,
+    )
+    try:
+        job = await redis.enqueue_job('hello', 7, _carrier='application-owned')
+        assert job is not None
+        raw = await redis.get(f'arq:job:{job.job_id}')
+        assert raw is not None
+        envelope = pickle.loads(raw)
+        assert '__logfire_trace_context__' in envelope
+        assert envelope['k'] == {'_carrier': 'application-owned'}
+        await asyncio.create_task(worker.async_run(), context=contextvars.Context())
+        assert await job.result(timeout=1) == 8
+        [span] = exporter.exported_spans_as_dict()
+        assert span['name'] == 'send arq'
+    finally:
+        await cast(ConnectionPool, redis.connection_pool).disconnect()
+        await cast(ConnectionPool, worker.pool.connection_pool).disconnect()
