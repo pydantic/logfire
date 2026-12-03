@@ -71,10 +71,8 @@ After one run in a fresh project, expect data like this. The exact duration will
 | `metric_name` | `attributes` | `reading` |
 | --- | --- | ---: |
 | `asyncio.process.duration` | `{"type": "coroutine", "name": "do_work", "state": "finished"}` | ~0.10 |
-| `asyncio.process.created` | `{"type": "coroutine", "name": "do_work", "state": "finished"}` | 1 |
 
-For the duration row, `reading` is the average in seconds within that data point. For the counter
-row, it is the counter value.
+`reading` is the average duration in seconds within that data point.
 
 ## What gets measured
 
@@ -95,17 +93,22 @@ Pass the operation as a positional argument as shown. Calls to the event loop's
 
 ## Query asyncio metrics
 
-The integration emits these metrics even when span capture is off.
+The integration records operation durations even when span capture is off.
 
 | Metric | What it records |
 | --- | --- |
 | `asyncio.process.duration` | A histogram, or distribution, of elapsed time in seconds. For coroutines, timing starts when the wrapper begins running and includes time spent awaiting. For futures, it measures from when the integration starts observing the future until its completion callback runs. For `to_thread`, timing starts when the worker runs the function. |
-| `asyncio.process.created` | A counter incremented when an observed operation reports its outcome, including a cancellation observed after the operation starts. Use it for completed observations. To count the observations represented by duration rows, use `metric_count(value)`. |
 
-Both metrics have a `type` (`coroutine`, `future`, or `to_thread`) and a `state` (`finished`,
+The metric has a `type` (`coroutine`, `future`, or `to_thread`) and a `state` (`finished`,
 `cancelled`, `timeout`, or `exception`). A named coroutine or thread function also has a
 `name` label. Coroutine names are bare function names, so functions with the same name can
 appear in the same group.
+
+Use `metric_count(value)` to count observations from the duration histogram. If you need
+OpenTelemetry's separate `asyncio.process.created` counter, add a view to
+[`MetricsOptions`][logfire.MetricsOptions] with `meter_name='opentelemetry.instrumentation.asyncio'`,
+`instrument_name='asyncio.process.created'`, and `aggregation=SumAggregation()`.
+Logfire drops that counter by default because the histogram already counts the same observations.
 
 ### Generate sample metrics
 

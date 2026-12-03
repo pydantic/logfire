@@ -3,12 +3,14 @@ from __future__ import annotations
 import asyncio
 import sys
 from asyncio.events import Handle
+from typing import Any
 
 import pytest
 from dirty_equals import IsFloat
 from inline_snapshot import snapshot
 from opentelemetry.instrumentation.asyncio import AsyncioInstrumentor
-from opentelemetry.sdk.metrics.export import InMemoryMetricReader, Sum
+from opentelemetry.sdk.metrics.export import ExponentialHistogram, InMemoryMetricReader, Sum
+from opentelemetry.sdk.metrics.view import SumAggregation, View
 from opentelemetry.trace import StatusCode
 
 import logfire
@@ -88,9 +90,30 @@ def test_instrument_asyncio(monkeypatch: pytest.MonkeyPatch, exporter: TestExpor
         assert asyncio.create_task is not original_create_task
 
 
+@pytest.mark.parametrize('include_counter', [False, True])
 def test_asyncio_metrics_without_spans(
-    monkeypatch: pytest.MonkeyPatch, exporter: TestExporter, metrics_reader: InMemoryMetricReader
+    monkeypatch: pytest.MonkeyPatch,
+    exporter: TestExporter,
+    metrics_reader: InMemoryMetricReader,
+    config_kwargs: dict[str, Any],
+    include_counter: bool,
 ) -> None:
+    if include_counter:
+        metrics_reader = InMemoryMetricReader()
+        logfire.configure(
+            **config_kwargs,
+            metrics=logfire.MetricsOptions(
+                additional_readers=[metrics_reader],
+                views=[
+                    *logfire.MetricsOptions.DEFAULT_VIEWS,
+                    View(
+                        meter_name='opentelemetry.instrumentation.asyncio',
+                        instrument_name='asyncio.process.created',
+                        aggregation=SumAggregation(),
+                    ),
+                ],
+            ),
+        )
     monkeypatch.delenv('OTEL_PYTHON_ASYNCIO_COROUTINE_NAMES_TO_TRACE', raising=False)
 
     async def work() -> None:
@@ -113,12 +136,21 @@ def test_asyncio_metrics_without_spans(
         if scope.scope.name == 'opentelemetry.instrumentation.asyncio'
     )
     metrics = {metric.name: metric for metric in scope.metrics}
-    assert metrics['asyncio.process.duration'].unit == 's'
-    counter = metrics['asyncio.process.created']
-    assert isinstance(counter.data, Sum)
-    [point] = counter.data.data_points
+    duration = metrics['asyncio.process.duration']
+    assert duration.unit == 's'
+    assert isinstance(duration.data, ExponentialHistogram)
+    [point] = duration.data.data_points
     assert point.attributes == {'type': 'coroutine', 'name': 'work', 'state': 'exception'}
-    assert point.value == 1
+    assert point.count == 1
+
+    if include_counter:
+        counter = metrics['asyncio.process.created']
+        assert isinstance(counter.data, Sum)
+        [counter_point] = counter.data.data_points
+        assert counter_point.attributes == point.attributes
+        assert counter_point.value == 1
+    else:
+        assert 'asyncio.process.created' not in metrics
 
 
 def test_asyncio_error_and_cancellation(monkeypatch: pytest.MonkeyPatch, exporter: TestExporter) -> None:
