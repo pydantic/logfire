@@ -1,7 +1,7 @@
 ---
 title: "Trace Valkey commands with Logfire"
 description: "See which commands your Python Valkey clients ran, how long they took, and which ones failed."
-integration: otel
+integration: logfire
 ---
 # Valkey
 
