@@ -1,31 +1,45 @@
 from __future__ import annotations
 
-from contextlib import AbstractContextManager
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from typing import TYPE_CHECKING, Any
 
-if TYPE_CHECKING:
-    from ..main import Logfire
+from ..async_ import log_slow_callbacks
 
-try:
-    from opentelemetry.instrumentation.asyncio import AsyncioInstrumentor
-except ImportError:  # pragma: no cover
-    raise RuntimeError(
-        '`logfire.instrument_asyncio()` requires the `opentelemetry-instrumentation-asyncio` package.\n'
-        'You can install this with:\n'
-        "    pip install 'logfire[asyncio]'"
-    )
+if TYPE_CHECKING:
+    from collections.abc import Generator
+
+    from ..main import Logfire
 
 
 def instrument_asyncio(
     logfire_instance: Logfire,
-    slow_duration: float = 0.1,
+    slow_duration: float,
     **kwargs: Any,
 ) -> AbstractContextManager[None]:
-    """Instrument asyncio to trace coroutines, futures, and detect slow callbacks.
+    try:
+        from opentelemetry.instrumentation.asyncio import AsyncioInstrumentor
+    except ModuleNotFoundError as exc:
+        if exc.name not in {'opentelemetry.instrumentation', 'opentelemetry.instrumentation.asyncio'}:
+            raise
+        raise RuntimeError(
+            '`logfire.instrument_asyncio()` requires `opentelemetry-instrumentation-asyncio`. '
+            "Install it with `pip install 'logfire[asyncio]'`."
+        ) from exc
 
-    See the `Logfire.instrument_asyncio` method for details.
-    """
-    from ..async_ import log_slow_callbacks
+    instrumentor = AsyncioInstrumentor()
+    if instrumentor.is_instrumented_by_opentelemetry:
+        return nullcontext()
 
-    AsyncioInstrumentor().instrument(**kwargs)
-    return log_slow_callbacks(logfire_instance, slow_duration)
+    instrumentor.instrument(**kwargs)
+    slow_callbacks = log_slow_callbacks(logfire_instance, slow_duration)
+
+    @contextmanager
+    def cleanup() -> Generator[None, None, None]:
+        try:
+            with slow_callbacks:
+                yield
+        finally:
+            if instrumentor.is_instrumented_by_opentelemetry:
+                instrumentor.uninstrument()
+
+    return cleanup()

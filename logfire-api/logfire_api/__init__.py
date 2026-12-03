@@ -141,7 +141,7 @@ except ImportError:
             def log_slow_async_callbacks(self, *args, **kwargs) -> None:  # pragma: no cover
                 return nullcontext()
 
-            def instrument_asyncio(self, *args, **kwargs) -> None:  # pragma: no cover
+            def instrument_asyncio(self, *args, **kwargs) -> AbstractContextManager[None]:
                 return nullcontext()
 
             def install_auto_tracing(self, *args, **kwargs) -> None: ...

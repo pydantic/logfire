@@ -964,22 +964,24 @@ class Logfire:
         slow_duration: float = 0.1,
         **kwargs: Any,
     ) -> AbstractContextManager[None]:
-        """Instrument asyncio to trace coroutines, futures, and detect slow event loop callbacks.
+        """Measure asyncio operations and log slow event loop callbacks.
 
-        This combines the OpenTelemetry asyncio instrumentation (for tracing coroutines, futures,
-        and `to_thread` calls) with Logfire's slow callback detection.
+        Install at application startup. OpenTelemetry records metrics by default and
+        creates spans for the operations selected by its environment variables.
+        See the [asyncio guide](../../integrations/asyncio.md) and the
+        [OpenTelemetry asyncio documentation](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/asyncio/asyncio.html).
+
+        If OpenTelemetry asyncio instrumentation is already active, the call leaves
+        that installation in place and returns a no-op context manager.
 
         Args:
-            slow_duration: the threshold in seconds for when an event loop callback is considered slow.
-            **kwargs: Additional keyword arguments to pass to the OpenTelemetry `instrument` methods,
-                for future compatibility.
+            slow_duration: The threshold in seconds for [logging slow callbacks](../../integrations/asyncio.md#slow-callbacks).
+            **kwargs: Additional keyword arguments forwarded to the OpenTelemetry instrumentor.
 
         Returns:
-            A context manager that will revert the slow callback patch when exited.
-                This context manager doesn't take into account threads or other concurrency.
-                Calling this method will immediately apply the instrumentation
-                without waiting for the context manager to be opened,
-                i.e. it's not necessary to use this as a context manager.
+            A context manager that removes both patches on exit if this call installed them.
+                Installation takes effect immediately and applies across the process.
+                Use the context manager only when you control the process-wide lifecycle.
         """
         from .integrations.asyncio_ import instrument_asyncio
 

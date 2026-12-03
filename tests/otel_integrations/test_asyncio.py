@@ -1,24 +1,211 @@
 from __future__ import annotations
 
+import asyncio
+import sys
 from asyncio.events import Handle
+
+import pytest
+from dirty_equals import IsFloat
+from inline_snapshot import snapshot
+from opentelemetry.instrumentation.asyncio import AsyncioInstrumentor
+from opentelemetry.sdk.metrics.export import InMemoryMetricReader, Sum
+from opentelemetry.trace import StatusCode
 
 import logfire
 from logfire.testing import TestExporter
 
 
-def test_instrument_asyncio(exporter: TestExporter) -> None:
-    """Test that instrument_asyncio patches Handle._run and can be reverted."""
-    from opentelemetry.instrumentation.asyncio import AsyncioInstrumentor
+def test_instrument_asyncio(monkeypatch: pytest.MonkeyPatch, exporter: TestExporter) -> None:
+    monkeypatch.setenv('OTEL_PYTHON_ASYNCIO_COROUTINE_NAMES_TO_TRACE', 'work')
+    original_run = Handle._run
+    original_create_task = asyncio.create_task
 
-    assert Handle._run.__qualname__ == 'Handle._run'
+    async def work() -> int:
+        return 42
 
+    async def main() -> None:
+        with logfire.span('parent'):
+            assert await asyncio.create_task(work()) == 42
+
+    with logfire.instrument_asyncio(slow_duration=100):
+        assert Handle._run is not original_run
+        patched_run = Handle._run
+        with logfire.instrument_asyncio(slow_duration=200):
+            assert Handle._run is patched_run
+        asyncio.run(main())
+
+    assert Handle._run is original_run
+    assert asyncio.create_task is original_create_task
+    assert exporter.exported_spans_as_dict(parse_json_attributes=True, include_instrumentation_scope=True) == snapshot(
+        [
+            {
+                'name': 'asyncio coro-work',
+                'context': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'start_time': 5000000000,
+                'end_time': 6000000000,
+                'instrumentation_scope': 'opentelemetry.instrumentation.asyncio',
+                'attributes': {'logfire.span_type': 'span', 'logfire.msg': 'asyncio coro-work'},
+            },
+            {
+                'name': 'parent',
+                'context': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'parent': None,
+                'start_time': 2000000000,
+                'end_time': 9000000000,
+                'instrumentation_scope': 'logfire',
+                'attributes': {
+                    'code.filepath': 'test_asyncio.py',
+                    'code.function': 'main',
+                    'code.lineno': 123,
+                    'logfire.msg_template': 'parent',
+                    'logfire.msg': 'parent',
+                    'logfire.span_type': 'span',
+                    'logfire.metrics': {
+                        'asyncio.process.duration': {
+                            'details': [
+                                {
+                                    'attributes': {'name': 'work', 'state': 'finished', 'type': 'coroutine'},
+                                    'total': IsFloat(ge=0),
+                                },
+                            ],
+                            'total': IsFloat(ge=0),
+                        },
+                        'asyncio.process.created': {
+                            'details': [
+                                {'attributes': {'name': 'work', 'state': 'finished', 'type': 'coroutine'}, 'total': 1},
+                            ],
+                            'total': 1,
+                        },
+                    },
+                },
+            },
+        ]
+    )
+
+    with logfire.instrument_asyncio(slow_duration=100):
+        assert Handle._run is not original_run
+        assert asyncio.create_task is not original_create_task
+
+
+def test_asyncio_metrics_without_spans(
+    monkeypatch: pytest.MonkeyPatch, exporter: TestExporter, metrics_reader: InMemoryMetricReader
+) -> None:
+    monkeypatch.delenv('OTEL_PYTHON_ASYNCIO_COROUTINE_NAMES_TO_TRACE', raising=False)
+
+    async def work() -> None:
+        raise ValueError('failed')
+
+    async def main() -> None:
+        with pytest.raises(ValueError, match='failed'):
+            await asyncio.create_task(work())
+
+    with logfire.instrument_asyncio(slow_duration=100):
+        asyncio.run(main())
+
+    assert exporter.exported_spans_as_dict() == []
+    data = metrics_reader.get_metrics_data()
+    assert data is not None
+    scope = next(
+        scope
+        for resource in data.resource_metrics
+        for scope in resource.scope_metrics
+        if scope.scope.name == 'opentelemetry.instrumentation.asyncio'
+    )
+    metrics = {metric.name: metric for metric in scope.metrics}
+    assert metrics['asyncio.process.duration'].unit == 's'
+    counter = metrics['asyncio.process.created']
+    assert isinstance(counter.data, Sum)
+    [point] = counter.data.data_points
+    assert point.attributes == {'type': 'coroutine', 'name': 'work', 'state': 'exception'}
+    assert point.value == 1
+
+
+def test_asyncio_error_and_cancellation(monkeypatch: pytest.MonkeyPatch, exporter: TestExporter) -> None:
+    monkeypatch.setenv('OTEL_PYTHON_ASYNCIO_COROUTINE_NAMES_TO_TRACE', 'fail,wait')
+
+    async def fail() -> None:
+        raise ValueError('failed')
+
+    async def wait(started: asyncio.Event) -> None:
+        started.set()
+        await asyncio.Future[None]()
+
+    async def main() -> None:
+        with pytest.raises(ValueError, match='failed'):
+            await asyncio.create_task(fail())
+        started = asyncio.Event()
+        task = asyncio.create_task(wait(started))
+        await started.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    with logfire.instrument_asyncio(slow_duration=100):
+        asyncio.run(main())
+
+    failed, cancelled = [
+        span for span in exporter.exported_spans if (span.attributes or {}).get('logfire.span_type') == 'span'
+    ]
+    assert failed.name == 'asyncio coro-fail'
+    assert failed.status.status_code is StatusCode.ERROR
+    [event] = failed.events
+    assert event.attributes is not None
+    assert event.attributes['exception.message'] == 'failed'
+    assert cancelled.name == 'asyncio coro-wait'
+    assert cancelled.status.status_code is StatusCode.UNSET
+    assert not cancelled.events
+
+
+def test_instrument_asyncio_preserves_existing_instrumentation() -> None:
+    instrumentor = AsyncioInstrumentor()
+    instrumentor.instrument()
     try:
-        with logfire.instrument_asyncio(slow_duration=100):
-            # Check that the slow callback patching is in effect
-            assert Handle._run.__qualname__ == 'log_slow_callbacks.<locals>.patched_run'
-
-        # Check that the patching is reverted after exiting the context manager
-        assert Handle._run.__qualname__ == 'Handle._run'
+        original_run = Handle._run
+        instrumented_create_task = asyncio.create_task
+        with logfire.instrument_asyncio():
+            assert Handle._run is original_run
+        assert asyncio.create_task is instrumented_create_task
     finally:
-        # Clean up OTel instrumentation (context manager only reverts slow callback patch)
-        AsyncioInstrumentor().uninstrument()
+        instrumentor.uninstrument()
+
+
+def test_instrument_asyncio_cleanup_after_error() -> None:
+    original_run = Handle._run
+    instrumentor = AsyncioInstrumentor()
+    with logfire.instrument_asyncio():
+        instrumentor.uninstrument()
+    assert Handle._run is original_run
+
+    with pytest.raises(ValueError, match='failed'), logfire.instrument_asyncio():
+        raise ValueError('failed')
+    assert Handle._run is original_run
+    assert not instrumentor.is_instrumented_by_opentelemetry
+
+
+def test_instrument_asyncio_missing_dependency(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, 'opentelemetry.instrumentation.asyncio', None)
+    with pytest.raises(RuntimeError, match=r'pip install .*logfire\[asyncio\]'):
+        logfire.instrument_asyncio()
+
+
+def test_instrument_asyncio_transitive_import_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    import builtins
+
+    original_import = builtins.__import__
+
+    def import_module(
+        name: str,
+        globals: dict[str, object] | None = None,
+        locals: dict[str, object] | None = None,
+        fromlist: tuple[str, ...] = (),
+        level: int = 0,
+    ) -> object:
+        if name == 'opentelemetry.instrumentation.asyncio':
+            raise ModuleNotFoundError(name='wrapt')
+        return original_import(name, globals, locals, fromlist, level)
+
+    monkeypatch.setattr(builtins, '__import__', import_module)
+    with pytest.raises(ModuleNotFoundError) as exc:
+        logfire.instrument_asyncio()
+    assert exc.value.name == 'wrapt'
