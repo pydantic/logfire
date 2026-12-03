@@ -112,7 +112,7 @@ Logfire drops that counter by default because the histogram already counts the s
 
 ### Generate sample metrics
 
-Run this script in a test project to generate data for both queries below. It completes three
+Run this script in a test project to generate data for the query below. It completes three
 quick checks and two cache refreshes, then cancels one more refresh by giving it a shorter
 timeout than it needs to finish.
 
@@ -147,13 +147,15 @@ async def main():
 asyncio.run(main())
 ```
 
-### Find the slowest coroutines
+### Compare coroutine durations and outcomes
 
-This query ranks coroutines by their mean elapsed duration in the selected time range, with one
-row per outcome. It weights each histogram row by the number of observations it represents.
+Run this query in the SQL Workbench to see how many coroutines finished, were cancelled, or
+failed in each five-minute window, and how long they took on average. The query weights each
+histogram row by the number of observations it represents.
 
 ```sql
 SELECT
+    time_bucket('5 minutes', recorded_timestamp) AS bucket,
     attributes->>'name' AS coroutine,
     attributes->>'state' AS state,
     SUM(metric_count(value)) AS observations,
@@ -162,44 +164,21 @@ FROM metrics
 WHERE metric_name = 'asyncio.process.duration'
   AND otel_scope_name = 'opentelemetry.instrumentation.asyncio'
   AND attributes->>'type' = 'coroutine'
-GROUP BY attributes->>'name', attributes->>'state'
-ORDER BY mean_seconds DESC
+GROUP BY bucket, attributes->>'name', attributes->>'state'
+ORDER BY bucket, mean_seconds DESC
 ```
 
-With only the sample metrics in the time range, the results look like this. The exact
+If the sample falls within one five-minute bucket, expect rows like these. The exact
 durations and the order of rows with similar durations can vary.
 
-| `coroutine` | `state` | `observations` | `mean_seconds` |
-| --- | --- | ---: | ---: |
-| `refresh_cache` | `finished` | 2 | ~0.04 |
-| `quick_check` | `finished` | 3 | ~0.01 |
-| `refresh_cache` | `cancelled` | 1 | ~0.01 |
+| `bucket` (example) | `coroutine` | `state` | `observations` | `mean_seconds` |
+| --- | --- | --- | ---: | ---: |
+| 14:00 | `refresh_cache` | `finished` | 2 | ~0.04 |
+| 14:00 | `quick_check` | `finished` | 3 | ~0.01 |
+| 14:00 | `refresh_cache` | `cancelled` | 1 | ~0.01 |
 
-### Count cancellations and failures over time
-
-Group duration observations by outcome to see when cancellations, timeouts, or exceptions
-increase. Compare them with `finished` to put changes in the context of total activity.
-
-```sql
-SELECT
-    time_bucket('5 minutes', recorded_timestamp) AS bucket,
-    attributes->>'state' AS state,
-    SUM(metric_count(value)) AS observations
-FROM metrics
-WHERE metric_name = 'asyncio.process.duration'
-  AND otel_scope_name = 'opentelemetry.instrumentation.asyncio'
-GROUP BY bucket, attributes->>'state'
-ORDER BY bucket, state
-```
-
-If the sample falls within one five-minute bucket, expect these rows. Here, `wait_for()`
-raises `TimeoutError` in the caller after cancelling the coroutine, so the coroutine's
-metric records `cancelled`.
-
-| `bucket` (example) | `state` | `observations` |
-| --- | --- | ---: |
-| 14:00 | `cancelled` | 1 |
-| 14:00 | `finished` | 5 |
+Here, `wait_for()` raises `TimeoutError` in the caller after cancelling the coroutine, so
+the coroutine's metric records `cancelled`.
 
 See [Working with metrics](../how-to-guides/write-dashboard-queries.md#working-with-metrics)
 for more ways to aggregate metric data.
