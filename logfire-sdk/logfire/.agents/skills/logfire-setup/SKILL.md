@@ -13,7 +13,8 @@ an ambiguous target, materially more telemetry or cost, deployment changes, or d
 For a task in the **Project features** row below, use the matching
 [project workflow](./references/project-features.md) with authorized access to the
 selected project. Verify the saved configuration there. For other tasks, load the
-specialist for the requested surface. Use `logfire-ui` for navigation and links.
+specialist for the requested surface from the table below. If that skill is
+unavailable offline and you cannot fetch it, tell the user which skill is missing.
 Do not create an SDK write token just to route a request.
 
 Read-only repository inspection does not require login. Before modifying the app
@@ -24,7 +25,7 @@ Never broaden it. Mint a separate credential only if a later task needs one.
 
 ## Step 2: Understand the Repo
 
-If the task needs application or infrastructure changes, read the repository instructions and identify the runtime and package manager.
+Before changing any repository file, read the repository instructions and check its runtime, package manager, and lockfile conventions.
 
 | Surface | Covers | Skill |
 |---------|--------|-------|
