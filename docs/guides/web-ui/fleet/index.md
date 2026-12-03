@@ -8,47 +8,58 @@ Change what your OpenTelemetry Collectors and applications collect, and where th
 
 !!! note "Beta"
 
-    Fleet, and its support for the Open Agent Management Protocol (OpAMP), is in beta. Its features, settings and packages can change between releases.
+    Fleet, and its support for the Open Agent Management Protocol (OpAMP), is in beta. Its features, settings, and packages can change between releases.
 
 Your telemetry reaches Logfire from two kinds of software, and Fleet manages both:
 
-- **Collectors**: an OpenTelemetry Collector is a program that runs on your machines, receives or gathers telemetry (host metrics, log files, data from your applications), processes it, and sends it on. Fleet manages Collectors on hosts (servers, virtual machines, laptops) and in Kubernetes clusters. See [Manage Collectors](collectors.md).
-- **Applications**: the SDK inside your application decides what it records and exports. Fleet changes its settings while it runs: sampling, minimum log level, redaction and scrubbing, and which signals to export. See [Manage applications](applications.md).
+- **Collectors**: an OpenTelemetry Collector is a separate program that sits between your apps and Logfire, gathering host metrics, log files, or application telemetry and forwarding it. Fleet manages Collectors on hosts (servers, virtual machines, laptops) and in Kubernetes clusters. See [Manage Collectors](collectors.md).
+- **Applications**: the SDK inside your application decides what it records and sends. Fleet changes its settings while it runs: minimum log level, rate limits, sampling (keeping a representative subset of traces to control cost and volume), data privacy (scrubbing and attribute redaction), and signal exports. See [Manage applications](applications.md).
 
-Each Collector and application takes its settings from a **policy**: a versioned set of settings you edit and publish in Logfire. A Collector policy holds the Collector's whole pipeline. An SDK policy holds the SDK settings it sets, and leaves the rest to the application. A Collector whose configuration is managed elsewhere, such as by Helm or GitOps, can [show in Fleet](existing-collectors.md) and keep that configuration. See [Change policies](policies.md).
+Each Collector and application takes its settings from a **policy**: a versioned set of settings you edit and publish in Logfire. A **Collector policy** holds a Collector's whole pipeline and lives on the **Policies** tab. An **SDK policy** belongs to one application on the **SDKs** tab; it sets only the controls you choose and leaves the rest to the application. A Collector configured elsewhere, such as by Helm or GitOps, can [show in Fleet](existing-collectors.md) as **Report only** while keeping its own configuration. See [Change policies](policies.md).
 
-Clients connect to Fleet over the Open Agent Management Protocol ([OpAMP](https://opentelemetry.io/docs/specs/opamp/)), the OpenTelemetry standard for managing telemetry software remotely. Each client reports its health and the settings it is running, so Fleet also shows what runs where.
+Clients connect over the Open Agent Management Protocol ([OpAMP](https://opentelemetry.io/docs/specs/opamp/)), the OpenTelemetry standard for managing telemetry software remotely. Each client reports its health and active settings, so Fleet also shows what runs where.
 
 ## Find Fleet in Logfire
 
-Fleet is on for every plan. Open **Fleet management** in your project's sidebar. The **Hosts**, **Kubernetes** and **Services** pages also link to it.
+Fleet is on for every plan. Open **Fleet management** in your project's sidebar. The **Hosts**, **Kubernetes**, and **Services** pages also link to it.
 
-If you turned Fleet off on its settings page, it stays off for you in that browser. Opening any Fleet page offers **Turn on Fleet** to bring it back. Turning Fleet off doesn't stop your Collectors, applications or policies.
+If you turned Fleet off on its settings page, it stays off for you in that browser; opening any Fleet page offers **Turn on Fleet** to bring it back. Turning Fleet off does not stop your Collectors, applications, or policies.
 
-![The Collectors tab of Fleet management, listing each Collector with its connection, health, policy status and policy](../../../images/fleet/collectors.png)
+![The Collectors tab of Fleet management, showing the five tabs and listing each Collector with its connection, health, policy status, and policy](../../../images/fleet/collectors.png)
 
-The page has four tabs:
+The page has five tabs:
 
-- **Overview**: **Flows** draws where your Collectors receive data and where they send it. **Traffic** compares how much each Collector and policy sent with the period before.
-- **Collectors**: every Collector on your hosts and in your clusters, with its connection, health, the policy it runs and whether that policy applied. **Add Collector** connects a host or a cluster.
-- **SDKs**: every application connected to Fleet. **Add application** connects one.
-- **Policies**: every Collector and SDK policy. **Add policy** creates one, and **Rollouts** appears here when you turn rollouts on.
+- **Overview**: items needing attention, client counts, **Data volume** for Collectors and SDKs, policy activity, and a **Recent changes** timeline.
+- **Flows**: where your published Collector policies receive data and send it, with reported rates.
+- **SDKs**: connected applications, each with an inline SDK policy editor, instances, and logs. **Add application** connects one.
+- **Collectors**: host and Kubernetes Collectors with connection, health, policy status, and policy. **Add Collector** connects a host, cluster, or existing Collector.
+- **Policies**: Host Collector and Kubernetes Collector policies. **Add policy** creates one.
 
-**How Fleet works** opens a short tour of these ideas in the product. **Settings** opens your project's Fleet settings: connection keys and the **Use rollouts** switch.
+Use the header time picker (up to the last day) for **Data volume** and **Flows**, **How this works** for a short five-page tour, and **Settings** for keys and **Disconnected hosts** cleanup.
 
 ## When to use Fleet
 
-Use Fleet when you run Collectors or applications on more than a few machines and want to change them from one place: lower a sampling rate during an incident, stop sending debug logs, or add a log file to every host, then see which clients applied the change.
+Use Fleet when you run Collectors or applications on more than a few machines and want to change them from one place: lower sampling during an incident, stop debug logs, scrub a sensitive attribute, or add a log file to every host, then see which clients applied the change.
 
-You don't need Fleet to send data to Logfire. An application that calls `logfire.configure()`, or a Collector you configure yourself, sends data without it. Fleet changes only the clients you connect to it.
+You do not need Fleet to send data to Logfire. An application calling `logfire.configure()`, or a Collector you configure yourself, sends data without it.
 
 ## Limits
 
-Your plan sets how many applications and Collector policies your organization can manage. Fleet shows your usage and the limit when you reach it.
+Your plan sets organization-wide limits across all projects (connected SDK instances do not count toward the Collector limit):
+
+| Plan | Connected Collectors | Applications | Collector policies |
+| --- | --- | --- | --- |
+| Personal | 20 | 3 | 3 |
+| Team | 100 | 5 | 5 |
+| Growth | 1,000 | 50 | 50 |
+| Enterprise Cloud | 10,000 | Unlimited | Unlimited |
+| Self-hosted | Unlimited | Unlimited | Unlimited |
+
+Fleet shows your usage when you reach a limit; existing clients and policies keep working if a plan change leaves you over it.
 
 ## Next steps
 
-- [Manage Collectors](collectors.md): install a Collector on a host, or connect a Kubernetes cluster.
-- [Connect an existing Collector](existing-collectors.md): see a Collector you already run, without handing over its configuration.
-- [Manage applications](applications.md): connect a Python, Node.js, Java, .NET or Go application.
-- [Change policies](policies.md): edit a policy, publish it, and roll it out.
+- [Manage Collectors](collectors.md): install a Collector on one or many hosts, or connect a Kubernetes cluster.
+- [Connect an existing Collector](existing-collectors.md): see a Collector you already run without handing over its configuration.
+- [Manage applications](applications.md): connect a Python, Node.js, Java, .NET, or Go application.
+- [Change policies](policies.md): edit policies, preview rules on recent telemetry, publish, and roll back.
