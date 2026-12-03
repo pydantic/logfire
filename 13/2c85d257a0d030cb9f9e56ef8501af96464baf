@@ -1,0 +1,21 @@
+docs/integrations/asyncio.md
+  s_a276502efc0a02::t_58f15d26113a52 15-16
+  s_a276502efc0a02::t_3fba7ee988b415 11,13,17-25,29,31,73,80
+  s_a276502efc0a02::t_03e8ae4d0cc8e7 14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "132c85d257a0d030cb9f9e56ef8501af96464baf",
+  "prompts": {},
+  "sessions": {
+    "s_a276502efc0a02": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b81-94ae-74e0-8aa4-4bddca1aefad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
