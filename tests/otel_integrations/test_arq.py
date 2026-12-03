@@ -12,6 +12,8 @@ from arq.connections import RedisSettings, create_pool
 from arq.worker import Worker, func
 from inline_snapshot import snapshot
 from opentelemetry import baggage, context, trace
+from opentelemetry.propagate import get_global_textmap, set_global_textmap
+from opentelemetry.propagators.composite import CompositePropagator
 from redis.asyncio.connection import ConnectionPool
 from testcontainers.redis import RedisContainer
 
@@ -301,7 +303,10 @@ async def test_arq_cancelled_attempt(redis_settings: RedisSettings, exporter: Te
 
 
 @pytest.mark.anyio
-async def test_arq_default_producer_with_plain_worker(redis_settings: RedisSettings, exporter: TestExporter) -> None:
+@pytest.mark.parametrize('propagate_context', [True, False])
+async def test_arq_default_producer_with_plain_worker(
+    redis_settings: RedisSettings, exporter: TestExporter, propagate_context: bool
+) -> None:
     import pickle
 
     async def hello(ctx: dict[str, Any], value: int, **kwargs: Any) -> int:
@@ -316,18 +321,47 @@ async def test_arq_default_producer_with_plain_worker(redis_settings: RedisSetti
         burst=True,
         handle_signals=False,
     )
+    propagator = get_global_textmap()
     try:
+        if not propagate_context:
+            set_global_textmap(CompositePropagator([]))
         job = await redis.enqueue_job('hello', 7, _carrier='application-owned')
         assert job is not None
         raw = await redis.get(f'arq:job:{job.job_id}')
         assert raw is not None
         envelope = pickle.loads(raw)
-        assert '__logfire_trace_context__' in envelope
+        assert ('__logfire_trace_context__' in envelope) is propagate_context
         assert envelope['k'] == {'_carrier': 'application-owned'}
         await asyncio.create_task(worker.async_run(), context=contextvars.Context())
         assert await job.result(timeout=1) == 8
         [span] = exporter.exported_spans_as_dict()
         assert span['name'] == 'send arq'
     finally:
+        set_global_textmap(propagator)
         await cast(ConnectionPool, redis.connection_pool).disconnect()
         await cast(ConnectionPool, worker.pool.connection_pool).disconnect()
+
+
+@pytest.mark.anyio
+async def test_arq_invalid_job_envelope(redis_settings: RedisSettings, exporter: TestExporter) -> None:
+    import pickle
+
+    from arq.jobs import SerializationError
+
+    async def hello(ctx: dict[str, Any]) -> None:
+        pytest.fail('ARQ must reject the invalid envelope before calling the task')
+
+    redis = await create_pool(redis_settings)
+    worker = Worker([func(hello, name='hello')], redis_pool=redis, burst=True, handle_signals=False)
+    logfire.instrument_arq(worker)
+    try:
+        job = await redis.enqueue_job('hello')
+        assert job is not None
+        await redis.set(f'arq:job:{job.job_id}', pickle.dumps(['invalid job']))
+        await worker.async_run()
+        with pytest.raises(SerializationError):
+            await job.result(timeout=1)
+        assert worker.jobs_failed == 1
+        assert exporter.exported_spans_as_dict() == []
+    finally:
+        await cast(ConnectionPool, redis.connection_pool).disconnect()
