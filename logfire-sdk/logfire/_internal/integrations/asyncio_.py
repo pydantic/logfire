@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any, cast
 from weakref import ReferenceType, WeakKeyDictionary, ref
 
 from ..async_ import log_slow_callbacks
+from ..utils import handle_internal_errors
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
@@ -42,10 +43,11 @@ def instrument_asyncio(
 
     def trace_coroutine(coro: Any) -> CoroutineType[Any, Any, Any]:
         wrapper: CoroutineType[Any, Any, Any] = original_trace_coroutine(coro)
-        if isinstance(coro, CoroutineType):  # pragma: no branch
-            # Keep the source location after the wrapper finishes and releases the application coroutine.
-            original = cast('CoroutineType[Any, Any, Any]', coro)
-            coroutine_sources[wrapper] = (ref(original), original.cr_code)
+        with handle_internal_errors:
+            if isinstance(coro, CoroutineType):  # pragma: no branch
+                # Keep the source location after the wrapper finishes and releases the application coroutine.
+                original = cast('CoroutineType[Any, Any, Any]', coro)
+                coroutine_sources[wrapper] = (ref(original), original.cr_code)
         return wrapper
 
     def get_coroutine_source(coro: CoroutineType[Any, Any, Any]) -> CoroutineType[Any, Any, Any] | CodeType | None:
