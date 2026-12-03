@@ -9,7 +9,7 @@ from typing import Any, TypeVar, cast
 from logfire.integrations.valkey import RequestHook, RequestHookContext, ResponseHook, ResponseHookContext
 
 try:
-    from valkey import Valkey
+    from valkey import Valkey, exceptions
     from valkey.asyncio import Valkey as AsyncValkey
     from valkey.exceptions import ResponseError
 except ModuleNotFoundError as exc:
@@ -49,6 +49,22 @@ _KNOWN_ERROR_PREFIXES = {
     'TRYAGAIN',
     'MOVED',
     'ASK',
+}
+_ERROR_CODES: dict[type[exceptions.ValkeyError], str] = {
+    exceptions.NoScriptError: 'NOSCRIPT',
+    exceptions.BusyLoadingError: 'LOADING',
+    exceptions.OutOfMemoryError: 'OOM',
+    exceptions.ExecAbortError: 'EXECABORT',
+    exceptions.ReadOnlyError: 'READONLY',
+    exceptions.NoPermissionError: 'NOPERM',
+    exceptions.ModuleError: 'ERR',
+    exceptions.AuthenticationWrongNumberOfArgsError: 'ERR',
+    exceptions.ClusterDownError: 'CLUSTERDOWN',
+    exceptions.ClusterCrossSlotError: 'CROSSSLOT',
+    exceptions.MasterDownError: 'MASTERDOWN',
+    exceptions.TryAgainError: 'TRYAGAIN',
+    exceptions.MovedError: 'MOVED',
+    exceptions.AskError: 'ASK',
 }
 
 _lock = Lock()
@@ -201,6 +217,17 @@ def _execute_hook(hook: Callable[[T], None], context: T) -> None:
         _logger.warning('Exception raised by hook %r', hook, exc_info=True)
 
 
+def _response_error_code(error: Exception) -> str | None:
+    if isinstance(error, exceptions.ValkeyError):
+        if code := _ERROR_CODES.get(type(error)):
+            return code
+    if isinstance(error, ResponseError) and error.args and isinstance(error.args[0], str):
+        prefix = error.args[0].partition(' ')[0]
+        if prefix in _KNOWN_ERROR_PREFIXES:
+            return prefix
+    return None
+
+
 @contextmanager
 def _command_span(
     logfire_instance: Logfire, command: str, attributes: dict[str, AttributeValue]
@@ -211,11 +238,10 @@ def _command_span(
         try:
             yield span
         except Exception as exc:
-            span.set_attribute('error.type', type(exc).__qualname__)
-            if isinstance(exc, ResponseError) and exc.args and isinstance(exc.args[0], str):
-                prefix = exc.args[0].partition(' ')[0]
-                if prefix in _KNOWN_ERROR_PREFIXES:
-                    span.set_attribute('db.response.status_code', prefix)
+            code = _response_error_code(exc)
+            span.set_attribute('error.type', code or type(exc).__qualname__)
+            if code is not None:
+                span.set_attribute('db.response.status_code', code)
             raise
 
 
