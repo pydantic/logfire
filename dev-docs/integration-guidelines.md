@@ -171,6 +171,7 @@ Use this checklist when creating, changing, reviewing, or auditing a Logfire int
   - Avoid manual spans unless they demonstrate context the integration does not already capture. In particular,
     do not wrap an instrumented operation in a second span that describes the same operation.
   - Use `hl_lines` to highlight the instrumentation method calls, particularly `logfire.configure()` and `logfire.instrument_*()`.
+- Keep instrumentation context-manager usage and cleanup details in the API reference by default. Include them in the guide when the normal setup requires a context manager.
 - Conditional: mention `logfire run` on an integration page only when there is integration-specific behavior,
   setup, or a limitation to explain. Omit generic auto-instrumentation instructions from the page.
 - Required: keep install commands, method signatures, examples, API-reference links, and actual behavior consistent.
