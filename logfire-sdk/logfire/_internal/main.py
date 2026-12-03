@@ -1035,6 +1035,7 @@ class Logfire:
                 without waiting for the context manager to be opened,
                 i.e. it's not necessary to use this as a context manager.
         """
+        self._warn_if_not_initialized_for_instrumentation()
         return async_.log_slow_callbacks(self, slow_duration)
 
     def install_auto_tracing(
