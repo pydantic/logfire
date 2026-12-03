@@ -198,7 +198,7 @@ async def test_arq_exceptions(
 
 def test_arq_invalid_object() -> None:
     with pytest.raises(TypeError, match='ArqRedis'):
-        logfire.instrument_arq(object())  # type: ignore
+        logfire.instrument_arq(object())  # pyright: ignore[reportArgumentType]
 
 
 @pytest.mark.anyio
@@ -458,3 +458,47 @@ async def test_arq_falsey_codec(redis_settings: RedisSettings) -> None:
         assert await job.result(timeout=1) == 42
     finally:
         await cast(ConnectionPool, redis.connection_pool).disconnect()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('stage', ['inject', 'extract'])
+async def test_internal_exception_arq_propagation(
+    redis_settings: RedisSettings, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, stage: str
+) -> None:
+    from logfire._internal.integrations import arq as integration
+
+    def broken(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError('telemetry failure')
+
+    monkeypatch.setattr(integration, stage, broken)
+
+    async def hello(ctx: dict[str, Any]) -> int:
+        return 42
+
+    async def inspect_queue(ctx: dict[str, Any]) -> None:
+        await ctx['redis'].queued_jobs()
+
+    redis = await create_pool(redis_settings)
+    worker = Worker(
+        [func(hello, name='hello')],
+        redis_settings=redis_settings,
+        burst=True,
+        handle_signals=False,
+        on_job_start=inspect_queue,
+    )
+    logfire.instrument_arq(redis)
+    logfire.instrument_arq(worker)
+    try:
+        job = await redis.enqueue_job('hello')
+        assert job is not None
+        await worker.async_run()
+        assert await job.result(timeout=1) == 42
+        assert worker.jobs_complete == 1
+        errors = [
+            record for record in caplog.records if record.message.startswith('Caught an internal error in Logfire')
+        ]
+        assert len(errors) == 1
+        assert 'telemetry failure' in caplog.text
+    finally:
+        await cast(ConnectionPool, redis.connection_pool).disconnect()
+        await cast(ConnectionPool, worker.pool.connection_pool).disconnect()

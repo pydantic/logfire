@@ -88,8 +88,9 @@ def instrument_arq(logfire_instance: Logfire, obj: Any) -> None:
                     async def run(ctx: dict[str, Any], *args: Any, **kwargs: Any) -> Any:
                         carrier = _job_context.get()
                         with ExitStack() as stack:
-                            token = attach(carrier[0] if carrier else Context())
-                            stack.callback(detach, token)
+                            with handle_internal_errors:
+                                token = attach(carrier[0] if carrier else Context())
+                                stack.callback(detach, token)
                             span = stack.enter_context(
                                 logfire_instance.span(
                                     'process arq',
@@ -123,15 +124,15 @@ def instrument_arq(logfire_instance: Logfire, obj: Any) -> None:
                 with handle_internal_errors:
                     contexts = _job_context.get()
                     if contexts is not None and not contexts:
-                        job_context = Context()
+                        # Freeze the first payload even if extracting its context fails.
+                        contexts.append(Context())
                         if isinstance(result, dict):
                             metadata: Any = cast('dict[str, Any]', result).get(_METADATA)
                             if isinstance(metadata, dict) and all(
                                 isinstance(k, str) and isinstance(v, str)
                                 for k, v in cast('dict[Any, Any]', metadata).items()
                             ):
-                                job_context = extract(cast('dict[str, str]', metadata), context=Context())
-                        contexts.append(job_context)
+                                contexts[0] = extract(cast('dict[str, str]', metadata), context=Context())
                 return cast(Any, result)
 
             @functools.wraps(run_job)
