@@ -161,6 +161,9 @@ Use this checklist when creating, changing, reviewing, or auditing a Logfire int
   - Don't state which upstream package version was used to verify documented defaults, either in guides or API docstrings. Check both when updating this wording. Include version details only when they explain behavior users need to account for.
 - Required: provide a concrete verification step with expected telemetry and troubleshooting for likely failures.
   - When directing readers to the Live view, link to its guide at `docs/guides/web-ui/live.md` using a source-relative link.
+- Conditional: when an integration emits metrics, give them a dedicated section. Name the metrics and explain
+  what they measure, their units, and the labels readers can group or filter by. Show a representative result
+  and a query readers can run to answer a practical question about the data.
 - Required: provide a minimal, complete, runnable python code example that users can copy and run to verify the integration works.
   - This should be a 'hello world' intended to demonstrate the integration, not the library. Assume readers already know basic usage of the integrated library. Omit explanations of ordinary library setup, authentication, or API usage; keep the runnable example complete and focus on adding and verifying instrumentation.
   - Aim for one file, or as few as possible.
