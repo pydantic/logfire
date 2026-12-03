@@ -229,11 +229,14 @@ def blocking_work():
 
 
 async def main():
+    # OTEL_PYTHON_ASYNCIO_COROUTINE_NAMES_TO_TRACE selects do_work by name.
     await asyncio.wait_for(do_work(), timeout=1)
     loop = asyncio.get_running_loop()
     future = loop.create_future()
     loop.call_later(0.02, future.set_result, 'ready')
+    # OTEL_PYTHON_ASYNCIO_FUTURE_TRACE_ENABLED enables the future span.
     await asyncio.ensure_future(future)
+    # OTEL_PYTHON_ASYNCIO_TO_THREAD_FUNCTION_NAMES_TO_TRACE selects blocking_work.
     await asyncio.to_thread(blocking_work)
 
 
