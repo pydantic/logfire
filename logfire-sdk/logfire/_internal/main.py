@@ -1019,6 +1019,9 @@ class Logfire:
     def log_slow_async_callbacks(self, slow_duration: float = 0.1) -> AbstractContextManager[None]:
         """Log a warning when a callback or a step of an asyncio task holds up the event loop.
 
+        This legacy helper enables slow-callback warnings on their own. Use
+        `logfire.instrument_asyncio()` to also collect metrics or trace selected asyncio operations.
+
         See the [slow callbacks guide](../../integrations/asyncio.md#find-what-blocks-the-event-loop)
         for setup, an example, and how to read the warning.
 
