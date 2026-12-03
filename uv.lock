@@ -2903,6 +2903,9 @@ aiohttp-server = [
 asgi = [
     { name = "logfire-sdk", extra = ["asgi"] },
 ]
+asyncio = [
+    { name = "logfire-sdk", extra = ["asyncio"] },
+]
 asyncpg = [
     { name = "logfire-sdk", extra = ["asyncpg"] },
 ]
@@ -2999,6 +3002,7 @@ requires-dist = [
     { name = "logfire-sdk", extras = ["aiohttp-client"], marker = "extra == 'aiohttp-client'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["aiohttp-server"], marker = "extra == 'aiohttp-server'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["asgi"], marker = "extra == 'asgi'", editable = "logfire-sdk" },
+    { name = "logfire-sdk", extras = ["asyncio"], marker = "extra == 'asyncio'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["asyncpg"], marker = "extra == 'asyncpg'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["aws-lambda"], marker = "extra == 'aws-lambda'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["botocore"], marker = "extra == 'botocore'", editable = "logfire-sdk" },
@@ -3030,7 +3034,7 @@ requires-dist = [
     { name = "logfire-sdk", extras = ["variables"], marker = "extra == 'variables'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["wsgi"], marker = "extra == 'wsgi'", editable = "logfire-sdk" },
 ]
-provides-extras = ["rich", "agent-sandboxes", "system-metrics", "asgi", "wsgi", "aiohttp", "aiohttp-client", "aiohttp-server", "botocore", "celery", "django", "fastapi", "flask", "httpx", "starlette", "litestar", "sqlalchemy", "asyncpg", "psycopg", "psycopg2", "pymongo", "redis", "requests", "urllib3", "mysql", "sqlite3", "urllib", "aws-lambda", "google-genai", "litellm", "dspy", "datasets", "variables", "fleet"]
+provides-extras = ["rich", "agent-sandboxes", "system-metrics", "asgi", "wsgi", "aiohttp", "aiohttp-client", "aiohttp-server", "botocore", "asyncio", "celery", "django", "fastapi", "flask", "httpx", "starlette", "litestar", "sqlalchemy", "asyncpg", "psycopg", "psycopg2", "pymongo", "redis", "requests", "urllib3", "mysql", "sqlite3", "urllib", "aws-lambda", "google-genai", "litellm", "dspy", "datasets", "variables", "fleet"]
 
 [[package]]
 name = "logfire-api"
