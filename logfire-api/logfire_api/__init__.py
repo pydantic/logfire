@@ -184,6 +184,8 @@ except ImportError:
 
             def instrument_aws_lambda(self, *args, **kwargs) -> None: ...
 
+            def instrument_botocore(self, *args, **kwargs) -> None: ...
+
             def instrument_redis(self, *args, **kwargs) -> None: ...
 
             def instrument_valkey(self, *args, **kwargs) -> None: ...
@@ -204,6 +206,8 @@ except ImportError:
             def instrument_snowflake(self, *args, **kwargs) -> None: ...
 
             def instrument_requests(self, *args, **kwargs) -> None: ...
+
+            def instrument_urllib3(self, *args, **kwargs) -> None: ...
 
             def instrument_httpx(self, *args, **kwargs) -> None: ...
 
@@ -293,6 +297,7 @@ except ImportError:
         instrument_celery = DEFAULT_LOGFIRE_INSTANCE.instrument_celery
         instrument_httpx = DEFAULT_LOGFIRE_INSTANCE.instrument_httpx
         instrument_requests = DEFAULT_LOGFIRE_INSTANCE.instrument_requests
+        instrument_urllib3 = DEFAULT_LOGFIRE_INSTANCE.instrument_urllib3
         instrument_surrealdb = DEFAULT_LOGFIRE_INSTANCE.instrument_surrealdb
         instrument_snowflake = DEFAULT_LOGFIRE_INSTANCE.instrument_snowflake
         instrument_psycopg = DEFAULT_LOGFIRE_INSTANCE.instrument_psycopg
@@ -305,6 +310,7 @@ except ImportError:
         instrument_sqlalchemy = DEFAULT_LOGFIRE_INSTANCE.instrument_sqlalchemy
         instrument_sqlite3 = DEFAULT_LOGFIRE_INSTANCE.instrument_sqlite3
         instrument_aws_lambda = DEFAULT_LOGFIRE_INSTANCE.instrument_aws_lambda
+        instrument_botocore = DEFAULT_LOGFIRE_INSTANCE.instrument_botocore
         instrument_redis = DEFAULT_LOGFIRE_INSTANCE.instrument_redis
         instrument_valkey = DEFAULT_LOGFIRE_INSTANCE.instrument_valkey
         instrument_pymongo = DEFAULT_LOGFIRE_INSTANCE.instrument_pymongo

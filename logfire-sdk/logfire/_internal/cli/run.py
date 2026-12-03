@@ -40,7 +40,10 @@ INSTRUMENTATION_CALL_ARGUMENTS = {
     'opentelemetry-instrumentation-psycopg': ('psycopg',),
     'opentelemetry-instrumentation-psycopg2': ('psycopg2',),
 }
-MINIMUM_INSTRUMENTATION_VERSIONS = {('opentelemetry-instrumentation-httpx', 'httpx2'): '0.65b0'}
+MINIMUM_INSTRUMENTATION_VERSIONS = {
+    ('opentelemetry-instrumentation-httpx', 'httpx2'): '0.65b0',
+    ('opentelemetry-instrumentation-urllib3', 'urllib3'): '0.61b0',
+}
 
 # Map of instrumentation packages to the packages they instrument
 OTEL_INSTRUMENTATION_MAP = {
@@ -92,6 +95,7 @@ OTEL_INSTRUMENTATION_MAP = {
 INSTRUMENTATION_TO_EXTRA: dict[str, str] = {
     'opentelemetry-instrumentation-aiohttp-client': 'aiohttp',
     'opentelemetry-instrumentation-aiohttp-server': 'aiohttp-server',
+    'opentelemetry-instrumentation-botocore': 'botocore',
     'opentelemetry-instrumentation-celery': 'celery',
     'opentelemetry-instrumentation-django': 'django',
     'opentelemetry-instrumentation-fastapi': 'fastapi',
@@ -107,6 +111,7 @@ INSTRUMENTATION_TO_EXTRA: dict[str, str] = {
     'opentelemetry-instrumentation-sqlite3': 'sqlite3',
     'opentelemetry-instrumentation-starlette': 'starlette',
     'opentelemetry-instrumentation-urllib': 'urllib',
+    'opentelemetry-instrumentation-urllib3': 'urllib3',
 }
 
 
@@ -413,14 +418,14 @@ def find_recommended_instrumentations_to_install(
             for recommendation in recommendations
             if recommendation.package_name != 'opentelemetry-instrumentation-starlette'
         }
-    # Special case: if requests is installed, don't show urllib3 instrumentation.
-    if 'requests' in installed_pkgs:
+    # Requests uses urllib3 internally, so recommend the higher-level integration by default.
+    if 'requests' in installed_pkgs and 'opentelemetry-instrumentation-requests' in instrument_pkg_map:
         recommendations = {
             recommendation
             for recommendation in recommendations
             if recommendation.package_name != 'opentelemetry-instrumentation-urllib3'
+            or recommendation.already_installed
         }
-
     return recommendations
 
 
@@ -435,9 +440,6 @@ def instrumented_packages_text(
     # Hide Starlette only when FastAPI instrumentation actually succeeded.
     if 'fastapi' in instrumented_packages:
         installed_otel_pkgs = installed_otel_pkgs - {'opentelemetry-instrumentation-starlette'}
-    if 'requests' in installed_pkgs:
-        installed_otel_pkgs = installed_otel_pkgs - {'opentelemetry-instrumentation-urllib3'}
-
     text = Text('Your instrumentation checklist:\n\n')
     for pkg_name in sorted(installed_otel_pkgs):
         base_pkg = pkg_name.replace('opentelemetry-instrumentation-', '')

@@ -88,7 +88,9 @@ if TYPE_CHECKING:
     from flask.app import Flask
     from litestar import Litestar
     from opentelemetry.instrumentation.asgi.types import ClientRequestHook, ClientResponseHook, ServerRequestHook
+    from opentelemetry.instrumentation.urllib3 import RequestInfo
     from opentelemetry.metrics import _Gauge as Gauge
+    from opentelemetry.propagators.textmap import TextMapPropagator
     from pydantic_evals.reporting import EvaluationReport
     from pydantic_monty import AsyncMontyRemote
     from pymongo.monitoring import CommandFailedEvent, CommandStartedEvent, CommandSucceededEvent
@@ -102,6 +104,8 @@ if TYPE_CHECKING:
     from surrealdb.connections.async_template import AsyncTemplate
     from surrealdb.connections.sync_template import SyncTemplate
     from typing_extensions import Unpack
+    from urllib3.connectionpool import HTTPConnectionPool
+    from urllib3.response import HTTPResponse
 
     from ..integrations.aiohttp_client import (
         RequestHook as AiohttpClientRequestHook,
@@ -1939,6 +1943,75 @@ class Logfire:
             },
         )
 
+    def instrument_urllib3(
+        self,
+        *,
+        excluded_urls: str = _UNSET,
+        request_hook: Callable[[trace_api.Span, HTTPConnectionPool, RequestInfo], None] = _UNSET,
+        response_hook: Callable[[trace_api.Span, HTTPConnectionPool, HTTPResponse], None] = _UNSET,
+        url_filter: Callable[[str], str] = _UNSET,
+        captured_request_headers: list[str] = _UNSET,
+        captured_response_headers: list[str] = _UNSET,
+        sensitive_headers: list[str] = _UNSET,
+        **kwargs: Any,
+    ) -> None:
+        """Instrument urllib3 connection pools throughout the process.
+
+        See the [urllib3 integration guide](../../integrations/http-clients/urllib3.md) for setup
+        and the [OpenTelemetry urllib3 reference](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html)
+        for upstream configuration.
+
+        OpenTelemetry keeps the first active installation and ignores later calls.
+        Omitted options use OpenTelemetry's defaults, which may change between releases.
+        Exceptions raised by request and response hooks are logged without interrupting the request.
+
+        Args:
+            excluded_urls: Comma-separated regular expressions for URLs to skip.
+                See [URL exclusions](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html#exclude-lists).
+                Defaults to the `OTEL_PYTHON_URLLIB3_EXCLUDED_URLS` environment variable,
+                falling back to `OTEL_PYTHON_EXCLUDED_URLS`.
+            request_hook: Called after creating the request span. Defaults to no hook.
+                See [request and response hooks](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html#request-response-hooks).
+            response_hook: Called before ending the response span. Defaults to no hook.
+                See [request and response hooks](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html#request-response-hooks).
+            url_filter: Transforms the URL recorded by OpenTelemetry.
+                Defaults to no filter. Pass `opentelemetry.util.http.redact_url` to redact embedded
+                credentials and recognized sensitive query parameters, or `remove_url_credentials`
+                from the same module to remove only embedded credentials.
+                If the filter raises, Logfire logs the error and records the unfiltered URL.
+                See [URL filtering](../../integrations/http-clients/urllib3.md#capture-controls).
+            captured_request_headers: Header name patterns to record from requests.
+                See [capture controls](../../integrations/http-clients/urllib3.md#capture-controls).
+                An empty list disables capture, overriding environment settings.
+                Defaults to the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_REQUEST` environment variable.
+            captured_response_headers: Header name patterns to record from responses.
+                See [capture controls](../../integrations/http-clients/urllib3.md#capture-controls).
+                An empty list disables capture, overriding environment settings.
+                Defaults to the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_RESPONSE` environment variable.
+            sensitive_headers: Case-insensitive regular expressions matching captured header names
+                whose values OpenTelemetry replaces with `[REDACTED]` before adding them to spans.
+                See [header sanitization](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html#sanitizing-headers).
+                An empty list disables upstream header redaction, overriding environment settings.
+                Defaults to the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SANITIZE_FIELDS` environment variable.
+            **kwargs: Additional keyword arguments for the OpenTelemetry instrumentor.
+        """
+        from .integrations.urllib3 import instrument_urllib3
+
+        self._warn_if_not_initialized_for_instrumentation()
+        options = {
+            'excluded_urls': excluded_urls,
+            'request_hook': request_hook,
+            'response_hook': response_hook,
+            'url_filter': url_filter,
+            'captured_request_headers': captured_request_headers,
+            'captured_response_headers': captured_response_headers,
+            'sensitive_headers': sensitive_headers,
+            'tracer_provider': self._config.get_tracer_provider(),
+            'meter_provider': self._config.get_meter_provider(),
+            **kwargs,
+        }
+        instrument_urllib3(**{name: value for name, value in options.items() if value is not _UNSET})
+
     @overload
     def instrument_psycopg(self, conn_or_module: PsycopgConnection | Psycopg2Connection, **kwargs: Any) -> None: ...
 
@@ -2301,6 +2374,57 @@ class Logfire:
 
         self._warn_if_not_initialized_for_instrumentation()
         return instrument_sqlite3(conn=conn, **{'tracer_provider': self._config.get_tracer_provider(), **kwargs})
+
+    def instrument_botocore(
+        self,
+        *,
+        request_hook: Callable[[trace_api.Span, str, str, dict[str, Any]], None] = _UNSET,
+        response_hook: Callable[[trace_api.Span, str, str, dict[str, Any] | None], None] = _UNSET,
+        propagator: TextMapPropagator = _UNSET,
+        **kwargs: Any,
+    ) -> None:
+        """Instrument boto3 and botocore so that spans are created for AWS API calls.
+
+        See the [Boto3 guide](../../integrations/boto3.md) and the
+        [OpenTelemetry Botocore documentation](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/botocore/botocore.html#api).
+        Instrumentation applies to all synchronous clients in the process, including existing clients.
+        Repeated calls warn and keep the first installation's settings.
+
+        Omitted options use upstream defaults, which may change between versions.
+        Exceptions raised by request and response hooks are logged without interrupting the AWS call.
+
+        Args:
+            request_hook: Called before the AWS request with the span, service name, operation name,
+                and request parameters. The upstream default is no hook.
+                See [request and response hooks](../../integrations/boto3.md#request-and-response-hooks).
+            response_hook: Called after the AWS request with the span, service name, operation name,
+                and response dictionary, or `None` when no response is available.
+                The upstream default is no hook.
+                See [request and response hooks](../../integrations/boto3.md#request-and-response-hooks).
+            propagator: Injects trace context into outgoing request headers. The upstream default is
+                `AwsXRayPropagator`. This controls outgoing headers independently of the
+                `distributed_tracing` configuration, which controls incoming context extraction.
+                See [trace context propagation](../../integrations/boto3.md#trace-context-propagation).
+            **kwargs: Additional keyword arguments passed to the
+                [OpenTelemetry instrument method](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/botocore/botocore.html#api).
+        """
+        from .integrations.botocore import instrument_botocore
+
+        self._warn_if_not_initialized_for_instrumentation()
+        options = {
+            'request_hook': request_hook,
+            'response_hook': response_hook,
+            'propagator': propagator,
+        }
+        return instrument_botocore(
+            **{
+                'tracer_provider': self._config.get_tracer_provider(),
+                'meter_provider': self._config.get_meter_provider(),
+                'logger_provider': self._config.get_logger_provider(),
+                **{name: value for name, value in options.items() if value is not _UNSET},
+                **kwargs,
+            },
+        )
 
     def instrument_aws_lambda(
         self,
