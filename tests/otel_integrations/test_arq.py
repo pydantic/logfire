@@ -502,3 +502,33 @@ async def test_internal_exception_arq_propagation(
     finally:
         await cast(ConnectionPool, redis.connection_pool).disconnect()
         await cast(ConnectionPool, worker.pool.connection_pool).disconnect()
+
+
+@pytest.mark.anyio
+async def test_arq_suppression(redis_settings: RedisSettings, exporter: TestExporter) -> None:
+    import pickle
+
+    async def hello(ctx: dict[str, Any]) -> int:
+        return 42
+
+    redis = await create_pool(redis_settings)
+    worker = Worker([func(hello, name='hello')], redis_pool=redis, burst=True, handle_signals=False)
+    logfire.instrument_arq(redis)
+    logfire.instrument_arq(worker)
+    try:
+        with logfire.suppress_instrumentation():
+            job = await redis.enqueue_job('hello')
+            assert job is not None
+            raw = await redis.get(f'arq:job:{job.job_id}')
+            assert raw is not None
+            assert '__logfire_trace_context__' not in pickle.loads(raw)
+            await worker.async_run()
+            assert await job.result(timeout=1) == 42
+        assert exporter.exported_spans_as_dict() == []
+        job = await redis.enqueue_job('hello')
+        assert job is not None
+        await worker.async_run()
+        assert await job.result(timeout=1) == 42
+        assert [s['name'] for s in exporter.exported_spans_as_dict()] == ['send arq', 'process arq']
+    finally:
+        await cast(ConnectionPool, redis.connection_pool).disconnect()

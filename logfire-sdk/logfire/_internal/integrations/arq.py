@@ -15,7 +15,7 @@ from opentelemetry.propagate import extract, inject
 from opentelemetry.trace import SpanKind
 
 from ..stack_info import get_code_object_info
-from ..utils import handle_internal_errors
+from ..utils import handle_internal_errors, is_instrumentation_suppressed
 
 if TYPE_CHECKING:
     from ..main import Logfire
@@ -44,7 +44,7 @@ def instrument_arq(logfire_instance: Logfire, obj: Any) -> None:
             def serialize(data: dict[str, Any]) -> bytes:
                 enriched = data
                 with handle_internal_errors:
-                    if serializer is pickle.dumps and _METADATA not in data:
+                    if serializer is pickle.dumps and not is_instrumentation_suppressed() and _METADATA not in data:
                         carrier: dict[str, str] = {}
                         inject(carrier)
                         if carrier:
@@ -53,6 +53,8 @@ def instrument_arq(logfire_instance: Logfire, obj: Any) -> None:
 
             @functools.wraps(enqueue)
             async def enqueue_job(*args: Any, **kwargs: Any) -> Any:
+                if is_instrumentation_suppressed():
+                    return await enqueue(*args, **kwargs)
                 name = kwargs.get('function', args[0] if args else '')
                 attributes: dict[str, Any] = {'messaging.system.name': 'arq', 'messaging.operation.type': 'send'}
                 with logfire_instance.span(
@@ -86,6 +88,8 @@ def instrument_arq(logfire_instance: Logfire, obj: Any) -> None:
 
                     @functools.wraps(coroutine)
                     async def run(ctx: dict[str, Any], *args: Any, **kwargs: Any) -> Any:
+                        if is_instrumentation_suppressed():
+                            return await coroutine(ctx, *args, **kwargs)
                         carrier = _job_context.get()
                         with ExitStack() as stack:
                             with handle_internal_errors:
@@ -137,6 +141,8 @@ def instrument_arq(logfire_instance: Logfire, obj: Any) -> None:
 
             @functools.wraps(run_job)
             async def run_job_with_context(*args: Any, **kwargs: Any) -> Any:
+                if is_instrumentation_suppressed():
+                    return await run_job(*args, **kwargs)
                 token = _job_context.set([])
                 try:
                     return await run_job(*args, **kwargs)
