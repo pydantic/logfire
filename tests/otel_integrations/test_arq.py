@@ -4,7 +4,7 @@ import asyncio
 import contextvars
 import json
 from collections.abc import Iterator
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from arq import Retry
@@ -12,6 +12,7 @@ from arq.connections import RedisSettings, create_pool
 from arq.worker import Worker, func
 from inline_snapshot import snapshot
 from opentelemetry import baggage, context, trace
+from redis.asyncio.connection import ConnectionPool
 from testcontainers.redis import RedisContainer
 
 import logfire
@@ -39,7 +40,7 @@ async def test_arq_snapshot(redis_settings: RedisSettings, exporter: TestExporte
         await asyncio.create_task(worker.async_run(), context=contextvars.Context())
         assert await job.result(timeout=1) == 8
     finally:
-        await redis.aclose(close_connection_pool=True)
+        await cast(ConnectionPool, redis.connection_pool).disconnect()
     assert exporter.exported_spans_as_dict() == snapshot(
         [
             {
@@ -143,7 +144,7 @@ async def test_arq_json_and_mixed_workers(
         ) == (1 if consumer else 0)
         assert all(s.status.status_code != trace.StatusCode.ERROR for s in exporter.exported_spans)
     finally:
-        await redis.aclose(close_connection_pool=True)
+        await cast(ConnectionPool, redis.connection_pool).disconnect()
 
 
 @pytest.mark.anyio
@@ -179,7 +180,7 @@ async def test_arq_exceptions(
         assert bool(spans[0].events) is not (retry and retry_jobs)
         assert worker.jobs_failed == 1
     finally:
-        await redis.aclose(close_connection_pool=True)
+        await cast(ConnectionPool, redis.connection_pool).disconnect()
 
 
 def test_arq_invalid_object() -> None:
@@ -199,8 +200,18 @@ async def test_arq_concurrent_contexts(redis_settings: RedisSettings, exporter: 
         await asyncio.wait_for(ready.wait(), 5)
         assert baggage.get_baggage('job') == seen[value]
 
+    async def inspect_queue(ctx: dict[str, Any]) -> None:
+        # Queue inspection decodes other jobs using the same instrumented deserializer.
+        await ctx['redis'].queued_jobs()
+
     redis = await create_pool(redis_settings)
-    worker = Worker([func(hello, name='hello')], redis_pool=redis, burst=True, handle_signals=False)
+    worker = Worker(
+        [func(hello, name='hello')],
+        redis_settings=redis_settings,
+        burst=True,
+        handle_signals=False,
+        on_job_start=inspect_queue,
+    )
     logfire.instrument_arq(redis)
     logfire.instrument_arq(worker)
     try:
@@ -215,10 +226,12 @@ async def test_arq_concurrent_contexts(redis_settings: RedisSettings, exporter: 
         assert worker.jobs_complete == 2
         assert baggage.get_baggage('job') is None
     finally:
-        await redis.aclose(close_connection_pool=True)
+        await cast(ConnectionPool, redis.connection_pool).disconnect()
+        await cast(ConnectionPool, worker.pool.connection_pool).disconnect()
 
 
-def test_arq_deserializer_outside_job() -> None:
+@pytest.mark.anyio
+async def test_arq_deserializer_outside_job() -> None:
     import pickle
 
     async def hello(ctx: dict[str, Any]) -> None:

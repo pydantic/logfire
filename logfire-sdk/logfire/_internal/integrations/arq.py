@@ -121,13 +121,16 @@ def instrument_arq(logfire_instance: Logfire, obj: Any) -> None:
                 result = deserialize(data)
                 with handle_internal_errors:
                     contexts = _job_context.get()
-                    if contexts is not None and isinstance(result, dict):
-                        metadata: Any = cast('dict[str, Any]', result).get(_METADATA)
-                        if isinstance(metadata, dict) and all(
-                            isinstance(k, str) and isinstance(v, str)
-                            for k, v in cast('dict[Any, Any]', metadata).items()
-                        ):
-                            contexts[:] = [extract(cast('dict[str, str]', metadata), context=Context())]
+                    if contexts is not None and not contexts:
+                        job_context = Context()
+                        if isinstance(result, dict):
+                            metadata: Any = cast('dict[str, Any]', result).get(_METADATA)
+                            if isinstance(metadata, dict) and all(
+                                isinstance(k, str) and isinstance(v, str)
+                                for k, v in cast('dict[Any, Any]', metadata).items()
+                            ):
+                                job_context = extract(cast('dict[str, str]', metadata), context=Context())
+                        contexts.append(job_context)
                 return cast(Any, result)
 
             @functools.wraps(run_job)
