@@ -38,6 +38,7 @@ def test_instrument_asyncio(monkeypatch: pytest.MonkeyPatch, exporter: TestExpor
 
     assert Handle._run is original_run
     assert asyncio.create_task is original_create_task
+    assert 'trace_coroutine' not in vars(AsyncioInstrumentor())
     assert exporter.exported_spans_as_dict(parse_json_attributes=True, include_instrumentation_scope=True) == snapshot(
         [
             {
@@ -153,9 +154,14 @@ def test_asyncio_metrics_without_spans(
         assert 'asyncio.process.created' not in metrics
 
 
-def test_slow_asyncio_warning_names_original_coroutine(exporter: TestExporter, time_generator: TimeGenerator) -> None:
+@pytest.mark.parametrize('suspend', [False, True])
+def test_slow_asyncio_warning_names_original_coroutine(
+    exporter: TestExporter, time_generator: TimeGenerator, suspend: bool
+) -> None:
     async def work() -> None:
         time_generator()
+        if suspend:
+            await asyncio.sleep(0)
 
     async def main() -> None:
         with logfire.instrument_asyncio(slow_duration=2):

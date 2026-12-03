@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 from contextlib import AbstractContextManager, contextmanager, nullcontext
-from types import CoroutineType
-from typing import TYPE_CHECKING, Any
+from types import CodeType, CoroutineType
+from typing import TYPE_CHECKING, Any, cast
+from weakref import ReferenceType, WeakKeyDictionary, ref
 
 from ..async_ import log_slow_callbacks
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Callable, Generator
 
     from ..main import Logfire
 
@@ -33,19 +34,30 @@ def instrument_asyncio(
 
     instrumentor.instrument(**kwargs)
 
-    trace_coroutine_code = getattr(getattr(AsyncioInstrumentor, 'trace_coroutine', None), '__code__', None)
+    original_trace_coroutine = cast(
+        'Callable[[Any], CoroutineType[Any, Any, Any]]',
+        instrumentor.trace_coroutine,  # pyright: ignore[reportUnknownMemberType]
+    )
+    coroutine_sources: WeakKeyDictionary[
+        CoroutineType[Any, Any, Any], tuple[ReferenceType[CoroutineType[Any, Any, Any]], CodeType]
+    ] = WeakKeyDictionary()
 
-    def unwrap_task_coroutine(coro: CoroutineType[Any, Any, Any]) -> CoroutineType[Any, Any, Any] | None:
-        if coro.cr_code is not trace_coroutine_code:
-            return None
+    def trace_coroutine(coro: Any) -> CoroutineType[Any, Any, Any]:
+        wrapper: CoroutineType[Any, Any, Any] = original_trace_coroutine(coro)
+        if isinstance(coro, CoroutineType):  # pragma: no branch
+            # Keep the source location after the wrapper finishes and releases the application coroutine.
+            original = cast('CoroutineType[Any, Any, Any]', coro)
+            coroutine_sources[wrapper] = (ref(original), original.cr_code)
+        return wrapper
 
-        # OpenTelemetry keeps the application coroutine in its wrapper's frame.
-        # Get it before the callback runs, as completing the wrapper clears the frame.
-        wrapped = getattr(coro.cr_frame, 'f_locals', {}).get('coro')
-        if isinstance(wrapped, CoroutineType):  # pragma: no branch
-            return wrapped  # pyright: ignore[reportUnknownVariableType]
+    def get_coroutine_source(coro: CoroutineType[Any, Any, Any]) -> CoroutineType[Any, Any, Any] | CodeType | None:
+        if source := coroutine_sources.get(coro):
+            original, code = source
+            return original() or code
 
-    slow_callbacks = log_slow_callbacks(logfire_instance, slow_duration, unwrap_task_coroutine=unwrap_task_coroutine)
+    instrumentor.trace_coroutine = trace_coroutine
+
+    slow_callbacks = log_slow_callbacks(logfire_instance, slow_duration, get_coroutine_source=get_coroutine_source)
 
     @contextmanager
     def cleanup() -> Generator[None, None, None]:
@@ -53,6 +65,7 @@ def instrument_asyncio(
             with slow_callbacks:
                 yield
         finally:
+            del instrumentor.trace_coroutine
             if instrumentor.is_instrumented_by_opentelemetry:
                 instrumentor.uninstrument()
 

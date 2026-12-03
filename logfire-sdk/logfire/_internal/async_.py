@@ -6,8 +6,8 @@ import asyncio.tasks
 import inspect
 from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
-from types import CoroutineType
-from typing import TYPE_CHECKING, Any
+from types import CodeType, CoroutineType
+from typing import TYPE_CHECKING, Any, cast
 
 from .constants import ONE_SECOND_IN_NANOSECONDS
 from .stack_info import StackInfo, get_code_object_info, get_stack_info_from_frame
@@ -18,6 +18,8 @@ if TYPE_CHECKING:
 
     from .main import Logfire
 
+    _GetCoroutineSource = Callable[[CoroutineType[Any, Any, Any]], CoroutineType[Any, Any, Any] | CodeType | None]
+
 ASYNCIO_PATH = str(Path(asyncio.__file__).parent.absolute())
 
 
@@ -25,7 +27,7 @@ def log_slow_callbacks(
     logfire: Logfire,
     slow_duration: float,
     *,
-    unwrap_task_coroutine: Callable[[CoroutineType[Any, Any, Any]], CoroutineType[Any, Any, Any] | None] | None = None,
+    get_coroutine_source: _GetCoroutineSource | None = None,
 ) -> AbstractContextManager[None]:
     """Log a warning whenever a function running in the asyncio event loop blocks for too long.
 
@@ -38,14 +40,6 @@ def log_slow_callbacks(
     slow_duration *= ONE_SECOND_IN_NANOSECONDS
 
     def patched_run(self: asyncio.events.Handle) -> Any:
-        original_coroutine = None
-        if unwrap_task_coroutine is not None:
-            with handle_internal_errors:
-                task = getattr(self._callback, '__self__', None)
-                if isinstance(task, asyncio.tasks.Task):
-                    coro: Any = task.get_coro()
-                    if isinstance(coro, CoroutineType):  # pragma: no branch
-                        original_coroutine = unwrap_task_coroutine(coro)
         start_time = timer()
         # Handle._run currently doesn't actually return anything, but maybe it will in the future?
         return_value = original_run(self)
@@ -60,7 +54,7 @@ def log_slow_callbacks(
                     logfire.warn,
                     'Async {name} blocked for {duration:.3f} seconds',
                     duration=duration,
-                    **_callback_attributes(callback, original_coroutine),
+                    **_callback_attributes(callback, get_coroutine_source),
                 )
             except Exception:  # pragma: no cover
                 # Don't crash the event loop for this.
@@ -99,28 +93,37 @@ def stack_info_from_coroutine(coro: CoroutineType[Any, Any, Any]) -> StackInfo:
         return get_code_object_info(coro.cr_code)
 
 
-def _callback_attributes(callback: Any, original_coroutine: CoroutineType[Any, Any, Any] | None) -> _CallbackAttributes:
+def _callback_attributes(
+    callback: Any,
+    get_coroutine_source: _GetCoroutineSource | None,
+) -> _CallbackAttributes:
     task = getattr(callback, '__self__', None)
     if isinstance(task, asyncio.tasks.Task):
         # `callback` is a bound method of a Task.
         # This is the common case for typical user code.
         # In particular this method is usually for advancing an async function (coroutine) to the next `await`.
-        coro: Any = original_coroutine or task.get_coro()  # pyright: ignore[reportUnknownVariableType]
+        coro: Any = task.get_coro()  # pyright: ignore[reportUnknownVariableType]
         result: _CallbackAttributes = {'name': f'task {task.get_name()}'}
         if not isinstance(coro, CoroutineType):  # pragma: no cover
             return result
-        stack_info = stack_info_from_coroutine(coro)  # pyright: ignore[reportUnknownArgumentType]
+        source: CoroutineType[Any, Any, Any] | CodeType = cast('CoroutineType[Any, Any, Any]', coro)
+        if get_coroutine_source is not None:
+            with handle_internal_errors:
+                source = get_coroutine_source(source) or source
+        stack_info = get_code_object_info(source) if isinstance(source, CodeType) else stack_info_from_coroutine(source)
         result = {**result, **stack_info}
         if function_name := stack_info.get('code.function'):  # pragma: no branch
             result['name'] += f' ({function_name})'
 
         # Walk through the coroutines being awaited to create an 'async stacktrace'
         stack = [stack_info]
-        while isinstance(coro := coro.cr_await, CoroutineType):
-            stack_info = stack_info_from_coroutine(coro)  # pyright: ignore[reportUnknownArgumentType]
+        awaited = source.cr_await if isinstance(source, CoroutineType) else None
+        while isinstance(awaited, CoroutineType):
+            stack_info = stack_info_from_coroutine(awaited)  # pyright: ignore[reportUnknownArgumentType]
             # Ignore frames from the stdlib asyncio
             if not stack_info.get('code.filepath', '').startswith(ASYNCIO_PATH):
                 stack.append(stack_info)
+            awaited = awaited.cr_await
         result['stack'] = stack
 
         return result
