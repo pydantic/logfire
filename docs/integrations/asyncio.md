@@ -11,8 +11,7 @@ also measure how long scheduled operations take and how often they get cancelled
 
 ## What you'll capture
 
-- **Warnings** identify code that keeps other tasks waiting. To get these warnings on their own,
-  use [`logfire.log_slow_async_callbacks()`][logfire.Logfire.log_slow_async_callbacks].
+- **Warnings** identify code that keeps other tasks waiting.
 - **Metrics** are numbers tracked over time. The integration counts operations and measures their
   durations at supported `asyncio` API calls, including in libraries that use those APIs.
   Metrics are recorded even when span capture is off.
@@ -25,12 +24,6 @@ and spans. It uses OpenTelemetry, the open standard for collecting traces, metri
 {{ before_you_start() }}
 
 ## Installation
-
-For slow-callback warnings, install Logfire.
-
-{{ install_logfire() }}
-
-For metrics and spans as well, install Logfire with the `asyncio` extra.
 
 {{ install_logfire(extras=['asyncio']) }}
 
@@ -49,34 +42,47 @@ for 150 milliseconds. With `await asyncio.sleep(0.15)`, the task pauses and the 
 run other work. The time spent waiting contributes to the coroutine duration metric and is
 excluded from the slow-callback timer.
 
-[`logfire.instrument_asyncio()`][logfire.Logfire.instrument_asyncio] enables warnings by default
-with a threshold of 0.1 seconds. Pass `slow_duration` in seconds to change it. If you only
-need these warnings or already install the OpenTelemetry asyncio instrumentor separately, call
-[`logfire.log_slow_async_callbacks()`][logfire.Logfire.log_slow_async_callbacks] to enable
-the check without the asyncio OpenTelemetry extra. Use one setup call per process to avoid
-duplicate warnings.
+[`logfire.instrument_asyncio()`][logfire.Logfire.instrument_asyncio] enables warnings and
+metrics. It warns when a callback keeps the event loop busy for at least 0.1 seconds. Change
+that threshold with `slow_duration`, in seconds.
 
-```py title="slow_callbacks.py" hl_lines="6 7" skip-run="true" skip-reason="external-connection"
+The example schedules a blocking callback and measures a coroutine. The instrumentor intercepts
+`create_task()` to measure `do_work()`. A direct `await do_work()` bypasses that hook and
+produces no separate asyncio metric or span.
+
+```py title="main.py" hl_lines="6 7" skip-run="true" skip-reason="external-connection"
 import asyncio
 import time
 
 import logfire
 
 logfire.configure()
-logfire.log_slow_async_callbacks(slow_duration=0.1)
+logfire.instrument_asyncio()
 
 
 def blocking_callback():
     time.sleep(0.15)
 
 
+async def do_work():
+    await asyncio.sleep(0.1)
+
+
 async def main():
     asyncio.get_running_loop().call_soon(blocking_callback)
-    await asyncio.sleep(0.15)
+    await asyncio.create_task(do_work())
 
 
 asyncio.run(main())
 ```
+
+If you already manage the OpenTelemetry asyncio instrumentor or only want these warnings,
+[`logfire.log_slow_async_callbacks()`][logfire.Logfire.log_slow_async_callbacks] is available
+in the base Logfire package. Use one setup call per process to avoid duplicate warnings.
+
+## Verify
+
+### Find the warning
 
 In [the Live view](../guides/web-ui/live.md), look for a warning like
 `Async callback blocking_callback blocked for 0.150 seconds`.
@@ -85,34 +91,7 @@ can include the task name and the chain of coroutines it was awaiting. Use the l
 the blocking call. If it is synchronous I/O, look for an async API or move the call to a worker
 thread with `asyncio.to_thread()`.
 
-### Measure scheduled work
-
-To measure scheduled work, use `logfire.instrument_asyncio()`. In this example,
-`create_task()` is the call the instrumentor intercepts.
-The task runs the coroutine produced by `do_work()`. A direct `await do_work()` bypasses that
-hook and produces no asyncio metric or span of its own.
-
-```py title="main.py" hl_lines="5 6" skip-run="true" skip-reason="external-connection"
-import asyncio
-
-import logfire
-
-logfire.configure()
-logfire.instrument_asyncio()
-
-
-async def do_work():
-    await asyncio.sleep(0.1)
-
-
-async def main():
-    await asyncio.create_task(do_work())
-
-
-asyncio.run(main())
-```
-
-## Verify
+### Find the duration metric
 
 Open [the SQL Workbench](../guides/web-ui/explore.md) in your Logfire project, select a time range
 that includes the run, and query the `metrics` table:
