@@ -255,6 +255,23 @@ def test_instrument_asyncio_restores_coroutine_hook_if_setup_fails(monkeypatch: 
     assert Handle._run is original_run
 
 
+def test_instrument_asyncio_keeps_coroutine_if_wrapper_creation_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(self: AsyncioInstrumentor, coro: object) -> None:
+        raise RuntimeError('wrapper creation failed')
+
+    monkeypatch.setattr(AsyncioInstrumentor, 'trace_coroutine', fail)
+    monkeypatch.delenv('PYTEST_CURRENT_TEST')  # Exercise the production internal error handler.
+
+    async def work() -> int:
+        return 42
+
+    async def main() -> None:
+        assert await asyncio.create_task(work()) == 42
+
+    with logfire.instrument_asyncio(slow_duration=100):
+        asyncio.run(main())
+
+
 def test_instrument_asyncio_missing_dependency(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, 'opentelemetry.instrumentation.asyncio', None)
     with pytest.raises(RuntimeError, match=r'pip install .*logfire\[asyncio\]'):

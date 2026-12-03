@@ -42,8 +42,10 @@ def instrument_asyncio(
     ] = WeakKeyDictionary()
 
     def trace_coroutine(coro: Any) -> CoroutineType[Any, Any, Any]:
-        wrapper: CoroutineType[Any, Any, Any] = original_trace_coroutine(coro)
+        # If OpenTelemetry can't create its wrapper, asyncio can still schedule the original coroutine.
+        wrapper: CoroutineType[Any, Any, Any] = coro
         with handle_internal_errors:
+            wrapper = original_trace_coroutine(coro)
             if isinstance(coro, CoroutineType):  # pragma: no branch
                 # Keep the source location after the wrapper finishes and releases the application coroutine.
                 original = cast('CoroutineType[Any, Any, Any]', coro)
