@@ -149,30 +149,31 @@ asyncio.run(main())
 
 ### Find the slowest coroutines
 
-This query ranks successful coroutine observations by their mean elapsed duration in the
-selected time range. It weights each histogram row by the number of observations it represents.
+This query ranks coroutines by their mean elapsed duration in the selected time range, with one
+row per outcome. It weights each histogram row by the number of observations it represents.
 
 ```sql
 SELECT
     attributes->>'name' AS coroutine,
+    attributes->>'state' AS state,
     SUM(metric_count(value)) AS observations,
     SUM(metric_sum(value)) / NULLIF(SUM(metric_count(value)), 0) AS mean_seconds
 FROM metrics
 WHERE metric_name = 'asyncio.process.duration'
   AND otel_scope_name = 'opentelemetry.instrumentation.asyncio'
   AND attributes->>'type' = 'coroutine'
-  AND attributes->>'state' = 'finished'
-GROUP BY attributes->>'name'
+GROUP BY attributes->>'name', attributes->>'state'
 ORDER BY mean_seconds DESC
 ```
 
-With only the sample metrics in the time range, the results look like this. The cancelled
-refresh is excluded by the `finished` filter.
+With only the sample metrics in the time range, the results look like this. The exact
+durations and the order of rows with similar durations can vary.
 
-| `coroutine` | `observations` | `mean_seconds` |
-| --- | ---: | ---: |
-| `refresh_cache` | 2 | ~0.04 |
-| `quick_check` | 3 | ~0.01 |
+| `coroutine` | `state` | `observations` | `mean_seconds` |
+| --- | --- | ---: | ---: |
+| `refresh_cache` | `finished` | 2 | ~0.04 |
+| `quick_check` | `finished` | 3 | ~0.01 |
+| `refresh_cache` | `cancelled` | 1 | ~0.01 |
 
 ### Count cancellations and failures over time
 
