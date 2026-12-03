@@ -53,8 +53,9 @@ if __name__ == '__main__':
     asyncio.run(main())
 ```
 
-In separate producer and worker processes, configure Logfire in both processes. The worker needs
-`distributed_tracing=True` to accept the producer's trace context.
+In separate producer and worker processes, configure Logfire in both processes. The worker accepts
+incoming trace context by default with a warning. Set `distributed_tracing=True` to accept it
+explicitly without the warning, or `False` to start a new trace.
 
 ## What is captured
 
@@ -83,6 +84,6 @@ span attributes.
 
 - **No spans.** Configure Logfire before instrumenting and instrument the actual pool and worker
   objects your application uses.
-- **Separate traces.** Check the worker's distributed tracing setting. Custom producer serializers
+- **Separate traces.** Check that the worker does not set `distributed_tracing=False`. Custom producer serializers
   do not propagate trace context.
 - **Redis connection refused.** Check that Redis is running at the address used by your pool.
