@@ -45,17 +45,12 @@ logfire.configure()
 logfire.instrument_asyncio()
 
 
-def blocking_callback():
-    time.sleep(0.15)
-
-
 async def do_work():
-    await asyncio.sleep(0.1)
+    time.sleep(0.2)
 
 
 async def main():
-    asyncio.get_running_loop().call_soon(blocking_callback)
-    await asyncio.create_task(do_work())
+    await asyncio.create_task(do_work(), name='demo')
 
 
 asyncio.run(main())
@@ -69,8 +64,8 @@ asyncio.run(main())
 
     Logfire times each callback, including the stretch of a task from when it resumes until it yields
     or finishes. A slow callback warning can point to synchronous network or file I/O or a long
-    computation. For example, `time.sleep(0.15)` on the event loop holds it up
-    for 150 milliseconds. With `await asyncio.sleep(0.15)`, the task pauses and the event loop can
+    computation. For example, `time.sleep(0.2)` on the event loop holds it up
+    for 200 milliseconds. With `await asyncio.sleep(0.2)`, the task pauses and the event loop can
     run other work. The time spent waiting contributes to the coroutine duration metric and is
     excluded from the slow-callback timer.
 
@@ -87,9 +82,9 @@ in the base Logfire package. Use one setup call per process to avoid duplicate w
 
 ### Find the warning
 
-In [the Live view](../guides/web-ui/live.md), look for a warning like
-`Async callback blocking_callback blocked for 0.150 seconds`.
-Open the warning to see its duration and any available source location. For a task, the warning
+In [the Live view](../guides/web-ui/live.md), look for a warning starting with `Async task demo`.
+The task name `demo` identifies the task when the warning shows the instrumentor's wrapper
+function. Open the warning to see its duration and any available source location. For a task, the warning
 can include the task name and the chain of coroutines it was awaiting. Use the location to find
 the blocking call. If it is synchronous I/O, look for an async API or move the call to a worker
 thread with `asyncio.to_thread()`.
@@ -111,7 +106,7 @@ After one run in a fresh project, the result looks like this:
 
 | `metric_name` | `attributes` | `reading` |
 | --- | --- | ---: |
-| `asyncio.process.duration` | `{"type": "coroutine", "name": "do_work", "state": "finished"}` | 0.1 |
+| `asyncio.process.duration` | `{"type": "coroutine", "name": "do_work", "state": "finished"}` | 0.2 |
 
 `reading` is the average duration in seconds within that data point, rounded to two decimal places.
 
