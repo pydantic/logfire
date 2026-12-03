@@ -421,3 +421,40 @@ async def test_arq_local_configuration_and_unselected_worker(
         assert exporter.exported_spans_as_dict() == []
     finally:
         await cast(ConnectionPool, redis.connection_pool).disconnect()
+
+
+@pytest.mark.anyio
+async def test_arq_falsey_codec(redis_settings: RedisSettings) -> None:
+    class Codec:
+        def __bool__(self) -> bool:
+            return False
+
+        def __call__(self, data: Any) -> Any:
+            return json.loads(data) if isinstance(data, bytes) else json.dumps(data).encode()
+
+    codec = Codec()
+
+    async def hello(ctx: dict[str, Any]) -> int:
+        return 42
+
+    redis = await create_pool(redis_settings, job_serializer=codec, job_deserializer=codec)
+    worker = Worker(
+        [func(hello, name='hello')],
+        redis_pool=redis,
+        burst=True,
+        handle_signals=False,
+        job_serializer=codec,
+        job_deserializer=codec,
+    )
+    logfire.instrument_arq(redis)
+    logfire.instrument_arq(worker)
+    try:
+        job = await redis.enqueue_job('hello')
+        assert job is not None
+        raw = await redis.get(f'arq:job:{job.job_id}')
+        assert raw is not None
+        assert json.loads(raw)['k'] == {}
+        await worker.async_run()
+        assert await job.result(timeout=1) == 42
+    finally:
+        await cast(ConnectionPool, redis.connection_pool).disconnect()

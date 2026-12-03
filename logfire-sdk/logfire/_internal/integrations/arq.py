@@ -37,7 +37,7 @@ def instrument_arq(logfire_instance: Logfire, obj: Any) -> None:
         logfire_instance = logfire_instance.with_settings(custom_scope_suffix='arq')
 
         if isinstance(obj, ArqRedis):
-            serializer = obj.job_serializer or pickle.dumps
+            serializer = pickle.dumps if obj.job_serializer is None else obj.job_serializer
             enqueue = obj.enqueue_job
 
             @functools.wraps(serializer)
@@ -71,7 +71,7 @@ def instrument_arq(logfire_instance: Logfire, obj: Any) -> None:
             obj.job_serializer = serialize
             obj.enqueue_job = enqueue_job
         else:
-            deserialize = obj.job_deserializer or pickle.loads
+            deserialize = pickle.loads if obj.job_deserializer is None else obj.job_deserializer
             run_job = obj.run_job
             functions = {}
             for name, function in obj.functions.items():
