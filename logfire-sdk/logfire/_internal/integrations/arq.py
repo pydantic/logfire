@@ -1,17 +1,20 @@
 from __future__ import annotations
 
+import asyncio
 import copy
 import functools
 import pickle
 from contextlib import ExitStack
 from contextvars import ContextVar
 from threading import Lock
+from types import CodeType
 from typing import TYPE_CHECKING, Any, cast
 
 from opentelemetry.context import Context, attach, detach
 from opentelemetry.propagate import extract, inject
 from opentelemetry.trace import SpanKind
 
+from ..stack_info import get_code_object_info
 from ..utils import handle_internal_errors
 
 if TYPE_CHECKING:
@@ -31,7 +34,7 @@ def instrument_arq(logfire_instance: Logfire, obj: Any) -> None:
     with _install_lock:
         if getattr(obj, '_logfire_instrumented', False):
             return
-        tracer = logfire_instance.config.get_tracer_provider().get_tracer('logfire.arq')
+        logfire_instance = logfire_instance.with_settings(custom_scope_suffix='arq')
 
         if isinstance(obj, ArqRedis):
             serializer = obj.job_serializer or pickle.dumps
@@ -51,10 +54,11 @@ def instrument_arq(logfire_instance: Logfire, obj: Any) -> None:
             @functools.wraps(enqueue)
             async def enqueue_job(*args: Any, **kwargs: Any) -> Any:
                 name = kwargs.get('function', args[0] if args else '')
-                with tracer.start_as_current_span(
+                attributes: dict[str, Any] = {'messaging.system.name': 'arq', 'messaging.operation.type': 'send'}
+                with logfire_instance.span(
                     'send arq',
-                    kind=SpanKind.PRODUCER,
-                    attributes={'messaging.system.name': 'arq', 'messaging.operation.type': 'send'},
+                    _span_kind=SpanKind.PRODUCER,
+                    **attributes,
                 ) as span:
                     with handle_internal_errors:
                         span.set_attribute('arq.job.name', name)
@@ -75,6 +79,11 @@ def instrument_arq(logfire_instance: Logfire, obj: Any) -> None:
                 coroutine = function.coroutine
 
                 def wrap(coroutine: Any, name: str) -> Any:
+                    code = getattr(coroutine, '__code__', None)
+                    code_attributes: dict[str, Any] = (
+                        dict(get_code_object_info(code)) if isinstance(code, CodeType) else {}
+                    )
+
                     @functools.wraps(coroutine)
                     async def run(ctx: dict[str, Any], *args: Any, **kwargs: Any) -> Any:
                         carrier = _job_context.get()
@@ -82,12 +91,10 @@ def instrument_arq(logfire_instance: Logfire, obj: Any) -> None:
                             token = attach(carrier[0] if carrier else Context())
                             stack.callback(detach, token)
                             span = stack.enter_context(
-                                tracer.start_as_current_span(
+                                logfire_instance.span(
                                     'process arq',
-                                    context=carrier[0] if carrier else Context(),
-                                    kind=SpanKind.CONSUMER,
-                                    record_exception=False,
-                                    set_status_on_exception=False,
+                                    _span_kind=SpanKind.CONSUMER,
+                                    **code_attributes,
                                 )
                             )
                             with handle_internal_errors:
@@ -97,14 +104,12 @@ def instrument_arq(logfire_instance: Logfire, obj: Any) -> None:
                                 span.set_attribute('messaging.message.id', ctx['job_id'])
                             try:
                                 return await coroutine(ctx, *args, **kwargs)
-                            except Exception as exc:
-                                if isinstance(exc, (Retry, RetryJob)) and obj.retry_jobs:
-                                    raise
-                                with handle_internal_errors:
-                                    from opentelemetry.trace import StatusCode
-
-                                    span.record_exception(exc)
-                                    span.set_status(StatusCode.ERROR)
+                            except (Retry, RetryJob):
+                                if obj.retry_jobs:
+                                    stack.close()
+                                raise
+                            except asyncio.CancelledError:
+                                stack.close()
                                 raise
 
                     return run

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import contextvars
+import functools
 import json
 from collections.abc import Iterator
 from typing import Any, cast
@@ -52,12 +53,17 @@ async def test_arq_snapshot(redis_settings: RedisSettings, exporter: TestExporte
                 'start_time': 1000000000,
                 'end_time': 2000000000,
                 'attributes': {
+                    'code.filepath': 'test_arq.py',
+                    'code.function': 'test_arq_snapshot',
+                    'code.lineno': 123,
                     'messaging.system.name': 'arq',
                     'messaging.operation.type': 'send',
+                    'logfire.msg_template': 'send arq',
                     'logfire.span_type': 'span',
                     'logfire.msg': 'send arq',
                     'arq.job.name': 'hello',
                     'messaging.message.id': 'snapshot',
+                    'logfire.json_schema': '{"type":"object","properties":{"messaging.system.name":{},"messaging.operation.type":{},"arq.job.name":{},"messaging.message.id":{}}}',
                 },
             },
             {
@@ -67,12 +73,17 @@ async def test_arq_snapshot(redis_settings: RedisSettings, exporter: TestExporte
                 'start_time': 3000000000,
                 'end_time': 4000000000,
                 'attributes': {
+                    'code.filepath': 'test_arq.py',
+                    'code.lineno': 123,
+                    'code.function': 'hello',
+                    'logfire.msg_template': 'process arq',
                     'logfire.span_type': 'span',
                     'logfire.msg': 'process arq',
                     'messaging.system.name': 'arq',
                     'messaging.operation.type': 'process',
                     'arq.job.name': 'hello',
                     'messaging.message.id': 'snapshot',
+                    'logfire.json_schema': '{"type":"object","properties":{"messaging.system.name":{},"messaging.operation.type":{},"arq.job.name":{},"messaging.message.id":{}}}',
                 },
             },
         ]
@@ -362,6 +373,51 @@ async def test_arq_invalid_job_envelope(redis_settings: RedisSettings, exporter:
         with pytest.raises(SerializationError):
             await job.result(timeout=1)
         assert worker.jobs_failed == 1
+        assert exporter.exported_spans_as_dict() == []
+    finally:
+        await cast(ConnectionPool, redis.connection_pool).disconnect()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('partial_task', [False, True])
+async def test_arq_local_configuration_and_unselected_worker(
+    redis_settings: RedisSettings, exporter: TestExporter, config_kwargs: dict[str, Any], partial_task: bool
+) -> None:
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+
+    local_exporter = TestExporter()
+    local_kwargs: dict[str, Any] = {
+        **config_kwargs,
+        'additional_span_processors': [SimpleSpanProcessor(local_exporter)],
+    }
+    local = logfire.configure(local=True, **local_kwargs).with_tags('jobs')
+
+    async def hello(ctx: dict[str, Any]) -> int:
+        return 42
+
+    registration = func(functools.partial(hello) if partial_task else hello, name='hello')
+    redis = await create_pool(redis_settings)
+    selected = Worker([registration], redis_pool=redis, burst=True, handle_signals=False)
+    unselected = Worker([registration], redis_pool=redis, burst=True, handle_signals=False)
+    local.instrument_arq(selected)
+    try:
+        first = await redis.enqueue_job('hello')
+        assert first is not None
+        await selected.async_run()
+        assert await first.result(timeout=1) == 42
+        second = await redis.enqueue_job('hello')
+        assert second is not None
+        await unselected.async_run()
+        assert await second.result(timeout=1) == 42
+        [span] = local_exporter.exported_spans_as_dict(include_instrumentation_scope=True)
+        assert span['name'] == 'process arq'
+        assert span['attributes']['logfire.tags'] == ('jobs',)
+        assert span['instrumentation_scope'] == 'logfire.arq'
+        sampled_out = Worker([registration], redis_pool=redis, burst=True, handle_signals=False)
+        local.with_trace_sample_rate(0).instrument_arq(sampled_out)
+        await redis.enqueue_job('hello')
+        await sampled_out.async_run()
+        assert len(local_exporter.exported_spans_as_dict()) == 1
         assert exporter.exported_spans_as_dict() == []
     finally:
         await cast(ConnectionPool, redis.connection_pool).disconnect()
