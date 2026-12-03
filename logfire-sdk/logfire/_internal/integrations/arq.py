@@ -41,15 +41,11 @@ def instrument_arq(logfire_instance: Logfire, obj: Any) -> None:
             def serialize(data: dict[str, Any]) -> bytes:
                 enriched = data
                 with handle_internal_errors:
-                    carrier: dict[str, str] = {}
-                    inject(carrier)
-                    if (
-                        obj.job_serializer is serialize
-                        and serializer is pickle.dumps
-                        and carrier
-                        and _METADATA not in data
-                    ):
-                        enriched = {**data, _METADATA: carrier}
+                    if serializer is pickle.dumps and _METADATA not in data:
+                        carrier: dict[str, str] = {}
+                        inject(carrier)
+                        if carrier:
+                            enriched = {**data, _METADATA: carrier}
                 return serializer(enriched)
 
             @functools.wraps(enqueue)
