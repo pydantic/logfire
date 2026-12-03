@@ -147,15 +147,24 @@ async def test_arq_json_and_mixed_workers(
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize('retry', [False, True])
-async def test_arq_exceptions(redis_settings: RedisSettings, exporter: TestExporter, retry: bool) -> None:
+@pytest.mark.parametrize('retry,retry_jobs', [(False, True), (True, True), (True, False)])
+async def test_arq_exceptions(
+    redis_settings: RedisSettings, exporter: TestExporter, retry: bool, retry_jobs: bool
+) -> None:
     async def fails(ctx: dict[str, Any]) -> None:
         if retry:
             raise Retry(defer=0)
         raise ValueError('application failure')
 
     redis = await create_pool(redis_settings)
-    worker = Worker([func(fails, name='fails')], redis_pool=redis, burst=True, max_tries=1, handle_signals=False)
+    worker = Worker(
+        [func(fails, name='fails')],
+        redis_pool=redis,
+        burst=True,
+        max_tries=1,
+        handle_signals=False,
+        retry_jobs=retry_jobs,
+    )
     logfire.instrument_arq(worker)
     try:
         await redis.enqueue_job('fails')
@@ -166,8 +175,8 @@ async def test_arq_exceptions(redis_settings: RedisSettings, exporter: TestExpor
             if s.kind == trace.SpanKind.CONSUMER and (s.attributes or {}).get('logfire.span_type') != 'pending_span'
         ]
         assert len(spans) == 1
-        assert (spans[0].status.status_code == trace.StatusCode.ERROR) is not retry
-        assert bool(spans[0].events) is not retry
+        assert (spans[0].status.status_code == trace.StatusCode.ERROR) is not (retry and retry_jobs)
+        assert bool(spans[0].events) is not (retry and retry_jobs)
         assert worker.jobs_failed == 1
     finally:
         await redis.aclose(close_connection_pool=True)
@@ -207,3 +216,15 @@ async def test_arq_concurrent_contexts(redis_settings: RedisSettings, exporter: 
         assert baggage.get_baggage('job') is None
     finally:
         await redis.aclose(close_connection_pool=True)
+
+
+def test_arq_deserializer_outside_job() -> None:
+    import pickle
+
+    async def hello(ctx: dict[str, Any]) -> None:
+        pass
+
+    worker = Worker([hello], handle_signals=False)
+    logfire.instrument_arq(worker)
+    assert worker.job_deserializer is not None
+    assert worker.job_deserializer(pickle.dumps({'application': 'data'})) == {'application': 'data'}

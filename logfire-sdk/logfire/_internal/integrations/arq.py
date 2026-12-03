@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import copy
 import functools
 import pickle
@@ -102,9 +101,9 @@ def instrument_arq(logfire_instance: Logfire, obj: Any) -> None:
                                 span.set_attribute('messaging.message.id', ctx['job_id'])
                             try:
                                 return await coroutine(ctx, *args, **kwargs)
-                            except (Retry, RetryJob, asyncio.CancelledError):
-                                raise
                             except Exception as exc:
+                                if isinstance(exc, (Retry, RetryJob)) and obj.retry_jobs:
+                                    raise
                                 with handle_internal_errors:
                                     from opentelemetry.trace import StatusCode
 
