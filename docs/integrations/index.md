@@ -36,7 +36,7 @@ If a package you are using is not listed in this documentation, please let us kn
 - _Web Frameworks_: FastAPI, Django, Flask, Starlette, AIOHTTP, ASGI, WSGI
 - _Database Clients_: Psycopg, SQLAlchemy, Asyncpg, PyMongo, MySQL, SQLite3, Redis, BigQuery, Elasticsearch, Snowflake
 - _HTTP Clients_: HTTPX, HTTPX2, Requests, urllib3, AIOHTTP
-- _Task Queues and Schedulers_: Airflow, FastStream, Celery
+- _Task Queues and Schedulers_: Airflow, ARQ, FastStream, Celery
 - _Logging Libraries_: Standard Library Logging, Loguru, Structlog
 - _Testing_: Pytest
 - _Sandboxed code execution_: Pydantic Monty
