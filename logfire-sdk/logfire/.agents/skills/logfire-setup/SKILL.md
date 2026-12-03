@@ -1,11 +1,13 @@
 ---
 name: logfire-setup
-description: Route broad requests to set up Pydantic Logfire across application instrumentation, infrastructure, evals, frontend observability, Gateway, or coding agents. Use for "set up Logfire", "add Logfire to my project", "get me set up properly with Logfire", "send as much data as would be useful", mentions of Logfire without specific scope, or multi-surface requests; use the matching specialist directly for an already scoped request.
+description: Route broad requests to set up Pydantic Logfire across application instrumentation, infrastructure, evals, frontend observability, Gateway, coding agents, or project features such as SLOs, alerts, and reports. Use for "set up Logfire", "add Logfire to my project", "get me set up properly with Logfire", "send as much data as would be useful", mentions of Logfire without specific scope, or multi-surface requests; use the matching specialist directly for an already scoped request.
 ---
 
 # Set Up Logfire
 
-Load the specialist for the requested task. Proceed with reversible setup;
+For a task in the **Project features** row below, start with the matching workflow. Verify the saved configuration in the selected project. Inspect application code only if the workflow needs it.
+
+For instrumentation setup, load the specialist for the requested task. Proceed with reversible setup;
 pause for browser consent, an ambiguous target, materially more telemetry or cost,
 deployment changes, or destructive work.
 
@@ -32,7 +34,7 @@ Read the repository instructions and identify the runtime and package manager.
 | Evals | Set up and run AI/agent evaluations against test-case datasets in Python or Node.js | [`logfire-evals`](https://pydantic.dev/.well-known/agent-skills/logfire-evals/SKILL.md) |
 | Querying telemetry | Search traces/logs/spans/metrics, summarize errors, find root cause | [`logfire-query`](https://pydantic.dev/.well-known/agent-skills/logfire-query/SKILL.md) |
 | Live UI | Open project pages, the live view, trace links, or the Explore page in a browser | [`logfire-ui`](https://pydantic.dev/.well-known/agent-skills/logfire-ui/SKILL.md) |
-| Feature flags | Runtime-managed variables (`logfire.var()`, `logfire.template_var()`) | no dedicated skill yet — see the product's own docs |
+| Project features | Service levels, feature flags, error tracking, alerts, scheduled reports, product experiments, or annotation queues | [Project feature setup and verification](./references/project-features.md) |
 | Application Gateway | Route an application's model calls through Pydantic AI Gateway | [`logfire-gateway`](https://pydantic.dev/.well-known/agent-skills/logfire-gateway/SKILL.md) |
 | Coding agents | Record Claude/Codex sessions or configure coding-agent Gateway routing | [`logfire-coding-agents`](https://pydantic.dev/.well-known/agent-skills/logfire-coding-agents/SKILL.md) |
 

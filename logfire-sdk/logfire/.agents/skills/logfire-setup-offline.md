@@ -9,18 +9,20 @@ If fetching them is unavailable, report that limitation; do not substitute SDK s
 
 A pointer to "the `logfire-infrastructure` skill" (or any other skill named
 above) means the section below headed `# Skill: logfire-infrastructure` --
-read it in place of fetching it. Authentication links jump directly to the inlined authentication appendix. This build omits the other `./references/...` deep-dive files (language-specific edge cases) to stay shorter; if one turns out to matter, fetch it directly from the repo.
+read it in place of fetching it. Authentication links jump directly to the inlined authentication appendix. The project feature guide is also included in full. This build omits the other `./references/...` deep-dive files (language-specific edge cases) to stay shorter; if one turns out to matter, fetch it directly from the repo.
 
 
 ---
 
 # Skill: logfire-setup
 
-*Route broad requests to set up Pydantic Logfire across application instrumentation, infrastructure, evals, frontend observability, Gateway, or coding agents. Use for "set up Logfire", "add Logfire to my project", "get me set up properly with Logfire", "send as much data as would be useful", mentions of Logfire without specific scope, or multi-surface requests; use the matching specialist directly for an already scoped request.*
+*Route broad requests to set up Pydantic Logfire across application instrumentation, infrastructure, evals, frontend observability, Gateway, coding agents, or project features such as SLOs, alerts, and reports. Use for "set up Logfire", "add Logfire to my project", "get me set up properly with Logfire", "send as much data as would be useful", mentions of Logfire without specific scope, or multi-surface requests; use the matching specialist directly for an already scoped request.*
 
 # Set Up Logfire
 
-Load the specialist for the requested task. Proceed with reversible setup;
+For a task in the **Project features** row below, start with the matching workflow. Verify the saved configuration in the selected project. Inspect application code only if the workflow needs it.
+
+For instrumentation setup, load the specialist for the requested task. Proceed with reversible setup;
 pause for browser consent, an ambiguous target, materially more telemetry or cost,
 deployment changes, or destructive work.
 
@@ -47,7 +49,7 @@ Read the repository instructions and identify the runtime and package manager.
 | Evals | Set up and run AI/agent evaluations against test-case datasets in Python or Node.js | [`logfire-evals`](#skill-logfire-evals) |
 | Querying telemetry | Search traces/logs/spans/metrics, summarize errors, find root cause | [`logfire-query`](https://pydantic.dev/.well-known/agent-skills/logfire-query/SKILL.md) |
 | Live UI | Open project pages, the live view, trace links, or the Explore page in a browser | [`logfire-ui`](https://pydantic.dev/.well-known/agent-skills/logfire-ui/SKILL.md) |
-| Feature flags | Runtime-managed variables (`logfire.var()`, `logfire.template_var()`) | no dedicated skill yet — see the product's own docs |
+| Project features | Service levels, feature flags, error tracking, alerts, scheduled reports, product experiments, or annotation queues | [Project feature setup and verification](#reference-logfire-setup-references-project-features-md) |
 | Application Gateway | Route an application's model calls through Pydantic AI Gateway | [`logfire-gateway`](https://pydantic.dev/.well-known/agent-skills/logfire-gateway/SKILL.md) |
 | Coding agents | Record Claude/Codex sessions or configure coding-agent Gateway routing | [`logfire-coding-agents`](https://pydantic.dev/.well-known/agent-skills/logfire-coding-agents/SKILL.md) |
 
@@ -601,6 +603,74 @@ not claim a URL was printed when it was not.
 ---
 
 # Reference Files
+
+<a id="reference-logfire-setup-references-project-features-md"></a>
+
+## logfire-setup/references/project-features.md
+
+<a id="reference-logfire-setup-references-project-features-md--configure-a-feature-in-a-logfire-project"></a>
+
+# Configure a feature in a Logfire project
+
+Use the instance, organization, and project the user selected. Inspect existing settings before creating a resource. Use an authorized project session for changes. An SDK write token only sends telemetry. If you cannot access the page, give the user the remaining steps and identify what you could verify. An empty time window does not establish that a feature is unused.
+
+<a id="reference-logfire-setup-references-project-features-md--service-levels"></a>
+
+## Service levels
+
+1. Open the project's SLO list and choose the service or LLM provider the user wants to track. For a service, choose an availability, latency, or custom target. For a provider, open its SLO settings.
+2. Agree on the population, bad events, target percentage, rolling window, environments, and notification channels for the generated burn-rate alerts. For example, an availability target could measure the fraction of checkout requests that succeed over 30 days. Preview matching records for a record-based target.
+3. Reopen the saved SLO and verify its scope, target, and window. The burn rate can still be unknown until enough data arrives. [Service levels](https://pydantic.dev/docs/logfire/observe/service-levels/)
+
+<a id="reference-logfire-setup-references-project-features-md--feature-flags"></a>
+
+## Feature flags
+
+1. Choose a flag name, type, and code default that preserve the application's existing behavior. For a Python application, install `logfire[variables]`, call `logfire.configure()`, and declare the flag with `logfire.var()`.
+2. Use a project API key with `project:read_variables` where the application resolves the flag. An authorized writer can create the remote flag and publish the requested value. Keep the existing traffic split unless the user requested a change.
+3. Exercise the code default and a targeted read. For Python, read the resolved value inside `with flag.get(targeting_key=...) as resolved:`. Choose a test context where the remote value differs from the default so a fallback cannot pass as a successful remote read. [Managed variables](https://pydantic.dev/docs/logfire/manage/managed-variables/)
+
+<a id="reference-logfire-setup-references-project-features-md--error-tracking"></a>
+
+## Error tracking
+
+1. Open **Error tracking**. Enable tracking if needed and preserve the requested filters and notification channels. Channels are optional.
+2. Open an existing grouped exception and its trace. To verify a new setup end to end, exercise a controlled exception in an instrumented development request and allow time for grouping. A plain error-level log lacks the exception data needed to form an issue.
+3. Report the issue and trace you observed. If you could only confirm that tracking is enabled, say so. [Error tracking](https://pydantic.dev/docs/logfire/observe/issues/)
+
+<a id="reference-logfire-setup-references-project-features-md--alerts"></a>
+
+## Alerts
+
+1. Open **Alerts** and choose a template or a custom query. For example, preview an HTTP 5xx template against the intended service before picking a threshold.
+2. Confirm the firing condition, lookback, evaluation frequency, and recipients. Reopen the saved alert and verify those settings.
+3. Inspect its run history if a check has completed. A quiet alert can be configured correctly. Sending a test notification is a separate action. [Alerts](https://pydantic.dev/docs/logfire/observe/alerts/)
+
+<a id="reference-logfire-setup-references-project-features-md--reports"></a>
+
+## Reports
+
+1. Open **Reports** and choose **New report**. Select the requested template or query. For a latency summary, **Slowest endpoints** ranks routes by p95 latency.
+2. Preview the query with the service filter and reporting period. Set the delivery schedule, timezone, and notification channel. Review the settings and choose **Create report**.
+3. Reopen the saved report and confirm the query, schedule, and destination. Claim delivery only when a delivery record or the recipient confirms it.
+
+<a id="reference-logfire-setup-references-project-features-md--product-experiments"></a>
+
+## Product experiments
+
+1. Open **Product Experiments** and choose a feature flag with two variants sharing 100% of traffic and no targeting overrides. If a flag is ineligible, report the reason shown. Do not change a running rollout just to qualify it.
+2. Identify the control and treatment. Choose the successful outcome span with the user, such as a completed checkout. Start the experiment only when those choices are settled.
+3. Reopen the experiment and verify its flag, variants, and outcome span. Report observed exposures or results separately. A saved experiment with no exposures has no measured winner.
+
+<a id="reference-logfire-setup-references-project-features-md--annotation-queues"></a>
+
+## Annotation queues
+
+1. Open **Annotation queues** and choose **New queue**. Select **An agent's runs** for one agent or **A query** for specific completed spans. If the project lacks access to queues, tell the user.
+2. Name the queue and apply any requested reviewer assignments. Reopen it and verify the source and reviewers.
+3. When matching records exist, check one against the selection criteria. Leave the verdict to the reviewer. An empty queue can still have the correct source and assignments. [Human review](https://pydantic.dev/docs/logfire/evaluate/human-review/)
+
+---
 
 <a id="reference-logfire-instrumentation-references-auth-md"></a>
 
