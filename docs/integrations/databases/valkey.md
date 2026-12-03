@@ -159,9 +159,14 @@ logfire run --exclude valkey main.py
 
 ## Reference
 
-Attribute names follow the [proposed Valkey semantic conventions](https://github.com/open-telemetry/semantic-conventions/pull/4128),
+Most attribute names follow the
+[proposed Valkey semantic conventions](https://github.com/open-telemetry/semantic-conventions/pull/4128),
 which are still under review. The `db.namespace` attribute is the client's configured database
-index. Failed commands record the exception class in `error.type`, or the server's
+index. The Logfire-specific `db.valkey.args_length` attribute counts the command and its arguments,
+including words split from a compound command string. Opt-in command capture uses the
+Logfire-specific `db.valkey.command` attribute.
+
+Failed commands record the exception class in `error.type`, or the server's
 [Valkey error prefix](https://valkey.io/topics/protocol/#simple-errors) when Logfire can identify it.
 Identified prefixes are also recorded in `db.response.status_code`. Failed commands record exceptions
 normally, including their messages and tracebacks. Valkey error messages can contain command
