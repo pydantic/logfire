@@ -31,24 +31,9 @@ and spans. It uses OpenTelemetry, the open standard for collecting traces, metri
 
 ### Find what blocks the event loop
 
-A callback is a function the event loop runs when it's ready to do some work. For example, a
-function scheduled with `loop.call_soon()` is a callback, and the event loop also uses callbacks
-to resume tasks. While a callback is running, other tasks on that loop have to wait.
-
-Logfire times each callback, including the stretch of a task from when it resumes until it yields
-or finishes. A slow callback warning can point to synchronous network or file I/O or a long
-computation. For example, `time.sleep(0.15)` on the event loop holds it up
-for 150 milliseconds. With `await asyncio.sleep(0.15)`, the task pauses and the event loop can
-run other work. The time spent waiting contributes to the coroutine duration metric and is
-excluded from the slow-callback timer.
-
-[`logfire.instrument_asyncio()`][logfire.Logfire.instrument_asyncio] enables warnings and
-metrics. It warns when a callback keeps the event loop busy for at least 0.1 seconds. Change
-that threshold with `slow_duration`, in seconds.
-
-The example schedules a blocking callback and measures a coroutine. The instrumentor intercepts
-`create_task()` to measure `do_work()`. A direct `await do_work()` bypasses that hook and
-produces no separate asyncio metric or span.
+Call [`logfire.instrument_asyncio()`][logfire.Logfire.instrument_asyncio] after configuring
+Logfire. This example produces one warning when the event loop is blocked and one duration
+measurement for a task.
 
 ```py title="main.py" hl_lines="6 7" skip-run="true" skip-reason="external-connection"
 import asyncio
@@ -75,6 +60,24 @@ async def main():
 
 asyncio.run(main())
 ```
+
+??? question "What is being timed?"
+
+    A callback is a function the event loop runs when it's ready to do some work. For example, a
+    function scheduled with `loop.call_soon()` is a callback, and the event loop also uses callbacks
+    to resume tasks. While a callback is running, other tasks on that loop have to wait.
+
+    Logfire times each callback, including the stretch of a task from when it resumes until it yields
+    or finishes. A slow callback warning can point to synchronous network or file I/O or a long
+    computation. For example, `time.sleep(0.15)` on the event loop holds it up
+    for 150 milliseconds. With `await asyncio.sleep(0.15)`, the task pauses and the event loop can
+    run other work. The time spent waiting contributes to the coroutine duration metric and is
+    excluded from the slow-callback timer.
+
+    The default warning threshold is 0.1 seconds. Set `slow_duration` to change it.
+
+    The instrumentor intercepts `create_task()` to measure `do_work()`. A
+    direct `await do_work()` bypasses that hook and produces no separate asyncio metric or span.
 
 If you already manage the OpenTelemetry asyncio instrumentor or only want these warnings,
 [`logfire.log_slow_async_callbacks()`][logfire.Logfire.log_slow_async_callbacks] is available
