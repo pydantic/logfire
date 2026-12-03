@@ -1,0 +1,19 @@
+tests/otel_integrations/test_arq.py
+  s_4eaaff465eb0c1::t_457232edfa9c00 15-16,306-309,324,326-327,333,340,343-367
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ef62feb4a903426a2ef62458be1c796f90c6ab17",
+  "prompts": {},
+  "sessions": {
+    "s_4eaaff465eb0c1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a738-76fb-7b43-86c6-f8ea6ad472c0",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
