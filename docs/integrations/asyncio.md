@@ -212,15 +212,16 @@ for more ways to aggregate metric data.
 
 ## Trace selected operations
 
-Use asyncio spans when you need timing or exception details for work scheduled through a
-supported API, especially when you can't edit the function. Use
-[`@logfire.instrument`][logfire.Logfire.instrument] to trace a specific function you own,
-including when it is directly awaited. The decorator can capture selected arguments and puts
-the span in context so spans created inside the function become its children.
+To see how long a selected operation took, configure the asyncio integration to record a
+span when the operation goes through one of the APIs above. Each span shows the operation's
+name and timing and can include exception details on failure. You can trace operations in
+library code without editing the functions that run them.
 
-The instrumentor's span uses the current span as its parent when one exists, while work inside
-the coroutine keeps the original context. Successful spans show the operation name and timing.
-Failures can add an exception event.
+The integration places the asyncio span under the current span when one exists, and the
+coroutine keeps running in its original trace context. To trace a specific function you own,
+use [`@logfire.instrument`][logfire.Logfire.instrument]. The decorator also works with
+direct `await`, can capture selected arguments, and makes spans created inside the function
+children of the decorator's span.
 
 Set the environment variables before calling [`logfire.instrument_asyncio()`][logfire.Logfire.instrument_asyncio].
 The settings control spans. The metrics described above are available with the default settings.
