@@ -1,23 +1,23 @@
 ---
-title: Measure asyncio work and find slow callbacks
-description: Find slow or cancelled asyncio operations, trace selected work, and identify callbacks that block the event loop.
+title: Find slow asyncio callbacks and measure scheduled work
+description: Identify callbacks that block the event loop, measure asyncio operations, and trace selected work.
 integration: otel
 ---
 # Asyncio
 
-See which `asyncio` operations take the longest, how often they get cancelled, and which code
-keeps the event loop from running other tasks. The event loop is the scheduler that lets tasks
-take turns while they wait for things like network responses.
+Find code that keeps the `asyncio` event loop from running other tasks. The event loop is the
+scheduler that lets tasks take turns while they wait for things like network responses. You can
+also measure how long scheduled operations take and how often they get cancelled.
 
 ## What you'll capture
 
+- **Warnings** identify callbacks that hold up the event loop. To get these warnings on their own,
+  use [`logfire.log_slow_async_callbacks()`][logfire.Logfire.log_slow_async_callbacks].
 - **Metrics** are numbers tracked over time. The integration counts operations and measures their
   durations at supported `asyncio` API calls, including in libraries that use those APIs.
   Metrics are recorded even when span capture is off.
 - **Spans** record individual operations with a name, start time, and duration. Enable them for
   selected coroutines, futures, or functions run with `asyncio.to_thread()`.
-- **Warnings** identify callbacks that hold up the event loop. To get these warnings on their own,
-  use [`logfire.log_slow_async_callbacks()`][logfire.Logfire.log_slow_async_callbacks].
 
 The [OpenTelemetry Python Contrib asyncio instrumentor][opentelemetry-asyncio] produces these metrics
 and spans. It uses OpenTelemetry, the open standard for collecting traces, metrics, and logs.
@@ -26,11 +26,65 @@ and spans. It uses OpenTelemetry, the open standard for collecting traces, metri
 
 ## Installation
 
+For slow-callback warnings, install Logfire.
+
+{{ install_logfire() }}
+
+For metrics and spans as well, install Logfire with the `asyncio` extra.
+
 {{ install_logfire(extras=['asyncio']) }}
 
 ## Usage
 
-Start with metrics. In this example, `create_task()` is the call the instrumentor intercepts.
+### Slow callbacks
+
+When one callback spends too long running, every other task on the same event loop has to wait.
+Logfire times each callback, including each stretch of a task's execution from when it resumes
+until it yields or finishes. A slow callback warning can point to a synchronous network or file
+operation or a long computation. For example, `time.sleep(0.15)` on the event loop holds it up
+for 150 milliseconds. With `await asyncio.sleep(0.15)`, the task pauses and the event loop can
+run other work. The time spent waiting contributes to the coroutine duration metric and is
+excluded from the slow-callback timer.
+
+[`logfire.instrument_asyncio()`][logfire.Logfire.instrument_asyncio] enables warnings by default
+with a threshold of 0.1 seconds. Pass `slow_duration` in seconds to change it. If you only
+need these warnings or already install the OpenTelemetry asyncio instrumentor separately, call
+[`logfire.log_slow_async_callbacks()`][logfire.Logfire.log_slow_async_callbacks] to enable
+the check without the asyncio OpenTelemetry extra. Use one setup call per process to avoid
+duplicate warnings.
+
+```py title="slow_callbacks.py" hl_lines="6 7" skip-run="true" skip-reason="external-connection"
+import asyncio
+import time
+
+import logfire
+
+logfire.configure()
+logfire.log_slow_async_callbacks(slow_duration=0.1)
+
+
+def blocking_callback():
+    time.sleep(0.15)
+
+
+async def main():
+    asyncio.get_running_loop().call_soon(blocking_callback)
+    await asyncio.sleep(0.15)
+
+
+asyncio.run(main())
+```
+
+In **Live**, look for a warning like `Async callback blocking_callback blocked for 0.150 seconds`.
+Open the warning to see its duration and any available source location. For a task, the warning
+can include the task name and the chain of coroutines it was awaiting. Use the location to find
+the blocking call. If it is synchronous I/O, look for an async API or move the call to a worker
+thread with `asyncio.to_thread()`.
+
+### Measure scheduled work
+
+To measure scheduled work, use `logfire.instrument_asyncio()`. In this example,
+`create_task()` is the call the instrumentor intercepts.
 The task runs the coroutine produced by `do_work()`. A direct `await do_work()` bypasses that
 hook and produces no asyncio metric or span of its own.
 
@@ -267,51 +321,6 @@ asyncio.run(main())
 
 In **Live**, look for `asyncio coro-do_work`, `asyncio future`, and
 `asyncio to_thread-blocking_work` in that order.
-
-## Slow callbacks
-
-When one callback spends too long running, every other task on the same event loop has to wait.
-Logfire times each callback, including each stretch of a task's execution from when it resumes
-until it yields or finishes. A slow callback warning can point to a synchronous network or file
-operation or a long computation. For example, `time.sleep(0.15)` on the event loop holds it up
-for 150 milliseconds. With `await asyncio.sleep(0.15)`, the task pauses and the event loop can
-run other work. The time spent waiting contributes to the coroutine duration metric and is
-excluded from the slow-callback timer.
-
-[`logfire.instrument_asyncio()`][logfire.Logfire.instrument_asyncio] enables warnings by default
-with a threshold of 0.1 seconds. Pass `slow_duration` in seconds to change it. If you only
-need these warnings or already install the OpenTelemetry asyncio instrumentor separately, call
-[`logfire.log_slow_async_callbacks()`][logfire.Logfire.log_slow_async_callbacks] to enable
-the check without the asyncio OpenTelemetry extra. Use one setup call per process to avoid
-duplicate warnings.
-
-```py title="slow_callbacks.py" hl_lines="6 7" skip-run="true" skip-reason="external-connection"
-import asyncio
-import time
-
-import logfire
-
-logfire.configure()
-logfire.log_slow_async_callbacks(slow_duration=0.1)
-
-
-def blocking_callback():
-    time.sleep(0.15)
-
-
-async def main():
-    asyncio.get_running_loop().call_soon(blocking_callback)
-    await asyncio.sleep(0.15)
-
-
-asyncio.run(main())
-```
-
-In **Live**, look for a warning like `Async callback blocking_callback blocked for 0.150 seconds`.
-Open the warning to see its duration and any available source location. For a task, the warning
-can include the task name and the chain of coroutines it was awaiting. Use the location to find
-the blocking call. If it is synchronous I/O, look for an async API or move the call to a worker
-thread with `asyncio.to_thread()`.
 
 ## Troubleshooting
 
