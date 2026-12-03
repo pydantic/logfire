@@ -24,12 +24,16 @@ The advantages of this approach include:
 - **Flexibility**: Transform, enrich, or aggregate metrics before sending them to Logfire
 - **Vendor lock in**: Send the same metrics to multiple monitoring systems if needed
 
+For AWS deployments that enable Firehose ingestion, you can also [send CloudWatch logs and metrics through Firehose](aws-firehose.md).
+
 For general information about setting up and configuring the OpenTelemetry Collector, see our [OpenTelemetry Collector guide](./otel-collector/otel-collector-overview.md).
 
 One important consideration before you embark on this guide is what your overall data flow is going to be.
 For example, you don't want to export your application metrics to Logfire and Google Cloud Monitoring and *also* export your Google Cloud Monitoring metrics to Logfire, you'll end up with duplicate metrics!
 
 We recommend you export all application metrics to Logfire directly and then use the OpenTelemetry Collector to collect metrics from your cloud provider that are *not* already being exported to Logfire.
+
+Do not collect cloud metrics more often than every 60 seconds unless you have a specific need for finer resolution. The examples below use 60 seconds, but you can keep a receiver's longer default when you do not need one-minute data. For example, the Google Cloud Monitoring receiver defaults to five minutes. Cloud metric volume also grows with the number of resources, regions, and metric names selected, so collect only the metrics you use in dashboards, queries, or alerts.
 
 ## 2. Collecting Metrics from Google Cloud Platform (GCP)
 

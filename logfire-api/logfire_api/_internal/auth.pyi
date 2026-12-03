@@ -9,6 +9,7 @@ from typing_extensions import Self
 
 HOME_LOGFIRE: Incomplete
 DEFAULT_FILE: Incomplete
+LOGFIRE_TOKEN_REGION_PATTERN: Incomplete
 PYDANTIC_LOGFIRE_TOKEN_PATTERN: Incomplete
 
 class _RegionData(TypedDict):
@@ -71,6 +72,8 @@ class UserTokenCollection:
         """
     def add_token(self, base_url: str, token: UserTokenData) -> UserToken:
         """Add a user token to the collection."""
+    def logout(self, base_url: str | None = None) -> list[str]:
+        """Remove user token(s) from the collection."""
 
 class NewDeviceFlow(TypedDict):
     """Matches model of the same name in the backend."""

@@ -1,14 +1,18 @@
 from __future__ import annotations
 
+import logging
+import warnings
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, cast
+from unittest.mock import Mock
 
 import pytest
 import requests.exceptions
 from dirty_equals import IsPartialDict, IsStr
 from inline_snapshot import snapshot
-from opentelemetry._logs import LogRecord, SeverityNumber, get_logger, get_logger_provider
-from opentelemetry.sdk._logs import ReadableLogRecord
+from opentelemetry._logs import Logger, LogRecord, SeverityNumber, get_logger, get_logger_provider
+from opentelemetry.context import Context
+from opentelemetry.sdk._logs import LoggingHandler, LogRecordProcessor, ReadableLogRecord, ReadWriteLogRecord
 from opentelemetry.sdk._logs.export import (
     InMemoryLogRecordExporter,
     LogRecordExporter,
@@ -18,8 +22,9 @@ from opentelemetry.sdk._logs.export import (
 from opentelemetry.sdk.resources import Resource
 
 import logfire
-from logfire import suppress_instrumentation
+from logfire import VERSION, suppress_instrumentation
 from logfire._internal.exporters.otlp import QuietLogExporter
+from logfire._internal.logs import ProxyLogger
 from logfire.testing import TestLogExporter
 
 
@@ -84,6 +89,30 @@ def test_otel_logs_min_level(config_kwargs: dict[str, Any]) -> None:
     )
 
 
+def test_otel_logger_enabled(config_kwargs: dict[str, Any]) -> None:
+    config_kwargs['min_level'] = 'error'
+    logfire.configure(**config_kwargs)
+
+    logger = get_logger('scope')
+    assert not logger.enabled(severity_number=SeverityNumber.DEBUG)
+    assert logger.enabled(severity_number=SeverityNumber.ERROR)
+
+
+def test_proxy_logger_enabled_delegates() -> None:
+    inner_logger = Mock()
+    inner_logger.enabled.return_value = False
+    logger = ProxyLogger(cast(Logger, inner_logger), SeverityNumber.ERROR.value, 'scope')
+    context = Context()
+
+    assert not logger.enabled(context=context, severity_number=SeverityNumber.DEBUG, event_name='event')
+    inner_logger.enabled.assert_not_called()
+
+    assert not logger.enabled(context=context, severity_number=SeverityNumber.ERROR, event_name='event')
+    inner_logger.enabled.assert_called_once_with(
+        context=context, severity_number=SeverityNumber.ERROR, event_name='event'
+    )
+
+
 def test_get_logger_provider() -> None:
     logger_provider = get_logger_provider()
     config = logfire.DEFAULT_LOGFIRE_INSTANCE.config
@@ -123,11 +152,16 @@ def test_log_events(logs_exporter: TestLogExporter) -> None:
                         'telemetry.sdk.language': 'python',
                         'telemetry.sdk.name': 'opentelemetry',
                         'telemetry.sdk.version': '0.0.0',
+                        'logfire.version': VERSION,
                         'service.name': 'unknown_service',
                         'process.pid': 1234,
                         'process.runtime.name': 'cpython',
                         'process.runtime.version': IsStr(),
                         'process.runtime.description': IsStr(),
+                        'host.name': IsStr(),
+                        'host.arch': IsStr(),
+                        'os.type': IsStr(),
+                        'os.version': IsStr(),
                         'service.version': IsStr(),
                     },
                 },
@@ -147,11 +181,16 @@ def test_quiet_log_exporter(caplog: pytest.LogCaptureFixture):
         def export(self, batch: Sequence[ReadableLogRecord]):
             raise requests.exceptions.ConnectionError()
 
+        def force_flush(self, timeout_millis: int = 10_000) -> bool:
+            return True
+
     connection_error_exporter = ConnectionErrorExporter()
     exporter = QuietLogExporter(connection_error_exporter)
 
     assert exporter.export([]) == LogRecordExportResult.FAILURE
     assert not caplog.messages
+
+    assert exporter.force_flush() is True
 
     assert not connection_error_exporter.shutdown_called
     exporter.shutdown()
@@ -187,11 +226,16 @@ def test_log_events_with_kwargs(logs_exporter: TestLogExporter) -> None:
                         'telemetry.sdk.language': 'python',
                         'telemetry.sdk.name': 'opentelemetry',
                         'telemetry.sdk.version': '0.0.0',
+                        'logfire.version': VERSION,
                         'service.name': 'unknown_service',
                         'process.pid': 1234,
                         'process.runtime.name': 'cpython',
                         'process.runtime.version': IsStr(),
                         'process.runtime.description': IsStr(),
+                        'host.name': IsStr(),
+                        'host.arch': IsStr(),
+                        'os.type': IsStr(),
+                        'os.version': IsStr(),
                         'service.version': IsStr(),
                     },
                 },
@@ -199,3 +243,41 @@ def test_log_events_with_kwargs(logs_exporter: TestLogExporter) -> None:
             }
         ]
     )
+
+
+@pytest.mark.timeout(5)
+def test_otel_logging_handler_during_force_flush_does_not_deadlock(config_kwargs: dict[str, Any]) -> None:
+    emitted: list[ReadWriteLogRecord] = []
+
+    class ExportFailureProcessor(LogRecordProcessor):
+        def on_emit(self, log_record: ReadWriteLogRecord) -> None:
+            emitted.append(log_record)
+
+        def shutdown(self) -> None:
+            pass
+
+        def force_flush(self, timeout_millis: int = 30_000) -> bool:
+            logging.getLogger('opentelemetry.exporter.otlp.proto.http._log_exporter').error(
+                'Failed to export logs batch code: 404, reason: Not Found'
+            )
+            return True
+
+    config_kwargs['advanced'].log_record_processors = [ExportFailureProcessor()]
+    logfire.configure(**config_kwargs)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', DeprecationWarning)
+        handler = LoggingHandler(logger_provider=get_logger_provider())
+
+    logger = logging.getLogger('opentelemetry.exporter.otlp.proto.http._log_exporter')
+    propagate = logger.propagate
+    logger.addHandler(handler)
+    logger.propagate = False
+    try:
+        logfire.force_flush(timeout_millis=1_000)
+        assert [record.log_record.body for record in emitted] == [
+            'Failed to export logs batch code: 404, reason: Not Found'
+        ]
+    finally:
+        logger.removeHandler(handler)
+        logger.propagate = propagate

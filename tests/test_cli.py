@@ -1,60 +1,57 @@
 from __future__ import annotations
 
 import argparse
-import io
+import importlib
+import importlib.metadata
 import json
 import os
-import re
-import shlex
 import shutil
 import subprocess
 import sys
 import types
-import webbrowser
-from collections.abc import Generator
-from contextlib import ExitStack
 from pathlib import Path
+from typing import Any, cast
 from unittest.mock import Mock, call, patch
 
 import pytest
-import requests
-import requests_mock
 from dirty_equals import IsStr
 from inline_snapshot import snapshot
+from opentelemetry.instrumentation.instrumentor import BaseInstrumentor
 
 import logfire._internal.cli
-from logfire import VERSION
-from logfire._internal.auth import UserToken
-from logfire._internal.cli import OrgProjectAction, SplitArgs, main
+from logfire._internal.cli import SplitArgs, main
 from logfire._internal.cli.run import (
+    OTEL_INSTRUMENTATION_MAP,
+    InstrumentationRecommendation,
+    collect_instrumentation_context,
     find_recommended_instrumentations_to_install,
     get_recommendation_texts,
     instrument_packages,
     instrumented_packages_text,
 )
-from logfire._internal.config import LogfireCredentials, sanitize_project_name
-from logfire.exceptions import LogfireConfigError
+from logfire.testing import TestExporter
 from tests.import_used_for_tests import run_script_test
 
-
-@pytest.fixture
-def logfire_credentials() -> LogfireCredentials:
-    return LogfireCredentials(
-        token='token',
-        project_name='my-project',
-        project_url='https://dashboard.logfire.dev',
-        logfire_api_url='https://logfire-us.pydantic.dev',
-    )
+HTTPX_OTEL_PACKAGE = 'opentelemetry-instrumentation-httpx'
+PSYCOPG_OTEL_PACKAGES = {
+    'opentelemetry-instrumentation-psycopg': 'psycopg',
+    'opentelemetry-instrumentation-psycopg2': 'psycopg',
+}
 
 
 def test_no_args(capsys: pytest.CaptureFixture[str]) -> None:
     main([])
-    assert 'usage: logfire [-h] [--version] [--base-url BASE_URL | --region {us,eu}]  ...' in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert 'inspect' in out
+    assert 'run' in out
+    assert 'gateway' not in out
 
 
-def test_version(capsys: pytest.CaptureFixture[str]) -> None:
-    main(['--version'])
-    assert VERSION in capsys.readouterr().out.strip()
+@pytest.mark.parametrize('command', ['auth', 'clean', 'gateway', 'whoami', 'prompt', 'info'])
+def test_removed_commands(command: str, capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit, match='2'):
+        main([command])
+    assert 'invalid choice' in capsys.readouterr().err
 
 
 def test_nice_interrupt(capsys: pytest.CaptureFixture[str]) -> None:
@@ -66,211 +63,169 @@ def test_nice_interrupt(capsys: pytest.CaptureFixture[str]) -> None:
         assert capsys.readouterr().err == 'User cancelled.\n'
 
 
-def test_whoami_token_env_var(capsys: pytest.CaptureFixture[str]) -> None:
-    with patch.dict(os.environ, {'LOGFIRE_TOKEN': 'foobar'}), requests_mock.Mocker() as request_mocker:
-        request_mocker.get(
-            'https://logfire-us.pydantic.dev/v1/info',
-            json={'project_name': 'myproject', 'project_url': 'fake_project_url'},
-        )
+@pytest.mark.parametrize('configured', [False, True])
+@pytest.mark.parametrize('module', [False, True])
+def test_run_preserves_application_logging(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, configured: bool, module: bool
+) -> None:
+    script = tmp_path / 'logging_app.py'
+    script.write_text(
+        """
+import json
+import logging
+import sys
 
-        main(['whoami'])
+import logfire._internal.cli
+import urllib3
 
-        assert len(request_mocker.request_history) == 1
-        assert capsys.readouterr().err == 'Logfire project URL: fake_project_url\n'
+if sys.argv[-1] == 'configured':
+    logging.basicConfig(level=logging.ERROR, format='APP:%(levelname)s:%(message)s')
 
-
-def test_whoami_eu_token_env_var(capsys: pytest.CaptureFixture[str]) -> None:
-    with patch.dict(os.environ, {'LOGFIRE_TOKEN': 'pylf_v1_eu_foobar'}), requests_mock.Mocker() as request_mocker:
-        request_mocker.get(
-            'https://logfire-eu.pydantic.dev/v1/info',
-            json={'project_name': 'myproject', 'project_url': 'fake_project_url'},
-        )
-
-        main(['whoami'])
-
-        assert len(request_mocker.request_history) == 1
-        assert capsys.readouterr().err == 'Logfire project URL: fake_project_url\n'
-
-
-def test_whoami_multiple_tokens(capsys: pytest.CaptureFixture[str]) -> None:
-    with (
-        patch.dict(os.environ, {'LOGFIRE_TOKEN': 'pylf_v1_us_token1,pylf_v1_eu_token2'}),
-        requests_mock.Mocker() as request_mocker,
-    ):
-        request_mocker.get(
-            'https://logfire-us.pydantic.dev/v1/info',
-            json={'project_name': 'project1', 'project_url': 'https://logfire-us.pydantic.dev/project1'},
-        )
-        request_mocker.get(
-            'https://logfire-eu.pydantic.dev/v1/info',
-            json={'project_name': 'project2', 'project_url': 'https://logfire-eu.pydantic.dev/project2'},
-        )
-
-        main(['whoami'])
-
-        assert len(request_mocker.request_history) == 2
-        output_lines = capsys.readouterr().err.splitlines()
-        assert output_lines == [
-            'Token 1 of 2:',
-            'Logfire project URL: https://logfire-us.pydantic.dev/project1',
-            '',
-            'Token 2 of 2:',
-            'Logfire project URL: https://logfire-eu.pydantic.dev/project2',
-        ]
-
-
-def test_whoami(tmp_dir_cwd: Path, logfire_credentials: LogfireCredentials, capsys: pytest.CaptureFixture[str]) -> None:
-    with patch.dict(os.environ, {'LOGFIRE_TOKEN': 'foobar'}), requests_mock.Mocker() as request_mocker:
-        # Also test LOGFIRE_TOKEN being set but the API being healthy, so it can't be checked
-        request_mocker.get('http://localhost/v1/info', status_code=500)
-
-        logfire_credentials.write_creds_file(tmp_dir_cwd)
-
-        with pytest.warns(
-            UserWarning, match='Logfire API returned status code 500, you may have trouble sending data.'
-        ):
-            main(shlex.split(f'--base-url=http://localhost:0 whoami --data-dir {tmp_dir_cwd}'))
-
-        assert len(request_mocker.request_history) == 1
-        assert capsys.readouterr().err.splitlines() == snapshot(
-            [
-                'Not logged in. Run `logfire auth` to log in.',
-                IsStr(regex=rf'^Credentials loaded from data dir: {tmp_dir_cwd}'),
-                '',
-                'Logfire project URL: https://dashboard.logfire.dev',
-            ]
-        )
+print(json.dumps({
+    'root_level': logging.getLogger().level,
+    'root_handlers': len(logging.getLogger().handlers),
+    'cli_level': logging.getLogger('logfire._internal.cli').level,
+    'cli_handlers': len(logging.getLogger('logfire._internal.cli').handlers),
+    'urllib3_level': logging.getLogger('urllib3').level,
+    'urllib3_handlers': len(logging.getLogger('urllib3').handlers),
+}))
+logging.basicConfig(level=logging.INFO, format='APP:%(levelname)s:%(message)s')
+logging.getLogger('application').info('application message')
+logging.getLogger('urllib3.connectionpool').info('HTTP client message')
+logging.error('application error')
+"""
+    )
+    monkeypatch.setenv('LOGFIRE_SEND_TO_LOGFIRE', 'false')
+    monkeypatch.setenv('LOGFIRE_CONSOLE', 'false')
+    target = ['-m', 'logging_app'] if module else [str(script)]
+    target.append('configured' if configured else 'unconfigured')
+    direct = subprocess.run([sys.executable, *target], cwd=tmp_path, capture_output=True, text=True, timeout=30)
+    wrapped = subprocess.run(
+        [
+            sys.executable,
+            '-m',
+            'logfire',
+            'run',
+            '--no-summary',
+            '--exclude',
+            ','.join(sorted(set(OTEL_INSTRUMENTATION_MAP.values()))),
+            *target,
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert direct.returncode == 0, direct.stderr
+    assert wrapped.returncode == 0, wrapped.stderr
+    assert wrapped.stdout == direct.stdout
+    # The unrelated global-tracer-provider warning can precede application output.
+    assert [line for line in wrapped.stderr.splitlines() if line.startswith('APP:')] == direct.stderr.splitlines()
 
 
-def test_whoami_without_data(tmp_dir_cwd: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    # Change to the temp dir so the test doesn't fail if executed from a folder containing logfire credentials.
-    current_dir = os.getcwd()
-    os.chdir(tmp_dir_cwd)
+# The ways `logfire run` is launched. The `logfire` binary bootstraps the SDK with `python -c`.
+RUN_LAUNCHERS = {
+    'python -m': ['-m', 'logfire'],
+    'python -c': ['-c', "import runpy; runpy.run_module('logfire', run_name='__main__', alter_sys=True)"],
+    'python -P -m': ['-P', '-m', 'logfire'],
+}
+
+
+def write_sys_path_test_files(directory: Path) -> None:
+    """Write a script that reports whether it can import a sibling module and a working-directory module."""
+    (directory / 'helper.py').write_text("print('helper: imported from working directory')\n")
+    scripts_dir = directory / 'scripts'
+    scripts_dir.mkdir()
+    (scripts_dir / 'sibling.py').write_text("print('sibling: imported from script directory')\n")
+    (scripts_dir / 'task.py').write_text(
+        """
+for name in ['sibling', 'helper']:
     try:
-        main(['--base-url=http://localhost:0', 'whoami'])
-    except SystemExit as e:
-        assert e.code == 1
-        assert capsys.readouterr().err.splitlines() == snapshot(
-            [
-                'Not logged in. Run `logfire auth` to log in.',
-                IsStr(regex=r'No Logfire credentials found in .*/\.logfire'),
-            ]
-        )
-    finally:
-        os.chdir(current_dir)
-
-
-def test_whoami_logged_in(
-    tmp_dir_cwd: Path, logfire_credentials: LogfireCredentials, capsys: pytest.CaptureFixture[str]
-) -> None:
-    logfire_credentials.write_creds_file(tmp_dir_cwd)
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(token='123', base_url='http://localhost', expiration='2099-12-31T23:59:59'),
-            )
-        )
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-
-        m.get('http://localhost/v1/account/me', json={'name': 'test-user'})
-
-        main(shlex.split(f'--base-url=http://localhost:0 whoami --data-dir {tmp_dir_cwd}'))
-    assert capsys.readouterr().err.splitlines() == snapshot(
-        [
-            'Logged in as: test-user',
-            IsStr(regex=rf'^Credentials loaded from data dir: {tmp_dir_cwd}'),
-            '',
-            'Logfire project URL: https://dashboard.logfire.dev',
-        ]
+        __import__(name)
+    except ModuleNotFoundError:
+        print(f'{name}: not found')
+"""
     )
 
 
-def test_whoami_default_dir(
-    tmp_dir_cwd: Path, logfire_credentials: LogfireCredentials, capsys: pytest.CaptureFixture[str]
-) -> None:
-    logfire_credentials.write_creds_file(tmp_dir_cwd / '.logfire')
-    main(['--base-url=http://localhost:0', 'whoami'])
-    assert capsys.readouterr().err.splitlines() == snapshot(
-        [
-            'Not logged in. Run `logfire auth` to log in.',
-            IsStr(regex=r'^Credentials loaded from data dir: .*/\.logfire$'),
-            '',
-            'Logfire project URL: https://dashboard.logfire.dev',
-        ]
-    )
+def run_python(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run([sys.executable, *args], cwd=cwd, capture_output=True, text=True, timeout=30)
 
 
-def test_whoami_no_token_no_url(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    auth_file = tmp_path / 'default.toml'
-    with patch('logfire._internal.auth.DEFAULT_FILE', auth_file), pytest.raises(SystemExit):
-        main(['whoami'])
-
-        assert 'Not logged in. Run `logfire auth` to log in.' in capsys.readouterr().err
+def logfire_run_args(launcher: str, target: list[str]) -> list[str]:
+    exclude = ','.join(sorted(set(OTEL_INSTRUMENTATION_MAP.values())))
+    return [*RUN_LAUNCHERS[launcher], 'run', '--no-summary', '--exclude', exclude, *target]
 
 
+@pytest.mark.parametrize('launcher', list(RUN_LAUNCHERS))
 @pytest.mark.parametrize(
-    'confirm,output',
+    'module, expected',
     [
-        ('y', 'Cleaned Logfire data.\n'),
-        ('yes', 'Cleaned Logfire data.\n'),
-        ('n', 'Clean aborted.\n'),
+        (False, 'sibling: imported from script directory\nhelper: not found\n'),
+        (True, 'sibling: not found\nhelper: imported from working directory\n'),
     ],
 )
-def test_clean(
-    tmp_dir_cwd: Path,
-    logfire_credentials: LogfireCredentials,
-    capsys: pytest.CaptureFixture[str],
-    monkeypatch: pytest.MonkeyPatch,
-    confirm: str,
-    output: str,
+def test_run_sys_path_matches_python(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, launcher: str, module: bool, expected: str
 ) -> None:
-    monkeypatch.setattr(sys, 'stdin', io.StringIO(confirm))
+    write_sys_path_test_files(tmp_path)
+    monkeypatch.setenv('LOGFIRE_SEND_TO_LOGFIRE', 'false')
+    monkeypatch.setenv('LOGFIRE_CONSOLE', 'false')
+    monkeypatch.delenv('PYTHONPATH', raising=False)
+    target = ['-m', 'scripts.task'] if module else [str(Path('scripts') / 'task.py')]
 
-    log_file = tmp_dir_cwd / 'logfire.log'
-    log_file.touch()
-    monkeypatch.setattr(logfire._internal.cli, 'LOGFIRE_LOG_FILE', log_file)
+    direct = run_python(target, tmp_path)
+    wrapped = run_python(logfire_run_args(launcher, target), tmp_path)
 
-    logfire_credentials.write_creds_file(tmp_dir_cwd)
-    main(shlex.split(f'clean --data-dir {str(tmp_dir_cwd)} --logs'))
-    out, err = capsys.readouterr()
-    assert err == output
-    assert out.splitlines() == [
-        'The following files will be deleted:',
-        str(log_file),
-        str(tmp_dir_cwd / 'logfire_credentials.json'),
-        'Are you sure? [N/y]',
-    ]
+    assert direct.returncode == 0, direct.stderr
+    assert wrapped.returncode == 0, wrapped.stderr
+    assert direct.stdout == expected
+    assert wrapped.stdout == expected
 
 
-def test_clean_default_dir_does_not_exist(capsys: pytest.CaptureFixture[str]) -> None:
-    with pytest.raises(SystemExit) as exc:
-        main(shlex.split('clean --data-dir potato'))
-    assert 'No Logfire data found in' in capsys.readouterr().err
-    assert exc.value.code == 1
-
-
-def test_clean_default_dir_is_not_a_directory(
-    tmp_dir_cwd: Path,
-    logfire_credentials: LogfireCredentials,
-    capsys: pytest.CaptureFixture[str],
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize('launcher', list(RUN_LAUNCHERS))
+def test_run_script_with_working_directory_on_pythonpath(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, launcher: str
 ) -> None:
-    monkeypatch.setattr(sys, 'stdin', io.StringIO('y'))
-    logfire_credentials.write_creds_file(tmp_dir_cwd)
-    with pytest.raises(SystemExit) as exc:
-        main(shlex.split(f'clean --data-dir {str(tmp_dir_cwd)}/logfire_credentials.json'))
-    assert 'No Logfire data found in' in capsys.readouterr().err
-    assert exc.value.code == 1
+    write_sys_path_test_files(tmp_path)
+    monkeypatch.setenv('LOGFIRE_SEND_TO_LOGFIRE', 'false')
+    monkeypatch.setenv('LOGFIRE_CONSOLE', 'false')
+    monkeypatch.setenv('PYTHONPATH', '.')
+    target = [str(Path('scripts') / 'task.py')]
+
+    direct = run_python(target, tmp_path)
+    wrapped = run_python(logfire_run_args(launcher, target), tmp_path)
+
+    expected = 'sibling: imported from script directory\nhelper: imported from working directory\n'
+    assert direct.returncode == 0, direct.stderr
+    assert wrapped.returncode == 0, wrapped.stderr
+    assert direct.stdout == expected
+    assert wrapped.stdout == expected
 
 
-def test_inspect(
-    tmp_dir_cwd: Path, logfire_credentials: LogfireCredentials, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize('launcher_entry', ['', '.', 'cwd'])
+def test_parse_run_script_replaces_launcher_working_directory_entry(
+    tmp_dir_cwd: Path, monkeypatch: pytest.MonkeyPatch, launcher_entry: str
 ) -> None:
+    scripts_dir = tmp_dir_cwd / 'scripts'
+    scripts_dir.mkdir()
+    (scripts_dir / 'task.py').write_text('')
+    other_dir = str(tmp_dir_cwd / 'other')
+    first_entry = str(tmp_dir_cwd) if launcher_entry == 'cwd' else launcher_entry
+    monkeypatch.setattr(sys, 'path', [first_entry, other_dir, str(scripts_dir), *sys.path])
+    monkeypatch.setattr('logfire.configure', Mock())
+    monkeypatch.setattr('logfire._internal.cli.run.instrument_package', Mock())
+    monkeypatch.setattr('logfire._internal.cli.run.OTEL_INSTRUMENTATION_MAP', {})
+
+    main(['run', '--no-summary', str(Path('scripts') / 'task.py')])
+
+    assert sys.path[:2] == [str(scripts_dir), other_dir]
+    assert sys.path.count(str(scripts_dir)) == 1
+    assert first_entry not in sys.path
+
+
+def test_inspect(tmp_dir_cwd: Path, capsys: pytest.CaptureFixture[str]) -> None:
     os.environ['COLUMNS'] = '150'
-    logfire_credentials.write_creds_file(tmp_dir_cwd / '.logfire')
     with pytest.raises(SystemExit):
         main(['inspect'])
     assert capsys.readouterr().err == snapshot("""\
@@ -278,16 +233,16 @@ def test_inspect(
 
 ╭───────────────────────────────────────────────────────────────── Logfire Summary ──────────────────────────────────────────────────────────────────╮
 │                                                                                                                                                    │
-│  ☐ botocore (need to install opentelemetry-instrumentation-botocore)                                                                               │
 │  ☐ jinja2 (need to install opentelemetry-instrumentation-jinja2)                                                                                   │
 │  ☐ pymysql (need to install opentelemetry-instrumentation-pymysql)                                                                                 │
-│  ☐ urllib (need to install opentelemetry-instrumentation-urllib)                                                                                   │
+│  ☐ urllib [*] (need to install opentelemetry-instrumentation-urllib)                                                                               │
+│                                                                                                                                                    │
+│  [*] `urllib` may not actually be used by your app, in which case you can ignore this recommendation                                               │
 │                                                                                                                                                    │
 │                                                                                                                                                    │
 │  To install all recommended packages at once, run:                                                                                                 │
 │                                                                                                                                                    │
-│  uv add opentelemetry-instrumentation-botocore opentelemetry-instrumentation-jinja2 opentelemetry-instrumentation-pymysql                          │
-│  opentelemetry-instrumentation-urllib                                                                                                              │
+│  uv add 'logfire[urllib]' opentelemetry-instrumentation-jinja2 opentelemetry-instrumentation-pymysql                                               │
 │                                                                                                                                                    │
 │  ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  │
 │                                                                                                                                                    │
@@ -296,6 +251,51 @@ def test_inspect(
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
 """)
+
+
+@pytest.mark.parametrize('has_uv', [True, False])
+@pytest.mark.parametrize(
+    ('installed', 'requirements'),
+    [
+        (['requests'], ["'logfire[requests]'"]),
+        (['urllib3'], ["'logfire[urllib3]'", "'opentelemetry-instrumentation-urllib3>=0.61b0'"]),
+        (['pymysql'], ['opentelemetry-instrumentation-pymysql']),
+        (['boto3', 'botocore'], ["'logfire[botocore]'"]),
+        (['requests', 'pymysql'], ["'logfire[requests]'", 'opentelemetry-instrumentation-pymysql']),
+        (['psycopg', 'psycopg2'], ["'logfire[psycopg,psycopg2]'"]),
+        (['psycopg', 'psycopg2', 'opentelemetry-instrumentation-psycopg'], ["'logfire[psycopg2]'"]),
+    ],
+)
+def test_inspect_install_commands(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    has_uv: bool,
+    installed: list[str],
+    requirements: list[str],
+) -> None:
+    for name in installed:
+        metadata_dir = tmp_path / f'{name}-1.0.dist-info'
+        metadata_dir.mkdir()
+        (metadata_dir / 'METADATA').write_text(f'Name: {name}\nVersion: 1.0\n')
+    monkeypatch.setattr(
+        importlib.metadata, 'distributions', lambda: importlib.metadata.Distribution.discover(path=[str(tmp_path)])
+    )
+
+    def find_uv(name: str) -> str | None:
+        return '/bin/uv' if has_uv else None
+
+    monkeypatch.setattr(shutil, 'which', find_uv)
+    monkeypatch.setenv('COLUMNS', '150')
+
+    with pytest.raises(SystemExit) as exc_info:
+        main(['inspect', '--ignore', 'sqlite3,urllib'])
+
+    assert exc_info.value.code == 1
+    output = capsys.readouterr().err
+    commands = [line.strip('│ ') for line in output.splitlines() if 'uv add ' in line or 'pip install ' in line]
+    installer = 'uv add' if has_uv else 'pip install'
+    assert commands == [f'{installer} {" ".join(requirements)}']
 
 
 @pytest.mark.parametrize(
@@ -310,9 +310,9 @@ def test_inspect(
             {'fastapi'},
             snapshot(
                 {
-                    ('opentelemetry-instrumentation-fastapi', 'fastapi'),
-                    ('opentelemetry-instrumentation-urllib', 'urllib'),
-                    ('opentelemetry-instrumentation-sqlite3', 'sqlite3'),
+                    InstrumentationRecommendation('opentelemetry-instrumentation-fastapi', ('fastapi',)),
+                    InstrumentationRecommendation('opentelemetry-instrumentation-urllib', ('urllib',)),
+                    InstrumentationRecommendation('opentelemetry-instrumentation-sqlite3', ('sqlite3',)),
                 }
             ),
         ),
@@ -322,7 +322,7 @@ def test_inspect(
                 'opentelemetry-instrumentation-starlette': 'starlette',
             },
             {'fastapi', 'starlette'},
-            snapshot({('opentelemetry-instrumentation-fastapi', 'fastapi')}),
+            snapshot({InstrumentationRecommendation('opentelemetry-instrumentation-fastapi', ('fastapi',))}),
         ),
         (
             {
@@ -333,1225 +333,140 @@ def test_inspect(
             {'urllib3', 'requests'},
             snapshot(
                 {
-                    ('opentelemetry-instrumentation-requests', 'requests'),
-                    ('opentelemetry-instrumentation-sqlite3', 'sqlite3'),
+                    InstrumentationRecommendation('opentelemetry-instrumentation-requests', ('requests',)),
+                    InstrumentationRecommendation('opentelemetry-instrumentation-sqlite3', ('sqlite3',)),
                 }
             ),
         ),
         (
             {'opentelemetry-instrumentation-starlette': 'starlette'},
             {'starlette'},
-            snapshot({('opentelemetry-instrumentation-starlette', 'starlette')}),
+            snapshot({InstrumentationRecommendation('opentelemetry-instrumentation-starlette', ('starlette',))}),
         ),
     ],
 )
 def test_recommended_packages_with_dependencies(
     otel_instrumentation_map: dict[str, str],
     installed: set[str],
-    should_install: set[tuple[str, str]],
+    should_install: set[InstrumentationRecommendation],
 ) -> None:
     recommendations = find_recommended_instrumentations_to_install(otel_instrumentation_map, set(), installed)
     assert recommendations == should_install
 
 
-@pytest.mark.parametrize('webbrowser_error', [False, True])
-def test_auth(tmp_path: Path, webbrowser_error: bool, capsys: pytest.CaptureFixture[str]) -> None:
-    auth_file = tmp_path / 'default.toml'
-    with ExitStack() as stack:
-        stack.enter_context(patch('logfire._internal.auth.DEFAULT_FILE', auth_file))
-        # Necessary to assert that credentials are written to the `auth_file` (which happens from the `cli` module)
-        stack.enter_context(patch('logfire._internal.cli.auth.DEFAULT_FILE', auth_file))
-        stack.enter_context(patch('logfire._internal.cli.auth.input'))
-        webbrowser_open = stack.enter_context(
-            patch('webbrowser.open', side_effect=webbrowser.Error if webbrowser_error is True else None)
-        )
+def test_urllib3_recommendations_when_requests_is_excluded_or_urllib3_needs_upgrade() -> None:
+    urllib3_package = 'opentelemetry-instrumentation-urllib3'
+    requests_package = 'opentelemetry-instrumentation-requests'
+    installed_clients = {'requests', 'urllib3'}
 
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.post(
-            'https://logfire-us.pydantic.dev/v1/device-auth/new/',
-            text='{"device_code": "DC", "frontend_auth_url": "http://example.com/auth"}',
-        )
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/device-auth/wait/DC',
-            [
-                dict(text='null'),
-                dict(text='{"token": "fake_token", "expiration": "fake_exp"}'),
-            ],
-        )
+    assert find_recommended_instrumentations_to_install({urllib3_package: 'urllib3'}, set(), installed_clients) == {
+        InstrumentationRecommendation(urllib3_package, ('urllib3',), '0.61b0')
+    }
 
-        main(['--region', 'us', 'auth'])
-
-        assert auth_file.read_text() == snapshot(
-            """\
-[tokens."https://logfire-us.pydantic.dev"]
-token = "fake_token"
-expiration = "fake_exp"
-"""
-        )
-        _, err = capsys.readouterr()
-        assert err.splitlines() == snapshot(
-            [
-                '',
-                'Welcome to Logfire! 🔥',
-                'Before you can send data to Logfire, we need to authenticate you.',
-                '',
-                'Press Enter to open example.com in your browser...',
-                "Please open http://example.com/auth in your browser to authenticate if it hasn't already.",
-                'Waiting for you to authenticate with Logfire...',
-                'Successfully authenticated!',
-                '',
-                IsStr(regex=r'Your Logfire credentials are stored in (.*\.toml)'),
-            ]
-        )
-
-        webbrowser_open.assert_called_once_with('http://example.com/auth', new=2)
+    assert find_recommended_instrumentations_to_install(
+        {urllib3_package: 'urllib3', requests_package: 'requests'},
+        {urllib3_package},
+        installed_clients,
+        {urllib3_package: '0.60b0'},
+    ) == {
+        InstrumentationRecommendation(requests_package, ('requests',)),
+        InstrumentationRecommendation(urllib3_package, ('urllib3',), '0.61b0', already_installed=True),
+    }
 
 
-def test_auth_temp_failure(tmp_path: Path) -> None:
-    auth_file = tmp_path / 'default.toml'
-    with ExitStack() as stack:
-        stack.enter_context(patch('logfire._internal.auth.DEFAULT_FILE', auth_file))
-        stack.enter_context(patch('logfire._internal.cli.auth.input'))
-        stack.enter_context(patch('logfire._internal.cli.auth.webbrowser.open'))
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.post(
-            'https://logfire-us.pydantic.dev/v1/device-auth/new/',
-            text='{"device_code": "DC", "frontend_auth_url": "http://example.com/auth"}',
-        )
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/device-auth/wait/DC',
-            [
-                dict(exc=requests.exceptions.ConnectTimeout),
-                dict(text='{"token": "fake_token", "expiration": "fake_exp"}'),
-            ],
-        )
-
-        with pytest.warns(UserWarning, match=r'^Failed to poll for token\. Retrying\.\.\.$'):
-            main(['--region', 'us', 'auth'])
-
-
-def test_auth_permanent_failure(tmp_path: Path) -> None:
-    auth_file = tmp_path / 'default.toml'
-    with ExitStack() as stack:
-        stack.enter_context(patch('logfire._internal.auth.DEFAULT_FILE', auth_file))
-        stack.enter_context(patch('logfire._internal.cli.auth.input'))
-        stack.enter_context(patch('logfire._internal.cli.auth.webbrowser.open'))
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.post(
-            'https://logfire-us.pydantic.dev/v1/device-auth/new/',
-            text='{"device_code": "DC", "frontend_auth_url": "http://example.com/auth"}',
-        )
-        m.get('https://logfire-us.pydantic.dev/v1/device-auth/wait/DC', text='Error', status_code=500)
-
-        with pytest.warns(UserWarning, match=r'^Failed to poll for token\. Retrying\.\.\.$'):
-            with pytest.raises(LogfireConfigError, match='Failed to poll for token.'):
-                main(['--region', 'us', 'auth'])
-
-
-def test_auth_on_authenticated_user(default_credentials: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    with patch('logfire._internal.auth.DEFAULT_FILE', default_credentials):
-        # US is the default region in the default credentials fixture:
-        main(['--region', 'us', 'auth'])
-
-        _, err = capsys.readouterr()
-        assert 'You are already logged in' in err
-
-
-def test_auth_no_region_specified(tmp_path: Path) -> None:
-    auth_file = tmp_path / 'default.toml'
-    with ExitStack() as stack:
-        stack.enter_context(patch('logfire._internal.auth.DEFAULT_FILE', auth_file))
-        # Necessary to assert that credentials are written to the `auth_file` (which happens from the `cli` module)
-        stack.enter_context(patch('logfire._internal.cli.auth.DEFAULT_FILE', auth_file))
-        # 'not_an_int' is used as the first input to test that invalid inputs are supported,
-        # '2' will result in the EU region being used:
-        stack.enter_context(patch('logfire._internal.cli.auth.input', side_effect=['not_an_int', '2', '']))
-        stack.enter_context(patch('logfire._internal.cli.auth.webbrowser.open'))
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.post(
-            'https://logfire-eu.pydantic.dev/v1/device-auth/new/',
-            text='{"device_code": "DC", "frontend_auth_url": "http://example.com/auth"}',
-        )
-        m.get(
-            'https://logfire-eu.pydantic.dev/v1/device-auth/wait/DC',
-            [
-                dict(text='null'),
-                dict(text='{"token": "fake_token", "expiration": "fake_exp"}'),
-            ],
-        )
-
-        # Run the auth command, *without* any region specified
-        main(['auth'])
-
-        assert auth_file.read_text() == snapshot(
-            """\
-[tokens."https://logfire-eu.pydantic.dev"]
-token = "fake_token"
-expiration = "fake_exp"
-"""
-        )
-
-
-def test_projects_help(capsys: pytest.CaptureFixture[str]) -> None:
-    main(['projects'])
-    assert capsys.readouterr().out.splitlines()[0] == 'usage: logfire projects [-h] {list,new,use} ...'
-
-
-def test_projects_list(default_credentials: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/writable-projects/',
-            json=[{'organization_name': 'test-org', 'project_name': 'test-pr'}],
-        )
-
-        main(['projects', 'list'])
-
-        output = capsys.readouterr().err
-        assert output.splitlines() == snapshot(
-            [
-                "List of the projects you have write access to (requires the 'write_token' permission):",
-                '',
-                ' Organization   | Project',
-                '----------------|--------',
-                ' test-org       | test-pr',
-            ]
-        )
-
-
-def test_projects_list_no_project(default_credentials: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get('https://logfire-us.pydantic.dev/v1/writable-projects/', json=[])
-
-        main(['projects', 'list'])
-
-        output = capsys.readouterr().err
-        assert (
-            output
-            == 'No projects found for the current user. You can create a new project with `logfire projects new`\n'
-        )
-
-
-def test_projects_new_with_project_name_and_org(
-    tmp_dir_cwd: Path, default_credentials: Path, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(
+    ('installed_clients', 'otel_version', 'expected'),
+    [
+        (
+            {'httpx'},
+            None,
+            InstrumentationRecommendation(HTTPX_OTEL_PACKAGE, ('httpx',)),
+        ),
+        (
+            {'httpx2'},
+            None,
+            InstrumentationRecommendation(HTTPX_OTEL_PACKAGE, ('httpx2',), '0.65b0'),
+        ),
+        (
+            {'httpx', 'httpx2'},
+            None,
+            InstrumentationRecommendation(HTTPX_OTEL_PACKAGE, ('httpx', 'httpx2'), '0.65b0'),
+        ),
+        ({'httpx'}, '0.64b0', None),
+        (
+            {'httpx2'},
+            '0.64b0',
+            InstrumentationRecommendation(HTTPX_OTEL_PACKAGE, ('httpx2',), '0.65b0', already_installed=True),
+        ),
+        (
+            {'httpx', 'httpx2'},
+            '0.64b0',
+            InstrumentationRecommendation(HTTPX_OTEL_PACKAGE, ('httpx2',), '0.65b0', already_installed=True),
+        ),
+        ({'httpx2'}, '0.65b0', None),
+        ({'httpx', 'httpx2'}, '0.65b0', None),
+    ],
+)
+def test_httpx_recommendations(
+    installed_clients: set[str],
+    otel_version: str | None,
+    expected: InstrumentationRecommendation | None,
 ) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get('https://logfire-us.pydantic.dev/v1/writable-projects/', json=[])
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/organizations/available-for-projects/',
-            json=[{'organization_name': 'fake_org'}],
-        )
-        create_project_response = {
-            'json': {
-                'project_name': 'myproject',
-                'token': 'fake_token',
-                'project_url': 'fake_project_url',
-            }
-        }
-        m.post(
-            'https://logfire-us.pydantic.dev/v1/organizations/fake_org/projects',
-            [create_project_response],
-        )
-
-        main(['projects', 'new', 'myproject', '--org', 'fake_org'])
-
-        output = capsys.readouterr().err
-        assert output.splitlines() == snapshot(
-            ['Project created successfully. You will be able to view it at: fake_project_url']
-        )
-
-        assert json.loads((tmp_dir_cwd / '.logfire/logfire_credentials.json').read_text()) == {
-            **create_project_response['json'],
-            'logfire_api_url': 'https://logfire-us.pydantic.dev',
-        }
-
-
-def test_projects_new_with_project_name_without_org(
-    tmp_dir_cwd: Path, default_credentials: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-        confirm_mock = stack.enter_context(patch('rich.prompt.Confirm.ask', side_effect=[True]))
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get('https://logfire-us.pydantic.dev/v1/writable-projects/', json=[])
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/organizations/available-for-projects/',
-            json=[{'organization_name': 'fake_org'}],
-        )
-        create_project_response = {
-            'json': {
-                'project_name': 'myproject',
-                'token': 'fake_token',
-                'project_url': 'fake_project_url',
-            }
-        }
-        m.post(
-            'https://logfire-us.pydantic.dev/v1/organizations/fake_org/projects',
-            [create_project_response],
-        )
-
-        main(['projects', 'new', 'myproject'])
-
-        assert confirm_mock.mock_calls == [
-            call('The project will be created in the organization "fake_org". Continue?', default=True),
-        ]
-
-        output = capsys.readouterr().err
-        assert output == snapshot('Project created successfully. You will be able to view it at: fake_project_url\n')
-
-        assert json.loads((tmp_dir_cwd / '.logfire/logfire_credentials.json').read_text()) == {
-            **create_project_response['json'],
-            'logfire_api_url': 'https://logfire-us.pydantic.dev',
-        }
-
-
-def test_projects_new_with_project_name_and_wrong_org(
-    tmp_dir_cwd: Path, default_credentials: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-        confirm_mock = stack.enter_context(patch('rich.prompt.Confirm.ask', side_effect=[True]))
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get('https://logfire-us.pydantic.dev/v1/writable-projects/', json=[])
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/organizations/available-for-projects/',
-            json=[{'organization_name': 'fake_org'}],
-        )
-        create_project_response = {
-            'json': {
-                'project_name': 'myproject',
-                'token': 'fake_token',
-                'project_url': 'fake_project_url',
-            }
-        }
-        m.post(
-            'https://logfire-us.pydantic.dev/v1/organizations/fake_org/projects',
-            [create_project_response],
-        )
-
-        main(['projects', 'new', 'myproject', '--org', 'wrong_org'])
-
-        assert confirm_mock.mock_calls == [
-            call('The project will be created in the organization "fake_org". Continue?', default=True),
-        ]
-        output = capsys.readouterr().err
-        assert output == snapshot('Project created successfully. You will be able to view it at: fake_project_url\n')
-
-        assert json.loads((tmp_dir_cwd / '.logfire/logfire_credentials.json').read_text()) == {
-            **create_project_response['json'],
-            'logfire_api_url': 'https://logfire-us.pydantic.dev',
-        }
-
-
-def test_projects_new_with_project_name_and_default_org(
-    tmp_dir_cwd: Path, default_credentials: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get('https://logfire-us.pydantic.dev/v1/writable-projects/', json=[])
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/organizations/available-for-projects/',
-            json=[{'organization_name': 'fake_org'}],
-        )
-        create_project_response = {
-            'json': {
-                'project_name': 'myproject',
-                'token': 'fake_token',
-                'project_url': 'fake_project_url',
-            }
-        }
-        m.post(
-            'https://logfire-us.pydantic.dev/v1/organizations/fake_org/projects',
-            [create_project_response],
-        )
-
-        main(['projects', 'new', 'myproject', '--default-org'])
-
-        output = capsys.readouterr().err
-        assert output == snapshot('Project created successfully. You will be able to view it at: fake_project_url\n')
-
-        assert json.loads((tmp_dir_cwd / '.logfire/logfire_credentials.json').read_text()) == {
-            **create_project_response['json'],
-            'logfire_api_url': 'https://logfire-us.pydantic.dev',
-        }
-
-
-def test_projects_new_with_project_name_multiple_organizations(
-    tmp_dir_cwd: Path, default_credentials: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-        prompt_mock = stack.enter_context(patch('rich.prompt.Prompt.ask', side_effect=['fake_org']))
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get('https://logfire-us.pydantic.dev/v1/writable-projects/', json=[])
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/organizations/available-for-projects/',
-            json=[{'organization_name': 'fake_org'}, {'organization_name': 'fake_default_org'}],
-        )
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/account/me',
-            json={'default_organization': {'organization_name': 'fake_default_org'}},
-        )
-
-        create_project_response = {
-            'json': {
-                'project_name': 'myproject',
-                'token': 'fake_token',
-                'project_url': 'fake_project_url',
-            }
-        }
-        m.post(
-            'https://logfire-us.pydantic.dev/v1/organizations/fake_org/projects',
-            [create_project_response],
-        )
-
-        main(['projects', 'new', 'myproject'])
-
-        assert prompt_mock.mock_calls == [
-            call(
-                '\nTo create and use a new project, please provide the following information:\nSelect the organization to create the project in',
-                choices=['fake_org', 'fake_default_org'],
-                default='fake_default_org',
-            )
-        ]
-
-        output = capsys.readouterr().err
-        assert output == snapshot('Project created successfully. You will be able to view it at: fake_project_url\n')
-
-        assert json.loads((tmp_dir_cwd / '.logfire/logfire_credentials.json').read_text()) == {
-            **create_project_response['json'],
-            'logfire_api_url': 'https://logfire-us.pydantic.dev',
-        }
-
-
-def test_projects_new_with_project_name_and_default_org_multiple_organizations(
-    tmp_dir_cwd: Path, default_credentials: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get('https://logfire-us.pydantic.dev/v1/writable-projects/', json=[])
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/organizations/available-for-projects/',
-            json=[{'organization_name': 'fake_org'}, {'organization_name': 'fake_default_org'}],
-        )
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/account/me',
-            json={'default_organization': {'organization_name': 'fake_default_org'}},
-        )
-
-        create_project_response = {
-            'json': {
-                'project_name': 'myproject',
-                'token': 'fake_token',
-                'project_url': 'fake_project_url',
-            }
-        }
-        m.post(
-            'https://logfire-us.pydantic.dev/v1/organizations/fake_default_org/projects',
-            [create_project_response],
-        )
-
-        main(['projects', 'new', 'myproject', '--default-org'])
-
-        output = capsys.readouterr().err
-        assert output == snapshot('Project created successfully. You will be able to view it at: fake_project_url\n')
-
-        assert json.loads((tmp_dir_cwd / '.logfire/logfire_credentials.json').read_text()) == {
-            **create_project_response['json'],
-            'logfire_api_url': 'https://logfire-us.pydantic.dev',
-        }
-
-
-def test_projects_new_without_project_name(
-    tmp_dir_cwd: Path, default_credentials: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-        prompt_mock = stack.enter_context(patch('rich.prompt.Prompt.ask', side_effect=['myproject', '']))
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get('https://logfire-us.pydantic.dev/v1/writable-projects/', json=[])
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/organizations/available-for-projects/',
-            json=[{'organization_name': 'fake_org'}],
-        )
-        create_project_response = {
-            'json': {
-                'project_name': 'myproject',
-                'token': 'fake_token',
-                'project_url': 'fake_project_url',
-            }
-        }
-        m.post(
-            'https://logfire-us.pydantic.dev/v1/organizations/fake_org/projects',
-            [create_project_response],
-        )
-
-        main(['projects', 'new', '--default-org'])
-
-        assert prompt_mock.mock_calls == [
-            call('Enter the project name', default=sanitize_project_name(tmp_dir_cwd.name))
-        ]
-
-        output = capsys.readouterr().err
-        assert output == snapshot('Project created successfully. You will be able to view it at: fake_project_url\n')
-
-        assert json.loads((tmp_dir_cwd / '.logfire/logfire_credentials.json').read_text()) == {
-            **create_project_response['json'],
-            'logfire_api_url': 'https://logfire-us.pydantic.dev',
-        }
-
-
-def test_projects_new_invalid_project_name(
-    tmp_dir_cwd: Path, default_credentials: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-        prompt_mock = stack.enter_context(patch('rich.prompt.Prompt.ask', side_effect=['myproject', '']))
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get('https://logfire-us.pydantic.dev/v1/writable-projects/', json=[])
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/organizations/available-for-projects/',
-            json=[{'organization_name': 'fake_org'}],
-        )
-        create_project_response = {
-            'json': {
-                'project_name': 'myproject',
-                'token': 'fake_token',
-                'project_url': 'fake_project_url',
-            }
-        }
-        m.post(
-            'https://logfire-us.pydantic.dev/v1/organizations/fake_org/projects',
-            [create_project_response],
-        )
-
-        main(['projects', 'new', 'invalid name', '--default-org'])
-
-        assert prompt_mock.mock_calls == [
-            call(
-                "\nThe project name you've entered is invalid. Valid project names:\n"
-                '  * may contain lowercase alphanumeric characters\n'
-                '  * may contain single hyphens\n'
-                '  * may not start or end with a hyphen\n\n'
-                'Enter the project name you want to use:',
-                default='testprojectsnewinvalidproj0',
-            ),
-        ]
-
-        output = capsys.readouterr().err
-        assert output == snapshot('Project created successfully. You will be able to view it at: fake_project_url\n')
-
-        assert json.loads((tmp_dir_cwd / '.logfire/logfire_credentials.json').read_text()) == {
-            **create_project_response['json'],
-            'logfire_api_url': 'https://logfire-us.pydantic.dev',
-        }
-
-
-def test_projects_new_error(tmp_dir_cwd: Path, default_credentials: Path) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-        stack.enter_context(patch('logfire._internal.cli.LogfireCredentials.write_creds_file', side_effect=TypeError))
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get('https://logfire-us.pydantic.dev/v1/writable-projects/', json=[])
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/organizations/available-for-projects/',
-            json=[{'organization_name': 'fake_org'}],
-        )
-        create_project_response = {
-            'json': {
-                'project_name': 'myproject',
-                'token': 'fake_token',
-                'project_url': 'fake_project_url',
-            }
-        }
-        m.post(
-            'https://logfire-us.pydantic.dev/v1/organizations/fake_org/projects',
-            [create_project_response],
-        )
-
-        with pytest.raises(LogfireConfigError, match='Invalid credentials, when initializing project:'):
-            main(['projects', 'new', 'myproject', '--org', 'fake_org'])
-
-
-def test_projects_without_project_name_without_org(
-    tmp_dir_cwd: Path, default_credentials: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-        confirm_mock = stack.enter_context(patch('rich.prompt.Confirm.ask', side_effect=[True]))
-        prompt_mock = stack.enter_context(patch('rich.prompt.Prompt.ask', side_effect=['myproject', '']))
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get('https://logfire-us.pydantic.dev/v1/writable-projects/', json=[])
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/organizations/available-for-projects/',
-            json=[{'organization_name': 'fake_org'}],
-        )
-        create_project_response = {
-            'json': {
-                'project_name': 'myproject',
-                'token': 'fake_token',
-                'project_url': 'fake_project_url',
-            }
-        }
-        m.post(
-            'https://logfire-us.pydantic.dev/v1/organizations/fake_org/projects',
-            [create_project_response],
-        )
-
-        main(['projects', 'new'])
-
-        assert confirm_mock.mock_calls == [
-            call('The project will be created in the organization "fake_org". Continue?', default=True),
-        ]
-        assert prompt_mock.mock_calls == [
-            call('Enter the project name', default=sanitize_project_name(tmp_dir_cwd.name))
-        ]
-
-        output = capsys.readouterr().err
-        assert output == snapshot('Project created successfully. You will be able to view it at: fake_project_url\n')
-
-        assert json.loads((tmp_dir_cwd / '.logfire/logfire_credentials.json').read_text()) == {
-            **create_project_response['json'],
-            'logfire_api_url': 'https://logfire-us.pydantic.dev',
-        }
-
-
-def test_projects_new_get_organizations_error(tmp_dir_cwd: Path, default_credentials: Path) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get('https://logfire-us.pydantic.dev/v1/organizations/available-for-projects/', text='Error', status_code=500)
-
-        with pytest.raises(LogfireConfigError, match='Error retrieving list of organizations'):
-            main(['projects', 'new'])
-
-
-def test_projects_new_get_user_info_error(tmp_dir_cwd: Path, default_credentials: Path) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get('https://logfire-us.pydantic.dev/v1/writable-projects/', json=[])
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/organizations/available-for-projects/',
-            json=[{'organization_name': 'fake_org'}, {'organization_name': 'fake_default_org'}],
-        )
-        m.get('https://logfire-us.pydantic.dev/v1/account/me', text='Error', status_code=500)
-
-        with pytest.raises(LogfireConfigError, match='Error retrieving user information'):
-            main(['projects', 'new'])
-
-
-def test_projects_new_create_project_error(tmp_dir_cwd: Path, default_credentials: Path) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-        stack.enter_context(patch('logfire._internal.cli.LogfireCredentials.write_creds_file', side_effect=TypeError))
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get('https://logfire-us.pydantic.dev/v1/writable-projects/', json=[])
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/organizations/available-for-projects/',
-            json=[{'organization_name': 'fake_org'}],
-        )
-        m.post('https://logfire-us.pydantic.dev/v1/organizations/fake_org/projects', text='Error', status_code=500)
-
-        with pytest.raises(LogfireConfigError, match='Error creating new project'):
-            main(['projects', 'new', 'myproject', '--org', 'fake_org'])
-
-
-def test_create_read_token(tmp_dir_cwd: Path, default_credentials: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.post(
-            'https://logfire-us.pydantic.dev/v1/organizations/fake_org/projects/myproject/read-tokens',
-            json={'token': 'fake_token'},
-        )
-
-        main(['read-tokens', '--project', 'fake_org/myproject', 'create'])
-
-        output = capsys.readouterr().out
-        assert output == snapshot('fake_token\n')
-
-
-def test_get_prompt(tmp_dir_cwd: Path, default_credentials: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/organizations/fake_org/projects/myproject/prompts',
-            json={'prompt': 'This is the prompt\n'},
-        )
-
-        main(['prompt', '--project', 'fake_org/myproject', 'fix-span-issue:123'])
-
-        output = capsys.readouterr().out
-        assert output == snapshot('This is the prompt\n')
-
-
-def test_projects_use(tmp_dir_cwd: Path, default_credentials: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/writable-projects/',
-            json=[
-                {'organization_name': 'fake_org', 'project_name': 'myproject'},
-                {'organization_name': 'fake_org', 'project_name': 'otherproject'},
-            ],
-        )
-        create_project_response = {
-            'json': {
-                'project_name': 'myproject',
-                'token': 'fake_token',
-                'project_url': 'fake_project_url',
-            }
-        }
-        m.post(
-            'https://logfire-us.pydantic.dev/v1/organizations/fake_org/projects/myproject/write-tokens/',
-            [create_project_response],
-        )
-
-        main(['projects', 'use', 'myproject'])
-
-        output = capsys.readouterr().err
-        assert output == snapshot('Project configured successfully. You will be able to view it at: fake_project_url\n')
-
-        assert json.loads((tmp_dir_cwd / '.logfire/logfire_credentials.json').read_text()) == {
-            **create_project_response['json'],
-            'logfire_api_url': 'https://logfire-us.pydantic.dev',
-        }
-
-
-def test_projects_use_without_project_name(
-    tmp_dir_cwd: Path, default_credentials: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-        prompt_mock = stack.enter_context(patch('rich.prompt.Prompt.ask', side_effect=['1']))
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/writable-projects/',
-            json=[
-                {'organization_name': 'fake_org', 'project_name': 'myproject'},
-                {'organization_name': 'fake_org', 'project_name': 'otherproject'},
-            ],
-        )
-        create_project_response = {
-            'json': {
-                'project_name': 'myproject',
-                'token': 'fake_token',
-                'project_url': 'fake_project_url',
-            }
-        }
-        m.post(
-            'https://logfire-us.pydantic.dev/v1/organizations/fake_org/projects/myproject/write-tokens/',
-            [create_project_response],
-        )
-
-        main(['projects', 'use'])
-
-        assert prompt_mock.mock_calls == [
-            call(
-                (
-                    "Please select one of the following projects by number (requires the 'write_token' permission):\n"
-                    '1. fake_org/myproject\n'
-                    '2. fake_org/otherproject\n'
-                ),
-                choices=['1', '2'],
-                default='1',
-            )
-        ]
-
-        output = capsys.readouterr().err
-        assert output == snapshot('Project configured successfully. You will be able to view it at: fake_project_url\n')
-
-        assert json.loads((tmp_dir_cwd / '.logfire/logfire_credentials.json').read_text()) == {
-            **create_project_response['json'],
-            'logfire_api_url': 'https://logfire-us.pydantic.dev',
-        }
-
-
-def test_projects_use_multiple(
-    tmp_dir_cwd: Path, default_credentials: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-        config_console = stack.enter_context(patch('logfire._internal.config.Console'))
-        prompt_mock = stack.enter_context(patch('rich.prompt.Prompt.ask', side_effect=['1']))
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/writable-projects/',
-            json=[
-                {'organization_name': 'fake_org', 'project_name': 'myproject'},
-                {'organization_name': 'other_org', 'project_name': 'myproject'},
-            ],
-        )
-        create_project_response = {
-            'json': {
-                'project_name': 'myproject',
-                'token': 'fake_token',
-                'project_url': 'fake_project_url',
-            }
-        }
-        m.post(
-            'https://logfire-us.pydantic.dev/v1/organizations/fake_org/projects/myproject/write-tokens/',
-            [create_project_response],
-        )
-
-        main(['projects', 'use', 'myproject'])
-
-        output = capsys.readouterr().err
-        assert output == snapshot('Project configured successfully. You will be able to view it at: fake_project_url\n')
-
-        config_console_calls = [re.sub(r'^call(\(\).)?', '', str(call)) for call in config_console.mock_calls]
-        assert config_console_calls == [
-            IsStr(regex=r'^\(file=.*'),
-            "print('Found multiple projects with name `myproject`.')",
-        ]
-
-        assert prompt_mock.mock_calls == [
-            call(
-                (
-                    "Please select one of the following projects by number (requires the 'write_token' permission):\n"
-                    '1. fake_org/myproject\n'
-                    '2. other_org/myproject\n'
-                ),
-                choices=['1', '2'],
-                default='1',
-            )
-        ]
-
-        assert json.loads((tmp_dir_cwd / '.logfire/logfire_credentials.json').read_text()) == {
-            **create_project_response['json'],
-            'logfire_api_url': 'https://logfire-us.pydantic.dev',
-        }
-
-
-def test_projects_use_multiple_with_org(
-    tmp_dir_cwd: Path, default_credentials: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/writable-projects/',
-            json=[
-                {'organization_name': 'fake_org', 'project_name': 'myproject'},
-                {'organization_name': 'other_org', 'project_name': 'myproject'},
-            ],
-        )
-        create_project_response = {
-            'json': {
-                'project_name': 'myproject',
-                'token': 'fake_token',
-                'project_url': 'fake_project_url',
-            }
-        }
-        m.post(
-            'https://logfire-us.pydantic.dev/v1/organizations/fake_org/projects/myproject/write-tokens/',
-            [create_project_response],
-        )
-
-        main(['projects', 'use', 'myproject', '--org', 'fake_org'])
-
-        output = capsys.readouterr().err
-        assert output == snapshot('Project configured successfully. You will be able to view it at: fake_project_url\n')
-
-        assert json.loads((tmp_dir_cwd / '.logfire/logfire_credentials.json').read_text()) == {
-            **create_project_response['json'],
-            'logfire_api_url': 'https://logfire-us.pydantic.dev',
-        }
-
-
-def test_projects_use_wrong_project(
-    tmp_dir_cwd: Path, default_credentials: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-        prompt_mock = stack.enter_context(patch('rich.prompt.Prompt.ask', side_effect=['y', '1']))
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/writable-projects/',
-            json=[{'organization_name': 'fake_org', 'project_name': 'myproject'}],
-        )
-        create_project_response = {
-            'json': {
-                'project_name': 'myproject',
-                'token': 'fake_token',
-                'project_url': 'fake_project_url',
-            }
-        }
-        m.post(
-            'https://logfire-us.pydantic.dev/v1/organizations/fake_org/projects/myproject/write-tokens/',
-            [create_project_response],
-        )
-
-        main(['projects', 'use', 'wrong-project', '--org', 'fake_org'])
-
-        assert prompt_mock.mock_calls == [
-            call(
-                'No projects with name `wrong-project` found for the current user in organization `fake_org`. Choose from all projects?',
-                choices=['y', 'n'],
-                default='y',
-            ),
-            call(
-                "Please select one of the following projects by number (requires the 'write_token' permission):\n1. fake_org/myproject\n",
-                choices=['1'],
-                default='1',
-            ),
-        ]
-
-        output = capsys.readouterr().err
-        assert output == snapshot('Project configured successfully. You will be able to view it at: fake_project_url\n')
-
-        assert json.loads((tmp_dir_cwd / '.logfire/logfire_credentials.json').read_text()) == {
-            **create_project_response['json'],
-            'logfire_api_url': 'https://logfire-us.pydantic.dev',
-        }
-
-
-def test_projects_use_wrong_project_give_up(
-    tmp_dir_cwd: Path, default_credentials: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-        config_console = stack.enter_context(patch('logfire._internal.config.Console'))
-        prompt_mock = stack.enter_context(patch('rich.prompt.Prompt.ask', side_effect=['n']))
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/writable-projects/',
-            json=[{'organization_name': 'fake_org', 'project_name': 'myproject'}],
-        )
-
-        main(['projects', 'use', 'wrong-project', '--org', 'fake_org'])
-
-        assert prompt_mock.mock_calls == [
-            call(
-                'No projects with name `wrong-project` found for the current user in organization `fake_org`. Choose from all projects?',
-                choices=['y', 'n'],
-                default='y',
-            ),
-        ]
-        config_console_calls = [re.sub(r'^call(\(\).)?', '', str(call)) for call in config_console.mock_calls]
-        assert config_console_calls == [
-            IsStr(regex=r'^\(file=.*'),
-            "print('You can create a new project in organization `fake_org` with `logfire projects new --org fake_org`')",
-        ]
-
-
-def test_projects_use_without_projects(tmp_dir_cwd: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/writable-projects/',
-            json=[],
-        )
-
-        main(['projects', 'use', 'myproject'])
-
-        assert (
-            re.sub(r'\s+', ' ', capsys.readouterr().err).strip()
-            == 'No projects found for the current user. You can create a new project with `logfire projects new`'
-        )
-
-
-def test_projects_use_error(tmp_dir_cwd: Path, default_credentials: Path) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-        stack.enter_context(patch('logfire._internal.cli.LogfireCredentials.write_creds_file', side_effect=TypeError))
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/writable-projects/',
-            json=[{'organization_name': 'fake_org', 'project_name': 'myproject'}],
-        )
-        create_project_response = {
-            'json': {
-                'project_name': 'myproject',
-                'token': 'fake_token',
-                'project_url': 'fake_project_url',
-            }
-        }
-        m.post(
-            'https://logfire-us.pydantic.dev/v1/organizations/fake_org/projects/myproject/write-tokens/',
-            [create_project_response],
-        )
-
-        with pytest.raises(LogfireConfigError, match='Invalid credentials, when initializing project:'):
-            main(['projects', 'use', 'myproject', '--org', 'fake_org'])
-
-
-def test_projects_use_write_token_error(tmp_dir_cwd: Path, default_credentials: Path) -> None:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
-        stack.enter_context(patch('logfire._internal.cli.LogfireCredentials.write_creds_file', side_effect=TypeError))
-
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/writable-projects/',
-            json=[{'organization_name': 'fake_org', 'project_name': 'myproject'}],
-        )
-        m.post(
-            'https://logfire-us.pydantic.dev/v1/organizations/fake_org/projects/myproject/write-tokens/',
-            text='Error',
-            status_code=500,
-        )
-
-        with pytest.raises(LogfireConfigError, match='Error creating project write token'):
-            main(['projects', 'use', 'myproject', '--org', 'fake_org'])
-
-
-def test_info(capsys: pytest.CaptureFixture[str]) -> None:
-    main(['info'])
-    output = capsys.readouterr().err.strip()
-    assert output.startswith('logfire="')
-    assert '[related_packages]' in output
+    installed_otel: set[str] = {HTTPX_OTEL_PACKAGE} if otel_version else set()
+    installed_versions = {HTTPX_OTEL_PACKAGE: otel_version} if otel_version else {}
+
+    recommendations = find_recommended_instrumentations_to_install(
+        {HTTPX_OTEL_PACKAGE: 'httpx'},
+        installed_otel,
+        installed_clients,
+        installed_versions,
+    )
+
+    assert recommendations == ({expected} if expected else set())
+
+
+@pytest.mark.parametrize('excluded_client', ['httpx', 'httpx2'])
+def test_httpx_exclude_aliases(excluded_client: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(logfire._internal.cli.run, 'installed_packages', lambda: {'httpx2'})
+
+    context = collect_instrumentation_context({excluded_client})
+
+    assert HTTPX_OTEL_PACKAGE not in context.instrument_pkg_map
+    assert all(HTTPX_OTEL_PACKAGE != recommendation.package_name for recommendation in context.recommendations)
+
+
+@pytest.mark.parametrize(
+    ('installed_clients', 'expected'),
+    [
+        (
+            {'psycopg'},
+            {InstrumentationRecommendation('opentelemetry-instrumentation-psycopg', ('psycopg',))},
+        ),
+        (
+            {'psycopg2'},
+            {InstrumentationRecommendation('opentelemetry-instrumentation-psycopg2', ('psycopg2',))},
+        ),
+        (
+            {'psycopg2-binary'},
+            {InstrumentationRecommendation('opentelemetry-instrumentation-psycopg2', ('psycopg2',))},
+        ),
+        (
+            {'psycopg', 'psycopg2-binary'},
+            {
+                InstrumentationRecommendation('opentelemetry-instrumentation-psycopg', ('psycopg',)),
+                InstrumentationRecommendation('opentelemetry-instrumentation-psycopg2', ('psycopg2',)),
+            },
+        ),
+    ],
+)
+def test_psycopg_recommendations(installed_clients: set[str], expected: set[InstrumentationRecommendation]) -> None:
+    recommendations = find_recommended_instrumentations_to_install(
+        PSYCOPG_OTEL_PACKAGES,
+        set(),
+        installed_clients,
+    )
+
+    assert recommendations == expected
 
 
 def test_instrument_packages_calls_instrument(monkeypatch: pytest.MonkeyPatch):
@@ -1573,13 +488,82 @@ def test_instrument_packages_calls_instrument(monkeypatch: pytest.MonkeyPatch):
     assert called['foo'] is True
 
 
-def test_instrument_packages_handles_missing(monkeypatch: pytest.MonkeyPatch):
-    fake_logfire = types.SimpleNamespace()
-    monkeypatch.setitem(sys.modules, 'logfire', fake_logfire)
-    installed_otel = {'opentelemetry-instrumentation-bar'}
-    instrument_pkg_map = {'opentelemetry-instrumentation-bar': 'bar'}
-    result = instrument_packages(installed_otel, instrument_pkg_map)
-    assert result == []
+def test_instrument_packages_with_only_httpx2(monkeypatch: pytest.MonkeyPatch) -> None:
+    instrument_httpx = Mock()
+    monkeypatch.setattr(logfire._internal.cli.run, 'logfire', types.SimpleNamespace(instrument_httpx=instrument_httpx))
+    monkeypatch.setattr(
+        logfire._internal.cli.run,
+        'installed_packages',
+        lambda: {HTTPX_OTEL_PACKAGE, 'httpx2'},
+    )
+    monkeypatch.setattr(
+        logfire._internal.cli.run,
+        '_installed_package_versions',
+        Mock(return_value={HTTPX_OTEL_PACKAGE: '0.65b0'}),
+    )
+
+    context = collect_instrumentation_context(())
+    result = instrument_packages(context.installed_otel_pkgs, context.instrument_pkg_map)
+    summary = instrumented_packages_text(
+        context.installed_otel_pkgs,
+        result,
+        context.installed_pkgs,
+        context.installed_versions,
+    )
+
+    assert result == ['httpx']
+    instrument_httpx.assert_called_once_with()
+    assert '✓ httpx2 (installed and instrumented)' in summary
+
+
+def test_instrument_packages_targets_each_psycopg_family(monkeypatch: pytest.MonkeyPatch) -> None:
+    instrument_psycopg = Mock()
+    monkeypatch.setattr(
+        logfire._internal.cli.run,
+        'logfire',
+        types.SimpleNamespace(instrument_psycopg=instrument_psycopg),
+    )
+
+    result = instrument_packages(set(PSYCOPG_OTEL_PACKAGES), PSYCOPG_OTEL_PACKAGES)
+
+    assert result == ['psycopg', 'psycopg2']
+    assert instrument_psycopg.call_args_list == [call('psycopg'), call('psycopg2')]
+
+
+@pytest.mark.parametrize(
+    ('installed_clients', 'otel_version', 'instrumented', 'expected_lines'),
+    [
+        ({'httpx'}, '0.64b0', ['httpx'], ['✓ httpx (installed and instrumented)']),
+        ({'httpx2'}, '0.65b0', ['httpx'], ['✓ httpx2 (installed and instrumented)']),
+        (
+            {'httpx', 'httpx2'},
+            '0.65b0',
+            ['httpx'],
+            ['✓ httpx (installed and instrumented)', '✓ httpx2 (installed and instrumented)'],
+        ),
+        ({'httpx2'}, '0.64b0', [], ['⚠️ httpx2 (installed but not automatically instrumented)']),
+        (
+            {'httpx', 'httpx2'},
+            '0.64b0',
+            ['httpx'],
+            ['✓ httpx (installed and instrumented)', '⚠️ httpx2 (installed but not automatically instrumented)'],
+        ),
+    ],
+)
+def test_httpx_instrumented_packages_text(
+    installed_clients: set[str],
+    otel_version: str,
+    instrumented: list[str],
+    expected_lines: list[str],
+) -> None:
+    text = instrumented_packages_text(
+        {HTTPX_OTEL_PACKAGE},
+        instrumented,
+        installed_clients,
+        {HTTPX_OTEL_PACKAGE: otel_version},
+    )
+
+    assert [line for line in str(text).splitlines() if line] == ['Your instrumentation checklist:', *expected_lines]
 
 
 def test_instrumented_packages_text_basic():
@@ -1591,12 +575,86 @@ def test_instrumented_packages_text_basic():
     assert '⚠️ bar' in text
 
 
-def test_get_recommendation_texts():
-    recs = {('opentelemetry-instrumentation-foo', 'foo'), ('opentelemetry-instrumentation-bar', 'bar')}
+def test_get_recommendation_texts(monkeypatch: pytest.MonkeyPatch):
+    recs = {
+        InstrumentationRecommendation('opentelemetry-instrumentation-foo', ('foo',)),
+        InstrumentationRecommendation('opentelemetry-instrumentation-bar', ('bar',)),
+    }
     recommended, install = get_recommendation_texts(recs)
     assert 'uv add opentelemetry-instrumentation-bar opentelemetry-instrumentation-foo' in install
     assert 'need to install opentelemetry-instrumentation-bar' in recommended
     assert 'need to install opentelemetry-instrumentation-foo' in recommended
+
+    monkeypatch.setattr(logfire._internal.cli.run, 'is_uv_installed', lambda: False)
+    _, install = get_recommendation_texts(recs)
+    assert 'pip install opentelemetry-instrumentation-bar opentelemetry-instrumentation-foo' in install
+
+
+def test_get_recommendation_texts_httpx2_upgrade(monkeypatch: pytest.MonkeyPatch) -> None:
+    recs = {
+        InstrumentationRecommendation(
+            HTTPX_OTEL_PACKAGE,
+            ('httpx2',),
+            '0.65b0',
+            already_installed=True,
+        )
+    }
+
+    recommended, install = get_recommendation_texts(recs)
+
+    assert 'httpx2 (need to upgrade opentelemetry-instrumentation-httpx>=0.65b0)' in recommended
+    assert "uv add 'logfire[httpx]' 'opentelemetry-instrumentation-httpx>=0.65b0'" in install
+
+    monkeypatch.setattr(logfire._internal.cli.run, 'is_uv_installed', lambda: False)
+    _, install = get_recommendation_texts(recs)
+    assert "pip install -U 'logfire[httpx]' 'opentelemetry-instrumentation-httpx>=0.65b0'" in install
+
+
+@pytest.mark.parametrize(
+    ('targets', 'formatted_targets'),
+    [
+        (('foo', 'bar'), 'foo and bar'),
+        (('foo', 'bar', 'baz'), 'foo, bar, and baz'),
+    ],
+)
+def test_get_recommendation_texts_formats_multiple_targets(targets: tuple[str, ...], formatted_targets: str) -> None:
+    recommended, _ = get_recommendation_texts(
+        {InstrumentationRecommendation('opentelemetry-instrumentation-foo', targets)}
+    )
+
+    assert f'{formatted_targets} (need to install opentelemetry-instrumentation-foo)' in recommended
+
+
+def test_get_recommendation_texts_marks_ambiguous_packages():
+    recs = {
+        InstrumentationRecommendation('opentelemetry-instrumentation-foo', ('foo',)),
+        InstrumentationRecommendation('opentelemetry-instrumentation-requests', ('requests',)),
+        InstrumentationRecommendation('opentelemetry-instrumentation-sqlite3', ('sqlite3',)),
+        InstrumentationRecommendation('opentelemetry-instrumentation-urllib', ('urllib',)),
+    }
+    recommended, _ = get_recommendation_texts(recs)
+
+    assert '☐ foo (need to install opentelemetry-instrumentation-foo)' in recommended
+    assert '☐ requests [*] (need to install opentelemetry-instrumentation-requests)' in recommended
+    assert '☐ sqlite3 [*] (need to install opentelemetry-instrumentation-sqlite3)' in recommended
+    assert '☐ urllib [*] (need to install opentelemetry-instrumentation-urllib)' in recommended
+    assert (
+        '[*] `requests`, `sqlite3`, and `urllib` may not actually be used by your app, '
+        'in which case you can ignore these recommendations'
+    ) in recommended
+
+
+def test_get_recommendation_texts_formats_two_ambiguous_packages():
+    recs = {
+        InstrumentationRecommendation('opentelemetry-instrumentation-requests', ('requests',)),
+        InstrumentationRecommendation('opentelemetry-instrumentation-sqlite3', ('sqlite3',)),
+    }
+    recommended, _ = get_recommendation_texts(recs)
+
+    assert (
+        '[*] `requests` and `sqlite3` may not actually be used by your app, '
+        'in which case you can ignore these recommendations'
+    ) in recommended
 
 
 def test_instrument_packages_openai() -> None:
@@ -1642,6 +700,248 @@ async def test_instrument_packages_aiohttp_client() -> None:
         AioHttpClientInstrumentor().uninstrument()
 
 
+def test_instrument_packages_falls_back_to_botocore_instrumentor(exporter: TestExporter) -> None:
+    import boto3
+    from botocore.stub import Stubber
+    from opentelemetry.instrumentation.botocore import BotocoreInstrumentor
+
+    try:
+        result = instrument_packages(
+            {'opentelemetry-instrumentation-botocore'},
+            {'opentelemetry-instrumentation-botocore': 'botocore'},
+        )
+
+        # boto3 and botocore are only partially typed.
+        client = cast(Any, boto3).client(
+            's3', region_name='us-east-1', aws_access_key_id='test', aws_secret_access_key='test'
+        )
+        with cast(Any, Stubber(client)) as stubber:
+            stubber.add_response('list_buckets', {'Buckets': []})
+            client.list_buckets()
+    finally:
+        BotocoreInstrumentor().uninstrument()
+
+    assert result == snapshot(['botocore'])
+    assert exporter.exported_spans_as_dict(parse_json_attributes=True) == snapshot(
+        [
+            {
+                'name': 'S3.ListBuckets',
+                'context': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'parent': None,
+                'start_time': 1000000000,
+                'end_time': 2000000000,
+                'attributes': {
+                    'rpc.system': 'aws-api',
+                    'rpc.service': 'S3',
+                    'rpc.method': 'ListBuckets',
+                    'cloud.region': 'us-east-1',
+                    'server.address': 's3.amazonaws.com',
+                    'server.port': 443,
+                    'logfire.span_type': 'span',
+                    'logfire.msg': 'S3.ListBuckets',
+                },
+            }
+        ]
+    )
+
+
+class _FakeInstrumentor(BaseInstrumentor):
+    """Records the keyword arguments it's instrumented with. Make subclasses with `_fake_instrumentor()`."""
+
+    dependencies: tuple[str, ...] = ()
+    instrument_calls: list[dict[str, Any]]
+
+    def instrumentation_dependencies(self) -> tuple[str, ...]:
+        return self.dependencies
+
+    def _instrument(self, **kwargs: Any) -> None:
+        self.instrument_calls.append(kwargs)
+
+    def _uninstrument(self, **kwargs: Any) -> None:
+        pass
+
+
+def _fake_instrumentor(*dependencies: str) -> type[_FakeInstrumentor]:
+    """Make a new instrumentor class, because instrumentors are singletons per class."""
+
+    class FakeInstrumentor(_FakeInstrumentor):
+        pass
+
+    FakeInstrumentor.dependencies = dependencies
+    FakeInstrumentor.instrument_calls = []
+    return FakeInstrumentor
+
+
+def _install_fake_package(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    package: str,
+    requires: tuple[str, ...] = (),
+    **instrumentors: object,
+) -> None:
+    """Install `opentelemetry-instrumentation-<package>` with `instrumentors` as its entry points, in that order.
+
+    `requires` are the libraries it instruments, i.e. its `instruments` extra.
+    """
+    module_name = f'logfire_test_instrumentors_{package}'
+    monkeypatch.setitem(sys.modules, module_name, types.SimpleNamespace(**instrumentors))
+    dist_info = tmp_path / f'opentelemetry_instrumentation_{package}-1.0.dist-info'
+    dist_info.mkdir()
+    requirements = ''.join(f'Requires-Dist: {requirement}; extra == "instruments"\n' for requirement in requires)
+    (dist_info / 'METADATA').write_text(f'Name: opentelemetry-instrumentation-{package}\nVersion: 1.0\n{requirements}')
+    entry_points = ''.join(f'{name} = {module_name}:{name}\n' for name in instrumentors)
+    (dist_info / 'entry_points.txt').write_text(f'[opentelemetry_instrumentor]\n{entry_points}')
+    monkeypatch.setattr(sys, 'path', [str(tmp_path), *sys.path])
+
+
+def _instrument_fallback_packages(*packages: str) -> list[str]:
+    """Call `instrument_packages()` for packages without a Logfire method, so they use the fallback."""
+    otel_packages = {f'opentelemetry-instrumentation-{package}': package for package in packages}
+    return instrument_packages(set(otel_packages), otel_packages)
+
+
+def test_instrument_packages_fallback_activates_every_usable_instrumentor_with_logfire_providers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    missing_library = _fake_instrumentor('logfire-test-missing-library')
+    first = _fake_instrumentor()
+    second = _fake_instrumentor()
+    # Like botocore's package, which registers the aiobotocore instrumentor before the botocore one.
+    _install_fake_package(tmp_path, monkeypatch, 'foo', missing_library=missing_library, first=first, second=second)
+
+    assert _instrument_fallback_packages('foo') == ['foo']
+    config = logfire.DEFAULT_LOGFIRE_INSTANCE.config
+    providers = {
+        'tracer_provider': config.get_tracer_provider(),
+        'meter_provider': config.get_meter_provider(),
+        'logger_provider': config.get_logger_provider(),
+    }
+    assert missing_library.instrument_calls == []
+    assert first.instrument_calls == [providers]
+    assert second.instrument_calls == [providers]
+
+
+def test_instrument_packages_fallback_skips_missing_libraries_quietly(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # foo's package requires a library that isn't installed.
+    _install_fake_package(tmp_path, monkeypatch, 'foo', requires=('logfire-test-missing-library',))
+    # bar's package is usable, but this instrumentor needs a library that isn't installed.
+    _install_fake_package(
+        tmp_path, monkeypatch, 'bar', missing_library=_fake_instrumentor('logfire-test-missing-library')
+    )
+
+    # The test suite turns warnings into errors, so this also checks that nothing warns.
+    assert _instrument_fallback_packages('foo', 'bar') == []
+
+
+@pytest.mark.parametrize(
+    'error',
+    [
+        pytest.param(RuntimeError('broken instrumentor'), id='error'),
+        # Only a missing library is skipped quietly; a missing module warns like any other failure.
+        pytest.param(ModuleNotFoundError("No module named 'missing'"), id='missing-module'),
+    ],
+)
+def test_instrument_packages_fallback_warns_on_broken_instrumentor(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    _install_fake_package(tmp_path, monkeypatch, 'foo', broken=Mock(side_effect=error))
+
+    with pytest.warns(UserWarning) as warnings_record:
+        result = _instrument_fallback_packages('foo')
+
+    assert result == []
+    assert [str(w.message) for w in warnings_record] == [
+        f'Failed to instrument with logfire_test_instrumentors_foo:broken: {error!r}'
+    ]
+
+
+def test_instrument_packages_fallback_warns_when_package_requirements_cannot_be_checked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # OpenTelemetry can't parse this requirement, like old OpenTelemetry versions can't read any distribution.
+    _install_fake_package(tmp_path, monkeypatch, 'foo', requires=('not valid!',), foo=_fake_instrumentor())
+
+    with pytest.warns(UserWarning) as warnings_record:
+        result = _instrument_fallback_packages('foo')
+
+    assert result == []
+    # The explanation comes from `packaging`.
+    assert [str(w.message) for w in warnings_record] == [
+        IsStr(regex=r'Failed to instrument with opentelemetry-instrumentation-foo: InvalidRequirement\(.*')
+    ]
+
+
+def test_instrument_packages_fallback_warns_when_entry_points_cannot_be_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install_fake_package(tmp_path, monkeypatch, 'foo')
+    # An entry point needs `name = module:attribute`, so a line without `=` is malformed.
+    (tmp_path / 'opentelemetry_instrumentation_foo-1.0.dist-info' / 'entry_points.txt').write_text(
+        '[opentelemetry_instrumentor]\nfoo\n'
+    )
+
+    with pytest.warns(UserWarning) as warnings_record:
+        result = _instrument_fallback_packages('foo')
+
+    assert result == []
+    # The explanation comes from `importlib.metadata`.
+    assert [str(w.message) for w in warnings_record] == [
+        IsStr(regex=r'Failed to instrument with opentelemetry-instrumentation-foo: TypeError\(.*')
+    ]
+
+
+@pytest.mark.parametrize(
+    'requires, dependencies, message',
+    [
+        pytest.param(
+            ('pytest>=999',),
+            (),
+            r'Failed to instrument with opentelemetry-instrumentation-foo: .*pytest>=999.*',
+            id='package',
+        ),
+        pytest.param(
+            (),
+            ('pytest>=999',),
+            r'Failed to instrument with logfire_test_instrumentors_foo:foo: .*pytest>=999.*',
+            id='instrumentor',
+        ),
+    ],
+)
+def test_instrument_packages_fallback_warns_on_unsupported_versions(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    requires: tuple[str, ...],
+    dependencies: tuple[str, ...],
+    message: str,
+) -> None:
+    # pytest is installed, but no version of it satisfies `pytest>=999`.
+    _install_fake_package(tmp_path, monkeypatch, 'foo', requires=requires, foo=_fake_instrumentor(*dependencies))
+
+    with pytest.warns(UserWarning) as warnings_record:
+        result = _instrument_fallback_packages('foo')
+
+    assert result == []
+    # OpenTelemetry's explanation includes the installed pytest version.
+    assert [str(w.message) for w in warnings_record] == [IsStr(regex=message)]
+
+
+def test_instrument_packages_no_fallback_when_logfire_method_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    usable = _fake_instrumentor()
+    _install_fake_package(tmp_path, monkeypatch, 'foo', foo=usable)
+    fake_logfire = types.SimpleNamespace(instrument_foo=Mock(side_effect=RuntimeError('instrumentation failed')))
+    monkeypatch.setattr(logfire._internal.cli.run, 'logfire', fake_logfire)
+
+    result = instrument_packages({'opentelemetry-instrumentation-foo'}, {'opentelemetry-instrumentation-foo': 'foo'})
+
+    assert result == []
+    fake_logfire.instrument_foo.assert_called_once_with()
+    assert usable.instrument_calls == []
+
+
 def test_split_args_action() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--foo', action=SplitArgs)
@@ -1649,28 +949,7 @@ def test_split_args_action() -> None:
     assert args.foo == ['a', 'b', 'c']
 
 
-def test_org_project_action() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--project', action=OrgProjectAction)
-    args = parser.parse_args(['--project', 'organization/project'])
-    assert args.project == 'project'
-    assert args.organization == 'organization'
-
-    # Missing `/` separation.
-    with pytest.raises(SystemExit):
-        args = parser.parse_args(['--project', 'organization'])
-
-    # Empty project or organization name.
-    with pytest.raises(SystemExit):
-        args = parser.parse_args(['--project', 'organization/'])
-
-    # Can't split multiple `/`.
-    with pytest.raises(SystemExit):
-        args = parser.parse_args(['--project', 'organization/project/extra'])
-
-
-def test_instrumented_packages_text_filters_starlette_and_urllib3():
-    # Both special cases: fastapi/starlette and requests/urllib3
+def test_instrumented_packages_text_filters_starlette_and_shows_urllib3():
     installed_otel_pkgs = {
         'opentelemetry-instrumentation-fastapi',
         'opentelemetry-instrumentation-starlette',
@@ -1687,18 +966,291 @@ Your instrumentation checklist:
 
 ✓ fastapi (installed and instrumented)
 ✓ requests (installed and instrumented)
+✓ urllib3 (installed and instrumented)
 """
     )
+
+
+@pytest.mark.parametrize('fastapi_instrumentor_installed', [False, True])
+def test_instrumented_packages_text_shows_starlette_without_fastapi_instrumentation(
+    fastapi_instrumentor_installed: bool,
+) -> None:
+    installed_otel_pkgs = {'opentelemetry-instrumentation-starlette'}
+    if fastapi_instrumentor_installed:
+        installed_otel_pkgs.add('opentelemetry-instrumentation-fastapi')
+    text = instrumented_packages_text(installed_otel_pkgs, ['starlette'], {'fastapi', 'starlette'})
+    assert '✓ starlette (installed and instrumented)' in str(text)
 
 
 def test_parse_run_no_script(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr('logfire.configure', configure_mock := Mock())
     monkeypatch.setattr('logfire._internal.cli.run.instrument_package', Mock())
+    monkeypatch.setattr('logfire._internal.cli.run.instrument_with_entry_points', Mock(return_value=False))
 
     with pytest.raises(SystemExit):
         main(['run', '--no-summary'])
 
     assert configure_mock.call_count == 1
+
+
+@pytest.mark.parametrize('module', [False, True])
+def test_parse_run_global_tracer_in_fresh_process(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, module: bool
+) -> None:
+    script = tmp_path / 'traced_app.py'
+    script.write_text(
+        """
+import json
+
+from opentelemetry import trace
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+
+import logfire
+from logfire.testing import TestExporter
+
+exporter = TestExporter()
+logfire.configure(send_to_logfire=False, console=False, additional_span_processors=[SimpleSpanProcessor(exporter)])
+with trace.get_tracer('demo').start_as_current_span('otel parent'):
+    with logfire.span('native child'):
+        pass
+print(json.dumps(exporter.exported_spans_as_dict()))
+"""
+    )
+    monkeypatch.setenv('LOGFIRE_SEND_TO_LOGFIRE', 'false')
+    monkeypatch.setenv('LOGFIRE_CONSOLE', 'false')
+    target = ['-m', 'traced_app'] if module else [str(script)]
+    result = subprocess.run(
+        [
+            sys.executable,
+            '-m',
+            'logfire',
+            'run',
+            '--exclude',
+            ','.join(sorted(set(OTEL_INSTRUMENTATION_MAP.values()))),
+            *target,
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
+    spans = json.loads(result.stdout)
+    assert [span['name'] for span in spans] == ['native child', 'otel parent']
+    child, parent = spans
+    assert child['parent'] == parent['context']
+    assert child['context']['trace_id'] == parent['context']['trace_id']
+    assert 'Overriding of current TracerProvider is not allowed' not in result.stderr
+
+
+@pytest.mark.parametrize('module', [False, True])
+@pytest.mark.parametrize('exclude_flask', [False, True])
+def test_parse_run_flask_in_fresh_process(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, module: bool, exclude_flask: bool
+) -> None:
+    script = tmp_path / 'flask_app.py'
+    script.write_text(
+        """
+import json
+
+from flask import Flask
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+
+import logfire
+from logfire.testing import TestExporter
+
+exporter = TestExporter()
+logfire.configure(send_to_logfire=False, console=False, additional_span_processors=[SimpleSpanProcessor(exporter)])
+app = Flask(__name__)
+
+@app.get('/')
+def homepage():
+    return 'hello'
+
+response = app.test_client().get('/')
+assert response.status_code == 200
+assert response.text == 'hello'
+print(json.dumps(exporter.exported_spans_as_dict()))
+"""
+    )
+    monkeypatch.setenv('LOGFIRE_SEND_TO_LOGFIRE', 'false')
+    monkeypatch.setenv('LOGFIRE_CONSOLE', 'false')
+    # Exercise discovery and dispatch with only Flask enabled, regardless of other installed integrations.
+    excluded = set(OTEL_INSTRUMENTATION_MAP.values()) - {'flask'}
+    if exclude_flask:
+        excluded.add('flask')
+    target = ['-m', 'flask_app'] if module else [str(script)]
+    result = subprocess.run(
+        [sys.executable, '-m', 'logfire', 'run', '--summary', '--exclude', ','.join(sorted(excluded)), *target],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
+    spans = json.loads(result.stdout)
+    if exclude_flask:
+        assert spans == []
+        assert 'flask (installed and instrumented)' not in result.stderr
+    else:
+        assert [span['name'] for span in spans] == ['GET /']
+        assert spans[0]['attributes']['http.route'] == '/'
+        assert spans[0]['attributes']['http.status_code'] == 200
+        assert spans[0]['attributes']['logfire.msg'] == 'GET /'
+        assert 'flask (installed and instrumented)' in result.stderr
+
+
+@pytest.mark.parametrize('module', [False, True])
+@pytest.mark.parametrize('exclude_starlette', [False, True])
+def test_parse_run_starlette_in_fresh_process(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, module: bool, exclude_starlette: bool
+) -> None:
+    script = tmp_path / 'starlette_app.py'
+    script.write_text(
+        """
+import json
+
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import PlainTextResponse
+from starlette.routing import Route
+from starlette.testclient import TestClient
+
+import logfire
+from logfire.testing import TestExporter
+
+exporter = TestExporter()
+logfire.configure(send_to_logfire=False, console=False, additional_span_processors=[SimpleSpanProcessor(exporter)])
+
+async def homepage(request: Request) -> PlainTextResponse:
+    return PlainTextResponse('hello')
+
+app = Starlette(routes=[Route('/hello/{name}', homepage)])
+with TestClient(app) as client:
+    response = client.get('/hello/world')
+assert response.status_code == 200
+assert response.text == 'hello'
+print(json.dumps(exporter.exported_spans_as_dict()))
+"""
+    )
+    monkeypatch.setenv('LOGFIRE_SEND_TO_LOGFIRE', 'false')
+    monkeypatch.setenv('LOGFIRE_CONSOLE', 'false')
+    # Exercise discovery and dispatch with only Starlette enabled, regardless of other installed integrations.
+    excluded = set(OTEL_INSTRUMENTATION_MAP.values()) - {'starlette'}
+    if exclude_starlette:
+        excluded.add('starlette')
+    target = ['-m', 'starlette_app'] if module else [str(script)]
+    result = subprocess.run(
+        [sys.executable, '-m', 'logfire', 'run', '--summary', '--exclude', ','.join(sorted(excluded)), *target],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
+    spans = json.loads(result.stdout)
+    if exclude_starlette:
+        assert spans == []
+        assert 'starlette (installed and instrumented)' not in result.stderr
+    else:
+        # The default CLI configuration keeps the server span and filters send/receive spans.
+        assert [span['name'] for span in spans] == ['GET /hello/{name}']
+        assert spans[0]['attributes']['http.route'] == '/hello/{name}'
+        assert spans[0]['attributes']['http.status_code'] == 200
+        assert spans[0]['attributes']['logfire.msg'] == 'GET /hello/world'
+        assert 'starlette (installed and instrumented)' in result.stderr
+
+
+@pytest.mark.parametrize('module', [False, True])
+@pytest.mark.parametrize('instrumentation', ['fastapi', 'both', 'excluded', 'explicit', 'excluded-explicit'])
+def test_parse_run_fastapi_in_fresh_process(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, module: bool, instrumentation: str
+) -> None:
+    pytest.importorskip('fastapi', reason='FastAPI requires pydantic>=2.7', exc_type=ImportError)
+    script = tmp_path / 'fastapi_app.py'
+    script.write_text(
+        """
+import json
+import sys
+
+from fastapi import FastAPI
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import PlainTextResponse
+from starlette.routing import Route
+from starlette.testclient import TestClient
+
+import logfire
+from logfire.testing import TestExporter
+
+exporter = TestExporter()
+logfire.configure(send_to_logfire=False, console=False, additional_span_processors=[SimpleSpanProcessor(exporter)])
+app = FastAPI()
+if 'explicit' in sys.argv:
+    logfire.instrument_fastapi(app)
+
+@app.get('/items/{item_id}')
+async def homepage(item_id: int) -> dict[str, int]:
+    return {'item_id': item_id}
+
+async def standalone(request: Request) -> PlainTextResponse:
+    return PlainTextResponse('hello')
+
+starlette_app = Starlette(routes=[Route('/standalone', standalone)])
+with TestClient(app) as client:
+    assert client.get('/items/123').json() == {'item_id': 123}
+with TestClient(starlette_app) as client:
+    assert client.get('/standalone').text == 'hello'
+print(json.dumps(exporter.exported_spans_as_dict(parse_json_attributes=True)))
+"""
+    )
+    monkeypatch.setenv('LOGFIRE_SEND_TO_LOGFIRE', 'false')
+    monkeypatch.setenv('LOGFIRE_CONSOLE', 'false')
+    enabled: set[str] = {'fastapi', 'starlette'} if instrumentation == 'both' else {'fastapi'}
+    if instrumentation.startswith('excluded'):
+        enabled = set()
+    excluded = set(OTEL_INSTRUMENTATION_MAP.values()) - enabled
+    target = ['-m', 'fastapi_app'] if module else [str(script)]
+    if 'explicit' in instrumentation:
+        target.append('explicit')
+    result = subprocess.run(
+        [sys.executable, '-m', 'logfire', 'run', '--summary', '--exclude', ','.join(sorted(excluded)), *target],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    if instrumentation == 'explicit':
+        assert result.returncode != 0
+        assert (
+            'Global FastAPI instrumentation cannot be combined with logfire.instrument_fastapi(app). '
+            'Run your application with `logfire run --exclude fastapi ...` to use app-specific instrumentation instead. '
+            'If you need both global and app-specific instrumentation, please open an issue at '
+            'https://github.com/pydantic/logfire/issues.'
+        ) in result.stderr
+        return
+    assert result.returncode == 0, result.stderr
+    spans = json.loads(result.stdout)
+    if instrumentation == 'excluded':
+        # FastAPI's own native telemetry may remain active, without Logfire's enrichment.
+        assert not any('fastapi.arguments.start_timestamp' in span['attributes'] for span in spans)
+        assert 'fastapi (installed and instrumented)' not in result.stderr
+    else:
+        expected = ['GET /items/{item_id}']
+        if instrumentation == 'both':
+            expected.append('GET /standalone')
+        assert [span['name'] for span in spans] == expected
+        attributes = spans[0]['attributes']
+        assert attributes['fastapi.route.name'] == 'homepage'
+        assert attributes['fastapi.arguments.values'] == {'item_id': 123}
+        assert attributes['fastapi.arguments.errors'] == []
+        for phase in ('arguments', 'endpoint_function'):
+            for boundary in ('start_timestamp', 'end_timestamp'):
+                assert f'fastapi.{phase}.{boundary}' in attributes
+        assert attributes['http.status_code'] == 200
+        assert ('fastapi (installed and instrumented)' in result.stderr) == (instrumentation != 'excluded-explicit')
 
 
 def test_parse_run_script(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
@@ -1727,6 +1279,20 @@ def test_parse_run_script_with_summary(monkeypatch: pytest.MonkeyPatch, capsys: 
     assert instrument_package_mock.call_args_list == [(('openai',),)]
 
 
+def test_parse_run_script_relative_path(
+    tmp_dir_cwd: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_dir_cwd / 'main.py').write_text('print(__file__, (lambda: 0).__code__.co_filename)')
+    monkeypatch.setattr('logfire.configure', Mock())
+    monkeypatch.setattr('logfire._internal.cli.run.instrument_package', Mock())
+    monkeypatch.setattr('logfire._internal.cli.run.OTEL_INSTRUMENTATION_MAP', {'openai': 'openai'})
+
+    main(['run', '--no-summary', 'main.py'])
+
+    script_path = os.path.abspath('main.py')
+    assert capsys.readouterr().out == f'{script_path} {script_path}\n'
+
+
 def test_parse_run_module(
     tmp_dir_cwd: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -1742,302 +1308,146 @@ def test_parse_run_module(
     assert instrument_package_mock.call_args_list == [(('openai',),)]
 
 
-@pytest.fixture()
-def prompt_http_calls() -> Generator[None]:
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                'logfire._internal.auth.UserTokenCollection.get_token',
-                return_value=UserToken(
-                    token='', base_url='https://logfire-us.pydantic.dev', expiration='2099-12-31T23:59:59'
-                ),
-            )
-        )
+def test_parse_run_console_entry_point(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen_argv: list[str] = []
 
-        m = requests_mock.Mocker()
-        stack.enter_context(m)
-        m.get(
-            'https://logfire-us.pydantic.dev/v1/organizations/fake_org/projects/myproject/prompts',
-            response_list=[
-                {
-                    'json': {'prompt': 'This is the prompt\n'},
-                }
-            ],
-        )
+    def console_main() -> None:
+        seen_argv.extend(sys.argv)
 
-        m.post(
-            'https://logfire-us.pydantic.dev/v1/organizations/fake_org/projects/myproject/read-tokens',
-            json={'token': 'fake_token'},
-        )
+    entry_point = Mock()
+    entry_point.load.return_value = console_main
+    entry_points = Mock(return_value=[entry_point])
+    context = Mock(installed_otel_pkgs=set(), instrument_pkg_map={})
+    monkeypatch.setattr('logfire.configure', Mock())
+    monkeypatch.setattr('logfire._internal.cli.run.collect_instrumentation_context', Mock(return_value=context))
+    monkeypatch.setattr('logfire._internal.cli.run.importlib.metadata.entry_points', entry_points)
 
-        yield
+    main(['run', '--no-summary', 'demo-cli', '--target-option'])
+
+    assert seen_argv == ['demo-cli', '--target-option']
+    entry_points.assert_called_once_with(group='console_scripts', name='demo-cli')
+    entry_point.load.assert_called_once_with()
 
 
-def test_parse_prompt(prompt_http_calls: None, capsys: pytest.CaptureFixture[str]) -> None:
-    main(['prompt', '--project', 'fake_org/myproject', 'fix-span-issue:123'])
-
-    assert capsys.readouterr().out == snapshot('This is the prompt\n')
-
-
-def test_parse_prompt_codex(
-    prompt_http_calls: None, capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_parse_run_console_entry_point_is_loaded_before_working_directory(
+    tmp_dir_cwd: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(shutil, 'which', lambda x: True)  # type: ignore
+    installed_dir = tmp_path / 'installed'
+    installed_dir.mkdir()
+    marker = tmp_path / 'ran-installed-entry-point'
+    module_name = 'shadowed_console_entry_point'
+    (installed_dir / f'{module_name}.py').write_text(
+        f'from pathlib import Path\ndef main():\n    Path({str(marker)!r}).touch()\n'
+    )
+    (tmp_dir_cwd / f'{module_name}.py').write_text("def main():\n    raise AssertionError('loaded local module')\n")
+    monkeypatch.setattr(sys, 'path', [str(installed_dir), *sys.path])
+    monkeypatch.delitem(sys.modules, module_name, raising=False)
+    entry_point = importlib.metadata.EntryPoint(name='demo-cli', value=f'{module_name}:main', group='console_scripts')
+    context = Mock(installed_otel_pkgs=set(), instrument_pkg_map={})
+    monkeypatch.setattr('logfire.configure', Mock())
+    monkeypatch.setattr('logfire._internal.cli.run.collect_instrumentation_context', Mock(return_value=context))
+    monkeypatch.setattr('logfire._internal.cli.run.importlib.metadata.entry_points', Mock(return_value=[entry_point]))
 
-    codex_path = tmp_path / 'codex'
-    codex_path.mkdir()
-    codex_config_path = codex_path / 'config.toml'
-    codex_config_path.write_text('')
+    main(['run', '--no-summary', 'demo-cli'])
 
-    with patch.dict(os.environ, {'CODEX_HOME': str(codex_path)}):
-        main(['prompt', '--project', 'fake_org/myproject', 'fix-span-issue:123', '--codex'])
-
-    assert codex_config_path.read_text() == snapshot("""\
-
-[mcp_servers.logfire]
-command = "uvx"
-args = ["logfire-mcp@latest"]
-env = { "LOGFIRE_READ_TOKEN" = "fake_token" }
-""")
-    out, err = capsys.readouterr()
-    assert out == snapshot('This is the prompt\n')
-    assert err == snapshot("""\
-Logfire MCP server not found. Creating a read token...
-Logfire MCP server added to Codex.
-""")
+    assert marker.exists()
 
 
-def test_parse_prompt_codex_not_installed(
-    prompt_http_calls: None, capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_parse_run_prefers_console_entry_point_over_same_named_local_file(
+    tmp_dir_cwd: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(shutil, 'which', lambda x: False)  # type: ignore
+    (tmp_dir_cwd / 'demo-cli').write_text("raise AssertionError('ran local file')\n")
+    console_main = Mock(return_value=None)
+    entry_point = Mock()
+    entry_point.load.return_value = console_main
+    context = Mock(installed_otel_pkgs=set(), instrument_pkg_map={})
+    monkeypatch.setattr('logfire.configure', Mock())
+    monkeypatch.setattr('logfire._internal.cli.run.collect_instrumentation_context', Mock(return_value=context))
+    monkeypatch.setattr('logfire._internal.cli.run.importlib.metadata.entry_points', Mock(return_value=[entry_point]))
 
-    with pytest.raises(SystemExit):
-        main(['prompt', '--project', 'fake_org/myproject', 'fix-span-issue:123', '--codex'])
+    main(['run', '--no-summary', 'demo-cli'])
 
-    assert capsys.readouterr().err == snapshot("""\
-codex is not installed. Install `codex`, or remove the `--codex` flag.
-""")
+    console_main.assert_called_once_with()
 
 
-def test_parse_prompt_codex_config_not_found(
-    prompt_http_calls: None, capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize('target', ['demo-cli', './demo-cli'])
+def test_parse_run_local_file_named_like_a_command(
+    tmp_dir_cwd: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], target: str
 ) -> None:
-    monkeypatch.setattr(shutil, 'which', lambda x: True)  # type: ignore
+    (tmp_dir_cwd / 'demo-cli').write_text("print('ran local file')\n")
+    context = Mock(installed_otel_pkgs=set(), instrument_pkg_map={})
+    monkeypatch.setattr('logfire.configure', Mock())
+    monkeypatch.setattr('logfire._internal.cli.run.collect_instrumentation_context', Mock(return_value=context))
+    # No installed command for a bare name; a path never looks one up.
+    entry_points = Mock(return_value=[])
+    monkeypatch.setattr('logfire._internal.cli.run.importlib.metadata.entry_points', entry_points)
 
-    codex_path = tmp_path / 'codex'
-    codex_path.mkdir()
+    main(['run', '--no-summary', target])
 
-    with patch.dict(os.environ, {'CODEX_HOME': str(codex_path)}), pytest.raises(SystemExit):
-        main(['prompt', '--project', 'fake_org/myproject', 'fix-span-issue:123', '--codex'])
+    assert capsys.readouterr().out == 'ran local file\n'
+    assert entry_points.call_count == (target == 'demo-cli')
 
-    assert capsys.readouterr().err == snapshot(
-        'Codex config file not found. Install `codex`, or remove the `--codex` flag.\n'
+
+def test_parse_run_instruments_packages_before_working_directory(
+    tmp_dir_cwd: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    installed_dir = tmp_path / 'installed'
+    installed_dir.mkdir()
+    marker = tmp_path / 'imported-installed-package'
+    module_name = 'shadowed_instrumentation_target'
+    (installed_dir / f'{module_name}.py').write_text(f'from pathlib import Path\nPath({str(marker)!r}).touch()\n')
+    (tmp_dir_cwd / f'{module_name}.py').write_text("raise AssertionError('imported local module')\n")
+    # `python -m logfire` puts the working directory first on `sys.path`.
+    monkeypatch.setattr(sys, 'path', [str(tmp_dir_cwd), str(installed_dir), *sys.path])
+    monkeypatch.delitem(sys.modules, module_name, raising=False)
+    context = Mock(installed_otel_pkgs={'opentelemetry-instrumentation-demo'})
+    context.instrument_pkg_map = {'opentelemetry-instrumentation-demo': module_name}
+    # Give the fake package a Logfire method, so `logfire run` imports it through `instrument_package`.
+    monkeypatch.setattr(logfire, f'instrument_{module_name}', Mock(), raising=False)
+    monkeypatch.setattr('logfire.configure', Mock())
+    monkeypatch.setattr('logfire._internal.cli.run.collect_instrumentation_context', Mock(return_value=context))
+    monkeypatch.setattr('logfire._internal.cli.run.instrument_package', importlib.import_module)
+    monkeypatch.setattr('logfire._internal.cli.run.importlib.metadata.entry_points', Mock(return_value=[]))
+
+    with pytest.raises(FileNotFoundError):
+        main(['run', '--no-summary', 'missing-cli'])
+
+    assert marker.exists()
+
+
+def test_parse_run_console_entry_point_exit_code(monkeypatch: pytest.MonkeyPatch) -> None:
+    entry_point = Mock()
+    entry_point.load.return_value = lambda: 17
+    context = Mock(installed_otel_pkgs=set(), instrument_pkg_map={})
+    monkeypatch.setattr('logfire.configure', Mock())
+    monkeypatch.setattr('logfire._internal.cli.run.collect_instrumentation_context', Mock(return_value=context))
+    monkeypatch.setattr('logfire._internal.cli.run.importlib.metadata.entry_points', Mock(return_value=[entry_point]))
+
+    with pytest.raises(SystemExit, match='17'):
+        main(['run', '--no-summary', 'demo-cli'])
+
+
+def test_parse_run_console_entry_point_ambiguity(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    context = Mock(installed_otel_pkgs=set(), instrument_pkg_map={})
+    monkeypatch.setattr('logfire.configure', Mock())
+    monkeypatch.setattr('logfire._internal.cli.run.collect_instrumentation_context', Mock(return_value=context))
+    monkeypatch.setattr(
+        'logfire._internal.cli.run.importlib.metadata.entry_points', Mock(return_value=[Mock(), Mock()])
     )
 
-
-def test_parse_prompt_codex_logfire_mcp_installed(
-    prompt_http_calls: None, capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(shutil, 'which', lambda x: True)  # type: ignore
-
-    codex_path = tmp_path / 'codex'
-    codex_path.mkdir()
-    codex_config_path = codex_path / 'config.toml'
-    codex_config_path.write_text('logfire-mcp is installed')
-
-    with patch.dict(os.environ, {'CODEX_HOME': str(codex_path)}):
-        main(['prompt', '--project', 'fake_org/myproject', 'fix-span-issue:123', '--codex'])
-
-    assert capsys.readouterr().out == snapshot('This is the prompt\n')
-
-
-def test_parse_prompt_claude(
-    prompt_http_calls: None, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(shutil, 'which', lambda x: True)  # type: ignore
-
-    def logfire_mcp_installed(_: list[str]) -> bytes:
-        return b'logfire-mcp is installed'
-
-    monkeypatch.setattr(subprocess, 'check_output', logfire_mcp_installed)
-    main(['prompt', '--project', 'fake_org/myproject', 'fix-span-issue:123', '--claude'])
-
-    assert capsys.readouterr().out == snapshot('This is the prompt\n')
-
-
-def test_parse_prompt_claude_not_installed(
-    prompt_http_calls: None, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(shutil, 'which', lambda x: False)  # type: ignore
-
     with pytest.raises(SystemExit):
-        main(['prompt', '--project', 'fake_org/myproject', 'fix-span-issue:123', '--claude'])
+        main(['run', '--no-summary', 'demo-cli'])
 
-    assert capsys.readouterr().err == snapshot("""\
-claude is not installed. Install `claude`, or remove the `--claude` flag.
-""")
+    assert capsys.readouterr().err == 'Multiple installed packages provide the `demo-cli` console command.\n'
 
 
-def test_parse_prompt_claude_no_mcp(
-    prompt_http_calls: None, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(shutil, 'which', lambda x: True)  # type: ignore
+def test_parse_run_unknown_console_entry_point(monkeypatch: pytest.MonkeyPatch) -> None:
+    context = Mock(installed_otel_pkgs=set(), instrument_pkg_map={})
+    monkeypatch.setattr('logfire.configure', Mock())
+    monkeypatch.setattr('logfire._internal.cli.run.collect_instrumentation_context', Mock(return_value=context))
+    monkeypatch.setattr('logfire._internal.cli.run.importlib.metadata.entry_points', Mock(return_value=[]))
 
-    def logfire_mcp_installed(_: list[str]) -> bytes:
-        return b'not installed'
-
-    monkeypatch.setattr(subprocess, 'check_output', logfire_mcp_installed)
-    main(['prompt', '--project', 'fake_org/myproject', 'fix-span-issue:123', '--claude'])
-
-    out, err = capsys.readouterr()
-    assert out == snapshot('This is the prompt\n')
-    assert err == snapshot("""\
-Logfire MCP server not found. Creating a read token...
-Logfire MCP server added to Claude.
-""")
-
-
-def test_parse_prompt_opencode(
-    prompt_http_calls: None,
-    capsys: pytest.CaptureFixture[str],
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(shutil, 'which', lambda x: True)  # type: ignore
-    monkeypatch.setattr(Path, 'cwd', lambda: tmp_path)
-
-    def check_output(x: list[str]) -> bytes:
-        return tmp_path.as_posix().encode('utf-8')
-
-    monkeypatch.setattr(subprocess, 'check_output', check_output)
-
-    main(['prompt', '--project', 'fake_org/myproject', 'fix-span-issue:123', '--opencode'])
-
-    out, err = capsys.readouterr()
-    assert out == snapshot("""\
-This is the prompt
-""")
-    assert err == snapshot("""\
-Logfire MCP server not found. Creating a read token...
-Logfire MCP server added to OpenCode.
-""")
-
-
-def test_parse_prompt_opencode_no_git(
-    prompt_http_calls: None,
-    capsys: pytest.CaptureFixture[str],
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(shutil, 'which', lambda x: True)  # type: ignore
-    monkeypatch.setattr(Path, 'cwd', lambda: tmp_path)
-
-    def check_output(x: list[str]) -> bytes:
-        raise subprocess.CalledProcessError(1, x)
-
-    monkeypatch.setattr(subprocess, 'check_output', check_output)
-
-    main(['prompt', '--project', 'fake_org/myproject', 'fix-span-issue:123', '--opencode'])
-
-    out, err = capsys.readouterr()
-    assert out == snapshot("""\
-This is the prompt
-""")
-    assert err == snapshot("""\
-Logfire MCP server not found. Creating a read token...
-Logfire MCP server added to OpenCode.
-""")
-
-
-def test_parse_prompt_opencode_not_installed(
-    prompt_http_calls: None,
-    capsys: pytest.CaptureFixture[str],
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(shutil, 'which', lambda x: False)  # type: ignore
-    monkeypatch.setattr(Path, 'cwd', lambda: tmp_path)
-
-    with pytest.raises(SystemExit):
-        main(['prompt', '--project', 'fake_org/myproject', 'fix-span-issue:123', '--opencode'])
-
-    out, err = capsys.readouterr()
-    assert out == snapshot('')
-    assert err == snapshot("""\
-opencode is not installed. Install `opencode`, or remove the `--opencode` flag.
-""")
-
-
-def test_parse_prompt_opencode_logfire_mcp_installed(
-    prompt_http_calls: None,
-    capsys: pytest.CaptureFixture[str],
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(shutil, 'which', lambda x: True)  # type: ignore
-    monkeypatch.setattr(Path, 'cwd', lambda: tmp_path)
-
-    (tmp_path / 'opencode.jsonc').write_text("""
-{
-    "mcp": {
-        "logfire-mcp": {
-            "command": "uvx",
-            "args": ["logfire-mcp@latest"],
-            "env": {"LOGFIRE_READ_TOKEN": "fake_token"}
-        }
-    }
-}
-""")
-
-    def check_output(x: list[str]) -> bytes:
-        return tmp_path.as_posix().encode('utf-8')
-
-    monkeypatch.setattr(subprocess, 'check_output', check_output)
-
-    main(['prompt', '--project', 'fake_org/myproject', 'fix-span-issue:123', '--opencode'])
-
-    out, err = capsys.readouterr()
-    assert out == snapshot('This is the prompt\n')
-    assert err == snapshot('')
-
-
-def test_parse_opencode_logfire_mcp_not_installed_with_existing_config(
-    prompt_http_calls: None,
-    capsys: pytest.CaptureFixture[str],
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(shutil, 'which', lambda x: True)  # type: ignore
-    monkeypatch.setattr(Path, 'cwd', lambda: tmp_path)
-
-    (tmp_path / 'opencode.jsonc').write_text('{}')
-
-    def check_output(x: list[str]) -> bytes:
-        return tmp_path.as_posix().encode('utf-8')
-
-    monkeypatch.setattr(subprocess, 'check_output', check_output)
-
-    main(['prompt', '--project', 'fake_org/myproject', 'fix-span-issue:123', '--opencode'])
-
-    out, err = capsys.readouterr()
-    assert out == snapshot('This is the prompt\n')
-    assert err == snapshot("""\
-Logfire MCP server not found. Creating a read token...
-Logfire MCP server added to OpenCode.
-""")
-
-
-def test_base_url_and_logfire_url(
-    tmp_dir_cwd: Path, logfire_credentials: LogfireCredentials, capsys: pytest.CaptureFixture[str]
-):
-    logfire_credentials.write_creds_file(tmp_dir_cwd / '.logfire')
-    with pytest.warns(
-        DeprecationWarning, match='The `--logfire-url` argument is deprecated. Use `--base-url` instead.'
-    ):
-        main(['--logfire-url', 'https://logfire-us.pydantic.dev', 'whoami'])
-
-
-def test_main_module() -> None:
-    """Test that logfire.__main__ is importable for coverage."""
-    assert subprocess.run([sys.executable, '-m', 'logfire', '--help'], check=True).returncode == 0
+    with pytest.raises(FileNotFoundError):
+        main(['run', '--no-summary', 'missing-cli'])

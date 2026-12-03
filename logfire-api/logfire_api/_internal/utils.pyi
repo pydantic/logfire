@@ -1,5 +1,5 @@
 from _typeshed import Incomplete
-from collections.abc import Generator, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from logfire._internal.stack_info import is_user_code as is_user_code
@@ -15,12 +15,8 @@ from packaging.version import Version
 from pathlib import Path
 from requests import RequestException, Response
 from types import TracebackType
-from typing import Any, Callable, ParamSpec, TypeVar, TypedDict
+from typing import Any, ParamSpec, TypeVar, TypedDict
 
-_ = BaseExceptionGroup
-
-class BaseExceptionGroup(BaseException):
-    """Stub for BaseExceptionGroup for Python < 3.11."""
 SysExcInfo = tuple[type[BaseException], BaseException, TracebackType | None] | tuple[None, None, None]
 P = ParamSpec('P')
 T = TypeVar('T')
@@ -35,6 +31,19 @@ def uniquify_sequence(seq: Sequence[T]) -> tuple[T, ...]:
     """Remove duplicates from a sequence preserving order."""
 def safe_repr(obj: Any) -> str:
     """Return some kind of non-empty string representation of an object, catching exceptions."""
+def safe_str(obj: Any) -> str:
+    """Return `str(obj)`, or a placeholder if calling `str()` itself raises.
+
+    Some objects (notably exceptions that were never fully initialised) raise from `__str__`.
+    Callers on the telemetry path must never let that abort their own work, so the placeholder
+    deliberately avoids looking anything up on the object or its class.
+    """
+def safe_type_name(obj: Any) -> str:
+    """Return the bare class name of `obj`, or a placeholder if that lookup raises.
+
+    A metaclass can turn `__name__` into a property that raises, so even reading the class
+    name is not safe on the telemetry path.
+    """
 Truncatable = TypeVar('Truncatable', str, bytes, 'list[Any]', 'tuple[Any, ...]')
 
 def truncate_string(s: str, *, max_length: int, middle: str = '...') -> str:
@@ -44,7 +53,7 @@ def truncate_sequence(seq: Truncatable, *, max_length: int, middle: Truncatable)
 def read_toml_file(path: Path) -> dict[str, Any]:
     """Read a TOML file and return the parsed data.
 
-    It wraps the `tomllib.load` function from Python 3.11 or the `tomli.load` function from older versions.
+    It wraps `tomllib.load`.
     """
 
 class ReadableSpanDict(TypedDict):
@@ -78,7 +87,6 @@ class UnexpectedResponse(RequestException):
     def raise_for_status(cls, response: Response) -> None:
         """Like the requests method, but raises a more informative exception."""
 
-def ensure_data_dir_exists(data_dir: Path) -> None: ...
 def get_version(version: str) -> Version:
     """Return a packaging.version.Version object from a version string.
 
@@ -128,6 +136,14 @@ def platform_is_emscripten() -> bool:
     """Return True if the platform is Emscripten, e.g. Pyodide.
 
     Threads cannot be created on Emscripten, so we need to avoid any code that creates threads.
+    """
+def platform_is_aws_lambda() -> bool:
+    """Return True when running inside an AWS Lambda function.
+
+    Lambda freezes the execution environment between the end of the init phase and the first
+    invocation (and between invocations), so background work started during init may be
+    interrupted for minutes. `AWS_LAMBDA_FUNCTION_NAME` is set by the runtime in every Lambda
+    execution environment.
     """
 def canonicalize_exception_traceback(exc: BaseException, seen: set[int] | None = None) -> str:
     """Return a canonical string representation of an exception traceback.

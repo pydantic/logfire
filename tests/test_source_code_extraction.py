@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-import sys
+import ast
 from typing import Any
 
 import pytest
 from inline_snapshot import snapshot
 
 import logfire
+from logfire._internal import ast_utils
 from logfire._internal.ast_utils import InspectArgumentsFailedWarning
 from logfire.testing import TestExporter
 
@@ -60,7 +61,7 @@ def test_source_code_extraction_function(exporter: TestExporter) -> None:
                 'end_time': 2000000000,
                 'attributes': {
                     'code.filepath': 'tests/test_source_code_extraction.py',
-                    'code.lineno': 15,
+                    'code.lineno': 16,
                     'code.function': 'func',
                     'logfire.msg_template': 'from function',
                     'logfire.span_type': 'span',
@@ -74,7 +75,6 @@ def test_source_code_extraction_function(exporter: TestExporter) -> None:
 def test_source_code_extraction_method(exporter: TestExporter) -> None:
     AClass().method()
 
-    code_function = 'AClass.method' if sys.version_info >= (3, 11) else 'method'
     assert normalize_filepaths(
         exporter.exported_spans_as_dict(strip_filepaths=False, fixed_line_number=None, _strip_function_qualname=False)
     ) == snapshot(
@@ -87,8 +87,8 @@ def test_source_code_extraction_method(exporter: TestExporter) -> None:
                 'end_time': 2000000000,
                 'attributes': {
                     'code.filepath': 'tests/test_source_code_extraction.py',
-                    'code.lineno': 21,
-                    'code.function': code_function,
+                    'code.lineno': 22,
+                    'code.function': 'AClass.method',
                     'logfire.msg_template': 'from method',
                     'logfire.span_type': 'span',
                     'logfire.msg': 'from method',
@@ -193,7 +193,6 @@ with logfire.span('from module'):
 def test_source_code_extraction_nested(exporter: TestExporter) -> None:
     nested()
 
-    code_function = 'nested.<locals>.bar.<locals>.AClass.method' if sys.version_info >= (3, 11) else 'method'
     assert normalize_filepaths(
         exporter.exported_spans_as_dict(strip_filepaths=False, fixed_line_number=None, _strip_function_qualname=False)
     ) == snapshot(
@@ -206,8 +205,8 @@ def test_source_code_extraction_nested(exporter: TestExporter) -> None:
                 'end_time': 2000000000,
                 'attributes': {
                     'code.filepath': 'tests/test_source_code_extraction.py',
-                    'code.lineno': 29,
-                    'code.function': code_function,
+                    'code.lineno': 30,
+                    'code.function': 'nested.<locals>.bar.<locals>.AClass.method',
                     'logfire.msg_template': 'hi!',
                     'logfire.span_type': 'span',
                     'logfire.msg': 'hi!',
@@ -215,3 +214,17 @@ def test_source_code_extraction_nested(exporter: TestExporter) -> None:
             }
         ]
     )
+
+
+def test_get_node_source_text_falls_back_to_unparse(monkeypatch: pytest.MonkeyPatch) -> None:
+    node = ast.parse('x', mode='eval').body
+
+    class Source:
+        text = 'x'
+
+    def get_source_segment(*args: Any) -> str:
+        return 'x +'
+
+    monkeypatch.setattr(ast, 'get_source_segment', get_source_segment)
+
+    assert ast_utils.get_node_source_text(node, Source()) == 'x'

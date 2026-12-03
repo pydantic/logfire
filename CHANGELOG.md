@@ -1,5 +1,503 @@
 # Release Notes
 
+## [v6.1.0] (2026-11-30)
+
+* Remove legacy Python CLI commands by @alexmojaki in [#2893](https://github.com/pydantic/logfire/pull/2893)
+* Remove obsolete Python CLI project and read-token commands by @alexmojaki in [#2873](https://github.com/pydantic/logfire/pull/2873)
+* Drop Python 3.10 support by @alexmojaki in [#2892](https://github.com/pydantic/logfire/pull/2892)
+* **Telemetry change**: Encode DataFrames as queryable labelled data by @alexmojaki in [#2924](https://github.com/pydantic/logfire/pull/2924)
+* Render non-object model serializer output in the verbose console by @xixi-box in [#2870](https://github.com/pydantic/logfire/pull/2870)
+* Normalize script paths by @alexmojaki in [#2871](https://github.com/pydantic/logfire/pull/2871)
+* Print non-ISO date and time values as is in the verbose console exporter by @JoeyTan21 in [#2879](https://github.com/pydantic/logfire/pull/2879)
+* Limit logfire.scrubbed to 50 notes by @alexmojaki in [#2894](https://github.com/pydantic/logfire/pull/2894)
+* Handle malformed existing scrubbed notes safely by @alexmojaki in [#2898](https://github.com/pydantic/logfire/pull/2898)
+* Don't let recording user attributes raise into the application by @alexmojaki in [#2899](https://github.com/pydantic/logfire/pull/2899)
+* Avoid exponential JSON schema generation for medium mappings by @alexmojaki in [#2897](https://github.com/pydantic/logfire/pull/2897)
+* Prevent baggage from setting Logfire control attributes by @alexmojaki in [#2901](https://github.com/pydantic/logfire/pull/2901)
+* Bound nested JSON scrubbing output by @alexmojaki in [#2903](https://github.com/pydantic/logfire/pull/2903)
+* Use the code default when an explicit label points at code_default by @Yasser-Ameur in [#2914](https://github.com/pydantic/logfire/pull/2914)
+* Use the same keys as json.dumps for bool and None mapping keys by @Abhishek-B-R in [#2911](https://github.com/pydantic/logfire/pull/2911)
+* Set gen_ai.provider.name on litellm spans by @basil-k-aji-dev in [#2907](https://github.com/pydantic/logfire/pull/2907)
+* Recognise gpt-5, o-series and chatgpt model names as OpenAI by @basil-k-aji-dev in [#2908](https://github.com/pydantic/logfire/pull/2908)
+* Record error.type on failed non-streaming LLM requests by @basil-k-aji-dev in [#2909](https://github.com/pydantic/logfire/pull/2909)
+* Set gen_ai.provider.name on OpenAI Agents spans by @basil-k-aji-dev in [#2906](https://github.com/pydantic/logfire/pull/2906)
+* Exclude evaluation keys from baggage attributes by @alexmojaki in [#2923](https://github.com/pydantic/logfire/pull/2923)
+* Treat enum schema as member value schema by @alexmojaki in [#2902](https://github.com/pydantic/logfire/pull/2902)
+* Scrub rejected values in Pydantic validation errors by @mekanbaymyradov in [#2825](https://github.com/pydantic/logfire/pull/2825)
+* Scrub schemas of replaced attribute values by @alexmojaki in [#2926](https://github.com/pydantic/logfire/pull/2926)
+* Keep validation error locations unscrubbed by @alexmojaki in [#2927](https://github.com/pydantic/logfire/pull/2927)
+* Return an empty list from get_collected_metrics when nothing was recorded by @Yasser-Ameur in [#2929](https://github.com/pydantic/logfire/pull/2929)
+* Avoid quadratic SQL summaries for subqueries aliased without AS by @tomaionescu in [#2933](https://github.com/pydantic/logfire/pull/2933)
+* Don't delete the DiskRetryer directory while its thread reads a file by @Yasser-Ameur in [#2939](https://github.com/pydantic/logfire/pull/2939)
+* Preserve return values from instrumented generators by @GoldArowana in [#2940](https://github.com/pydantic/logfire/pull/2940)
+* Keep litellm model and provider attributes when token counts are missing by @basil-k-aji-dev in [#2935](https://github.com/pydantic/logfire/pull/2935)
+* Forward values sent with asend() through instrumented async generators by @tomaionescu in [#2938](https://github.com/pydantic/logfire/pull/2938)
+* Treat a single string passed as tags as one tag by @Yasser-Ameur in [#2896](https://github.com/pydantic/logfire/pull/2896)
+* Scrub Pydantic validation error exception text by @alexmojaki in [#2931](https://github.com/pydantic/logfire/pull/2931)
+* Prevent Logfire credentials leaking through config repr by @alexmojaki in [#2947](https://github.com/pydantic/logfire/pull/2947)
+* Reject huge numbers in message template format specs by @alexmojaki in [#2949](https://github.com/pydantic/logfire/pull/2949)
+* Don't record hosted tool credentials in OpenAI spans by @alexmojaki in [#2948](https://github.com/pydantic/logfire/pull/2948)
+* Pass instrument_mysql keyword arguments through when instrumenting a connection by @Yasser-Ameur in [#2946](https://github.com/pydantic/logfire/pull/2946)
+* Recognise gpt-6 model names as OpenAI by @chenyangsu in [#2951](https://github.com/pydantic/logfire/pull/2951)
+* Normalize source paths in Logfire logging handlers by @xixi-box in [#2942](https://github.com/pydantic/logfire/pull/2942)
+* Avoid duplicate Claude Agent SDK tool spans when clients share a hooks dict by @devjoinedthechat in [#2699](https://github.com/pydantic/logfire/pull/2699)
+* Keep concurrent Claude Agent SDK conversations' tool spans apart by @Yasser-Ameur in [#2944](https://github.com/pydantic/logfire/pull/2944)
+* Fix FastAPI telemetry for late-mounted sub-apps by @syedmustafan in [#2888](https://github.com/pydantic/logfire/pull/2888)
+* Don't put the working directory on sys.path when `logfire run` runs a script by @alexmojaki in [#2957](https://github.com/pydantic/logfire/pull/2957)
+* Use the outer app's FastAPI instrumentation for a sub-app mounted in several apps by @alexmojaki in [#2956](https://github.com/pydantic/logfire/pull/2956)
+* Record reasoning summaries from OpenAI Responses API calls by @pcbeingused333 in [#2630](https://github.com/pydantic/logfire/pull/2630)
+* Set gen_ai.operation.name and cache read tokens on OpenAI Agents generation spans by @basil-k-aji-dev in [#2934](https://github.com/pydantic/logfire/pull/2934)
+* Record the prompt of legacy OpenAI completions as gen_ai.input.messages by @basil-k-aji-dev in [#2936](https://github.com/pydantic/logfire/pull/2936)
+
+## [v6.0.1] (2026-11-23)
+
+* Restrict string keys in message template bracket lookups by @alexmojaki in [#2855](https://github.com/pydantic/logfire/pull/2855)
+* fix(structlog): keep user attributes named like stdlib LogRecord fields by @tony1233200 in [#2867](https://github.com/pydantic/logfire/pull/2867)
+* Apply `add_non_user_code_prefix` to code that was already inspected by @Yasser-Ameur in [#2863](https://github.com/pydantic/logfire/pull/2863)
+* Mangle private names when evaluating f-string values inside a class by @caiotheodoro in [#2861](https://github.com/pydantic/logfire/pull/2861)
+* Encode bytes subclasses with a custom repr like plain bytes by @JoeyTan21 in [#2859](https://github.com/pydantic/logfire/pull/2859)
+
+## [v6.0.0] (2026-11-19)
+
+* Switch the CLI to use the new `logfire-cli` package @alexmojaki in [#2833](https://github.com/pydantic/logfire/pull/2833)
+* Allow some scrubbing in GenAI attributes (especially OpenAI and Anthropic), particularly tool calls and their results with sensitive-looking keys, rather than the broad whitelist from before, by @alexmojaki in [#2823](https://github.com/pydantic/logfire/pull/2823) and [#2824](https://github.com/pydantic/logfire/pull/2824).
+* Add `ScrubbingOptions.transform_string` to mask strings more generally than keyword pattern matching, especially for finding structural patterns like email addresses and sensitive URLs, by @alexmojaki in [#2800](https://github.com/pydantic/logfire/pull/2800), [#2802](https://github.com/pydantic/logfire/pull/2802), [#2804](https://github.com/pydantic/logfire/pull/2804), [#2816](https://github.com/pydantic/logfire/pull/2816), [#2812](https://github.com/pydantic/logfire/pull/2812), [#2827](https://github.com/pydantic/logfire/pull/2827), and [#2828](https://github.com/pydantic/logfire/pull/2828).
+* Redact matches when scrubbing callbacks raise by @alexmojaki in [#2795](https://github.com/pydantic/logfire/pull/2795)
+* Continue scrubbing inside containers or in the rest of a string after a callback whitelists a match by @alexmojaki in [#2778](https://github.com/pydantic/logfire/pull/2778), [#2794](https://github.com/pydantic/logfire/pull/2794), [#2799](https://github.com/pydantic/logfire/pull/2799), and [#2826](https://github.com/pydantic/logfire/pull/2826).
+* Warn instead of evaluating lambdas, generator expressions and comprehensions in f-strings by @v0ropaev in [#2691](https://github.com/pydantic/logfire/pull/2691)
+* Change default: Keep HTTPX spans enabled for OpenAI and Anthropic by @oxura in [#2709](https://github.com/pydantic/logfire/pull/2709)
+* Leave out Pydantic model fields with `repr=False` when logging by @Fahmid-Arman in [#2730](https://github.com/pydantic/logfire/pull/2730)
+* Anthropic: Use the semconv `mime_type key` in blob and file parts instead of `media_type` by @jaeminbird in [#2722](https://github.com/pydantic/logfire/pull/2722)
+* Reject a trace sample rate outside 0.0 to 1.0 instead of keeping every trace by @Yasser-Ameur in [#2818](https://github.com/pydantic/logfire/pull/2818)
+* Don't record GeneratorExit as an error when a generator is closed early by @astroknot-sheep in [#2785](https://github.com/pydantic/logfire/pull/2785)
+* Use the cost reported by the AI Gateway for OpenAI, Anthropic, and Google GenAI calls by @ddanielcruzz in [#2702](https://github.com/pydantic/logfire/pull/2702)
+* Add baggage to log record attributes by @adriangb in [#2788](https://github.com/pydantic/logfire/pull/2788)
+* fix: materialize generator messages in instrument_anthropic by @fxia0018 in [#2714](https://github.com/pydantic/logfire/pull/2714)
+* Let the logfire-api shim's StructlogProcessor, LogfireLoggingHandler and loguru_handler be used without logfire by @Ishkirat-Singh in [#2786](https://github.com/pydantic/logfire/pull/2786)
+
+## [v5.6.0] (2026-11-11)
+
+* **Breaking Change:** `logfire.agent_sandboxes()` returns a plain `pydantic_monty.AsyncMontyRemote` instead of the `AgentSandboxPool` wrapper, so it can be passed to code typed against Monty such as `CodeMode(monty_sandbox=logfire.agent_sandboxes)` by @dmontagu in [#2747](https://github.com/pydantic/logfire/pull/2747) and [#2756](https://github.com/pydantic/logfire/pull/2756)
+* `logfire[agent-sandboxes]` requires `pydantic-monty-client>=1.6.0`, which sends the first request without waiting for the `Configure` reply and raises typed connection and configuration errors
+* Log structlog critical events at the fatal level by @Fahmid-Arman in [#2719](https://github.com/pydantic/logfire/pull/2719)
+* Make the enum JSON schema type independent of the member set order by @Yasser-Ameur in [#2759](https://github.com/pydantic/logfire/pull/2759)
+* Reset the current OpenAI Agents trace and span when a generator is closed by @devjoinedthechat in [#2698](https://github.com/pydantic/logfire/pull/2698)
+* Record NumPy scalar attributes as numbers, not their repr by @Sonica-B in [#2757](https://github.com/pydantic/logfire/pull/2757)
+* Preserve integer precision in logged DataFrames by @Jinyong-Li in [#2753](https://github.com/pydantic/logfire/pull/2753)
+* Return success from the shim shutdown by @shayanxcyber in [#2740](https://github.com/pydantic/logfire/pull/2740)
+* Defer span scrubbing for batch exporters by @alexmojaki in [#2761](https://github.com/pydantic/logfire/pull/2761)
+* Keep disk retries with the process that queued them by @ska2704 in [#2762](https://github.com/pydantic/logfire/pull/2762)
+* Hash SpanLevel by name and warn that hashing it is discouraged by @chrikrah in [#2768](https://github.com/pydantic/logfire/pull/2768)
+* Format non-string DataFrame indices in the console exporter by @anubhavlal07 in [#2765](https://github.com/pydantic/logfire/pull/2765)
+* Map stdlib logging levels above CRITICAL to fatal by @anubhavlal07 in [#2766](https://github.com/pydantic/logfire/pull/2766)
+* Skip Azure content filter chunks in OpenAI streams by @anubhavlal07 in [#2763](https://github.com/pydantic/logfire/pull/2763)
+* Report LogfireLoggingHandler failures through handleError instead of raising by @JayPokale in [#2703](https://github.com/pydantic/logfire/pull/2703)
+* fix: preserve exceptions in instrumented async context managers by @peterolkhov in [#2767](https://github.com/pydantic/logfire/pull/2767)
+* Speed up scrubbing with fast path for simple types by @alexmojaki in [#2773](https://github.com/pydantic/logfire/pull/2773)
+* Scrub decoded JSON containers without a regex prefilter by @alexmojaki in [#2774](https://github.com/pydantic/logfire/pull/2774)
+* Skip f-string inspection for spans and logs that logfire opens itself by @ska2704 in [#2775](https://github.com/pydantic/logfire/pull/2775)
+* Return the connection from the logfire-api shim's instrument_sqlite3 and instrument_mysql by @anubhavlal07 in [#2777](https://github.com/pydantic/logfire/pull/2777)
+
+## [v5.5.0] (2026-11-06)
+
+* Drop all incoming context when distributed tracing is disabled by @dmontagu in [#2679](https://github.com/pydantic/logfire/pull/2679)
+* Carry variable overrides and targeting context into thread pools by @dmontagu in [#2680](https://github.com/pydantic/logfire/pull/2680)
+* Name the setting when LOGFIRE_TRACE_SAMPLE_RATE is not a number by @chrikrah in [#2685](https://github.com/pydantic/logfire/pull/2685)
+* Record audio responses and legacy function calls from OpenAI chat completions by @pcbeingused333 in [#2636](https://github.com/pydantic/logfire/pull/2636)
+* Avoid duplicate console output from Loguru by @imp-joshi in [#2690](https://github.com/pydantic/logfire/pull/2690)
+* Save a read token on Windows, where os.fchmod does not exist by @PRINCE2-AI in [#2696](https://github.com/pydantic/logfire/pull/2696)
+* Record the explanation of an Anthropic refusal as output text by @pcbeingused333 in [#2638](https://github.com/pydantic/logfire/pull/2638)
+* Record custom tool calls from the OpenAI Responses API by @michaelkillgta in [#2694](https://github.com/pydantic/logfire/pull/2694)
+* Scrub AWS security tokens (x-amz-security-token, aws_security_token) by default by @hsusul in [#2692](https://github.com/pydantic/logfire/pull/2692)
+* Let a span status set by the exception callback stand by @pedro-teixeira in [#2707](https://github.com/pydantic/logfire/pull/2707)
+* Record legacy function calls in OpenAI chat completion input messages by @chrikrah in [#2711](https://github.com/pydantic/logfire/pull/2711)
+* Return `Logfire` instance from `logfire-api` `configure()` when SDK is not installed by @PatrickRibbsaeter in [#2716](https://github.com/pydantic/logfire/pull/2716)
+* fix(datasets): serialize dictionary-valued case fields by @shuaiyafei in [#2713](https://github.com/pydantic/logfire/pull/2713)
+* Convert Anthropic SDK content blocks sent back as input messages by @jaeminbird in [#2718](https://github.com/pydantic/logfire/pull/2718)
+* Keep streamed LLM responses iterable when recording them fails by @jaeminbird in [#2721](https://github.com/pydantic/logfire/pull/2721)
+* Skip empty items in comma-separated Pydantic plugin include/exclude settings by @Fahmid-Arman in [#2720](https://github.com/pydantic/logfire/pull/2720)
+* Fall back to OpenTelemetry instrumentors in logfire run by @mekanbaymyradov in [#2609](https://github.com/pydantic/logfire/pull/2609)
+* **Breaking Change:** Require project credentials before SDK configuration by @strawgate in [#2683](https://github.com/pydantic/logfire/pull/2683)
+* Connect agent sandboxes over gRPC with pydantic-monty 1.5.0 by @dmontagu in [#2737](https://github.com/pydantic/logfire/pull/2737)
+* Make SpanLevel compare equal to 'warning' by @Fahmid-Arman in [#2732](https://github.com/pydantic/logfire/pull/2732)
+* Don't crash the console exporter on attributes that format to an empty string by @Fahmid-Arman in [#2731](https://github.com/pydantic/logfire/pull/2731)
+* Add configure(fleet=...) to manage the SDK from Logfire Fleet by @strawgate in [#2736](https://github.com/pydantic/logfire/pull/2736)
+* Add actionable Agent Sandboxes error hints by @dmontagu in [#2739](https://github.com/pydantic/logfire/pull/2739)
+* Send telemetry with the API key when no write token is configured by @dmontagu in [#2743](https://github.com/pydantic/logfire/pull/2743)
+
+## [v5.4.0] (2026-10-26)
+
+* `logfire.agent_sandboxes()` by @samuelcolvin in [#2658](https://github.com/pydantic/logfire/pull/2658) and [#2672](https://github.com/pydantic/logfire/pull/2672)
+* fix(sdk): serialize all pathlib.Path variants as plain strings by @RichardoMrMu in [#2669](https://github.com/pydantic/logfire/pull/2669)
+* Format an empty set as set() in the console exporter by @chrikrah in [#2671](https://github.com/pydantic/logfire/pull/2671)
+* Keep binary attributes out of the secret scrubber by @Eapp1e in [#2668](https://github.com/pydantic/logfire/pull/2668)
+* Keep recording exceptions whose `__str__` raises by @Eapp1e in [#2667](https://github.com/pydantic/logfire/pull/2667)
+* Print generator attributes as their repr in the console exporter by @CyberNativeAI in [#2657](https://github.com/pydantic/logfire/pull/2657)
+* Record OpenAI cache write tokens on spans by @pcbeingused333 in [#2637](https://github.com/pydantic/logfire/pull/2637)
+* Keep non-string messages from breaking exporters by @oxura in [#2655](https://github.com/pydantic/logfire/pull/2655)
+* Count only top-level CTE names in SQL summaries by @gokay-ai in [#2652](https://github.com/pydantic/logfire/pull/2652)
+* Log dataclass types as their repr, not their default field values by @chrikrah in [#2649](https://github.com/pydantic/logfire/pull/2649)
+* Record max_completion_tokens as the requested max tokens on OpenAI chat spans by @pcbeingused333 in [#2646](https://github.com/pydantic/logfire/pull/2646)
+* Record custom tool calls from OpenAI chat completions by @pcbeingused333 in [#2647](https://github.com/pydantic/logfire/pull/2647)
+* Convert Anthropic document and file-backed image input blocks to semconv parts by @pcbeingused333 in [#2645](https://github.com/pydantic/logfire/pull/2645)
+* Harden remote strings in log messages by @dmontagu in [#2654](https://github.com/pydantic/logfire/pull/2654)
+* Remove the duplicated tool call from message content by @RachelWanggg in [#2442](https://github.com/pydantic/logfire/pull/2442)
+* Record errors raised during LLM stream consumption by @deepanshupal in [#2491](https://github.com/pydantic/logfire/pull/2491)
+* fix(formatter): treat unbalanced braces as a formatting failure by @Eapp1e in [#2675](https://github.com/pydantic/logfire/pull/2675)
+
+## [v5.3.0] (2026-10-23)
+
+* Automatically instrument FastAPI with logfire run by @alexmojaki in [#2606](https://github.com/pydantic/logfire/pull/2606)
+* Automatically instrument Starlette apps with logfire run by @alexmojaki in [#2596](https://github.com/pydantic/logfire/pull/2596)
+* Automatically instrument Flask apps with logfire run by @alexmojaki in [#2594](https://github.com/pydantic/logfire/pull/2594)
+* Raise when SQLAlchemy instrumentation is skipped by @maaz-bin-hassan in [#2602](https://github.com/pydantic/logfire/pull/2602)
+* Add `pending_spans` option by @adriangb in [#2580](https://github.com/pydantic/logfire/pull/2580)
+* Honor exception callback levels when setting span status by @alexmojaki in [#2592](https://github.com/pydantic/logfire/pull/2592)
+* Scrub passphrase, signing_key and hmac_key by default by @sridhar-3009 in [#2593](https://github.com/pydantic/logfire/pull/2593)
+* Scrub OAuth-style token names (access_token, refresh_token, id_token, bearer_token) by default by @sridhar-3009 in [#2551](https://github.com/pydantic/logfire/pull/2551)
+* Treat `logfire.tags` passed through structlog as log tags by @Thanatos9404 in [#2598](https://github.com/pydantic/logfire/pull/2598)
+* Treat `logfire.tags` passed through logging and loguru as log tags by @Thanatos9404 in [#2550](https://github.com/pydantic/logfire/pull/2550)
+* Suppress native FastAPI telemetry by @alexmojaki in [#2629](https://github.com/pydantic/logfire/pull/2629)
+* Require certifi 2026.10.19 to distrust compromised eMudhra chains by @alexmojaki in [#2640](https://github.com/pydantic/logfire/pull/2640)
+* Format range attributes in the console exporter by @fhgffy in [#2534](https://github.com/pydantic/logfire/pull/2534)
+* Format bytearray attributes in the console exporter by @sebxt in [#2591](https://github.com/pydantic/logfire/pull/2591)
+* Fix DataFrame labels below pandas display limits by @fallintoplace in [#2509](https://github.com/pydantic/logfire/pull/2509)
+* Handle zero-dimensional NumPy arrays in console formatting by @dailyun in [#2621](https://github.com/pydantic/logfire/pull/2621)
+* Clarify CLI account switching and logout scope by @alexmojaki in [#2552](https://github.com/pydantic/logfire/pull/2552)
+* Include the dataset in `url_from_eval` links when the report has one by @jirikuncar in [#2566](https://github.com/pydantic/logfire/pull/2566)
+* Keep the parent context for spans started while instrumentation is suppressed by @adtyavrdhn in [#2570](https://github.com/pydantic/logfire/pull/2570)
+* Record response id and finish reasons for streamed OpenAI and Anthropic calls by @flcrom in [#2545](https://github.com/pydantic/logfire/pull/2545)
+* Record the response model for streamed OpenAI and Anthropic calls by @darshjoshi in [#2558](https://github.com/pydantic/logfire/pull/2558)
+* Record OpenAI refusals in gen_ai.output.messages by @pcbeingused333 in [#2582](https://github.com/pydantic/logfire/pull/2582)
+* Record streamed OpenAI Responses that end as incomplete or failed by @SergeevDmitry in [#2565](https://github.com/pydantic/logfire/pull/2565)
+* Record response id and finish reason on Claude Agent SDK chat spans by @pcbeingused333 in [#2620](https://github.com/pydantic/logfire/pull/2620)
+* Record cache token usage on Anthropic spans by @pcbeingused333 in [#2616](https://github.com/pydantic/logfire/pull/2616)
+* Record cached prompt tokens on OpenAI spans by @pcbeingused333 in [#2617](https://github.com/pydantic/logfire/pull/2617)
+* Record why a Claude Agent SDK run ended in error by @pcbeingused333 in [#2622](https://github.com/pydantic/logfire/pull/2622)
+* Record finish reasons for OpenAI Responses API calls by @pcbeingused333 in [#2619](https://github.com/pydantic/logfire/pull/2619)
+* Record response id and finish reasons on OpenAI Agents Responses spans by @pcbeingused333 in [#2632](https://github.com/pydantic/logfire/pull/2632)
+* Record Responses API refusals as text in gen_ai.output.messages by @pcbeingused333 in [#2618](https://github.com/pydantic/logfire/pull/2618)
+* Return the provider response when recording it fails by @devjoinedthechat in [#2559](https://github.com/pydantic/logfire/pull/2559)
+* Preserve all Anthropic tool result content parts by @alexmojaki in [#2634](https://github.com/pydantic/logfire/pull/2634)
+* Don't let Litestar routing errors escape span naming by @devjoinedthechat in [#2560](https://github.com/pydantic/logfire/pull/2560)
+* Read stable database semconv attributes when building DB span messages by @devjoinedthechat in [#2561](https://github.com/pydantic/logfire/pull/2561)
+* Don't send empty schemas when pushing a dataset typed with `Any` by @digit50 in [#2578](https://github.com/pydantic/logfire/pull/2578)
+* Exclude the working directory from `sys.path` while `logfire run` instruments packages by @Kludex in [#2623](https://github.com/pydantic/logfire/pull/2623)
+* Keep CLI tracing from replacing the global provider by @widechaos in [#2611](https://github.com/pydantic/logfire/pull/2611)
+* Isolate CLI diagnostic logging from application logging by @alexmojaki in [#2625](https://github.com/pydantic/logfire/pull/2625)
+
+## [v6.0.0b8] (2026-10-09)
+
+* Support OpenTelemetry 1.45 by @alexmojaki in [#2536](https://github.com/pydantic/logfire/pull/2536)
+* Allow console attributes without verbose output by @rudrakshkarpe in [#2488](https://github.com/pydantic/logfire/pull/2488)
+* Add `compression` option and zstd experimental support by @Viicos in [#2535](https://github.com/pydantic/logfire/pull/2535)
+* Update FastAPI instrumentation to prevent duplicate telemetry by @alexmojaki in [#2524](https://github.com/pydantic/logfire/pull/2524)
+* Update Anthropic instrumentation by @alexmojaki in [#2521](https://github.com/pydantic/logfire/pull/2521)
+* Keep span message in sync with the name after `update_name` by @darshjoshi in [#2514](https://github.com/pydantic/logfire/pull/2514)
+* Expose RFC 9457 problem details on query client errors by @adriangb in [#2511](https://github.com/pydantic/logfire/pull/2511)
+* Read stable HTTP semconv attributes when building HTTP span messages by @samuelcolvin in [#2516](https://github.com/pydantic/logfire/pull/2516)
+* Update Google GenAI instrumentation by @alexmojaki in [#2523](https://github.com/pydantic/logfire/pull/2523)
+* Convert span attribute ints below the int64 minimum to strings by @JoeyTan21 in [#2502](https://github.com/pydantic/logfire/pull/2502)
+* Respect repr=False when logging attrs fields by @harbinresearcher in [#2518](https://github.com/pydantic/logfire/pull/2518)
+* Default the CLI base URL to LOGFIRE_BASE_URL by @jgjoe in [#2260](https://github.com/pydantic/logfire/pull/2260)
+* Create subprocess with no console windows on windows by @marcelotrevisani in [#2507](https://github.com/pydantic/logfire/pull/2507)
+* Fix when logfire tries to access a file that has no permission by @marcelotrevisani in [#2464](https://github.com/pydantic/logfire/pull/2464)
+* fix: do not treat non-retryable DiskRetryer responses as success by @alexmojaki in [#2529](https://github.com/pydantic/logfire/pull/2529)
+* fix explicit context for logfire metrics by @alexmojaki in [#2532](https://github.com/pydantic/logfire/pull/2532)
+* Fix OTLP byte POST retries through Session.request by @SAY-5 in [#2503](https://github.com/pydantic/logfire/pull/2503)
+* Handle project setup for accounts without organizations by @strawgate in [#2469](https://github.com/pydantic/logfire/pull/2469)
+
+## [v6.0.0b7] (2026-09-25)
+
+* Configure proxy managers before other threads can use them by @adriangb in [#2479](https://github.com/pydantic/logfire/pull/2479)
+
+## [v6.0.0b6] (2026-09-25)
+
+* Make the `logfire` package own the `logfire` command and require `logfire-cli` 0.1.8 or later by @adriangb in [#2480](https://github.com/pydantic/logfire/pull/2480)
+
+## [v6.0.0b5] (2026-09-24)
+
+* Enable TCP keepalive and recycle idle connections in Logfire's HTTP sessions by @adriangb in [#2309](https://github.com/pydantic/logfire/pull/2309)
+
+## [v6.0.0b4] (2026-09-21)
+
+* Make `instrument_mcp()` work with mcp 2 / fastmcp 4 by @samuelcolvin in [#2439](https://github.com/pydantic/logfire/pull/2439)
+* Add `logfire.instrument_monty()` by @davidhewitt in [#2371](https://github.com/pydantic/logfire/pull/2371)
+* Require `logfire-cli` 0.1.7 or later in the `logfire` compatibility package.
+
+## [v6.0.0b3] (2026-09-18)
+
+* Require `logfire-cli` 0.1.5 or later in the `logfire` compatibility package.
+
+## [v6.0.0b2] (2026-09-17)
+
+* Require `logfire-cli` 0.1.4 or later in the `logfire` compatibility package.
+* Support console scripts in `logfire run` by @strawgate in [#2427](https://github.com/pydantic/logfire/pull/2427)
+
+## [v6.0.0b1] (2026-09-15)
+
+* **Breaking Change:** Split the `logfire` distribution into the `logfire-sdk` Python SDK and the standalone `logfire-cli`. The `logfire` package now installs both while preserving upgrades from Logfire 5, the existing `import logfire` API, and optional extras. Install `logfire-sdk` directly when the CLI is not needed.
+
+## [v5.2.0] (2026-10-13)
+
+* Support OpenTelemetry 1.45 by @alexmojaki in [#2536](https://github.com/pydantic/logfire/pull/2536)
+* Allow console attributes without verbose output by @rudrakshkarpe in [#2488](https://github.com/pydantic/logfire/pull/2488)
+* Add `compression` option and zstd experimental support by @Viicos in [#2535](https://github.com/pydantic/logfire/pull/2535)
+* Update FastAPI instrumentation to prevent duplicate telemetry by @alexmojaki in [#2524](https://github.com/pydantic/logfire/pull/2524)
+* Update Anthropic instrumentation by @alexmojaki in [#2521](https://github.com/pydantic/logfire/pull/2521)
+* Keep span message in sync with the name after `update_name` by @darshjoshi in [#2514](https://github.com/pydantic/logfire/pull/2514)
+* Expose RFC 9457 problem details on query client errors by @adriangb in [#2511](https://github.com/pydantic/logfire/pull/2511)
+* Read stable HTTP semconv attributes when building HTTP span messages by @samuelcolvin in [#2516](https://github.com/pydantic/logfire/pull/2516)
+* Update Google GenAI instrumentation by @alexmojaki in [#2523](https://github.com/pydantic/logfire/pull/2523)
+* Convert span attribute ints below the int64 minimum to strings by @JoeyTan21 in [#2502](https://github.com/pydantic/logfire/pull/2502)
+* Respect repr=False when logging attrs fields by @harbinresearcher in [#2518](https://github.com/pydantic/logfire/pull/2518)
+* Default the CLI base URL to LOGFIRE_BASE_URL by @jgjoe in [#2260](https://github.com/pydantic/logfire/pull/2260)
+* Create subprocess with no console windows on windows by @marcelotrevisani in [#2507](https://github.com/pydantic/logfire/pull/2507)
+* Fix when logfire tries to access a file that has no permission by @marcelotrevisani in [#2464](https://github.com/pydantic/logfire/pull/2464)
+* fix: do not treat non-retryable DiskRetryer responses as success by @alexmojaki in [#2529](https://github.com/pydantic/logfire/pull/2529)
+* fix explicit context for logfire metrics by @alexmojaki in [#2532](https://github.com/pydantic/logfire/pull/2532)
+* Fix OTLP byte POST retries through Session.request by @SAY-5 in [#2503](https://github.com/pydantic/logfire/pull/2503)
+
+(These are the same changes as in v6.0.0b8, but backported to the v5 line.)
+
+## [v5.1.1] (2026-09-25)
+
+* Handle project setup for accounts without organizations by @strawgate in [#2470](https://github.com/pydantic/logfire/pull/2470)
+* Enable TCP keepalive and recycle idle connections in Logfire's HTTP sessions by @adriangb in [#2476](https://github.com/pydantic/logfire/pull/2476)
+
+## [v5.1.0] (2026-09-11)
+
+### Integrations
+
+* Add `logfire.instrument_litestar()` with support for Litestar 2.11 and later by @dmontagu in [#2249](https://github.com/pydantic/logfire/pull/2249)
+* Recommend Logfire extras when `logfire run` detects missing instrumentation packages by @krishna3554 in [#2082](https://github.com/pydantic/logfire/pull/2082)
+
+### Agent setup
+
+* Use canonical URLs between published Logfire skills by @strawgate in [#2373](https://github.com/pydantic/logfire/pull/2373)
+* Preserve the selected Logfire region or custom base URL throughout setup by @strawgate in [#2377](https://github.com/pydantic/logfire/pull/2377)
+* Continue project selection and verification after browser authentication by @strawgate in [#2384](https://github.com/pydantic/logfire/pull/2384)
+* Make eval setup executable for Python and Node.js by @strawgate in [#2400](https://github.com/pydantic/logfire/pull/2400) and [#2402](https://github.com/pydantic/logfire/pull/2402)
+* Correct setup guidance for Python, Node.js, Rust, and Gunicorn by @adtyavrdhn in [#2365](https://github.com/pydantic/logfire/pull/2365)
+
+### Fixes
+
+* Prevent OpenTelemetry logging from deadlocking during `force_flush()` by @L4XB in [#2404](https://github.com/pydantic/logfire/pull/2404)
+* Require directory boundaries when identifying non-user code paths by @yhz5613813 in [#2375](https://github.com/pydantic/logfire/pull/2375)
+
+## New Contributors
+
+* @yhz5613813 made their first contribution in [#2375](https://github.com/pydantic/logfire/pull/2375)
+* @krishna3554 made their first contribution in [#2082](https://github.com/pydantic/logfire/pull/2082)
+* @L4XB made their first contribution in [#2404](https://github.com/pydantic/logfire/pull/2404)
+
+## [v5.0.0] (2026-09-04)
+
+### Major changes
+
+* Changes in format of attributes recorded by GenAI instrumentations:
+  * Default OpenAI and Anthropic instrumentation to new `version=2` by @alexmojaki in [#2363](https://github.com/pydantic/logfire/pull/2363)
+  * Support opentelemetry-instrumentation-google-genai>=1.0 by @alexmojaki in [#2092](https://github.com/pydantic/logfire/pull/2092)
+* Changes in data recorded by `logfire.instrument_pydantic()`:
+  * Stop instrumenting third-party Pydantic models by default by @chocoHacks33 in [#2054](https://github.com/pydantic/logfire/pull/2054)
+  * Record `input_data` on logs produced by `logfire.instrument_pydantic(record='failure')` by @alexmojaki in [#2352](https://github.com/pydantic/logfire/pull/2352)
+* Keep tail-sampling buffers until every span in the trace has ended by @gyanu2507 in [#2308](https://github.com/pydantic/logfire/pull/2308)
+* Deprecation removals
+  * Remove deprecated query client APIs by @alexmojaki in [#2333](https://github.com/pydantic/logfire/pull/2333)
+  * Remove deprecated CLI --logfire-url option by @alexmojaki in [#2362](https://github.com/pydantic/logfire/pull/2362)
+  * Remove deprecated Flask exclude_urls argument by @alexmojaki in [#2360](https://github.com/pydantic/logfire/pull/2360)
+  * Remove deprecated configure arguments by @alexmojaki in [#2359](https://github.com/pydantic/logfire/pull/2359)
+  * Remove deprecated HTTPX capture arguments by @alexmojaki in [#2361](https://github.com/pydantic/logfire/pull/2361)
+* Moving modules out of the `logfire.experimental` namespace:
+  * Move forwarding out of experimental by @alexmojaki in [#2358](https://github.com/pydantic/logfire/pull/2358)
+  * Move query client out of experimental by @alexmojaki in [#2357](https://github.com/pydantic/logfire/pull/2357)
+* Make managed variable pushes strict by default by @alexmojaki in [#2368](https://github.com/pydantic/logfire/pull/2368)
+
+### Other
+
+* Preserve OpenAI cost on deduplicated Agents spans by @alexmojaki in [#2346](https://github.com/pydantic/logfire/pull/2346)
+* fix(anthropic): price Bedrock calls under the aws provider by @arthi-arumugam-git in [#2162](https://github.com/pydantic/logfire/pull/2162)
+* Report failures from every force_flush pipeline by @alexmojaki in [#2366](https://github.com/pydantic/logfire/pull/2366)
+* Change OTel instrumentation scope of pydantic integration to `logfire.pydantic` by @alexmojaki in [#2369](https://github.com/pydantic/logfire/pull/2369)
+* Let logfire.configure() finish project setup without a TTY by @strawgate in [#2305](https://github.com/pydantic/logfire/pull/2305)
+* Add LOGFIRE_BASE_URL support to Gateway CLI by @bruno-espino in [#2323](https://github.com/pydantic/logfire/pull/2323)
+* Refactor dataset retrieval and improve type inference by @alexmojaki in [#2335](https://github.com/pydantic/logfire/pull/2335)
+* Handle backend 413 responses for span exports by @Alphaxiaoteng in [#2338](https://github.com/pydantic/logfire/pull/2338)
+* Skip the Logfire token check inside AWS Lambda by @reidemeister94 in [#2345](https://github.com/pydantic/logfire/pull/2345)
+
+## [v4.41.0] (2026-08-20)
+
+* Fix two races in Claude Agent SDK tool-use hook instrumentation by @dmontagu in [#2194](https://github.com/pydantic/logfire/pull/2194)
+* Parent slow-async-callback spans to the running task by @jirikuncar in [#2209](https://github.com/pydantic/logfire/pull/2209)
+* fix(db_statement_summary): bound INSERT summary length like the SELECT path by @chuenchen309 in [#2084](https://github.com/pydantic/logfire/pull/2084)
+* Speed up default scrubbing pattern matching by @strawgate in [#2190](https://github.com/pydantic/logfire/pull/2190)
+* fix(auth,client): add timeout to outbound HTTP session requests by @bunlongheng in [#2217](https://github.com/pydantic/logfire/pull/2217)
+* Warn when a token's region is unrecognised instead of silently defaulting to US by @Pager-dot in [#2229](https://github.com/pydantic/logfire/pull/2229)
+* fix: keep the data directory gitignored after logfire clean by @snehankekre in [#2173](https://github.com/pydantic/logfire/pull/2173)
+* Warn for unknown token regions outside configuration by @alexmojaki in [#2281](https://github.com/pydantic/logfire/pull/2281)
+* Add `system.cpu.load_average.1m` and `system.process.count` by @strawgate in [#2014](https://github.com/pydantic/logfire/pull/2014)
+* Limit HTTP connection attempts to three seconds by @alexmojaki in [#2282](https://github.com/pydantic/logfire/pull/2282)
+
+### CLI additions
+
+* Add `logfire projects list --json` by @strawgate in [#2280](https://github.com/pydantic/logfire/pull/2280)
+* Let `logfire auth` complete without a TTY by @strawgate in [#2275](https://github.com/pydantic/logfire/pull/2275)
+* Add `logfire --non-interactive` by @strawgate in [#2283](https://github.com/pydantic/logfire/pull/2283)
+* Add `logfire projects status` by @strawgate in [#2286](https://github.com/pydantic/logfire/pull/2286)
+* `projects status`: work from a saved read token alone by @strawgate in [#2296](https://github.com/pydantic/logfire/pull/2296)
+
+## [v4.40.0] (2026-08-05)
+
+* fix(google-genai): break circular reference in span event body by @dmontagu in [#2157](https://github.com/pydantic/logfire/pull/2157)
+* Remove `logfire.variables_clear` since it's for tests, not users by @alexmojaki in [#2033](https://github.com/pydantic/logfire/pull/2033)
+* Fix three SSE reliability gaps in LogfireRemoteVariableProvider by @dmontagu in [#2144](https://github.com/pydantic/logfire/pull/2144)
+* Log transient variables-refresh failures as warnings, not errors by @dmontagu in [#2111](https://github.com/pydantic/logfire/pull/2111)
+* feat(variables): ETag/conditional GET and silent 304 handling by @dmontagu in [#2146](https://github.com/pydantic/logfire/pull/2146)
+* Fix metric resource PID after fork by @alexmojaki in [#2189](https://github.com/pydantic/logfire/pull/2189)
+
+## [v4.39.0] (2026-07-24)
+
+* `httpx2` support in `logfire.instrument_httpx()` by @alexmojaki in [#2095](https://github.com/pydantic/logfire/pull/2095)
+* Support OpenTelemetry SDK 1.44.0 by @alexmojaki in [#2094](https://github.com/pydantic/logfire/pull/2094)
+
+## [v4.38.0] (2026-07-20)
+
+* Add `resource_attributes` and `resource_detectors` options to `logfire.configure` by @dmontagu in [#2012](https://github.com/pydantic/logfire/pull/2012)
+* Raise opentelemetry-sdk ceiling to <1.44.0 (allow 1.43) by @hramezani in [#2042](https://github.com/pydantic/logfire/pull/2042)
+* Support OpenAI Responses API content parts by @RitwijParmar in [#1981](https://github.com/pydantic/logfire/pull/1981)
+* Route managed variables by API key region by @alexmojaki in [#2077](https://github.com/pydantic/logfire/pull/2077)
+* Prevent double retrying of ConnectionErrors by @alexmojaki in [#2078](https://github.com/pydantic/logfire/pull/2078)
+* Add proper TypedDict types and TypeAdapter validation to datasets API client by @dmontagu in [#1724](https://github.com/pydantic/logfire/pull/1724)
+* fix(logfire-api): support bare @logfire.instrument decorator by @syf2211 in [#2047](https://github.com/pydantic/logfire/pull/2047)
+* Mark ambiguous run summary recommendations by @snoopuppy582 in [#1926](https://github.com/pydantic/logfire/pull/1926)
+
+## [v4.37.0] (2026-06-12)
+
+* Pre-populate `host.*` and `os.*` resource attributes by @strawgate in [#2013](https://github.com/pydantic/logfire/pull/2013)
+* Handle non-finite floats in JSON encoder by @alexmojaki in [#2009](https://github.com/pydantic/logfire/pull/2009)
+* fix: guard None text in Anthropic TextBlock during streaming by @axelray-dev in [#2017](https://github.com/pydantic/logfire/pull/2017)
+* Avoid truncating rich console arguments by @alexmojaki in [#2008](https://github.com/pydantic/logfire/pull/2008)
+* Disable console logging for the 'Logfire configured' log by @alexmojaki in [#2007](https://github.com/pydantic/logfire/pull/2007)
+
+## [v4.36.0] (2026-06-09)
+
+* Composition and templating with native handlebars by @alexmojaki in [#1954](https://github.com/pydantic/logfire/pull/1954)
+* Add `pylf_v\d+_` pattern to default scrubbing patterns by @alexmojaki in [#1993](https://github.com/pydantic/logfire/pull/1993)
+* Require `logfire.configure()` before lazy remote variables by @alexmojaki in [#2002](https://github.com/pydantic/logfire/pull/2002)
+
+## [v4.35.0] (2026-06-02)
+
+* Add support for new `/v2/query` endoint by @Viicos in [#1897](https://github.com/pydantic/logfire/pull/1897)
+
+  This introduces changes to the `LogfireQueryClient` (and its `AsyncLogfireQueryClient` async variant), that are backwards compatible.
+  However, a couple deprecations were introduced:
+  * The `query_json()` method was deprecated. Use `query_json_rows()` instead.
+  * Using the `query_json_rows()` / `query_arrow()` / `query_csv()` methods without providing a `min_timestamp` is deprecated.
+
+  See [the announcement](https://pydantic.dev/changelog/new-query-endpoint) for more details.
+
+* Support OpenTelemetry SDK 1.42 by @alexmojaki in [#1978](https://github.com/pydantic/logfire/pull/1978)
+* Fix token pattern to accept organization IDs for API keys by @Viicos in [#1980](https://github.com/pydantic/logfire/pull/1980)
+
+## [v4.34.0] (2026-05-26)
+
+* Add `logfire.forward_export_request` and `forward_export_request_starlette` methods by @alexmojaki in [#1974](https://github.com/pydantic/logfire/pull/1974)
+* Forward telemetry in a separate thread by @alexmojaki in [#1973](https://github.com/pydantic/logfire/pull/1973)
+* Drop Python 3.9 support by @alexmojaki in [#1919](https://github.com/pydantic/logfire/pull/1919)
+* Managed variables: Propagate variable version in baggage alongside label by @dmontagu in [#1927](https://github.com/pydantic/logfire/pull/1927)
+* Managed variables: Expose `ResolvedVariable.reason` by @alexmojaki in [#1945](https://github.com/pydantic/logfire/pull/1945)
+* Handle errors from `traceback.format_exception` by @alexmojaki in [#1948](https://github.com/pydantic/logfire/pull/1948)
+* Add `db.query.text` to scrubber `SAFE_KEYS` by @bendrucker in [#1959](https://github.com/pydantic/logfire/pull/1959)
+
+## [v4.33.0] (2026-05-13)
+
+CLI:
+
+* feat: gateway cli command by @ddanielcruzz in [#1915](https://github.com/pydantic/logfire/pull/1915)
+* CLI: Use remote MCP server by @jirikuncar in [#1884](https://github.com/pydantic/logfire/pull/1884)
+* refactor: reuse AI tool MCP setup in prompt CLI by @ddanielcruzz in [#1921](https://github.com/pydantic/logfire/pull/1921)
+* Avoid raising error on `prompt` command without `--project` by @Kludex in [#1912](https://github.com/pydantic/logfire/pull/1912)
+
+Integrations:
+
+* Support new TaskSpanData and TurnSpanData from openai-agents 0.14 by @alexmojaki in [#1888](https://github.com/pydantic/logfire/pull/1888)
+* Update surrealdb integration for 2.x by @alexmojaki in [#1899](https://github.com/pydantic/logfire/pull/1899)
+* feat: support capture parameters for asyncpg by @thisisarko in [#1896](https://github.com/pydantic/logfire/pull/1896)
+* perf: avoid full response `model_dump` in usage cost path by @imp-joshi in [#1886](https://github.com/pydantic/logfire/pull/1886)
+
+Other:
+
+* Support OTel 1.41.0 by @alexmojaki in [#1874](https://github.com/pydantic/logfire/pull/1874)
+* Drop support for Python < 3.9.2 by @alexmojaki in [#1920](https://github.com/pydantic/logfire/pull/1920)
+* Add `logfire.version` to resource attributes by @alexmojaki in [#1911](https://github.com/pydantic/logfire/pull/1911)
+* Optionally emit configuration log after `logfire.configure()` by @Kludex in [#1904](https://github.com/pydantic/logfire/pull/1904)
+* Add `level` param to `@logfire.instrument()` by @imp-joshi in [#1871](https://github.com/pydantic/logfire/pull/1871)
+* Clean up DiskRetryer temp dirs on shutdown by @alexmojaki in [#1866](https://github.com/pydantic/logfire/pull/1866)
+* Datasets SDK: upload dataset-level + report-level evaluators by @dmontagu in [#1879](https://github.com/pydantic/logfire/pull/1879)
+* End open spans earlier in process shutdown to prevent dangling pending spans by @alexmojaki in [#1890](https://github.com/pydantic/logfire/pull/1890)
+* adding .agents for library-skills by @adtyavrdhn in [#1894](https://github.com/pydantic/logfire/pull/1894)
+* feat: surface X-Logfire-Warning header by @adriangb in [#1906](https://github.com/pydantic/logfire/pull/1906)
+* Add user agent to query client by @Viicos in [#1875](https://github.com/pydantic/logfire/pull/1875)
+
+## [v4.32.1] (2026-04-15)
+
+* Support OpenTelemetry SDK 1.40.0 by @alexmojaki in [#1861](https://github.com/pydantic/logfire/pull/1861)
+* Do row→column transformation client-side in query client by @adriangb in [#1862](https://github.com/pydantic/logfire/pull/1862)
+* Mark various genai attributes as safe from scrubbing by @alexmojaki in [#1863](https://github.com/pydantic/logfire/pull/1863)
+
+## [v4.32.0] (2026-04-10)
+
+* Add `push_dataset` helpers to the experimental API client by @dmontagu in [#1848](https://github.com/pydantic/logfire/pull/1848)
+
+## [v4.31.2] (2026-04-10)
+
+* fix: Show token badges for OpenAI streaming logs by @alexmojaki in [#1857](https://github.com/pydantic/logfire/pull/1857)
+* fix: OTel warning during tail sampling buffer replay by @cyberksh in [#1632](https://github.com/pydantic/logfire/pull/1632)
+
+## [v4.31.1] (2026-04-09)
+
+* Capture token usage and cost attributes in OpenAI streaming logs by @alexmojaki in [#1846](https://github.com/pydantic/logfire/pull/1846)
+* Capture token usage and cost attributes in Anthropic streaming logs by @alexmojaki in [#1850](https://github.com/pydantic/logfire/pull/1850)
+* Capture `operation.cost` for OpenAI embeddings by @alexmojaki in [#1843](https://github.com/pydantic/logfire/pull/1843)
+* Capture `gen_ai.usage.raw` for Anthropic by @alexmojaki in [#1847](https://github.com/pydantic/logfire/pull/1847)
+* fix: strip `cf-connecting-ip` header in `forward_export_request` by @BreytMN in [#1824](https://github.com/pydantic/logfire/pull/1824)
+* Handle patching of `sys.stdout` better by @alexmojaki in [#1840](https://github.com/pydantic/logfire/pull/1840)
+
+## [v4.31.0] (2026-03-27)
+
+* Add `logfire.instrument_claude_agent_sdk()` by @alexmojaki in [#1799](https://github.com/pydantic/logfire/pull/1799)
+* feat: add `logfire.url_from_eval(report)` method by @Kludex in [#1694](https://github.com/pydantic/logfire/pull/1694)
+* fix: include cached tokens in `gen_ai.usage.input_tokens` for Anthropic by @alexmojaki in [#1812](https://github.com/pydantic/logfire/pull/1812)
+* fix: handle bare MCP request types for fastmcp 3.x compatibility by @alexmojaki in [#1813](https://github.com/pydantic/logfire/pull/1813)
+
+## [v4.30.0] (2026-03-23)
+
+* Add `logfire auth logout` command by @ai-man-codes in [#1781](https://github.com/pydantic/logfire/pull/1781)
+* Remove Rich link styling from project URL output by @ameenalkhaldi in [#1784](https://github.com/pydantic/logfire/pull/1784)
+* Fix push_config() to push labels and versions by @dmontagu in [#1785](https://github.com/pydantic/logfire/pull/1785)
+* Merge `export_dataset` into `get_dataset` with `include_cases` parameter by @Kludex in [#1792](https://github.com/pydantic/logfire/pull/1792)
+
+## [v4.29.0] (2026-03-13)
+
+* Add `gen_ai.usage.raw` attribute to OpenAI Responses spans by @alexmojaki in [#1777](https://github.com/pydantic/logfire/pull/1777)
+
+## [v4.28.0] (2026-03-11)
+
+* Handle anthropic beta messages and refactor by @alexmojaki in [#1774](https://github.com/pydantic/logfire/pull/1774)
+* Delete redundant `logfire.experimental.datasets` package by @alexmojaki in [#1763](https://github.com/pydantic/logfire/pull/1763)
+* Change `logfire_pytest` fixture scope to session by @jirikuncar in [#1758](https://github.com/pydantic/logfire/pull/1758)
+
+## [v4.27.0] (2026-03-06)
+
+* Add `gen_ai.system` attribute to anthropic spans, enabling token/cost badges by @alexmojaki in [#1760](https://github.com/pydantic/logfire/pull/1760)
+* Set `operation.cost` attribute on anthropic spans when `genai-prices` is installed by @alexmojaki in [#1761](https://github.com/pydantic/logfire/pull/1761)
+
+## [v4.26.0] (2026-03-06)
+
+* feat: add browser proxy helpers: `forward_export_request` and `logfire_proxy` by @AlanPonnachan in [#1697](https://github.com/pydantic/logfire/pull/1697)
+* Handle pickling errors in `dataclasses.asdict` by @alexmojaki in [#1756](https://github.com/pydantic/logfire/pull/1756)
+* Use additionalProperties for homogeneous dict schemas by @adriangb in [#1738](https://github.com/pydantic/logfire/pull/1738)
+
 ## [v4.25.0] (2026-02-19)
 
 * Add experimental datasets package by @dmontagu in [#1711](https://github.com/pydantic/logfire/pull/1711)
@@ -1048,3 +1546,41 @@ First release from new repo!
 [v4.23.0]: https://github.com/pydantic/logfire/compare/v4.22.0...v4.23.0
 [v4.24.0]: https://github.com/pydantic/logfire/compare/v4.23.0...v4.24.0
 [v4.25.0]: https://github.com/pydantic/logfire/compare/v4.24.0...v4.25.0
+[v4.26.0]: https://github.com/pydantic/logfire/compare/v4.25.0...v4.26.0
+[v4.27.0]: https://github.com/pydantic/logfire/compare/v4.26.0...v4.27.0
+[v4.28.0]: https://github.com/pydantic/logfire/compare/v4.27.0...v4.28.0
+[v4.29.0]: https://github.com/pydantic/logfire/compare/v4.28.0...v4.29.0
+[v4.30.0]: https://github.com/pydantic/logfire/compare/v4.29.0...v4.30.0
+[v4.31.0]: https://github.com/pydantic/logfire/compare/v4.30.0...v4.31.0
+[v4.31.1]: https://github.com/pydantic/logfire/compare/v4.31.0...v4.31.1
+[v4.31.2]: https://github.com/pydantic/logfire/compare/v4.31.1...v4.31.2
+[v4.32.0]: https://github.com/pydantic/logfire/compare/v4.31.2...v4.32.0
+[v4.32.1]: https://github.com/pydantic/logfire/compare/v4.32.0...v4.32.1
+[v4.33.0]: https://github.com/pydantic/logfire/compare/v4.32.1...v4.33.0
+[v4.34.0]: https://github.com/pydantic/logfire/compare/v4.33.0...v4.34.0
+[v4.35.0]: https://github.com/pydantic/logfire/compare/v4.34.0...v4.35.0
+[v4.36.0]: https://github.com/pydantic/logfire/compare/v4.35.0...v4.36.0
+[v4.37.0]: https://github.com/pydantic/logfire/compare/v4.36.0...v4.37.0
+[v4.38.0]: https://github.com/pydantic/logfire/compare/v4.37.0...v4.38.0
+[v4.39.0]: https://github.com/pydantic/logfire/compare/v4.38.0...v4.39.0
+[v4.40.0]: https://github.com/pydantic/logfire/compare/v4.39.0...v4.40.0
+[v4.41.0]: https://github.com/pydantic/logfire/compare/v4.40.0...v4.41.0
+[v5.0.0]: https://github.com/pydantic/logfire/compare/v4.41.0...v5.0.0
+[v5.1.0]: https://github.com/pydantic/logfire/compare/v5.0.0...v5.1.0
+[v5.1.1]: https://github.com/pydantic/logfire/compare/v5.1.0...v5.1.1
+[v5.2.0]: https://github.com/pydantic/logfire/compare/v5.1.1...v5.2.0
+[v6.0.0b1]: https://github.com/pydantic/logfire/compare/v5.1.0...v6.0.0b1
+[v6.0.0b2]: https://github.com/pydantic/logfire/compare/v6.0.0b1...v6.0.0b2
+[v6.0.0b3]: https://github.com/pydantic/logfire/compare/v6.0.0b2...v6.0.0b3
+[v6.0.0b4]: https://github.com/pydantic/logfire/compare/v6.0.0b3...v6.0.0b4
+[v6.0.0b5]: https://github.com/pydantic/logfire/compare/v6.0.0b4...v6.0.0b5
+[v6.0.0b6]: https://github.com/pydantic/logfire/compare/v6.0.0b5...v6.0.0b6
+[v6.0.0b7]: https://github.com/pydantic/logfire/compare/v6.0.0b6...v6.0.0b7
+[v6.0.0b8]: https://github.com/pydantic/logfire/compare/v6.0.0b7...v6.0.0b8
+[v5.3.0]: https://github.com/pydantic/logfire/compare/v6.0.0b8...v5.3.0
+[v5.4.0]: https://github.com/pydantic/logfire/compare/v5.3.0...v5.4.0
+[v5.5.0]: https://github.com/pydantic/logfire/compare/v5.4.0...v5.5.0
+[v5.6.0]: https://github.com/pydantic/logfire/compare/v5.5.0...v5.6.0
+[v6.0.0]: https://github.com/pydantic/logfire/compare/v5.6.0...v6.0.0
+[v6.0.1]: https://github.com/pydantic/logfire/compare/v6.0.0...v6.0.1
+[v6.1.0]: https://github.com/pydantic/logfire/compare/v6.0.1...v6.1.0

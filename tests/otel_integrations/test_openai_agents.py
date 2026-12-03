@@ -1,19 +1,20 @@
 from __future__ import annotations
 
+import contextvars
 import os
-import sys
 from typing import Any
 
 import numpy as np
 import pytest
-from dirty_equals import IsPartialDict, IsStr
+from dirty_equals import IsInt, IsPartialDict, IsStr
 from inline_snapshot import snapshot
 from openai import AsyncOpenAI
+from openai.types.responses import Response
 
 import logfire
 from logfire._internal.exporters.test import TestExporter
 
-pytest.importorskip('agents', reason='openai-agents requires python 3.10', exc_type=ImportError)
+pytest.importorskip('agents', reason='openai-agents requires a newer pydantic', exc_type=ImportError)
 
 from agents import (
     Agent,
@@ -41,11 +42,12 @@ from agents import (
     trace,
 )
 from agents.tracing import get_trace_provider
-from agents.tracing.span_data import MCPListToolsSpanData, ResponseSpanData
+from agents.tracing.span_data import MCPListToolsSpanData, ResponseSpanData, TaskSpanData, TurnSpanData
 from agents.tracing.spans import NoOpSpan
 from agents.tracing.traces import NoOpTrace
 from agents.voice import AudioInput, SingleAgentVoiceWorkflow, VoicePipeline
 
+from logfire._internal.integrations import openai_agents
 from logfire._internal.integrations.openai_agents import LogfireSpanWrapper, LogfireTraceWrapper
 
 os.environ['OPENAI_DEFAULT_MODEL'] = 'gpt-4o'
@@ -104,6 +106,7 @@ def test_openai_agent_tracing(exporter: TestExporter):
                     'tools': 'null',
                     'output_type': 'null',
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'logfire.json_schema': {
                         'type': 'object',
                         'properties': {
@@ -112,6 +115,7 @@ def test_openai_agent_tracing(exporter: TestExporter):
                             'tools': {'type': 'null'},
                             'output_type': {'type': 'null'},
                             'gen_ai.system': {},
+                            'gen_ai.provider.name': {},
                         },
                     },
                     'logfire.msg': "Agent run: 'agent_name'",
@@ -251,6 +255,7 @@ def test_openai_agent_tracing_manual_start_end(exporter: TestExporter):
                     'tools': 'null',
                     'output_type': 'null',
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'logfire.json_schema': {
                         'type': 'object',
                         'properties': {
@@ -259,6 +264,7 @@ def test_openai_agent_tracing_manual_start_end(exporter: TestExporter):
                             'tools': {'type': 'null'},
                             'output_type': {'type': 'null'},
                             'gen_ai.system': {},
+                            'gen_ai.provider.name': {},
                         },
                     },
                     'logfire.msg': "Agent run: 'agent_name2'",
@@ -281,6 +287,7 @@ def test_openai_agent_tracing_manual_start_end(exporter: TestExporter):
                     'tools': 'null',
                     'output_type': 'null',
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'logfire.json_schema': {
                         'type': 'object',
                         'properties': {
@@ -289,6 +296,7 @@ def test_openai_agent_tracing_manual_start_end(exporter: TestExporter):
                             'tools': {'type': 'null'},
                             'output_type': {'type': 'null'},
                             'gen_ai.system': {},
+                            'gen_ai.provider.name': {},
                         },
                     },
                     'logfire.msg': "Agent run: 'agent_name'",
@@ -358,6 +366,42 @@ def test_openai_agent_tracing_manual_start_end(exporter: TestExporter):
     )
 
 
+def test_generator_close(exporter: TestExporter, caplog: pytest.LogCaptureFixture):
+    logfire.instrument_openai_agents()
+
+    def traced_generator(name: str):
+        with trace(name):
+            with custom_span('span_name'):
+                yield
+
+    # Closed from the context that advanced it, e.g. by breaking out of a loop over it.
+    generator = traced_generator('trace 1')
+    next(generator)
+    generator.close()
+    assert get_current_span() is None
+    assert get_current_trace() is None
+
+    # So starting the next trace doesn't make openai-agents warn that a trace already exists.
+    with trace('trace 2'):
+        pass
+    assert 'Trace already exists' not in caplog.text
+
+    # Finalized from another context, which can't reset the context the generator ran in: no error.
+    generator = traced_generator('trace 3')
+    contextvars.copy_context().run(next, generator)
+    generator.close()
+
+    assert [span['name'] for span in exporter.exported_spans_as_dict()] == snapshot(
+        [
+            'Custom span: {name}',
+            'OpenAI Agents trace: {name}',
+            'OpenAI Agents trace: {name}',
+            'Custom span: {name}',
+            'OpenAI Agents trace: {name}',
+        ]
+    )
+
+
 def test_manual_parents(exporter: TestExporter):
     logfire.instrument_openai_agents()
 
@@ -387,10 +431,16 @@ def test_manual_parents(exporter: TestExporter):
                     'name': 'my_custom_span',
                     'data': {},
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'logfire.msg': 'Custom span: my_custom_span',
                     'logfire.json_schema': {
                         'type': 'object',
-                        'properties': {'name': {}, 'data': {'type': 'object'}, 'gen_ai.system': {}},
+                        'properties': {
+                            'name': {},
+                            'data': {'type': 'object'},
+                            'gen_ai.system': {},
+                            'gen_ai.provider.name': {},
+                        },
                     },
                 },
             },
@@ -411,6 +461,7 @@ def test_manual_parents(exporter: TestExporter):
                     'tools': 'null',
                     'output_type': 'null',
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'logfire.msg': "Agent run: 'my_span'",
                     'logfire.json_schema': {
                         'type': 'object',
@@ -420,6 +471,7 @@ def test_manual_parents(exporter: TestExporter):
                             'tools': {'type': 'null'},
                             'output_type': {'type': 'null'},
                             'gen_ai.system': {},
+                            'gen_ai.provider.name': {},
                         },
                     },
                 },
@@ -493,7 +545,14 @@ def simplify_spans(spans: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 @pytest.mark.vcr()
 @pytest.mark.anyio
-async def test_responses(exporter: TestExporter):
+async def test_responses(exporter: TestExporter, monkeypatch: pytest.MonkeyPatch):
+    get_openai_usage_attributes = openai_agents.get_openai_usage_attributes
+
+    def assert_provider_url(response: Any, base_url: str | None = None) -> dict[str, Any]:
+        assert base_url == 'https://api.openai.com/v1/'
+        return get_openai_usage_attributes(response, base_url)
+
+    monkeypatch.setattr(openai_agents, 'get_openai_usage_attributes', assert_provider_url)
     logfire.instrument_openai_agents()
 
     @function_tool
@@ -510,18 +569,33 @@ async def test_responses(exporter: TestExporter):
         [
             {
                 'name': 'Responses API with {gen_ai.request.model!r}',
-                'context': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
-                'start_time': 3000000000,
-                'end_time': 4000000000,
+                'context': {'trace_id': 1, 'span_id': 9, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
+                'start_time': 5000000000,
+                'end_time': 6000000000,
                 'attributes': {
                     'logfire.msg_template': 'Responses API with {gen_ai.request.model!r}',
                     'logfire.span_type': 'span',
                     'logfire.msg': "Responses API with 'gpt-4o'",
                     'response_id': 'resp_67ced68228748191b31ea5d9172a7b4b',
+                    'usage': {
+                        'requests': 1,
+                        'input_tokens': 0,
+                        'output_tokens': 0,
+                        'total_tokens': 0,
+                        'input_tokens_details': {
+                            'cache_write_tokens': 0,
+                            'cached_tokens': 0,
+                            'cache_write_tokens_details': None,
+                        },
+                        'output_tokens_details': {'reasoning_tokens': 0},
+                    },
                     'gen_ai.request.model': 'gpt-4o',
+                    'gen_ai.provider.name': 'openai',
                     'gen_ai.response.model': 'gpt-4o-2024-08-06',
                     'gen_ai.system': 'openai',
+                    'gen_ai.response.id': 'resp_67ced68228748191b31ea5d9172a7b4b',
+                    'gen_ai.response.finish_reasons': ['tool_calls'],
                     'gen_ai.operation.name': 'chat',
                     'raw_input': [{'content': 'Generate a random number then, hand off to agent2.', 'role': 'user'}],
                     'events': [
@@ -557,10 +631,10 @@ async def test_responses(exporter: TestExporter):
             },
             {
                 'name': 'Function: {name}',
-                'context': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
-                'start_time': 5000000000,
-                'end_time': 6000000000,
+                'context': {'trace_id': 1, 'span_id': 11, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
+                'start_time': 7000000000,
+                'end_time': 8000000000,
                 'attributes': {
                     'logfire.msg_template': 'Function: {name}',
                     'logfire.span_type': 'span',
@@ -569,62 +643,108 @@ async def test_responses(exporter: TestExporter):
                     'input': {},
                     'mcp_data': 'null',
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'output': 4,
                 },
             },
             {
                 'name': 'Handoff: {from_agent} → {to_agent}',
-                'context': {'trace_id': 1, 'span_id': 9, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
-                'start_time': 7000000000,
-                'end_time': 8000000000,
+                'context': {'trace_id': 1, 'span_id': 13, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
+                'start_time': 9000000000,
+                'end_time': 10000000000,
                 'attributes': {
                     'logfire.msg_template': 'Handoff: {from_agent} → {to_agent}',
                     'logfire.span_type': 'span',
                     'logfire.msg': 'Handoff: agent1 → agent2',
                     'from_agent': 'agent1',
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'to_agent': 'agent2',
                 },
             },
             {
+                'name': 'Turn {turn} for agent agent1',
+                'context': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
+                'start_time': 4000000000,
+                'end_time': 11000000000,
+                'attributes': {
+                    'code.filepath': 'test_openai_agents.py',
+                    'code.function': 'test_responses',
+                    'code.lineno': 123,
+                    'logfire.msg_template': 'Turn {turn} for agent agent1',
+                    'logfire.span_type': 'span',
+                    'type': 'custom',
+                    'logfire.msg': 'Turn 1 for agent agent1',
+                    'sdk_span_type': 'turn',
+                    'gen_ai.provider.name': 'openai',
+                    'turn': 1,
+                    'agent_name': 'agent1',
+                    'usage': {
+                        'input_tokens': 0,
+                        'output_tokens': 0,
+                        'cached_input_tokens': 0,
+                        'cache_write_input_tokens': 0,
+                    },
+                    'name': 'turn',
+                    'gen_ai.system': 'openai',
+                },
+            },
+            {
                 'name': 'Agent run: {name!r}',
-                'context': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
-                'start_time': 2000000000,
-                'end_time': 9000000000,
+                'context': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
+                'start_time': 3000000000,
+                'end_time': 12000000000,
                 'attributes': {
                     'code.filepath': 'test_openai_agents.py',
                     'code.function': 'test_responses',
                     'code.lineno': 123,
                     'logfire.msg_template': 'Agent run: {name!r}',
                     'logfire.span_type': 'span',
-                    'logfire.msg': "Agent run: 'agent1'",
                     'name': 'agent1',
                     'handoffs': ['agent2'],
                     'tools': ['random_number'],
-                    'gen_ai.system': 'openai',
                     'output_type': 'str',
+                    'logfire.msg': "Agent run: 'agent1'",
+                    'gen_ai.provider.name': 'openai',
+                    'gen_ai.system': 'openai',
                 },
             },
             {
                 'name': 'Responses API with {gen_ai.request.model!r}',
-                'context': {'trace_id': 1, 'span_id': 13, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 11, 'is_remote': False},
-                'start_time': 11000000000,
-                'end_time': 12000000000,
+                'context': {'trace_id': 1, 'span_id': 19, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 17, 'is_remote': False},
+                'start_time': 15000000000,
+                'end_time': 16000000000,
                 'attributes': {
                     'code.filepath': 'test_openai_agents.py',
                     'code.function': 'test_responses',
                     'code.lineno': 123,
+                    'gen_ai.request.model': 'gpt-4o',
                     'logfire.msg_template': 'Responses API with {gen_ai.request.model!r}',
                     'logfire.span_type': 'span',
-                    'logfire.msg': "Responses API with 'gpt-4o'",
                     'response_id': 'resp_67ced68425f48191a5fb0c2b61cb27dd',
-                    'gen_ai.request.model': 'gpt-4o',
+                    'usage': {
+                        'requests': 1,
+                        'input_tokens': 89,
+                        'output_tokens': 18,
+                        'total_tokens': 107,
+                        'input_tokens_details': {
+                            'cache_write_tokens': 0,
+                            'cached_tokens': 0,
+                            'cache_write_tokens_details': None,
+                        },
+                        'output_tokens_details': {'reasoning_tokens': 0},
+                    },
+                    'logfire.msg': "Responses API with 'gpt-4o'",
+                    'gen_ai.provider.name': 'openai',
                     'gen_ai.response.model': 'gpt-4o-2024-08-06',
-                    'gen_ai.system': 'openai',
                     'gen_ai.operation.name': 'chat',
+                    'gen_ai.response.id': 'resp_67ced68425f48191a5fb0c2b61cb27dd',
+                    'gen_ai.response.finish_reasons': ['stop'],
+                    'operation.cost': 0.0004025,
                     'raw_input': [
                         {'content': 'Generate a random number then, hand off to agent2.', 'role': 'user'},
                         {
@@ -650,6 +770,13 @@ async def test_responses(exporter: TestExporter):
                             'type': 'function_call_output',
                         },
                     ],
+                    'gen_ai.usage.raw': {
+                        'input_tokens': 89,
+                        'input_tokens_details': {'cached_tokens': 0},
+                        'output_tokens': 18,
+                        'output_tokens_details': {'reasoning_tokens': 0},
+                        'total_tokens': 107,
+                    },
                     'events': [
                         {
                             'event.name': 'gen_ai.system.message',
@@ -705,26 +832,84 @@ async def test_responses(exporter: TestExporter):
                     ],
                     'gen_ai.usage.input_tokens': 89,
                     'gen_ai.usage.output_tokens': 18,
+                    'gen_ai.system': 'openai',
+                },
+            },
+            {
+                'name': 'Turn {turn} for agent agent2',
+                'context': {'trace_id': 1, 'span_id': 17, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 15, 'is_remote': False},
+                'start_time': 14000000000,
+                'end_time': 17000000000,
+                'attributes': {
+                    'code.filepath': 'test_openai_agents.py',
+                    'code.function': 'test_responses',
+                    'code.lineno': 123,
+                    'name': 'turn',
+                    'type': 'custom',
+                    'gen_ai.system': 'openai',
+                    'logfire.msg_template': 'Turn {turn} for agent agent2',
+                    'sdk_span_type': 'turn',
+                    'gen_ai.provider.name': 'openai',
+                    'turn': 2,
+                    'agent_name': 'agent2',
+                    'usage': {
+                        'input_tokens': 89,
+                        'output_tokens': 18,
+                        'cached_input_tokens': 0,
+                        'cache_write_input_tokens': 0,
+                    },
+                    'logfire.msg': 'Turn 2 for agent agent2',
+                    'logfire.span_type': 'span',
                 },
             },
             {
                 'name': 'Agent run: {name!r}',
-                'context': {'trace_id': 1, 'span_id': 11, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
-                'start_time': 10000000000,
-                'end_time': 13000000000,
+                'context': {'trace_id': 1, 'span_id': 15, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
+                'start_time': 13000000000,
+                'end_time': 18000000000,
                 'attributes': {
                     'code.filepath': 'test_openai_agents.py',
                     'code.function': 'test_responses',
                     'code.lineno': 123,
                     'logfire.msg_template': 'Agent run: {name!r}',
                     'logfire.span_type': 'span',
-                    'logfire.msg': "Agent run: 'agent2'",
                     'name': 'agent2',
                     'handoffs': [],
                     'tools': [],
-                    'gen_ai.system': 'openai',
                     'output_type': 'str',
+                    'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
+                    'logfire.msg': "Agent run: 'agent2'",
+                },
+            },
+            {
+                'name': 'Task: Agent workflow',
+                'context': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'start_time': 2000000000,
+                'end_time': 19000000000,
+                'attributes': {
+                    'code.filepath': 'test_openai_agents.py',
+                    'code.function': 'test_responses',
+                    'code.lineno': 123,
+                    'logfire.msg_template': 'Task: Agent workflow',
+                    'logfire.span_type': 'span',
+                    'type': 'custom',
+                    'name': 'Agent workflow',
+                    'sdk_span_type': 'task',
+                    'gen_ai.provider.name': 'openai',
+                    'usage': {
+                        'input_tokens': 89,
+                        'output_tokens': 18,
+                        'cached_input_tokens': 0,
+                        'cache_write_input_tokens': 0,
+                        'requests': 2,
+                        'total_tokens': 107,
+                    },
+                    'gen_ai.system': 'openai',
+                    'logfire.msg': 'Task: Agent workflow',
                 },
             },
             {
@@ -732,7 +917,7 @@ async def test_responses(exporter: TestExporter):
                 'context': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
                 'parent': None,
                 'start_time': 1000000000,
-                'end_time': 14000000000,
+                'end_time': 20000000000,
                 'attributes': {
                     'code.filepath': 'test_openai_agents.py',
                     'code.function': 'test_responses',
@@ -772,40 +957,53 @@ async def test_input_guardrails(exporter: TestExporter):
     agent = Agent[str](name='my_agent', input_guardrails=[zero_guardrail])
 
     await Runner.run(agent, '1+1?')
-    with pytest.raises(InputGuardrailTripwireTriggered):
-        await Runner.run(agent, '0?')
-
     assert simplify_spans(exporter.exported_spans_as_dict(parse_json_attributes=True)) == snapshot(
         [
             {
                 'name': 'Guardrail {name!r} {triggered=}',
-                'context': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
-                'start_time': 3000000000,
-                'end_time': 4000000000,
+                'context': {'trace_id': 1, 'span_id': 9, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
+                'start_time': 5000000000,
+                'end_time': 6000000000,
                 'attributes': {
                     'logfire.msg_template': 'Guardrail {name!r} {triggered=}',
                     'logfire.span_type': 'span',
                     'logfire.msg': "Guardrail 'zero_guardrail' triggered=False",
                     'name': 'zero_guardrail',
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'triggered': False,
                 },
             },
             {
                 'name': 'Responses API with {gen_ai.request.model!r}',
-                'context': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
-                'start_time': 5000000000,
-                'end_time': 6000000000,
+                'context': {'trace_id': 1, 'span_id': 11, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
+                'start_time': 7000000000,
+                'end_time': 8000000000,
                 'attributes': {
                     'logfire.msg_template': 'Responses API with {gen_ai.request.model!r}',
                     'logfire.span_type': 'span',
                     'logfire.msg': "Responses API with 'gpt-4o'",
                     'response_id': 'resp_67cee263c6e0819184efdc0fe2624cc8',
+                    'usage': {
+                        'requests': 1,
+                        'input_tokens': 29,
+                        'output_tokens': 9,
+                        'total_tokens': 38,
+                        'input_tokens_details': {
+                            'cache_write_tokens': 0,
+                            'cached_tokens': 0,
+                            'cache_write_tokens_details': None,
+                        },
+                        'output_tokens_details': {'reasoning_tokens': 0},
+                    },
                     'gen_ai.request.model': 'gpt-4o',
+                    'gen_ai.provider.name': 'openai',
                     'gen_ai.response.model': 'gpt-4o-2024-08-06',
                     'gen_ai.system': 'openai',
+                    'gen_ai.response.id': 'resp_67cee263c6e0819184efdc0fe2624cc8',
+                    'gen_ai.response.finish_reasons': ['stop'],
                     'gen_ai.operation.name': 'chat',
                     'raw_input': [{'content': '1+1?', 'role': 'user'}],
                     'events': [
@@ -813,27 +1011,92 @@ async def test_input_guardrails(exporter: TestExporter):
                         {'event.name': 'gen_ai.assistant.message', 'content': '1 + 1 equals 2.', 'role': 'assistant'},
                     ],
                     'gen_ai.usage.input_tokens': 29,
+                    'gen_ai.usage.raw': {
+                        'input_tokens': 29,
+                        'input_tokens_details': {'cached_tokens': 0},
+                        'output_tokens': 9,
+                        'output_tokens_details': {'reasoning_tokens': 0},
+                        'total_tokens': 38,
+                    },
+                    'operation.cost': 0.0001625,
                     'gen_ai.usage.output_tokens': 9,
                 },
             },
             {
-                'name': 'Agent run: {name!r}',
-                'context': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
-                'start_time': 2000000000,
-                'end_time': 7000000000,
+                'name': 'Turn {turn} for agent my_agent',
+                'context': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
+                'start_time': 4000000000,
+                'end_time': 9000000000,
                 'attributes': {
                     'code.filepath': 'test_openai_agents.py',
                     'code.function': 'test_input_guardrails',
                     'code.lineno': 123,
-                    'logfire.msg_template': 'Agent run: {name!r}',
+                    'logfire.msg_template': 'Turn {turn} for agent my_agent',
                     'logfire.span_type': 'span',
-                    'logfire.msg': "Agent run: 'my_agent'",
+                    'type': 'custom',
+                    'logfire.msg': 'Turn 1 for agent my_agent',
+                    'sdk_span_type': 'turn',
+                    'gen_ai.provider.name': 'openai',
+                    'turn': 1,
+                    'agent_name': 'my_agent',
+                    'usage': {
+                        'input_tokens': 29,
+                        'output_tokens': 9,
+                        'cached_input_tokens': 0,
+                        'cache_write_input_tokens': 0,
+                    },
+                    'name': 'turn',
+                    'gen_ai.system': 'openai',
+                },
+            },
+            {
+                'name': 'Agent run: {name!r}',
+                'context': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
+                'start_time': 3000000000,
+                'end_time': 10000000000,
+                'attributes': {
+                    'code.filepath': 'test_openai_agents.py',
+                    'code.function': 'test_input_guardrails',
+                    'code.lineno': 123,
                     'name': 'my_agent',
                     'handoffs': [],
                     'tools': [],
-                    'gen_ai.system': 'openai',
                     'output_type': 'str',
+                    'gen_ai.system': 'openai',
+                    'logfire.msg_template': 'Agent run: {name!r}',
+                    'logfire.msg': "Agent run: 'my_agent'",
+                    'gen_ai.provider.name': 'openai',
+                    'logfire.span_type': 'span',
+                },
+            },
+            {
+                'name': 'Task: Agent workflow',
+                'context': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'start_time': 2000000000,
+                'end_time': 11000000000,
+                'attributes': {
+                    'code.filepath': 'test_openai_agents.py',
+                    'code.function': 'test_input_guardrails',
+                    'code.lineno': 123,
+                    'logfire.msg_template': 'Task: Agent workflow',
+                    'logfire.span_type': 'span',
+                    'type': 'custom',
+                    'logfire.msg': 'Task: Agent workflow',
+                    'sdk_span_type': 'task',
+                    'gen_ai.provider.name': 'openai',
+                    'usage': {
+                        'input_tokens': 29,
+                        'output_tokens': 9,
+                        'cached_input_tokens': 0,
+                        'cache_write_input_tokens': 0,
+                        'requests': 1,
+                        'total_tokens': 38,
+                    },
+                    'name': 'Agent workflow',
+                    'gen_ai.system': 'openai',
                 },
             },
             {
@@ -841,64 +1104,122 @@ async def test_input_guardrails(exporter: TestExporter):
                 'context': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
                 'parent': None,
                 'start_time': 1000000000,
-                'end_time': 8000000000,
+                'end_time': 12000000000,
                 'attributes': {
                     'code.filepath': 'test_openai_agents.py',
                     'code.function': 'test_input_guardrails',
                     'code.lineno': 123,
-                    'name': 'Agent workflow',
+                    'logfire.msg_template': 'OpenAI Agents trace: {name}',
                     'group_id': 'null',
                     'metadata': 'null',
                     'tracing': 'null',
-                    'logfire.msg_template': 'OpenAI Agents trace: {name}',
-                    'logfire.msg': 'OpenAI Agents trace: Agent workflow',
                     'logfire.span_type': 'span',
+                    'logfire.msg': 'OpenAI Agents trace: Agent workflow',
+                    'name': 'Agent workflow',
                     'agent_trace_id': IsStr(),
                 },
             },
+        ]
+    )
+
+    exporter.exported_spans.clear()
+    with pytest.raises(InputGuardrailTripwireTriggered):
+        await Runner.run(agent, '0?')
+
+    spans = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    # The model call runs concurrently with input guardrails. Depending on when it is
+    # cancelled, the Agents SDK may or may not emit an incomplete Responses API span.
+    # Assert the guardrail telemetry independently of that span and its effect on end times.
+    spans = [span for span in spans if span['name'] != 'Responses API with {gen_ai.request.model!r}']
+    assert simplify_spans(spans) == snapshot(
+        [
             {
                 'name': 'Guardrail {name!r} {triggered=}',
-                'context': {'trace_id': 2, 'span_id': 13, 'is_remote': False},
-                'parent': {'trace_id': 2, 'span_id': 11, 'is_remote': False},
-                'start_time': 11000000000,
-                'end_time': 12000000000,
+                'context': {'trace_id': 2, 'span_id': 21, 'is_remote': False},
+                'parent': {'trace_id': 2, 'span_id': 19, 'is_remote': False},
+                'start_time': 17000000000,
+                'end_time': 18000000000,
                 'attributes': {
-                    'logfire.msg_template': 'Guardrail {name!r} {triggered=}',
-                    'logfire.span_type': 'span',
-                    'logfire.msg': "Guardrail 'zero_guardrail' triggered=True",
-                    'name': 'zero_guardrail',
-                    'gen_ai.system': 'openai',
                     'triggered': True,
+                    'gen_ai.system': 'openai',
+                    'name': 'zero_guardrail',
+                    'logfire.msg_template': 'Guardrail {name!r} {triggered=}',
+                    'logfire.msg': "Guardrail 'zero_guardrail' triggered=True",
+                    'gen_ai.provider.name': 'openai',
+                    'logfire.span_type': 'span',
+                },
+            },
+            {
+                'name': 'Turn {turn} for agent my_agent',
+                'context': {'trace_id': 2, 'span_id': 19, 'is_remote': False},
+                'parent': {'trace_id': 2, 'span_id': 17, 'is_remote': False},
+                'start_time': 16000000000,
+                'end_time': IsInt(),
+                'attributes': {
+                    'code.filepath': 'test_openai_agents.py',
+                    'code.function': 'test_input_guardrails',
+                    'code.lineno': 123,
+                    'logfire.msg_template': 'Turn {turn} for agent my_agent',
+                    'logfire.span_type': 'span',
+                    'logfire.level_num': 17,
+                    'type': 'custom',
+                    'name': 'turn',
+                    'sdk_span_type': 'turn',
+                    'gen_ai.provider.name': 'openai',
+                    'turn': 1,
+                    'agent_name': 'my_agent',
+                    'gen_ai.system': 'openai',
+                    'error': {'message': 'Guardrail tripwire triggered', 'data': {'guardrail': 'zero_guardrail'}},
+                    'logfire.msg': 'Turn 1 for agent my_agent failed: Guardrail tripwire triggered',
                 },
             },
             {
                 'name': 'Agent run: {name!r}',
-                'context': {'trace_id': 2, 'span_id': 11, 'is_remote': False},
-                'parent': {'trace_id': 2, 'span_id': 9, 'is_remote': False},
-                'start_time': 10000000000,
-                'end_time': 13000000000,
+                'context': {'trace_id': 2, 'span_id': 17, 'is_remote': False},
+                'parent': {'trace_id': 2, 'span_id': 15, 'is_remote': False},
+                'start_time': 15000000000,
+                'end_time': IsInt(),
                 'attributes': {
                     'code.filepath': 'test_openai_agents.py',
                     'code.function': 'test_input_guardrails',
                     'code.lineno': 123,
                     'logfire.msg_template': 'Agent run: {name!r}',
                     'logfire.span_type': 'span',
-                    'logfire.level_num': 17,
-                    'logfire.msg': "Agent run: 'my_agent' failed: Guardrail tripwire triggered",
                     'name': 'my_agent',
                     'handoffs': [],
                     'tools': [],
-                    'gen_ai.system': 'openai',
                     'output_type': 'str',
-                    'error': {'message': 'Guardrail tripwire triggered', 'data': {'guardrail': 'zero_guardrail'}},
+                    'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
+                    'logfire.msg': "Agent run: 'my_agent'",
+                },
+            },
+            {
+                'name': 'Task: Agent workflow',
+                'context': {'trace_id': 2, 'span_id': 15, 'is_remote': False},
+                'parent': {'trace_id': 2, 'span_id': 13, 'is_remote': False},
+                'start_time': 14000000000,
+                'end_time': IsInt(),
+                'attributes': {
+                    'code.filepath': 'test_openai_agents.py',
+                    'code.function': 'test_input_guardrails',
+                    'code.lineno': 123,
+                    'logfire.msg_template': 'Task: Agent workflow',
+                    'logfire.span_type': 'span',
+                    'type': 'custom',
+                    'name': 'Agent workflow',
+                    'sdk_span_type': 'task',
+                    'gen_ai.provider.name': 'openai',
+                    'gen_ai.system': 'openai',
+                    'logfire.msg': 'Task: Agent workflow',
                 },
             },
             {
                 'name': 'OpenAI Agents trace: {name}',
-                'context': {'trace_id': 2, 'span_id': 9, 'is_remote': False},
+                'context': {'trace_id': 2, 'span_id': 13, 'is_remote': False},
                 'parent': None,
-                'start_time': 9000000000,
-                'end_time': 14000000000,
+                'start_time': 13000000000,
+                'end_time': IsInt(),
                 'attributes': {
                     'code.filepath': 'test_openai_agents.py',
                     'code.function': 'test_input_guardrails',
@@ -930,10 +1251,10 @@ async def test_chat_completions(exporter: TestExporter):
         [
             {
                 'name': 'Chat completion with {gen_ai.request.model!r}',
-                'context': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
-                'start_time': 3000000000,
-                'end_time': 4000000000,
+                'context': {'trace_id': 1, 'span_id': 9, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
+                'start_time': 5000000000,
+                'end_time': 6000000000,
                 'attributes': {
                     'logfire.msg_template': 'Chat completion with {gen_ai.request.model!r}',
                     'logfire.tags': ('LLM',),
@@ -957,11 +1278,17 @@ async def test_chat_completions(exporter: TestExporter):
                         'input_tokens': 11,
                         'output_tokens': 8,
                         'total_tokens': 19,
-                        'input_tokens_details': {'cached_tokens': 0},
+                        'input_tokens_details': {
+                            'cache_write_tokens': 0,
+                            'cached_tokens': 0,
+                            'cache_write_tokens_details': None,
+                        },
                         'output_tokens_details': {'reasoning_tokens': 0},
                     },
+                    'gen_ai.provider.name': 'openai',
                     'gen_ai.system': 'openai',
                     'gen_ai.request.model': 'gpt-4o',
+                    'gen_ai.operation.name': 'chat',
                     'gen_ai.response.model': 'gpt-4o',
                     'gen_ai.usage.input_tokens': 11,
                     'gen_ai.usage.output_tokens': 8,
@@ -983,23 +1310,80 @@ async def test_chat_completions(exporter: TestExporter):
                 },
             },
             {
-                'name': 'Agent run: {name!r}',
-                'context': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
-                'start_time': 2000000000,
-                'end_time': 5000000000,
+                'name': 'Turn {turn} for agent my_agent',
+                'context': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
+                'start_time': 4000000000,
+                'end_time': 7000000000,
                 'attributes': {
                     'code.filepath': 'test_openai_agents.py',
                     'code.function': 'test_chat_completions',
                     'code.lineno': 123,
-                    'logfire.msg_template': 'Agent run: {name!r}',
+                    'logfire.msg_template': 'Turn {turn} for agent my_agent',
                     'logfire.span_type': 'span',
-                    'logfire.msg': "Agent run: 'my_agent'",
+                    'type': 'custom',
+                    'logfire.msg': 'Turn 1 for agent my_agent',
+                    'sdk_span_type': 'turn',
+                    'gen_ai.provider.name': 'openai',
+                    'turn': 1,
+                    'agent_name': 'my_agent',
+                    'usage': {
+                        'input_tokens': 11,
+                        'output_tokens': 8,
+                        'cached_input_tokens': 0,
+                        'cache_write_input_tokens': 0,
+                    },
+                    'name': 'turn',
+                    'gen_ai.system': 'openai',
+                },
+            },
+            {
+                'name': 'Agent run: {name!r}',
+                'context': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
+                'start_time': 3000000000,
+                'end_time': 8000000000,
+                'attributes': {
+                    'code.filepath': 'test_openai_agents.py',
+                    'code.function': 'test_chat_completions',
+                    'code.lineno': 123,
                     'name': 'my_agent',
                     'handoffs': [],
                     'tools': [],
-                    'gen_ai.system': 'openai',
                     'output_type': 'str',
+                    'gen_ai.system': 'openai',
+                    'logfire.msg_template': 'Agent run: {name!r}',
+                    'logfire.msg': "Agent run: 'my_agent'",
+                    'gen_ai.provider.name': 'openai',
+                    'logfire.span_type': 'span',
+                },
+            },
+            {
+                'name': 'Task: Agent workflow',
+                'context': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'start_time': 2000000000,
+                'end_time': 9000000000,
+                'attributes': {
+                    'code.filepath': 'test_openai_agents.py',
+                    'code.function': 'test_chat_completions',
+                    'code.lineno': 123,
+                    'logfire.msg_template': 'Task: Agent workflow',
+                    'logfire.span_type': 'span',
+                    'type': 'custom',
+                    'name': 'Agent workflow',
+                    'sdk_span_type': 'task',
+                    'gen_ai.provider.name': 'openai',
+                    'usage': {
+                        'input_tokens': 11,
+                        'output_tokens': 8,
+                        'cached_input_tokens': 0,
+                        'cache_write_input_tokens': 0,
+                        'requests': 1,
+                        'total_tokens': 19,
+                    },
+                    'gen_ai.system': 'openai',
+                    'logfire.msg': 'Task: Agent workflow',
                 },
             },
             {
@@ -1007,7 +1391,7 @@ async def test_chat_completions(exporter: TestExporter):
                 'context': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
                 'parent': None,
                 'start_time': 1000000000,
-                'end_time': 6000000000,
+                'end_time': 10000000000,
                 'attributes': {
                     'code.filepath': 'test_openai_agents.py',
                     'code.function': 'test_chat_completions',
@@ -1080,11 +1464,17 @@ def test_custom_span(exporter: TestExporter):
                     'name': 'my_span',
                     'data': {},
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'logfire.msg_template': 'Custom span: {name}',
                     'logfire.msg': 'Custom span: my_span',
                     'logfire.json_schema': {
                         'type': 'object',
-                        'properties': {'name': {}, 'data': {'type': 'object'}, 'gen_ai.system': {}},
+                        'properties': {
+                            'name': {},
+                            'data': {'type': 'object'},
+                            'gen_ai.system': {},
+                            'gen_ai.provider.name': {},
+                        },
                     },
                     'logfire.span_type': 'pending_span',
                     'logfire.pending_parent_id': '0000000000000001',
@@ -1105,10 +1495,16 @@ def test_custom_span(exporter: TestExporter):
                     'logfire.msg': 'Custom span: my_span2',
                     'name': 'my_span2',
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'data': {'foo': 'bar'},
                     'logfire.json_schema': {
                         'type': 'object',
-                        'properties': {'name': {}, 'data': {'type': 'object'}, 'gen_ai.system': {}},
+                        'properties': {
+                            'name': {},
+                            'data': {'type': 'object'},
+                            'gen_ai.system': {},
+                            'gen_ai.provider.name': {},
+                        },
                     },
                 },
             },
@@ -1206,6 +1602,7 @@ def test_unknown_span(exporter: TestExporter):
                     'logfire.msg': 'OpenAI agents: my_span span',
                     'foo': 'bar',
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'type': 'my_span',
                 },
             },
@@ -1245,6 +1642,8 @@ def test_unknown_span(exporter: TestExporter):
         SpeechSpanData,
         TranscriptionSpanData,
         MCPListToolsSpanData,
+        TaskSpanData,
+        TurnSpanData,
     }, 'Need to update LogfireTraceProviderWrapper.create_span'
 
 
@@ -1263,18 +1662,33 @@ async def test_responses_simple(exporter: TestExporter):
         [
             {
                 'name': 'Responses API with {gen_ai.request.model!r}',
-                'context': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
-                'start_time': 3000000000,
-                'end_time': 4000000000,
+                'context': {'trace_id': 1, 'span_id': 9, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
+                'start_time': 5000000000,
+                'end_time': 6000000000,
                 'attributes': {
                     'logfire.msg_template': 'Responses API with {gen_ai.request.model!r}',
                     'logfire.span_type': 'span',
                     'logfire.msg': "Responses API with 'gpt-4o'",
                     'response_id': 'resp_01544eeb9f4d9c9100699336d86b9481a1aeace2b855734b8a',
+                    'usage': {
+                        'requests': 1,
+                        'input_tokens': 11,
+                        'output_tokens': 8,
+                        'total_tokens': 19,
+                        'input_tokens_details': {
+                            'cache_write_tokens': 0,
+                            'cached_tokens': 0,
+                            'cache_write_tokens_details': None,
+                        },
+                        'output_tokens_details': {'reasoning_tokens': 0},
+                    },
                     'gen_ai.request.model': 'gpt-4o',
+                    'gen_ai.provider.name': 'openai',
                     'gen_ai.response.model': 'gpt-4o-2024-08-06',
                     'gen_ai.system': 'openai',
+                    'gen_ai.response.id': 'resp_01544eeb9f4d9c9100699336d86b9481a1aeace2b855734b8a',
+                    'gen_ai.response.finish_reasons': ['stop'],
                     'gen_ai.operation.name': 'chat',
                     'raw_input': [{'content': '2+2?', 'role': 'user'}],
                     'events': [
@@ -1282,44 +1696,119 @@ async def test_responses_simple(exporter: TestExporter):
                         {'event.name': 'gen_ai.assistant.message', 'content': '2 + 2 = 4', 'role': 'assistant'},
                     ],
                     'gen_ai.usage.input_tokens': 11,
+                    'gen_ai.usage.raw': {
+                        'input_tokens': 11,
+                        'input_tokens_details': {'cached_tokens': 0},
+                        'output_tokens': 8,
+                        'output_tokens_details': {'reasoning_tokens': 0},
+                        'total_tokens': 19,
+                    },
+                    'operation.cost': 0.0001075,
                     'gen_ai.usage.output_tokens': 8,
                 },
             },
             {
+                'name': 'Turn {turn} for agent agent1',
+                'context': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
+                'start_time': 4000000000,
+                'end_time': 7000000000,
+                'attributes': {
+                    'code.filepath': 'test_openai_agents.py',
+                    'code.function': 'test_responses_simple',
+                    'code.lineno': 123,
+                    'logfire.msg_template': 'Turn {turn} for agent agent1',
+                    'logfire.span_type': 'span',
+                    'type': 'custom',
+                    'logfire.msg': 'Turn 1 for agent agent1',
+                    'sdk_span_type': 'turn',
+                    'gen_ai.provider.name': 'openai',
+                    'turn': 1,
+                    'agent_name': 'agent1',
+                    'usage': {
+                        'input_tokens': 11,
+                        'output_tokens': 8,
+                        'cached_input_tokens': 0,
+                        'cache_write_input_tokens': 0,
+                    },
+                    'name': 'turn',
+                    'gen_ai.system': 'openai',
+                },
+            },
+            {
                 'name': 'Agent run: {name!r}',
-                'context': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
-                'start_time': 2000000000,
-                'end_time': 5000000000,
+                'context': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
+                'start_time': 3000000000,
+                'end_time': 8000000000,
                 'attributes': {
                     'code.filepath': 'test_openai_agents.py',
                     'code.function': 'test_responses_simple',
                     'code.lineno': 123,
                     'logfire.msg_template': 'Agent run: {name!r}',
                     'logfire.span_type': 'span',
-                    'logfire.msg': "Agent run: 'agent1'",
                     'name': 'agent1',
                     'handoffs': [],
                     'tools': [],
-                    'gen_ai.system': 'openai',
                     'output_type': 'str',
+                    'logfire.msg': "Agent run: 'agent1'",
+                    'gen_ai.provider.name': 'openai',
+                    'gen_ai.system': 'openai',
+                },
+            },
+            {
+                'name': 'Task: Agent workflow',
+                'context': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'start_time': 2000000000,
+                'end_time': 9000000000,
+                'attributes': {
+                    'code.filepath': 'test_openai_agents.py',
+                    'code.function': 'test_responses_simple',
+                    'code.lineno': 123,
+                    'logfire.msg_template': 'Task: Agent workflow',
+                    'logfire.span_type': 'span',
+                    'type': 'custom',
+                    'logfire.msg': 'Task: Agent workflow',
+                    'sdk_span_type': 'task',
+                    'gen_ai.provider.name': 'openai',
+                    'usage': {
+                        'input_tokens': 11,
+                        'output_tokens': 8,
+                        'cached_input_tokens': 0,
+                        'cache_write_input_tokens': 0,
+                        'requests': 1,
+                        'total_tokens': 19,
+                    },
+                    'name': 'Agent workflow',
+                    'gen_ai.system': 'openai',
                 },
             },
             {
                 'name': 'Responses API with {gen_ai.request.model!r}',
-                'context': {'trace_id': 1, 'span_id': 9, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
-                'start_time': 7000000000,
-                'end_time': 8000000000,
+                'context': {'trace_id': 1, 'span_id': 17, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 15, 'is_remote': False},
+                'start_time': 13000000000,
+                'end_time': 14000000000,
                 'attributes': {
-                    'logfire.msg_template': 'Responses API with {gen_ai.request.model!r}',
-                    'logfire.span_type': 'span',
-                    'logfire.msg': "Responses API with 'gpt-4o'",
-                    'response_id': 'resp_01544eeb9f4d9c9100699336da82d081a1a2b74cadabbd9a07',
                     'gen_ai.request.model': 'gpt-4o',
-                    'gen_ai.response.model': 'gpt-4o-2024-08-06',
+                    'response_id': 'resp_01544eeb9f4d9c9100699336da82d081a1a2b74cadabbd9a07',
+                    'usage': {
+                        'requests': 1,
+                        'input_tokens': 28,
+                        'output_tokens': 6,
+                        'total_tokens': 34,
+                        'input_tokens_details': {
+                            'cache_write_tokens': 0,
+                            'cached_tokens': 0,
+                            'cache_write_tokens_details': None,
+                        },
+                        'output_tokens_details': {'reasoning_tokens': 0},
+                    },
                     'gen_ai.system': 'openai',
+                    'gen_ai.response.model': 'gpt-4o-2024-08-06',
                     'gen_ai.operation.name': 'chat',
+                    'gen_ai.provider.name': 'openai',
                     'raw_input': [
                         {'content': '2+2?', 'role': 'user'},
                         {
@@ -1343,28 +1832,98 @@ async def test_responses_simple(exporter: TestExporter):
                             'role': 'assistant',
                         },
                     ],
+                    'gen_ai.response.id': 'resp_01544eeb9f4d9c9100699336da82d081a1a2b74cadabbd9a07',
+                    'gen_ai.response.finish_reasons': ['stop'],
                     'gen_ai.usage.input_tokens': 28,
                     'gen_ai.usage.output_tokens': 6,
+                    'logfire.msg_template': 'Responses API with {gen_ai.request.model!r}',
+                    'logfire.msg': "Responses API with 'gpt-4o'",
+                    'gen_ai.usage.raw': {
+                        'input_tokens': 28,
+                        'input_tokens_details': {'cached_tokens': 0},
+                        'output_tokens': 6,
+                        'output_tokens_details': {'reasoning_tokens': 0},
+                        'total_tokens': 34,
+                    },
+                    'operation.cost': 0.00013,
+                    'logfire.span_type': 'span',
+                },
+            },
+            {
+                'name': 'Turn {turn} for agent agent1',
+                'context': {'trace_id': 1, 'span_id': 15, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 13, 'is_remote': False},
+                'start_time': 12000000000,
+                'end_time': 15000000000,
+                'attributes': {
+                    'code.filepath': 'test_openai_agents.py',
+                    'code.function': 'test_responses_simple',
+                    'code.lineno': 123,
+                    'logfire.msg_template': 'Turn {turn} for agent agent1',
+                    'logfire.span_type': 'span',
+                    'type': 'custom',
+                    'name': 'turn',
+                    'sdk_span_type': 'turn',
+                    'gen_ai.provider.name': 'openai',
+                    'turn': 1,
+                    'agent_name': 'agent1',
+                    'usage': {
+                        'input_tokens': 28,
+                        'output_tokens': 6,
+                        'cached_input_tokens': 0,
+                        'cache_write_input_tokens': 0,
+                    },
+                    'gen_ai.system': 'openai',
+                    'logfire.msg': 'Turn 1 for agent agent1',
                 },
             },
             {
                 'name': 'Agent run: {name!r}',
-                'context': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
-                'start_time': 6000000000,
-                'end_time': 9000000000,
+                'context': {'trace_id': 1, 'span_id': 13, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 11, 'is_remote': False},
+                'start_time': 11000000000,
+                'end_time': 16000000000,
                 'attributes': {
                     'code.filepath': 'test_openai_agents.py',
                     'code.function': 'test_responses_simple',
                     'code.lineno': 123,
                     'logfire.msg_template': 'Agent run: {name!r}',
                     'logfire.span_type': 'span',
-                    'logfire.msg': "Agent run: 'agent1'",
                     'name': 'agent1',
                     'handoffs': [],
                     'tools': [],
-                    'gen_ai.system': 'openai',
                     'output_type': 'str',
+                    'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
+                    'logfire.msg': "Agent run: 'agent1'",
+                },
+            },
+            {
+                'name': 'Task: Agent workflow',
+                'context': {'trace_id': 1, 'span_id': 11, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'start_time': 10000000000,
+                'end_time': 17000000000,
+                'attributes': {
+                    'code.filepath': 'test_openai_agents.py',
+                    'code.function': 'test_responses_simple',
+                    'code.lineno': 123,
+                    'logfire.msg_template': 'Task: Agent workflow',
+                    'logfire.span_type': 'span',
+                    'type': 'custom',
+                    'name': 'Agent workflow',
+                    'sdk_span_type': 'task',
+                    'gen_ai.provider.name': 'openai',
+                    'usage': {
+                        'input_tokens': 28,
+                        'output_tokens': 6,
+                        'cached_input_tokens': 0,
+                        'cache_write_input_tokens': 0,
+                        'requests': 1,
+                        'total_tokens': 34,
+                    },
+                    'gen_ai.system': 'openai',
+                    'logfire.msg': 'Task: Agent workflow',
                 },
             },
             {
@@ -1372,7 +1931,7 @@ async def test_responses_simple(exporter: TestExporter):
                 'context': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
                 'parent': None,
                 'start_time': 1000000000,
-                'end_time': 10000000000,
+                'end_time': 18000000000,
                 'attributes': {
                     'code.filepath': 'test_openai_agents.py',
                     'code.function': 'test_responses_simple',
@@ -1409,18 +1968,33 @@ async def test_file_search(exporter: TestExporter):
         [
             {
                 'name': 'Responses API with {gen_ai.request.model!r}',
-                'context': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
-                'start_time': 3000000000,
-                'end_time': 4000000000,
+                'context': {'trace_id': 1, 'span_id': 9, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
+                'start_time': 5000000000,
+                'end_time': 6000000000,
                 'attributes': {
                     'logfire.msg_template': 'Responses API with {gen_ai.request.model!r}',
                     'logfire.span_type': 'span',
                     'logfire.msg': "Responses API with 'gpt-4o'",
                     'response_id': 'resp_05cdfcc11457b63e0069933708a22881a08d070f84c840a8c8',
+                    'usage': {
+                        'requests': 1,
+                        'input_tokens': 1144,
+                        'output_tokens': 38,
+                        'total_tokens': 1182,
+                        'input_tokens_details': {
+                            'cache_write_tokens': 0,
+                            'cached_tokens': 0,
+                            'cache_write_tokens_details': None,
+                        },
+                        'output_tokens_details': {'reasoning_tokens': 0},
+                    },
                     'gen_ai.request.model': 'gpt-4o',
+                    'gen_ai.provider.name': 'openai',
                     'gen_ai.response.model': 'gpt-4o-2024-08-06',
                     'gen_ai.system': 'openai',
+                    'gen_ai.response.id': 'resp_05cdfcc11457b63e0069933708a22881a08d070f84c840a8c8',
+                    'gen_ai.response.finish_reasons': ['stop'],
                     'gen_ai.operation.name': 'chat',
                     'raw_input': [{'content': 'Who made Logfire?', 'role': 'user'}],
                     'events': [
@@ -1448,44 +2022,119 @@ See JSON for details\
                         },
                     ],
                     'gen_ai.usage.input_tokens': 1144,
+                    'gen_ai.usage.raw': {
+                        'input_tokens': 1144,
+                        'input_tokens_details': {'cached_tokens': 0},
+                        'output_tokens': 38,
+                        'output_tokens_details': {'reasoning_tokens': 0},
+                        'total_tokens': 1182,
+                    },
+                    'operation.cost': 0.00324,
                     'gen_ai.usage.output_tokens': 38,
                 },
             },
             {
+                'name': 'Turn {turn} for agent agent',
+                'context': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
+                'start_time': 4000000000,
+                'end_time': 7000000000,
+                'attributes': {
+                    'code.filepath': 'test_openai_agents.py',
+                    'code.function': 'test_file_search',
+                    'code.lineno': 123,
+                    'logfire.msg_template': 'Turn {turn} for agent agent',
+                    'logfire.span_type': 'span',
+                    'type': 'custom',
+                    'logfire.msg': 'Turn 1 for agent agent',
+                    'sdk_span_type': 'turn',
+                    'gen_ai.provider.name': 'openai',
+                    'turn': 1,
+                    'agent_name': 'agent',
+                    'usage': {
+                        'input_tokens': 1144,
+                        'output_tokens': 38,
+                        'cached_input_tokens': 0,
+                        'cache_write_input_tokens': 0,
+                    },
+                    'name': 'turn',
+                    'gen_ai.system': 'openai',
+                },
+            },
+            {
                 'name': 'Agent run: {name!r}',
-                'context': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
-                'start_time': 2000000000,
-                'end_time': 5000000000,
+                'context': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
+                'start_time': 3000000000,
+                'end_time': 8000000000,
                 'attributes': {
                     'code.filepath': 'test_openai_agents.py',
                     'code.function': 'test_file_search',
                     'code.lineno': 123,
                     'logfire.msg_template': 'Agent run: {name!r}',
                     'logfire.span_type': 'span',
-                    'logfire.msg': "Agent run: 'agent'",
                     'name': 'agent',
                     'handoffs': [],
                     'tools': ['file_search'],
-                    'gen_ai.system': 'openai',
                     'output_type': 'str',
+                    'logfire.msg': "Agent run: 'agent'",
+                    'gen_ai.provider.name': 'openai',
+                    'gen_ai.system': 'openai',
+                },
+            },
+            {
+                'name': 'Task: Agent workflow',
+                'context': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'start_time': 2000000000,
+                'end_time': 9000000000,
+                'attributes': {
+                    'code.filepath': 'test_openai_agents.py',
+                    'code.function': 'test_file_search',
+                    'code.lineno': 123,
+                    'logfire.msg_template': 'Task: Agent workflow',
+                    'logfire.span_type': 'span',
+                    'type': 'custom',
+                    'logfire.msg': 'Task: Agent workflow',
+                    'sdk_span_type': 'task',
+                    'gen_ai.provider.name': 'openai',
+                    'usage': {
+                        'input_tokens': 1144,
+                        'output_tokens': 38,
+                        'cached_input_tokens': 0,
+                        'cache_write_input_tokens': 0,
+                        'requests': 1,
+                        'total_tokens': 1182,
+                    },
+                    'name': 'Agent workflow',
+                    'gen_ai.system': 'openai',
                 },
             },
             {
                 'name': 'Responses API with {gen_ai.request.model!r}',
-                'context': {'trace_id': 1, 'span_id': 9, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
-                'start_time': 7000000000,
-                'end_time': 8000000000,
+                'context': {'trace_id': 1, 'span_id': 17, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 15, 'is_remote': False},
+                'start_time': 13000000000,
+                'end_time': 14000000000,
                 'attributes': {
-                    'logfire.msg_template': 'Responses API with {gen_ai.request.model!r}',
-                    'logfire.span_type': 'span',
-                    'logfire.msg': "Responses API with 'gpt-4o'",
-                    'response_id': 'resp_05cdfcc11457b63e006993370c20d881a0ac8a9082d4d1b977',
                     'gen_ai.request.model': 'gpt-4o',
-                    'gen_ai.response.model': 'gpt-4o-2024-08-06',
+                    'response_id': 'resp_05cdfcc11457b63e006993370c20d881a0ac8a9082d4d1b977',
+                    'usage': {
+                        'requests': 1,
+                        'input_tokens': 862,
+                        'output_tokens': 10,
+                        'total_tokens': 872,
+                        'input_tokens_details': {
+                            'cache_write_tokens': 0,
+                            'cached_tokens': 0,
+                            'cache_write_tokens_details': None,
+                        },
+                        'output_tokens_details': {'reasoning_tokens': 0},
+                    },
                     'gen_ai.system': 'openai',
+                    'gen_ai.response.model': 'gpt-4o-2024-08-06',
                     'gen_ai.operation.name': 'chat',
+                    'gen_ai.provider.name': 'openai',
                     'raw_input': [
                         {'content': 'Who made Logfire?', 'role': 'user'},
                         {
@@ -1502,9 +2151,9 @@ See JSON for details\
                                     'annotations': [
                                         {
                                             'file_id': 'file-CmKZQn5qLRRgcAjS61GSqv',
+                                            'filename': 'test.txt',
                                             'index': 27,
                                             'type': 'file_citation',
-                                            'filename': 'test.txt',
                                         }
                                     ],
                                     'text': 'Logfire is made by Pydantic.',
@@ -1544,28 +2193,98 @@ See JSON for details\
                         {'event.name': 'gen_ai.user.message', 'content': '2+2?', 'role': 'user'},
                         {'event.name': 'gen_ai.assistant.message', 'content': '2 + 2 equals 4.', 'role': 'assistant'},
                     ],
+                    'gen_ai.response.id': 'resp_05cdfcc11457b63e006993370c20d881a0ac8a9082d4d1b977',
+                    'gen_ai.response.finish_reasons': ['stop'],
                     'gen_ai.usage.input_tokens': 862,
                     'gen_ai.usage.output_tokens': 10,
+                    'logfire.msg_template': 'Responses API with {gen_ai.request.model!r}',
+                    'logfire.msg': "Responses API with 'gpt-4o'",
+                    'gen_ai.usage.raw': {
+                        'input_tokens': 862,
+                        'input_tokens_details': {'cached_tokens': 0},
+                        'output_tokens': 10,
+                        'output_tokens_details': {'reasoning_tokens': 0},
+                        'total_tokens': 872,
+                    },
+                    'operation.cost': 0.002255,
+                    'logfire.span_type': 'span',
+                },
+            },
+            {
+                'name': 'Turn {turn} for agent agent',
+                'context': {'trace_id': 1, 'span_id': 15, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 13, 'is_remote': False},
+                'start_time': 12000000000,
+                'end_time': 15000000000,
+                'attributes': {
+                    'code.filepath': 'test_openai_agents.py',
+                    'code.function': 'test_file_search',
+                    'code.lineno': 123,
+                    'logfire.msg_template': 'Turn {turn} for agent agent',
+                    'logfire.span_type': 'span',
+                    'type': 'custom',
+                    'name': 'turn',
+                    'sdk_span_type': 'turn',
+                    'gen_ai.provider.name': 'openai',
+                    'turn': 1,
+                    'agent_name': 'agent',
+                    'usage': {
+                        'input_tokens': 862,
+                        'output_tokens': 10,
+                        'cached_input_tokens': 0,
+                        'cache_write_input_tokens': 0,
+                    },
+                    'gen_ai.system': 'openai',
+                    'logfire.msg': 'Turn 1 for agent agent',
                 },
             },
             {
                 'name': 'Agent run: {name!r}',
-                'context': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
-                'start_time': 6000000000,
-                'end_time': 9000000000,
+                'context': {'trace_id': 1, 'span_id': 13, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 11, 'is_remote': False},
+                'start_time': 11000000000,
+                'end_time': 16000000000,
                 'attributes': {
                     'code.filepath': 'test_openai_agents.py',
                     'code.function': 'test_file_search',
                     'code.lineno': 123,
                     'logfire.msg_template': 'Agent run: {name!r}',
                     'logfire.span_type': 'span',
-                    'logfire.msg': "Agent run: 'agent'",
                     'name': 'agent',
                     'handoffs': [],
                     'tools': ['file_search'],
-                    'gen_ai.system': 'openai',
                     'output_type': 'str',
+                    'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
+                    'logfire.msg': "Agent run: 'agent'",
+                },
+            },
+            {
+                'name': 'Task: Agent workflow',
+                'context': {'trace_id': 1, 'span_id': 11, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'start_time': 10000000000,
+                'end_time': 17000000000,
+                'attributes': {
+                    'code.filepath': 'test_openai_agents.py',
+                    'code.function': 'test_file_search',
+                    'code.lineno': 123,
+                    'logfire.msg_template': 'Task: Agent workflow',
+                    'logfire.span_type': 'span',
+                    'type': 'custom',
+                    'name': 'Agent workflow',
+                    'sdk_span_type': 'task',
+                    'gen_ai.provider.name': 'openai',
+                    'usage': {
+                        'input_tokens': 862,
+                        'output_tokens': 10,
+                        'cached_input_tokens': 0,
+                        'cache_write_input_tokens': 0,
+                        'requests': 1,
+                        'total_tokens': 872,
+                    },
+                    'gen_ai.system': 'openai',
+                    'logfire.msg': 'Task: Agent workflow',
                 },
             },
             {
@@ -1573,7 +2292,7 @@ See JSON for details\
                 'context': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
                 'parent': None,
                 'start_time': 1000000000,
-                'end_time': 10000000000,
+                'end_time': 18000000000,
                 'attributes': {
                     'code.filepath': 'test_openai_agents.py',
                     'code.function': 'test_file_search',
@@ -1608,18 +2327,33 @@ async def test_function_tool_exception(exporter: TestExporter):
         [
             {
                 'name': 'Responses API with {gen_ai.request.model!r}',
-                'context': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
-                'start_time': 3000000000,
-                'end_time': 4000000000,
+                'context': {'trace_id': 1, 'span_id': 9, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
+                'start_time': 5000000000,
+                'end_time': 6000000000,
                 'attributes': {
                     'gen_ai.request.model': 'gpt-4o',
                     'logfire.msg_template': 'Responses API with {gen_ai.request.model!r}',
                     'logfire.span_type': 'span',
                     'response_id': 'resp_67d17435ebcc8191b68300d26c22b0f90273f8a636c82b58',
+                    'usage': {
+                        'requests': 1,
+                        'input_tokens': 244,
+                        'output_tokens': 10,
+                        'total_tokens': 254,
+                        'input_tokens_details': {
+                            'cache_write_tokens': 0,
+                            'cached_tokens': 0,
+                            'cache_write_tokens_details': None,
+                        },
+                        'output_tokens_details': {'reasoning_tokens': 0},
+                    },
                     'gen_ai.response.model': 'gpt-4o-2024-08-06',
+                    'gen_ai.provider.name': 'openai',
+                    'gen_ai.response.id': 'resp_67d17435ebcc8191b68300d26c22b0f90273f8a636c82b58',
                     'gen_ai.system': 'openai',
                     'gen_ai.operation.name': 'chat',
+                    'gen_ai.response.finish_reasons': ['tool_calls'],
                     'raw_input': [{'content': 'Call the tool.', 'role': 'user'}],
                     'events': [
                         {'event.name': 'gen_ai.user.message', 'content': 'Call the tool.', 'role': 'user'},
@@ -1637,15 +2371,23 @@ async def test_function_tool_exception(exporter: TestExporter):
                     ],
                     'gen_ai.usage.input_tokens': 244,
                     'gen_ai.usage.output_tokens': 10,
+                    'gen_ai.usage.raw': {
+                        'input_tokens': 244,
+                        'input_tokens_details': {'cached_tokens': 0},
+                        'output_tokens': 10,
+                        'output_tokens_details': {'reasoning_tokens': 0},
+                        'total_tokens': 254,
+                    },
+                    'operation.cost': 0.00071,
                     'logfire.msg': "Responses API with 'gpt-4o'",
                 },
             },
             {
                 'name': 'Function: {name}',
-                'context': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
-                'start_time': 5000000000,
-                'end_time': 7000000000,
+                'context': {'trace_id': 1, 'span_id': 11, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
+                'start_time': 7000000000,
+                'end_time': 9000000000,
                 'attributes': {
                     'logfire.msg_template': 'Function: {name}',
                     'logfire.span_type': 'span',
@@ -1655,6 +2397,7 @@ async def test_function_tool_exception(exporter: TestExporter):
                     'output': "An error occurred while running the tool. Please try again. Error: Ouch, don't do that again!",
                     'mcp_data': 'null',
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'error': {
                         'message': 'Error running tool (non-fatal)',
                         'data': {'tool_name': 'tool', 'error': "Ouch, don't do that again!"},
@@ -1664,7 +2407,7 @@ async def test_function_tool_exception(exporter: TestExporter):
                 'events': [
                     {
                         'name': 'exception',
-                        'timestamp': 6000000000,
+                        'timestamp': 8000000000,
                         'attributes': {
                             'exception.type': 'RuntimeError',
                             'exception.message': "Ouch, don't do that again!",
@@ -1675,11 +2418,39 @@ async def test_function_tool_exception(exporter: TestExporter):
                 ],
             },
             {
+                'name': 'Turn {turn} for agent Start Agent',
+                'context': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
+                'start_time': 4000000000,
+                'end_time': 10000000000,
+                'attributes': {
+                    'code.filepath': 'test_openai_agents.py',
+                    'code.function': 'test_function_tool_exception',
+                    'code.lineno': 123,
+                    'logfire.msg_template': 'Turn {turn} for agent Start Agent',
+                    'type': 'custom',
+                    'name': 'turn',
+                    'logfire.span_type': 'span',
+                    'sdk_span_type': 'turn',
+                    'gen_ai.provider.name': 'openai',
+                    'turn': 1,
+                    'agent_name': 'Start Agent',
+                    'usage': {
+                        'input_tokens': 244,
+                        'output_tokens': 10,
+                        'cached_input_tokens': 0,
+                        'cache_write_input_tokens': 0,
+                    },
+                    'gen_ai.system': 'openai',
+                    'logfire.msg': 'Turn 1 for agent Start Agent',
+                },
+            },
+            {
                 'name': 'Responses API with {gen_ai.request.model!r}',
-                'context': {'trace_id': 1, 'span_id': 9, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
-                'start_time': 8000000000,
-                'end_time': 9000000000,
+                'context': {'trace_id': 1, 'span_id': 15, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 13, 'is_remote': False},
+                'start_time': 12000000000,
+                'end_time': 13000000000,
                 'attributes': {
                     'code.filepath': 'test_openai_agents.py',
                     'code.function': 'test_function_tool_exception',
@@ -1688,17 +2459,30 @@ async def test_function_tool_exception(exporter: TestExporter):
                     'logfire.msg_template': 'Responses API with {gen_ai.request.model!r}',
                     'logfire.span_type': 'span',
                     'response_id': 'resp_67d17436e29481919a2bd269518a8a3e0273f8a636c82b58',
+                    'usage': {
+                        'requests': 1,
+                        'input_tokens': 283,
+                        'output_tokens': 30,
+                        'total_tokens': 313,
+                        'input_tokens_details': {
+                            'cache_write_tokens': 0,
+                            'cached_tokens': 0,
+                            'cache_write_tokens_details': None,
+                        },
+                        'output_tokens_details': {'reasoning_tokens': 0},
+                    },
                     'gen_ai.response.model': 'gpt-4o-2024-08-06',
-                    'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
+                    'gen_ai.response.id': 'resp_67d17436e29481919a2bd269518a8a3e0273f8a636c82b58',
                     'gen_ai.operation.name': 'chat',
                     'raw_input': [
                         {'content': 'Call the tool.', 'role': 'user'},
                         {
-                            'id': 'fc_67d1743683b4819192c2f0487f38fa280273f8a636c82b58',
                             'arguments': '{}',
                             'call_id': 'call_OpJ32C09GImFzxYLe01MiOOd',
                             'name': 'tool',
                             'type': 'function_call',
+                            'id': 'fc_67d1743683b4819192c2f0487f38fa280273f8a636c82b58',
                             'status': 'completed',
                         },
                         {
@@ -1707,6 +2491,7 @@ async def test_function_tool_exception(exporter: TestExporter):
                             'type': 'function_call_output',
                         },
                     ],
+                    'gen_ai.response.finish_reasons': ['stop'],
                     'events': [
                         {'event.name': 'gen_ai.user.message', 'content': 'Call the tool.', 'role': 'user'},
                         {
@@ -1735,15 +2520,52 @@ async def test_function_tool_exception(exporter: TestExporter):
                     ],
                     'gen_ai.usage.input_tokens': 283,
                     'gen_ai.usage.output_tokens': 30,
+                    'gen_ai.system': 'openai',
+                    'gen_ai.usage.raw': {
+                        'input_tokens': 283,
+                        'input_tokens_details': {'cached_tokens': 0},
+                        'output_tokens': 30,
+                        'output_tokens_details': {'reasoning_tokens': 0},
+                        'total_tokens': 313,
+                    },
+                    'operation.cost': 0.0010075,
                     'logfire.msg': "Responses API with 'gpt-4o'",
                 },
             },
             {
+                'name': 'Turn {turn} for agent Start Agent',
+                'context': {'trace_id': 1, 'span_id': 13, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
+                'start_time': 11000000000,
+                'end_time': 14000000000,
+                'attributes': {
+                    'code.filepath': 'test_openai_agents.py',
+                    'code.function': 'test_function_tool_exception',
+                    'code.lineno': 123,
+                    'name': 'turn',
+                    'type': 'custom',
+                    'gen_ai.system': 'openai',
+                    'logfire.msg_template': 'Turn {turn} for agent Start Agent',
+                    'sdk_span_type': 'turn',
+                    'gen_ai.provider.name': 'openai',
+                    'turn': 2,
+                    'agent_name': 'Start Agent',
+                    'usage': {
+                        'input_tokens': 283,
+                        'output_tokens': 30,
+                        'cached_input_tokens': 0,
+                        'cache_write_input_tokens': 0,
+                    },
+                    'logfire.msg': 'Turn 2 for agent Start Agent',
+                    'logfire.span_type': 'span',
+                },
+            },
+            {
                 'name': 'Agent run: {name!r}',
-                'context': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
-                'start_time': 2000000000,
-                'end_time': 10000000000,
+                'context': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
+                'start_time': 3000000000,
+                'end_time': 15000000000,
                 'attributes': {
                     'code.filepath': 'test_openai_agents.py',
                     'code.function': 'test_function_tool_exception',
@@ -1755,7 +2577,36 @@ async def test_function_tool_exception(exporter: TestExporter):
                     'tools': ['tool'],
                     'output_type': 'str',
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'logfire.msg': "Agent run: 'Start Agent'",
+                },
+            },
+            {
+                'name': 'Task: Agent workflow',
+                'context': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'start_time': 2000000000,
+                'end_time': 16000000000,
+                'attributes': {
+                    'code.filepath': 'test_openai_agents.py',
+                    'code.function': 'test_function_tool_exception',
+                    'code.lineno': 123,
+                    'logfire.msg_template': 'Task: Agent workflow',
+                    'logfire.span_type': 'span',
+                    'type': 'custom',
+                    'name': 'Agent workflow',
+                    'sdk_span_type': 'task',
+                    'gen_ai.provider.name': 'openai',
+                    'usage': {
+                        'input_tokens': 527,
+                        'output_tokens': 40,
+                        'cached_input_tokens': 0,
+                        'cache_write_input_tokens': 0,
+                        'requests': 2,
+                        'total_tokens': 567,
+                    },
+                    'gen_ai.system': 'openai',
+                    'logfire.msg': 'Task: Agent workflow',
                 },
             },
             {
@@ -1763,7 +2614,7 @@ async def test_function_tool_exception(exporter: TestExporter):
                 'context': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
                 'parent': None,
                 'start_time': 1000000000,
-                'end_time': 11000000000,
+                'end_time': 17000000000,
                 'attributes': {
                     'code.filepath': 'test_openai_agents.py',
                     'code.function': 'test_function_tool_exception',
@@ -1782,34 +2633,9 @@ async def test_function_tool_exception(exporter: TestExporter):
     )
 
 
-@pytest.fixture
-def vcr_allow_bytes():
-    if sys.version_info[:2] > (3, 9):
-        # Newer versions of vcr don't need this patch but don't support Python 3.9
-        return
-
-    # https://github.com/kevin1024/vcrpy/issues/844#issuecomment-2649743189
-
-    import httpx
-    import vcr.stubs.httpx_stubs  # type: ignore
-    from vcr.request import Request as VcrRequest
-
-    def _make_vcr_request(httpx_request: httpx.Request, **_: Any):
-        body_bytes = httpx_request.read()
-        try:
-            body = body_bytes.decode('utf-8')
-        except UnicodeDecodeError:
-            body = body_bytes
-        uri = str(httpx_request.url)
-        headers = dict(httpx_request.headers)
-        return VcrRequest(httpx_request.method, uri, body, headers)
-
-    vcr.stubs.httpx_stubs._make_vcr_request = _make_vcr_request  # type: ignore
-
-
 @pytest.mark.vcr()
 @pytest.mark.anyio
-async def test_voice_pipeline(exporter: TestExporter, vcr_allow_bytes: None):
+async def test_voice_pipeline(exporter: TestExporter):
     logfire.instrument_openai_agents()
 
     agent = Agent(name='Assistant')
@@ -1845,6 +2671,7 @@ async def test_voice_pipeline(exporter: TestExporter, vcr_allow_bytes: None):
                     'output': 'あたし',
                     'gen_ai.request.model': 'gpt-4o-transcribe',
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'model_config': {'temperature': None, 'language': None, 'prompt': None},
                     'gen_ai.response.model': 'gpt-4o-transcribe',
                     'logfire.msg': "Speech → Text with 'gpt-4o-transcribe': あたし",
@@ -1852,16 +2679,30 @@ async def test_voice_pipeline(exporter: TestExporter, vcr_allow_bytes: None):
             },
             {
                 'name': 'Responses API with {gen_ai.request.model!r}',
-                'context': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
-                'start_time': 5000000000,
-                'end_time': 6000000000,
+                'context': {'trace_id': 1, 'span_id': 11, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 9, 'is_remote': False},
+                'start_time': 7000000000,
+                'end_time': 9000000000,
                 'attributes': {
                     'gen_ai.request.model': 'gpt-4o',
                     'response_id': 'resp_0f4c5a783ebc79bc00699336f0df488194bddca1fa9a623a2e',
                     'gen_ai.system': 'openai',
                     'gen_ai.response.model': 'gpt-4o-2024-08-06',
+                    'usage': {
+                        'requests': 1,
+                        'input_tokens': 10,
+                        'output_tokens': 41,
+                        'total_tokens': 51,
+                        'input_tokens_details': {
+                            'cache_write_tokens': 0,
+                            'cached_tokens': 0,
+                            'cache_write_tokens_details': None,
+                        },
+                        'output_tokens_details': {'reasoning_tokens': 0},
+                    },
                     'gen_ai.operation.name': 'chat',
+                    'gen_ai.provider.name': 'openai',
+                    'gen_ai.response.id': 'resp_0f4c5a783ebc79bc00699336f0df488194bddca1fa9a623a2e',
                     'raw_input': [{'role': 'user', 'content': 'あたし'}],
                     'events': [
                         {'event.name': 'gen_ai.user.message', 'content': 'あたし', 'role': 'user'},
@@ -1871,39 +2712,97 @@ async def test_voice_pipeline(exporter: TestExporter, vcr_allow_bytes: None):
                             'role': 'assistant',
                         },
                     ],
+                    'gen_ai.response.finish_reasons': ['stop'],
                     'gen_ai.usage.input_tokens': 10,
                     'gen_ai.usage.output_tokens': 41,
                     'logfire.msg_template': 'Responses API with {gen_ai.request.model!r}',
                     'logfire.msg': "Responses API with 'gpt-4o'",
+                    'gen_ai.usage.raw': {
+                        'input_tokens': 10,
+                        'input_tokens_details': {'cached_tokens': 0},
+                        'output_tokens': 41,
+                        'output_tokens_details': {'reasoning_tokens': 0},
+                        'total_tokens': 51,
+                    },
+                    'operation.cost': 0.000435,
                     'logfire.span_type': 'span',
+                },
+            },
+            {
+                'name': 'Turn {turn} for agent Assistant',
+                'context': {'trace_id': 1, 'span_id': 9, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
+                'start_time': 6000000000,
+                'end_time': 10000000000,
+                'attributes': {
+                    'logfire.msg_template': 'Turn {turn} for agent Assistant',
+                    'name': 'turn',
+                    'type': 'custom',
+                    'logfire.span_type': 'span',
+                    'sdk_span_type': 'turn',
+                    'gen_ai.provider.name': 'openai',
+                    'turn': 1,
+                    'agent_name': 'Assistant',
+                    'usage': {
+                        'input_tokens': 10,
+                        'output_tokens': 41,
+                        'cached_input_tokens': 0,
+                        'cache_write_input_tokens': 0,
+                    },
+                    'gen_ai.system': 'openai',
+                    'logfire.msg': 'Turn 1 for agent Assistant',
                 },
             },
             {
                 'name': 'Agent run: {name!r}',
-                'context': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
-                'start_time': 4000000000,
-                'end_time': 8000000000,
+                'context': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
+                'start_time': 5000000000,
+                'end_time': 11000000000,
                 'attributes': {
                     'logfire.msg_template': 'Agent run: {name!r}',
+                    'logfire.span_type': 'span',
                     'name': 'Assistant',
                     'handoffs': [],
                     'tools': [],
                     'output_type': 'str',
-                    'logfire.span_type': 'span',
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'logfire.msg': "Agent run: 'Assistant'",
                 },
             },
             {
-                'name': 'Text → Speech',
-                'context': {'trace_id': 1, 'span_id': 11, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 9, 'is_remote': False},
-                'start_time': 9000000000,
-                'end_time': 10000000000,
+                'name': 'Task: Agent workflow',
+                'context': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'start_time': 4000000000,
+                'end_time': 12000000000,
                 'attributes': {
-                    'logfire.msg_template': 'Text → Speech',
+                    'logfire.msg_template': 'Task: Agent workflow',
                     'logfire.span_type': 'span',
+                    'type': 'custom',
+                    'name': 'Agent workflow',
+                    'sdk_span_type': 'task',
+                    'gen_ai.provider.name': 'openai',
+                    'usage': {
+                        'input_tokens': 10,
+                        'output_tokens': 41,
+                        'cached_input_tokens': 0,
+                        'cache_write_input_tokens': 0,
+                        'requests': 1,
+                        'total_tokens': 51,
+                    },
+                    'gen_ai.system': 'openai',
+                    'logfire.msg': 'Task: Agent workflow',
+                },
+            },
+            {
+                'name': 'Text → Speech',
+                'context': {'trace_id': 1, 'span_id': 15, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 13, 'is_remote': False},
+                'start_time': 13000000000,
+                'end_time': 14000000000,
+                'attributes': {
                     'input': '「"あたし"」は日本語で「私」を意味する女性が多く使う一人称です。何か特定のことについてお話ししますか？',
                     'output': {'format': 'pcm'},
                     'model_config': {
@@ -1912,23 +2811,27 @@ async def test_voice_pipeline(exporter: TestExporter, vcr_allow_bytes: None):
                         'speed': None,
                     },
                     'first_content_at': IsStr(),
+                    'gen_ai.system': 'openai',
                     'gen_ai.request.model': 'gpt-4o-mini-tts',
                     'gen_ai.response.model': 'gpt-4o-mini-tts',
-                    'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
+                    'logfire.msg_template': 'Text → Speech',
+                    'logfire.span_type': 'span',
                     'logfire.msg': 'Text → Speech: 「"あたし"」は日本語で「私」を意味する女性が多く使う一人称です。何か特定のことについてお話ししますか？',
                 },
             },
             {
                 'name': 'Text → Speech group',
-                'context': {'trace_id': 1, 'span_id': 9, 'is_remote': False},
+                'context': {'trace_id': 1, 'span_id': 13, 'is_remote': False},
                 'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
-                'start_time': 7000000000,
-                'end_time': 11000000000,
+                'start_time': 8000000000,
+                'end_time': 15000000000,
                 'attributes': {
                     'logfire.msg_template': 'Text → Speech group',
                     'logfire.span_type': 'span',
                     'input': '「"あたし"」は日本語で「私」を意味する女性が多く使う一人称です。何か特定のことについてお話ししますか？',
                     'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
                     'logfire.msg': 'Text → Speech group: 「"あたし"」は日本語で「私」を意味する女性が多く使う一人称です。何か特定のことについてお話ししますか？',
                 },
             },
@@ -1937,17 +2840,147 @@ async def test_voice_pipeline(exporter: TestExporter, vcr_allow_bytes: None):
                 'context': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
                 'parent': None,
                 'start_time': 1000000000,
-                'end_time': 12000000000,
+                'end_time': 16000000000,
                 'attributes': {
                     'name': 'Voice Agent',
                     'metadata': 'null',
                     'tracing': 'null',
                     'logfire.msg_template': 'OpenAI Agents trace: {name}',
-                    'logfire.span_type': 'span',
                     'logfire.msg': 'OpenAI Agents trace: Voice Agent',
+                    'logfire.span_type': 'span',
                     'agent_trace_id': IsStr(),
                     'group_id': IsStr(),
                 },
             },
         ]
     )
+
+
+@pytest.mark.parametrize(
+    ('fields', 'expected'),
+    [
+        ({'status': 'completed'}, ['stop']),
+        ({'status': 'incomplete', 'incomplete_details': {'reason': 'max_output_tokens'}}, ['length']),
+        ({'status': 'failed'}, None),
+    ],
+)
+def test_response_id_and_finish_reasons(fields: dict[str, Any], expected: list[str] | None):
+    response = Response.model_validate(
+        {
+            'id': 'resp_1',
+            'object': 'response',
+            'created_at': 0,
+            'model': 'gpt-4o',
+            'parallel_tool_calls': True,
+            'tool_choice': 'auto',
+            'tools': [],
+            'output': [],
+            **fields,
+        }
+    )
+
+    attributes = openai_agents.get_basic_response_attributes(response)
+
+    assert attributes['gen_ai.response.id'] == 'resp_1'
+    assert attributes.get('gen_ai.response.finish_reasons') == expected
+    assert attributes['gen_ai.system'] == 'openai'
+    assert attributes['gen_ai.provider.name'] == 'openai'
+
+
+def test_response_span_gateway_cost() -> None:
+    """The deduplicated Agents span reports the same gateway cost as the OpenAI span it replaces."""
+    response = Response.model_validate(
+        {
+            'id': 'resp_1',
+            'object': 'response',
+            'created_at': 0,
+            'model': 'gpt-4o-mini',
+            'status': 'completed',
+            'parallel_tool_calls': True,
+            'tool_choice': 'auto',
+            'tools': [],
+            'output': [],
+            'usage': {
+                'input_tokens': 10,
+                'input_tokens_details': {'cached_tokens': 0, 'cache_write_tokens': 0},
+                'output_tokens': 5,
+                'output_tokens_details': {'reasoning_tokens': 0},
+                'total_tokens': 15,
+                'logfire_ai_gateway': {'cost': '0.5'},
+            },
+        }
+    )
+    attributes = openai_agents.attributes_from_span_data(ResponseSpanData(response=response), 'Responses API')
+    assert attributes['operation.cost'] == 0.5
+
+
+def test_generation_span_operation_name_and_cache_read_tokens() -> None:
+    attributes = openai_agents.attributes_from_span_data(
+        GenerationSpanData(
+            model='gpt-4o',
+            usage={'input_tokens': 20, 'output_tokens': 3, 'input_tokens_details': {'cached_tokens': 5}},
+        ),
+        'Chat completion',
+    )
+    assert attributes['gen_ai.operation.name'] == 'chat'
+    assert attributes['gen_ai.usage.input_tokens'] == 20
+    assert attributes['gen_ai.usage.output_tokens'] == 3
+    assert attributes['gen_ai.usage.cache_read.input_tokens'] == 5
+
+
+@pytest.mark.parametrize(
+    ('model', 'expected'),
+    [
+        ('anthropic/claude-3-5-sonnet-20240620', 'anthropic'),
+        ('gemini/gemini-1.5-pro', 'google'),
+        ('mistral/mistral-large', 'litellm'),
+        (None, 'litellm'),
+    ],
+)
+def test_litellm_generation_span_provider(model: str | None, expected: str) -> None:
+    attributes = openai_agents.attributes_from_span_data(
+        GenerationSpanData(model=model, model_config={'model_impl': 'litellm'}), 'Chat completion'
+    )
+    assert attributes['gen_ai.system'] == expected
+    assert attributes['gen_ai.provider.name'] == expected
+
+
+def test_openai_generation_span_provider() -> None:
+    cases: list[tuple[str, dict[str, str] | None]] = [
+        ('gpt-4o', None),
+        ('gpt-4o', {'model_impl': 'openai'}),
+        ('claude-3-5-sonnet', None),
+        ('anthropic/claude-3-5-sonnet', {'model_impl': 'any-llm'}),
+    ]
+    for model, model_config in cases:
+        attributes = openai_agents.attributes_from_span_data(
+            GenerationSpanData(model=model, model_config=model_config), 'Chat completion'
+        )
+        assert attributes['gen_ai.system'] == 'openai'
+        assert attributes['gen_ai.provider.name'] == 'openai'
+
+
+def test_generation_span_zero_cached_tokens_omitted() -> None:
+    attributes = openai_agents.attributes_from_span_data(
+        GenerationSpanData(
+            usage={'input_tokens': 20, 'output_tokens': 3, 'input_tokens_details': {'cached_tokens': 0}},
+        ),
+        'Chat completion',
+    )
+    assert attributes['gen_ai.operation.name'] == 'chat'
+    assert 'gen_ai.usage.cache_read.input_tokens' not in attributes
+
+
+def test_generation_span_missing_input_tokens_details() -> None:
+    attributes = openai_agents.attributes_from_span_data(
+        GenerationSpanData(usage={'input_tokens': 20, 'output_tokens': 3}), 'Chat completion'
+    )
+    assert attributes['gen_ai.usage.input_tokens'] == 20
+    assert attributes['gen_ai.usage.output_tokens'] == 3
+    assert 'gen_ai.usage.cache_read.input_tokens' not in attributes
+
+
+def test_generation_span_operation_name_without_usage() -> None:
+    attributes = openai_agents.attributes_from_span_data(GenerationSpanData(), 'Chat completion')
+    assert attributes['gen_ai.operation.name'] == 'chat'
+    assert 'gen_ai.usage.input_tokens' not in attributes

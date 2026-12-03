@@ -5,7 +5,7 @@ from unittest import mock
 
 import mysql.connector
 import pytest
-from dirty_equals import IsInt
+from dirty_equals import IsInt, IsStr
 from inline_snapshot import snapshot
 from opentelemetry.instrumentation.mysql import MySQLInstrumentor
 from testcontainers.mysql import MySqlContainer
@@ -29,7 +29,10 @@ def get_mysql_connection(mysql_container: MySqlContainer):
 
 
 def test_mysql_instrumentation(exporter: TestExporter, mysql_container: MySqlContainer):
-    logfire.instrument_mysql()
+    # The instrumentation's declared upper bound (mysql-connector-python < 10.0) rejects the
+    # server-version-aligned 26.x releases even though they're functionally unchanged:
+    # https://github.com/open-telemetry/opentelemetry-python-contrib/issues/4921
+    logfire.instrument_mysql(skip_dep_check=True)
 
     with get_mysql_connection(mysql_container) as conn:
         with conn.cursor() as cursor:
@@ -52,7 +55,9 @@ def test_mysql_instrumentation(exporter: TestExporter, mysql_container: MySqlCon
                     'db.statement': 'DROP TABLE IF EXISTS test',
                     'db.user': 'test',
                     'net.peer.name': 'localhost',
+                    'server.address': 'localhost',
                     'net.peer.port': IsInt(),
+                    'server.port': IsInt(),
                 },
             },
             {
@@ -69,7 +74,9 @@ def test_mysql_instrumentation(exporter: TestExporter, mysql_container: MySqlCon
                     'db.statement': 'CREATE TABLE test (id INT PRIMARY KEY, name VARCHAR(255))',
                     'db.user': 'test',
                     'net.peer.name': 'localhost',
+                    'server.address': 'localhost',
                     'net.peer.port': IsInt(),
+                    'server.port': IsInt(),
                 },
             },
         ]
@@ -105,7 +112,9 @@ def test_instrument_mysql_connection(exporter: TestExporter, mysql_container: My
                         'db.statement': 'INSERT INTO test (id, name) VALUES (1, "test")',
                         'db.user': 'test',
                         'net.peer.name': 'localhost',
+                        'server.address': 'localhost',
                         'net.peer.port': IsInt(),
+                        'server.port': IsInt(),
                     },
                 }
             ]
@@ -116,6 +125,21 @@ def test_instrument_mysql_connection(exporter: TestExporter, mysql_container: My
             cursor.execute('INSERT INTO test (id, name) VALUES (2, "test-2")')
 
         assert len(exporter.exported_spans_as_dict(parse_json_attributes=True)) == 1
+
+
+def test_instrument_mysql_connection_with_commenter(exporter: TestExporter, mysql_container: MySqlContainer):
+    with get_mysql_connection(mysql_container) as conn:
+        conn = logfire.instrument_mysql(
+            conn, enable_commenter=True, enable_attribute_commenter=True, skip_dep_check=True
+        )
+        with conn.cursor() as cursor:
+            cursor.execute('SELECT 1')
+            cursor.fetchall()
+
+        [span] = exporter.exported_spans_as_dict()
+        assert span['attributes']['db.statement'] == IsStr(regex=r"SELECT 1 /\*.*traceparent='00-0+1-0+1-01'\*/")
+
+        MySQLInstrumentor().uninstrument_connection(conn)  # type: ignore
 
 
 def test_missing_opentelemetry_dependency() -> None:

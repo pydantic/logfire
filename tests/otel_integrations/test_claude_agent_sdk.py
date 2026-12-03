@@ -1,0 +1,1335 @@
+# pyright: reportPrivateUsage=false
+"""Tests for Claude Agent SDK instrumentation.
+
+Unit tests for helper functions (content block conversion, usage extraction,
+hook functions, hook injection) plus cassette-based integration tests that
+replay recorded sessions through the real SubprocessCLITransport.
+
+Recording cassettes (requires a real `claude` CLI with valid credentials):
+    uv run pytest tests/otel_integrations/test_claude_agent_sdk.py --record-claude-cassettes
+
+Replaying (default, no real CLI needed):
+    uv run pytest tests/otel_integrations/test_claude_agent_sdk.py
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import os
+import shutil
+import stat
+from contextlib import suppress
+from pathlib import Path
+from typing import Any
+from unittest.mock import Mock
+
+import anyio
+import pydantic
+import pytest
+from inline_snapshot import snapshot
+
+import logfire
+from logfire._internal.utils import get_version
+from logfire.testing import TestExporter
+
+if get_version(pydantic.__version__) < get_version('2.11'):
+    pytest.skip('Claude Agent SDK requires Pydantic 2.11 or higher', allow_module_level=True)
+
+from claude_agent_sdk import (
+    AssistantMessage,
+    ClaudeAgentOptions,
+    ClaudeSDKClient,
+    HookMatcher,
+    ResultMessage,
+    TextBlock,
+    ThinkingBlock,
+    ToolResultBlock,
+    ToolUseBlock,
+)
+from claude_agent_sdk.types import HookContext, HookEvent
+
+from logfire._internal.integrations.claude_agent_sdk import (
+    _announcement_waiters,
+    _clear_state,
+    _content_blocks_to_output_messages,
+    _ConversationState,
+    _extract_usage,
+    _get_states,
+    _inject_tracing_hooks,
+    _record_result,
+    _set_state,
+    post_tool_use_failure_hook,
+    post_tool_use_hook,
+    pre_tool_use_hook,
+)
+
+# ---------------------------------------------------------------------------
+# Constants
+# ---------------------------------------------------------------------------
+
+FAKE_CLAUDE = Path(__file__).parent / 'fake_claude.py'
+CASSETTES_DIR = Path(__file__).parent / 'cassettes' / 'test_claude_agent_sdk'
+
+# ---------------------------------------------------------------------------
+# Fixtures
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def _reset_instrumentation():
+    """Instrument and reset SDK class patching between tests."""
+    with logfire.instrument_claude_agent_sdk():
+        yield
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+async def _close_sdk_streams(client: ClaudeSDKClient) -> None:
+    """Close streams the SDK neglects to close, preventing ResourceWarning on GC.
+
+    The SDK's Query.close() doesn't close its internal MemoryObject streams,
+    and SubprocessCLITransport.close() doesn't close stdout. Close them
+    explicitly before disconnect() sets _query/_transport to None.
+    """
+    query = client._query
+    if query is not None:
+        # Closing a query may use the streams, so that has to be done first.
+        with suppress(Exception):
+            await query.close()
+        with suppress(Exception):
+            await query._message_send.aclose()
+        with suppress(Exception):
+            await query._message_receive.aclose()
+        # Disconnecting the client tries to close the query again if it's not None, and it can't.
+        client._query = None
+    transport = client._transport
+    if transport is not None:
+        stdout = getattr(transport, '_stdout_stream', None)
+        if stdout is not None:
+            with suppress(Exception):
+                await stdout.aclose()
+
+
+def _make_client(
+    cassette_name: str,
+    *,
+    monkeypatch: pytest.MonkeyPatch,
+    system_prompt: str = 'Be helpful',
+    record: bool = False,
+) -> ClaudeSDKClient:
+    """Create a ClaudeSDKClient backed by a cassette file.
+
+    In replay mode (default), uses fake_claude.py to replay a recorded session.
+    In record mode, uses fake_claude.py as a proxy to the real claude CLI,
+    recording the session to the cassette file.
+    """
+    cassette_path = CASSETTES_DIR / cassette_name
+
+    if not record and not cassette_path.exists():
+        raise FileNotFoundError(
+            f'Cassette not found: {cassette_path}\n'
+            f'Record it with: uv run pytest {__file__} --record-claude-cassettes -k <test_name>'
+        )
+
+    # Ensure fake_claude.py is executable
+    fake_claude_path = str(FAKE_CLAUDE)
+    st = os.stat(fake_claude_path)
+    if not (st.st_mode & stat.S_IEXEC):
+        os.chmod(fake_claude_path, st.st_mode | stat.S_IEXEC)
+
+    monkeypatch.setenv('CASSETTE_PATH', str(cassette_path))
+
+    if record:
+        real_claude = shutil.which('claude')
+        if not real_claude:
+            pytest.skip('Real claude CLI not found on PATH; cannot record cassette')
+        monkeypatch.setenv('CASSETTE_MODE', 'record')
+        monkeypatch.setenv('REAL_CLAUDE_PATH', real_claude)
+    else:
+        monkeypatch.setenv('CASSETTE_MODE', 'replay')
+        monkeypatch.delenv('REAL_CLAUDE_PATH', raising=False)
+
+    monkeypatch.setenv('CLAUDE_AGENT_SDK_SKIP_VERSION_CHECK', '1')
+
+    return ClaudeSDKClient(
+        options=ClaudeAgentOptions(
+            system_prompt=system_prompt,
+            cli_path=fake_claude_path,
+        ),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Utility function tests (pure unit tests, no SDK dependency).
+# ---------------------------------------------------------------------------
+
+
+def test_content_blocks_to_output_messages() -> None:
+    # Non-list returns empty
+    assert _content_blocks_to_output_messages('just a string') == []
+
+    # TextBlock
+    assert _content_blocks_to_output_messages([TextBlock(text='hello world')]) == [
+        {'role': 'assistant', 'parts': [{'type': 'text', 'content': 'hello world'}]}
+    ]
+
+    # ThinkingBlock → ReasoningPart
+    assert _content_blocks_to_output_messages([ThinkingBlock(thinking='let me think...', signature='sig123')]) == [
+        {'role': 'assistant', 'parts': [{'type': 'reasoning', 'content': 'let me think...'}]}
+    ]
+
+    # ToolUseBlock
+    assert _content_blocks_to_output_messages([ToolUseBlock(id='tool_1', name='Bash', input={'command': 'ls'})]) == [
+        {
+            'role': 'assistant',
+            'parts': [{'type': 'tool_call', 'id': 'tool_1', 'name': 'Bash', 'arguments': {'command': 'ls'}}],
+        }
+    ]
+
+    # ToolResultBlock — content passed through directly
+    assert _content_blocks_to_output_messages([ToolResultBlock(tool_use_id='tool_1', content='output text')]) == [
+        {'role': 'assistant', 'parts': [{'type': 'tool_call_response', 'id': 'tool_1', 'response': 'output text'}]}
+    ]
+
+    # Unknown block type passes through
+    block = Mock()
+    result = _content_blocks_to_output_messages([block])
+    assert len(result) == 1
+    assert result[0]['parts'][0] is block
+
+
+class TestExtractUsage:
+    def test_extract_usage(self) -> None:
+        usage = {
+            'input_tokens': 100,
+            'output_tokens': 50,
+            'cache_read_input_tokens': 20,
+            'cache_creation_input_tokens': 10,
+        }
+        result = _extract_usage(usage)
+        # input_tokens is the total: 100 + 20 + 10 = 130
+        assert result['gen_ai.usage.input_tokens'] == 130
+        assert result['gen_ai.usage.output_tokens'] == 50
+        assert result['gen_ai.usage.cache_read.input_tokens'] == 20
+        assert result['gen_ai.usage.cache_creation.input_tokens'] == 10
+
+    def test_extract_empty(self) -> None:
+        assert _extract_usage(None) == {}
+        assert _extract_usage({}) == {}
+
+    def test_only_cache_read(self) -> None:
+        result = _extract_usage({'input_tokens': 50, 'cache_read_input_tokens': 10})
+        assert result['gen_ai.usage.input_tokens'] == 60  # total: 50 + 10
+        assert result['gen_ai.usage.cache_read.input_tokens'] == 10
+
+    def test_only_cache_create(self) -> None:
+        result = _extract_usage({'output_tokens': 30, 'cache_creation_input_tokens': 5})
+        assert result['gen_ai.usage.input_tokens'] == 5  # total: 0 + 0 + 5
+        assert result['gen_ai.usage.output_tokens'] == 30
+        assert result['gen_ai.usage.cache_creation.input_tokens'] == 5
+
+    def test_non_dict_usage(self) -> None:
+        class UsageObj:
+            input_tokens = 100
+            output_tokens = 50
+            cache_read_input_tokens = None
+            cache_creation_input_tokens = None
+
+        result = _extract_usage(UsageObj())
+        assert result == {'gen_ai.usage.input_tokens': 100, 'gen_ai.usage.output_tokens': 50}
+
+    def test_partial_usage(self) -> None:
+        result = _extract_usage({'input_tokens': 100, 'output_tokens': 50}, partial=True)
+        assert result == {'gen_ai.usage.partial.input_tokens': 100, 'gen_ai.usage.partial.output_tokens': 50}
+        assert 'gen_ai.usage.input_tokens' not in result
+
+    def test_invalid_token_values(self) -> None:
+        result = _extract_usage({'input_tokens': 'not_a_number', 'output_tokens': None})
+        assert result == {}
+
+
+# ---------------------------------------------------------------------------
+# Hook function tests (direct calls, no transport needed).
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.anyio
+async def test_tool_use_hooks(exporter: TestExporter) -> None:
+    """Test pre/post tool use hooks create proper child spans."""
+    logfire_instance = logfire.DEFAULT_LOGFIRE_INSTANCE.with_settings(custom_scope_suffix='claude_agent_sdk')
+
+    with logfire_instance.span('root') as root_span:
+        state = _ConversationState(logfire=logfire_instance, root_span=root_span, input_messages=[])
+        # Normally the assistant message carrying the tool_use blocks announces the IDs
+        # before the CLI invokes the PreToolUse hooks; do the same here so the hooks
+        # don't wait for an announcement that never comes.
+        state.announced_tool_ids.update({'tool_1', 'tool_no_resp', 'tool_2'})
+        _set_state(state)
+        try:
+            # Successful tool call
+            await pre_tool_use_hook(
+                {'tool_name': 'Bash', 'tool_input': {'command': 'ls'}, 'tool_use_id': 'tool_1'},
+                'tool_1',
+                {'signal': None},
+            )
+            await post_tool_use_hook(
+                {
+                    'tool_name': 'Bash',
+                    'tool_input': {'command': 'ls'},
+                    'tool_response': 'file1.txt',
+                    'tool_use_id': 'tool_1',
+                },
+                'tool_1',
+                {'signal': None},
+            )
+            # Successful tool call with no tool_response
+            await pre_tool_use_hook(
+                {'tool_name': 'Read', 'tool_input': {'path': '/tmp'}, 'tool_use_id': 'tool_no_resp'},
+                'tool_no_resp',
+                {'signal': None},
+            )
+            await post_tool_use_hook(
+                {'tool_name': 'Read', 'tool_input': {'path': '/tmp'}, 'tool_use_id': 'tool_no_resp'},
+                'tool_no_resp',
+                {'signal': None},
+            )
+            # Failed tool call
+            await pre_tool_use_hook(
+                {'tool_name': 'Write', 'tool_input': {'path': '/tmp/test'}, 'tool_use_id': 'tool_2'},
+                'tool_2',
+                {'signal': None},
+            )
+            await post_tool_use_failure_hook(
+                {
+                    'tool_name': 'Write',
+                    'tool_input': {'path': '/tmp/test'},
+                    'error': 'Permission denied',
+                    'tool_use_id': 'tool_2',
+                },
+                'tool_2',
+                {'signal': None},
+            )
+        finally:
+            _clear_state(state)
+
+    assert exporter.exported_spans_as_dict(parse_json_attributes=True) == snapshot(
+        [
+            {
+                'name': 'execute_tool Bash',
+                'context': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'start_time': 2000000000,
+                'end_time': 3000000000,
+                'attributes': {
+                    'code.filepath': 'test_claude_agent_sdk.py',
+                    'code.function': 'test_tool_use_hooks',
+                    'code.lineno': 123,
+                    'logfire.msg_template': 'execute_tool {gen_ai.tool.name}',
+                    'logfire.msg': 'execute_tool Bash',
+                    'gen_ai.operation.name': 'execute_tool',
+                    'gen_ai.tool.name': 'Bash',
+                    'gen_ai.tool.call.id': 'tool_1',
+                    'gen_ai.tool.call.arguments': {'command': 'ls'},
+                    'logfire.span_type': 'span',
+                    'gen_ai.tool.call.result': 'file1.txt',
+                    'logfire.json_schema': {
+                        'type': 'object',
+                        'properties': {
+                            'gen_ai.operation.name': {},
+                            'gen_ai.tool.name': {},
+                            'gen_ai.tool.call.id': {},
+                            'gen_ai.tool.call.arguments': {'type': 'object'},
+                            'gen_ai.tool.call.result': {},
+                        },
+                    },
+                },
+            },
+            {
+                'name': 'execute_tool Read',
+                'context': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'start_time': 4000000000,
+                'end_time': 5000000000,
+                'attributes': {
+                    'code.filepath': 'test_claude_agent_sdk.py',
+                    'code.function': 'test_tool_use_hooks',
+                    'code.lineno': 123,
+                    'logfire.msg_template': 'execute_tool {gen_ai.tool.name}',
+                    'logfire.msg': 'execute_tool Read',
+                    'gen_ai.operation.name': 'execute_tool',
+                    'gen_ai.tool.name': 'Read',
+                    'gen_ai.tool.call.id': 'tool_no_resp',
+                    'gen_ai.tool.call.arguments': {'path': '/tmp'},
+                    'logfire.span_type': 'span',
+                    'logfire.json_schema': {
+                        'type': 'object',
+                        'properties': {
+                            'gen_ai.operation.name': {},
+                            'gen_ai.tool.name': {},
+                            'gen_ai.tool.call.id': {},
+                            'gen_ai.tool.call.arguments': {'type': 'object'},
+                        },
+                    },
+                },
+            },
+            {
+                'name': 'execute_tool Write',
+                'context': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'start_time': 6000000000,
+                'end_time': 7000000000,
+                'attributes': {
+                    'code.filepath': 'test_claude_agent_sdk.py',
+                    'code.function': 'test_tool_use_hooks',
+                    'code.lineno': 123,
+                    'logfire.msg_template': 'execute_tool {gen_ai.tool.name}',
+                    'logfire.msg': 'execute_tool Write',
+                    'gen_ai.operation.name': 'execute_tool',
+                    'gen_ai.tool.name': 'Write',
+                    'gen_ai.tool.call.id': 'tool_2',
+                    'gen_ai.tool.call.arguments': {'path': '/tmp/test'},
+                    'logfire.span_type': 'span',
+                    'error.type': 'Permission denied',
+                    'logfire.level_num': 17,
+                    'logfire.json_schema': {
+                        'type': 'object',
+                        'properties': {
+                            'gen_ai.operation.name': {},
+                            'gen_ai.tool.name': {},
+                            'gen_ai.tool.call.id': {},
+                            'gen_ai.tool.call.arguments': {'type': 'object'},
+                            'error.type': {},
+                        },
+                    },
+                },
+            },
+            {
+                'name': 'root',
+                'context': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'parent': None,
+                'start_time': 1000000000,
+                'end_time': 8000000000,
+                'attributes': {
+                    'code.filepath': 'test_claude_agent_sdk.py',
+                    'code.function': 'test_tool_use_hooks',
+                    'code.lineno': 123,
+                    'logfire.msg_template': 'root',
+                    'logfire.msg': 'root',
+                    'logfire.span_type': 'span',
+                },
+            },
+        ]
+    )
+
+
+@pytest.mark.anyio
+async def test_clear_orphaned_tool_spans(exporter: TestExporter) -> None:
+    """state.close() ends and removes any orphaned tool spans."""
+    logfire_instance = logfire.DEFAULT_LOGFIRE_INSTANCE.with_settings(custom_scope_suffix='claude_agent_sdk')
+
+    with logfire_instance.span('root') as root_span:
+        state = _ConversationState(logfire=logfire_instance, root_span=root_span, input_messages=[])
+        state.announced_tool_ids.add('orphan_1')
+        _set_state(state)
+        try:
+            # Start a tool span but never call post_tool_use_hook
+            await pre_tool_use_hook(
+                {'tool_name': 'OrphanTool', 'tool_input': {}, 'tool_use_id': 'orphan_1'},
+                'orphan_1',
+                {'signal': None},
+            )
+            assert 'orphan_1' in state.active_tool_spans
+            state.close()
+            assert 'orphan_1' not in state.active_tool_spans
+            assert len(state.active_tool_spans) == 0
+        finally:
+            _clear_state(state)
+
+    assert exporter.exported_spans_as_dict(parse_json_attributes=True) == snapshot(
+        [
+            {
+                'name': 'execute_tool OrphanTool',
+                'context': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'start_time': 2000000000,
+                'end_time': 3000000000,
+                'attributes': {
+                    'code.filepath': 'test_claude_agent_sdk.py',
+                    'code.function': 'test_clear_orphaned_tool_spans',
+                    'code.lineno': 123,
+                    'logfire.msg_template': 'execute_tool {gen_ai.tool.name}',
+                    'logfire.msg': 'execute_tool OrphanTool',
+                    'gen_ai.operation.name': 'execute_tool',
+                    'gen_ai.tool.name': 'OrphanTool',
+                    'gen_ai.tool.call.id': 'orphan_1',
+                    'gen_ai.tool.call.arguments': {},
+                    'logfire.span_type': 'span',
+                    'logfire.json_schema': {
+                        'type': 'object',
+                        'properties': {
+                            'gen_ai.operation.name': {},
+                            'gen_ai.tool.name': {},
+                            'gen_ai.tool.call.id': {},
+                            'gen_ai.tool.call.arguments': {'type': 'object'},
+                        },
+                    },
+                },
+            },
+            {
+                'name': 'root',
+                'context': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'parent': None,
+                'start_time': 1000000000,
+                'end_time': 4000000000,
+                'attributes': {
+                    'code.filepath': 'test_claude_agent_sdk.py',
+                    'code.function': 'test_clear_orphaned_tool_spans',
+                    'code.lineno': 123,
+                    'logfire.msg_template': 'root',
+                    'logfire.msg': 'root',
+                    'logfire.span_type': 'span',
+                },
+            },
+        ]
+    )
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('tool_name', ['Bash', '{tool_name}', '{missing!r:>20}', 'unmatched {'])
+async def test_tool_name_is_data(exporter: TestExporter, tool_name: str) -> None:
+    logfire_instance = logfire.DEFAULT_LOGFIRE_INSTANCE.with_settings(custom_scope_suffix='claude_agent_sdk')
+
+    with logfire_instance.span('root') as root_span:
+        state = _ConversationState(logfire=logfire_instance, root_span=root_span, input_messages=[])
+        state.announced_tool_ids.add('tool_1')
+        _set_state(state)
+        try:
+            await pre_tool_use_hook(
+                {'tool_name': tool_name, 'tool_input': {}, 'tool_use_id': 'tool_1'}, 'tool_1', {'signal': None}
+            )
+            state.close()
+        finally:
+            _clear_state(state)
+
+    [tool_span, _root] = exporter.exported_spans_as_dict()
+    assert tool_span['name'] == f'execute_tool {tool_name}'
+    attributes = tool_span['attributes']
+    assert attributes['logfire.msg_template'] == 'execute_tool {gen_ai.tool.name}'
+    assert attributes['logfire.msg'] == f'execute_tool {tool_name}'
+    assert attributes['gen_ai.tool.name'] == tool_name
+
+
+@pytest.mark.anyio
+async def test_pre_hook_waits_for_tool_announcement() -> None:
+    """A PreToolUse hook scheduled before the assistant message blocks until it's applied."""
+    logfire_instance = logfire.DEFAULT_LOGFIRE_INSTANCE.with_settings(custom_scope_suffix='claude_agent_sdk')
+
+    with logfire_instance.span('root') as root_span:
+        state = _ConversationState(logfire=logfire_instance, root_span=root_span, input_messages=[])
+        _set_state(state)
+        try:
+            async with anyio.create_task_group() as tg:
+
+                async def call_hook() -> None:
+                    await pre_tool_use_hook(
+                        {'tool_name': 'Bash', 'tool_input': {'command': 'ls'}, 'tool_use_id': 'tool_1'},
+                        'tool_1',
+                        {'signal': None},
+                    )
+
+                tg.start_soon(call_hook)
+                await anyio.sleep(0.01)
+                # The hook is waiting for the announcement; no span has been created yet.
+                assert 'tool_1' not in state.active_tool_spans
+                state.handle_assistant_message(
+                    AssistantMessage(
+                        content=[ToolUseBlock(id='tool_1', name='Bash', input={'command': 'ls'})],
+                        model='claude-sonnet-4-6',
+                    )
+                )
+            # The announcement woke the hook, which then created the span.
+            assert 'tool_1' in state.active_tool_spans
+            state.close()
+        finally:
+            _clear_state(state)
+
+
+@pytest.mark.anyio
+async def test_pre_hook_announcement_timeout() -> None:
+    """A tool call that is never announced still gets a span after the safety-valve timeout."""
+    logfire_instance = logfire.DEFAULT_LOGFIRE_INSTANCE.with_settings(custom_scope_suffix='claude_agent_sdk')
+
+    with logfire_instance.span('root') as root_span:
+        state = _ConversationState(logfire=logfire_instance, root_span=root_span, input_messages=[])
+        state.tool_announcement_timeout = 0.01
+        _set_state(state)
+        try:
+            await pre_tool_use_hook(
+                {'tool_name': 'Bash', 'tool_input': {'command': 'ls'}, 'tool_use_id': 'tool_never'},
+                'tool_never',
+                {'signal': None},
+            )
+            assert 'tool_never' in state.active_tool_spans
+            state.close()
+        finally:
+            _clear_state(state)
+
+
+@pytest.mark.anyio
+async def test_tool_hooks_find_their_conversation(exporter: TestExporter) -> None:
+    """Conversations running concurrently on one event loop share the hooks; each tool call goes to its own."""
+    logfire_instance = logfire.DEFAULT_LOGFIRE_INSTANCE.with_settings(custom_scope_suffix='claude_agent_sdk')
+
+    with logfire_instance.span('conversation A') as root_a, logfire_instance.span('conversation B') as root_b:
+        state_a = _ConversationState(logfire=logfire_instance, root_span=root_a, input_messages=[])
+        state_b = _ConversationState(logfire=logfire_instance, root_span=root_b, input_messages=[])
+        state_a.announced_tool_ids.add('tool_a')
+        state_b.announced_tool_ids.add('tool_b')
+        _set_state(state_a)
+        _set_state(state_b)
+        try:
+            ctx: HookContext = {'signal': None}
+            await pre_tool_use_hook({'tool_name': 'Bash', 'tool_input': {}}, 'tool_a', ctx)
+            await pre_tool_use_hook({'tool_name': 'Read', 'tool_input': {}}, 'tool_b', ctx)
+            await post_tool_use_hook({'tool_name': 'Read', 'tool_response': 'b'}, 'tool_b', ctx)
+            state_b.close()
+            _clear_state(state_b)  # conversation B ends while A's tool is still running
+            await post_tool_use_failure_hook({'tool_name': 'Bash', 'error': 'a failed'}, 'tool_a', ctx)
+            state_a.close()
+        finally:
+            _get_states().clear()
+
+    spans = exporter.exported_spans_as_dict()
+    names = {span['context']['span_id']: span['name'] for span in spans}
+    tool_spans = {
+        span['name']: (
+            names[span['parent']['span_id']],
+            span['attributes'].get('gen_ai.tool.call.result') or span['attributes'].get('error.type'),
+        )
+        for span in spans
+        if span['name'].startswith('execute_tool')
+    }
+    assert tool_spans == snapshot(
+        {'execute_tool Read': ('conversation B', 'b'), 'execute_tool Bash': ('conversation A', 'a failed')}
+    )
+
+
+@pytest.mark.anyio
+async def test_waiting_tool_hook_finds_announcing_conversation() -> None:
+    """A waiting hook follows the announcement from A, even when B is the newest conversation."""
+    logfire_instance = logfire.DEFAULT_LOGFIRE_INSTANCE.with_settings(custom_scope_suffix='claude_agent_sdk')
+
+    with logfire_instance.span('conversation A') as root_a, logfire_instance.span('conversation B') as root_b:
+        state_a = _ConversationState(logfire=logfire_instance, root_span=root_a, input_messages=[])
+        state_b = _ConversationState(logfire=logfire_instance, root_span=root_b, input_messages=[])
+        _set_state(state_a)
+        _set_state(state_b)
+        try:
+            hook_finished = anyio.Event()
+
+            async def call_hook() -> None:
+                await pre_tool_use_hook(
+                    {'tool_name': 'Bash', 'tool_input': {}, 'tool_use_id': 'tool_a'},
+                    'tool_a',
+                    {'signal': None},
+                )
+                hook_finished.set()
+
+            async with anyio.create_task_group() as tg:
+                tg.start_soon(call_hook)
+                with anyio.fail_after(1):
+                    while not _announcement_waiters():
+                        await anyio.sleep(0)
+                assert not state_a.active_tool_spans
+                assert not state_b.active_tool_spans
+
+                state_a.handle_assistant_message(
+                    AssistantMessage(
+                        content=[ToolUseBlock(id='tool_a', name='Bash', input={})],
+                        model='claude-sonnet-4-6',
+                    )
+                )
+                await hook_finished.wait()
+
+            assert 'tool_a' in state_a.active_tool_spans
+            assert not state_b.active_tool_spans
+            state_a.close()
+            state_b.close()
+        finally:
+            _get_states().clear()
+
+
+def test_clear_state_tolerates_already_removed_state() -> None:
+    logfire_instance = logfire.DEFAULT_LOGFIRE_INSTANCE.with_settings(custom_scope_suffix='claude_agent_sdk')
+
+    with logfire_instance.span('root') as root_span:
+        state_a = _ConversationState(logfire=logfire_instance, root_span=root_span, input_messages=[])
+        state_b = _ConversationState(logfire=logfire_instance, root_span=root_span, input_messages=[])
+        _set_state(state_a)
+        _set_state(state_b)
+        try:
+            _clear_state(state_a)
+            _clear_state(state_a)
+            assert _get_states() == [state_b]
+        finally:
+            _get_states().clear()
+
+
+@pytest.mark.anyio
+async def test_unannounced_tool_goes_to_conversation_still_running() -> None:
+    """The newest conversation can end while a hook waits for an announcement; the span must not open in it."""
+    logfire_instance = logfire.DEFAULT_LOGFIRE_INSTANCE.with_settings(custom_scope_suffix='claude_agent_sdk')
+
+    with logfire_instance.span('conversation A') as root_a, logfire_instance.span('conversation B') as root_b:
+        state_a = _ConversationState(logfire=logfire_instance, root_span=root_a, input_messages=[])
+        state_b = _ConversationState(logfire=logfire_instance, root_span=root_b, input_messages=[])
+        state_b.tool_announcement_timeout = 0.05
+        _set_state(state_a)
+        _set_state(state_b)
+        try:
+
+            async def end_b() -> None:
+                await anyio.sleep(0.01)
+                state_b.close()
+                _clear_state(state_b)
+
+            async with anyio.create_task_group() as tg:
+                tg.start_soon(end_b)
+                await pre_tool_use_hook({'tool_name': 'Bash', 'tool_input': {}}, 'tool_x', {'signal': None})
+            assert 'tool_x' in state_a.active_tool_spans
+            assert not state_b.active_tool_spans
+            # The hook that timed out did not leave its waiter behind.
+            assert _announcement_waiters() == []
+            state_a.close()
+        finally:
+            _get_states().clear()
+
+
+@pytest.mark.anyio
+async def test_unannounced_tool_after_last_conversation_ended() -> None:
+    """If every conversation ended while the hook waited, there is nowhere to put the span."""
+    logfire_instance = logfire.DEFAULT_LOGFIRE_INSTANCE.with_settings(custom_scope_suffix='claude_agent_sdk')
+
+    with logfire_instance.span('conversation') as root:
+        state = _ConversationState(logfire=logfire_instance, root_span=root, input_messages=[])
+        state.tool_announcement_timeout = 0.05
+        _set_state(state)
+        try:
+
+            async def end_conversation() -> None:
+                await anyio.sleep(0.01)
+                state.close()
+                _clear_state(state)
+
+            async with anyio.create_task_group() as tg:
+                tg.start_soon(end_conversation)
+                await pre_tool_use_hook({'tool_name': 'Bash', 'tool_input': {}}, 'tool_x', {'signal': None})
+            assert not state.active_tool_spans
+        finally:
+            _get_states().clear()
+
+
+@pytest.mark.anyio
+async def test_hook_edge_cases() -> None:
+    """Hooks return empty dict for edge cases: None tool_use_id, no parent span, missing entry."""
+    ctx: HookContext = {'signal': None}
+
+    # None tool_use_id
+    assert await pre_tool_use_hook({}, None, ctx) == {}
+    assert await post_tool_use_hook({}, None, ctx) == {}
+    assert await post_tool_use_failure_hook({}, None, ctx) == {}
+
+    # No state set — hooks bail out
+    _get_states().clear()
+    assert await pre_tool_use_hook({'tool_name': 'Bash', 'tool_input': {}}, 'tool_1', ctx) == {}
+    assert await post_tool_use_hook({'tool_response': 'test'}, 'nonexistent', ctx) == {}
+    assert await post_tool_use_failure_hook({'error': 'test'}, 'nonexistent', ctx) == {}
+
+
+# ---------------------------------------------------------------------------
+# Hook injection tests (use real HookMatcher from SDK).
+# ---------------------------------------------------------------------------
+
+
+def test_inject_hooks_no_hooks_attr() -> None:
+    class NoHooksOptions:
+        pass
+
+    _inject_tracing_hooks(NoHooksOptions())
+
+
+def test_inject_hooks_none_hooks() -> None:
+    options = ClaudeAgentOptions(hooks=None)
+    _inject_tracing_hooks(options)
+    assert options.hooks is not None
+    assert 'PreToolUse' in options.hooks
+    assert len(options.hooks['PreToolUse']) == 1
+
+
+def test_inject_hooks_with_existing_events() -> None:
+    existing_hook = HookMatcher(matcher='existing', hooks=[pre_tool_use_hook])
+
+    class Opts:
+        hooks: dict[str, list[HookMatcher]] | None = {
+            'PreToolUse': [existing_hook],
+            'PostToolUse': [],
+            'PostToolUseFailure': [],
+        }
+
+    options = Opts()
+    _inject_tracing_hooks(options)
+    assert options.hooks is not None
+    assert len(options.hooks['PreToolUse']) == 2
+    assert options.hooks['PreToolUse'][1] is existing_hook
+
+
+def test_inject_hooks_shared_hooks_dict() -> None:
+    """Clients whose options share a hooks dict, e.g. via `dataclasses.replace`, get the tracing hooks once.
+
+    Each extra copy makes the CLI call the hooks again for every tool call,
+    starting another `execute_tool` span that is never ended.
+    """
+    hooks: dict[HookEvent, list[HookMatcher]] = {}
+    options = ClaudeAgentOptions(hooks=hooks)
+    client = ClaudeSDKClient(options=options)
+
+    # The tracing hooks are injected in place, so a hook added to the dict later still reaches the client.
+    user_matcher = HookMatcher(matcher='Bash')
+    hooks['PreToolUse'].append(user_matcher)
+    assert client.options.hooks is not None
+    assert client.options.hooks['PreToolUse'][-1] is user_matcher
+
+    ClaudeSDKClient(options=options)
+    ClaudeSDKClient(options=ClaudeAgentOptions(hooks=hooks))
+    ClaudeSDKClient(options=dataclasses.replace(options, max_turns=1))
+
+    assert hooks == {
+        'PreToolUse': [HookMatcher(matcher=None, hooks=[pre_tool_use_hook]), user_matcher],
+        'PostToolUse': [HookMatcher(matcher=None, hooks=[post_tool_use_hook])],
+        'PostToolUseFailure': [HookMatcher(matcher=None, hooks=[post_tool_use_failure_hook])],
+    }
+
+
+@pytest.mark.anyio
+async def test_already_instrumented() -> None:
+    """Calling instrument twice is a no-op (idempotent)."""
+    logfire.instrument_claude_agent_sdk()
+    logfire.instrument_claude_agent_sdk()
+    # No error, and only one layer of patching
+
+
+def _result_message(**kwargs: Any) -> ResultMessage:
+    return ResultMessage(
+        subtype=kwargs.pop('subtype', 'success'),
+        duration_ms=10,
+        duration_api_ms=8,
+        is_error=kwargs.pop('is_error', False),
+        num_turns=1,
+        session_id='session-1',
+        **kwargs,
+    )
+
+
+@pytest.mark.parametrize(
+    ('result_kwargs', 'expected_error_type'),
+    [
+        ({'subtype': 'error_max_turns', 'is_error': True}, 'error_max_turns'),
+        ({'subtype': 'success', 'is_error': True, 'api_error_status': 529}, '529'),
+        ({'subtype': 'success', 'is_error': True}, 'error'),
+        ({'subtype': 'success', 'is_error': False}, None),
+    ],
+)
+def test_record_result_reports_why_the_run_failed(
+    exporter: TestExporter, result_kwargs: dict[str, Any], expected_error_type: str | None
+) -> None:
+    with logfire.span('invoke_agent') as span:
+        _record_result(span, _result_message(**result_kwargs))
+
+    attributes = exporter.exported_spans[-1].attributes or {}
+    assert attributes.get('error.type') == expected_error_type
+    assert (attributes.get('logfire.level_num') == 17) == (expected_error_type is not None)
+
+
+# ---------------------------------------------------------------------------
+# Cassette-based integration tests (replay through real transport).
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.anyio
+async def test_basic_conversation_cassette(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, exporter: TestExporter
+) -> None:
+    """Basic conversation replayed from cassette produces correct spans."""
+    record = request.config.getoption('--record-claude-cassettes', default=False)
+    client = _make_client('basic_conversation.json', monkeypatch=monkeypatch, record=bool(record))
+    try:
+        await client.connect()
+        await client.query('What is 2+2?')
+        collected = [msg async for msg in client.receive_response()]
+    finally:
+        await _close_sdk_streams(client)
+        await client.disconnect()
+
+    assert len(collected) >= 2  # system + assistant + result
+
+    assert exporter.exported_spans_as_dict(parse_json_attributes=True) == snapshot(
+        [
+            {
+                'name': 'chat claude-sonnet-4-6',
+                'context': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'start_time': 2000000000,
+                'end_time': 3000000000,
+                'attributes': {
+                    'code.filepath': 'test_claude_agent_sdk.py',
+                    'code.function': 'test_basic_conversation_cassette',
+                    'code.lineno': 123,
+                    'gen_ai.operation.name': 'chat',
+                    'gen_ai.provider.name': 'anthropic',
+                    'gen_ai.system': 'anthropic',
+                    'gen_ai.response.model': 'claude-sonnet-4-6',
+                    'gen_ai.system_instructions': [{'type': 'text', 'content': 'Be helpful'}],
+                    'gen_ai.output.messages': [{'role': 'assistant', 'parts': [{'type': 'text', 'content': '4'}]}],
+                    'gen_ai.input.messages': [{'role': 'user', 'parts': [{'type': 'text', 'content': 'What is 2+2?'}]}],
+                    'gen_ai.usage.partial.input_tokens': 9344,
+                    'gen_ai.request.model': 'claude-sonnet-4-6',
+                    'gen_ai.usage.partial.output_tokens': 1,
+                    'gen_ai.usage.partial.cache_read.input_tokens': 7166,
+                    'gen_ai.response.id': 'msg_01BxK8UH2LyuFLVXSPamqHam',
+                    'gen_ai.usage.partial.cache_creation.input_tokens': 2175,
+                    'logfire.msg_template': 'chat',
+                    'logfire.msg': 'chat claude-sonnet-4-6',
+                    'logfire.json_schema': {
+                        'type': 'object',
+                        'properties': {
+                            'gen_ai.operation.name': {},
+                            'gen_ai.provider.name': {},
+                            'gen_ai.system': {},
+                            'gen_ai.response.model': {},
+                            'gen_ai.system_instructions': {'type': 'array'},
+                            'gen_ai.output.messages': {'type': 'array'},
+                            'gen_ai.request.model': {},
+                            'gen_ai.input.messages': {'type': 'array'},
+                            'gen_ai.response.id': {},
+                            'gen_ai.usage.partial.input_tokens': {},
+                            'gen_ai.usage.partial.output_tokens': {},
+                            'gen_ai.usage.partial.cache_read.input_tokens': {},
+                            'gen_ai.usage.partial.cache_creation.input_tokens': {},
+                            'gen_ai.response.finish_reasons': {'type': 'array'},
+                        },
+                    },
+                    'gen_ai.response.finish_reasons': ['end_turn'],
+                    'logfire.span_type': 'span',
+                },
+            },
+            {
+                'name': 'invoke_agent',
+                'context': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'parent': None,
+                'start_time': 1000000000,
+                'end_time': 4000000000,
+                'attributes': {
+                    'code.filepath': 'test_claude_agent_sdk.py',
+                    'code.function': 'test_basic_conversation_cassette',
+                    'code.lineno': 123,
+                    'gen_ai.operation.name': 'invoke_agent',
+                    'gen_ai.provider.name': 'anthropic',
+                    'gen_ai.system': 'anthropic',
+                    'gen_ai.input.messages': [{'role': 'user', 'parts': [{'type': 'text', 'content': 'What is 2+2?'}]}],
+                    'gen_ai.system_instructions': [{'type': 'text', 'content': 'Be helpful'}],
+                    'logfire.msg_template': 'invoke_agent',
+                    'logfire.msg': 'invoke_agent',
+                    'logfire.span_type': 'span',
+                    'gen_ai.usage.input_tokens': 9344,
+                    'gen_ai.usage.output_tokens': 5,
+                    'gen_ai.usage.cache_read.input_tokens': 7166,
+                    'gen_ai.usage.cache_creation.input_tokens': 2175,
+                    'operation.cost': 0.01039005,
+                    'gen_ai.conversation.id': '7ed3c21d-374b-491a-8c66-05e191f6a0be',
+                    'num_turns': 1,
+                    'duration_ms': 2263,
+                    'gen_ai.request.model': 'claude-sonnet-4-6',
+                    'gen_ai.response.model': 'claude-sonnet-4-6',
+                    'logfire.json_schema': {
+                        'type': 'object',
+                        'properties': {
+                            'gen_ai.operation.name': {},
+                            'gen_ai.provider.name': {},
+                            'gen_ai.system': {},
+                            'gen_ai.input.messages': {'type': 'array'},
+                            'gen_ai.system_instructions': {'type': 'array'},
+                            'gen_ai.usage.input_tokens': {},
+                            'gen_ai.usage.output_tokens': {},
+                            'gen_ai.usage.cache_read.input_tokens': {},
+                            'gen_ai.usage.cache_creation.input_tokens': {},
+                            'operation.cost': {},
+                            'gen_ai.conversation.id': {},
+                            'num_turns': {},
+                            'duration_ms': {},
+                            'gen_ai.request.model': {},
+                            'gen_ai.response.model': {},
+                        },
+                    },
+                },
+            },
+        ]
+    )
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('consumer_delay', [0, 0.05])
+async def test_tool_use_conversation_cassette(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, exporter: TestExporter, consumer_delay: float
+) -> None:
+    """Tool use conversation: assistant calls Bash, gets result, then responds.
+
+    The delayed-consumer variant slows down message processing so the SDK's spawned
+    hook tasks are scheduled before the main task applies the assistant message,
+    exercising `wait_for_tool_announcement`. The spans must be identical either way.
+    """
+    record = request.config.getoption('--record-claude-cassettes', default=False)
+    if record and consumer_delay:
+        pytest.skip('Only record the cassette once')
+    client = _make_client('tool_use_conversation.json', monkeypatch=monkeypatch, record=bool(record))
+    try:
+        await client.connect()
+        await client.query('List files in the current directory')
+        collected: list[object] = []
+        async for msg in client.receive_response():
+            if consumer_delay:
+                # Delay processing of the next message so hook tasks run first.
+                await anyio.sleep(consumer_delay)
+            collected.append(msg)
+    finally:
+        await _close_sdk_streams(client)
+        await client.disconnect()
+
+    # assistant (tool_use) + user (tool_result) + assistant (text) + result
+    assert len(collected) >= 3
+
+    assert exporter.exported_spans_as_dict(parse_json_attributes=True) == snapshot(
+        [
+            {
+                'name': 'chat claude-sonnet-4-6',
+                'context': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'start_time': 2000000000,
+                'end_time': 3000000000,
+                'attributes': {
+                    'code.filepath': 'test_claude_agent_sdk.py',
+                    'code.function': 'test_tool_use_conversation_cassette',
+                    'code.lineno': 123,
+                    'gen_ai.operation.name': 'chat',
+                    'gen_ai.provider.name': 'anthropic',
+                    'gen_ai.system': 'anthropic',
+                    'gen_ai.input.messages': [
+                        {'role': 'user', 'parts': [{'type': 'text', 'content': 'List files in the current directory'}]}
+                    ],
+                    'gen_ai.system_instructions': [{'type': 'text', 'content': 'Be helpful'}],
+                    'gen_ai.output.messages': [
+                        {
+                            'role': 'assistant',
+                            'parts': [
+                                {'type': 'reasoning', 'content': 'Let me list the files in the current directory.'},
+                                {
+                                    'type': 'tool_call',
+                                    'id': 'toolu_01MRdgcFhYNo1LHvRQKvKckg',
+                                    'name': 'Bash',
+                                    'arguments': {'command': 'ls', 'description': 'List files in current directory'},
+                                },
+                            ],
+                        }
+                    ],
+                    'gen_ai.response.model': 'claude-sonnet-4-6',
+                    'gen_ai.usage.partial.input_tokens': 9343,
+                    'gen_ai.request.model': 'claude-sonnet-4-6',
+                    'gen_ai.usage.partial.output_tokens': 0,
+                    'gen_ai.usage.partial.cache_read.input_tokens': 8313,
+                    'gen_ai.response.id': 'msg_012DpPdrAVfKdLdmF5gharfL',
+                    'gen_ai.usage.partial.cache_creation.input_tokens': 1027,
+                    'logfire.msg_template': 'chat',
+                    'logfire.msg': 'chat claude-sonnet-4-6',
+                    'logfire.json_schema': {
+                        'type': 'object',
+                        'properties': {
+                            'gen_ai.operation.name': {},
+                            'gen_ai.provider.name': {},
+                            'gen_ai.system': {},
+                            'gen_ai.input.messages': {'type': 'array'},
+                            'gen_ai.system_instructions': {'type': 'array'},
+                            'gen_ai.output.messages': {'type': 'array'},
+                            'gen_ai.request.model': {},
+                            'gen_ai.response.model': {},
+                            'gen_ai.response.id': {},
+                            'gen_ai.usage.partial.input_tokens': {},
+                            'gen_ai.usage.partial.output_tokens': {},
+                            'gen_ai.usage.partial.cache_read.input_tokens': {},
+                            'gen_ai.usage.partial.cache_creation.input_tokens': {},
+                        },
+                    },
+                    'logfire.span_type': 'span',
+                },
+            },
+            {
+                'name': 'execute_tool Bash',
+                'context': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'start_time': 4000000000,
+                'end_time': 5000000000,
+                'attributes': {
+                    'code.filepath': 'test_claude_agent_sdk.py',
+                    'code.lineno': 123,
+                    'logfire.msg_template': 'execute_tool {gen_ai.tool.name}',
+                    'gen_ai.tool.name': 'Bash',
+                    'code.function': 'test_tool_use_conversation_cassette',
+                    'gen_ai.tool.call.id': 'toolu_01MRdgcFhYNo1LHvRQKvKckg',
+                    'gen_ai.tool.call.arguments': {'command': 'ls', 'description': 'List files in current directory'},
+                    'gen_ai.tool.call.result': {
+                        'stdout': """\
+CHANGELOG.md
+CLAUDE.md
+CONTRIBUTING.md
+LICENSE
+Makefile
+README.md
+dist
+docs
+examples
+ignoreme
+logfire
+logfire-api
+mkdocs.yml
+plans
+pyodide_test
+pyproject.toml
+release
+scratch
+site
+specs
+tests
+uv.lock\
+""",
+                        'stderr': '',
+                        'interrupted': False,
+                        'isImage': False,
+                        'noOutputExpected': False,
+                    },
+                    'logfire.msg': 'execute_tool Bash',
+                    'gen_ai.operation.name': 'execute_tool',
+                    'logfire.span_type': 'span',
+                    'logfire.json_schema': {
+                        'type': 'object',
+                        'properties': {
+                            'gen_ai.operation.name': {},
+                            'gen_ai.tool.name': {},
+                            'gen_ai.tool.call.id': {},
+                            'gen_ai.tool.call.arguments': {'type': 'object'},
+                            'gen_ai.tool.call.result': {'type': 'object'},
+                        },
+                    },
+                },
+            },
+            {
+                'name': 'chat claude-sonnet-4-6',
+                'context': {'trace_id': 1, 'span_id': 7, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'start_time': 6000000000,
+                'end_time': 7000000000,
+                'attributes': {
+                    'code.filepath': 'test_claude_agent_sdk.py',
+                    'code.function': 'test_tool_use_conversation_cassette',
+                    'code.lineno': 123,
+                    'gen_ai.operation.name': 'chat',
+                    'gen_ai.provider.name': 'anthropic',
+                    'gen_ai.system': 'anthropic',
+                    'gen_ai.response.model': 'claude-sonnet-4-6',
+                    'gen_ai.system_instructions': [{'type': 'text', 'content': 'Be helpful'}],
+                    'gen_ai.output.messages': [
+                        {
+                            'role': 'assistant',
+                            'parts': [
+                                {
+                                    'type': 'text',
+                                    'content': """\
+Here are the files and directories in the current directory:
+
+| Name | Type |
+|------|------|
+| `CHANGELOG.md` | File |
+| `CLAUDE.md` | File |
+| `CONTRIBUTING.md` | File |
+| `LICENSE` | File |
+| `Makefile` | File |
+| `README.md` | File |
+| `mkdocs.yml` | File |
+| `pyproject.toml` | File |
+| `uv.lock` | File |
+| `dist/` | Directory |
+| `docs/` | Directory |
+| `examples/` | Directory |
+| `ignoreme/` | Directory |
+| `logfire/` | Directory |
+| `logfire-api/` | Directory |
+| `plans/` | Directory |
+| `pyodide_test/` | Directory |
+| `release/` | Directory |
+| `scratch/` | Directory |
+| `site/` | Directory |
+| `specs/` | Directory |
+| `tests/` | Directory |
+
+There are **9 files** and **12 directories** in the current directory. It looks like a Python project (given `pyproject.toml`, `uv.lock`) — likely the **Logfire** SDK or library based on the `logfire/` and `logfire-api/` directories.\
+""",
+                                }
+                            ],
+                        }
+                    ],
+                    'gen_ai.input.messages': [
+                        {
+                            'role': 'user',
+                            'parts': [{'type': 'text', 'content': 'List files in the current directory'}],
+                        },
+                        {
+                            'role': 'assistant',
+                            'parts': [
+                                {'type': 'reasoning', 'content': 'Let me list the files in the current directory.'},
+                                {
+                                    'type': 'tool_call',
+                                    'id': 'toolu_01MRdgcFhYNo1LHvRQKvKckg',
+                                    'name': 'Bash',
+                                    'arguments': {'command': 'ls', 'description': 'List files in current directory'},
+                                },
+                            ],
+                        },
+                        {
+                            'role': 'tool',
+                            'parts': [
+                                {
+                                    'type': 'tool_call_response',
+                                    'id': 'toolu_01MRdgcFhYNo1LHvRQKvKckg',
+                                    'name': 'Bash',
+                                    'response': {
+                                        'stdout': """\
+CHANGELOG.md
+CLAUDE.md
+CONTRIBUTING.md
+LICENSE
+Makefile
+README.md
+dist
+docs
+examples
+ignoreme
+logfire
+logfire-api
+mkdocs.yml
+plans
+pyodide_test
+pyproject.toml
+release
+scratch
+site
+specs
+tests
+uv.lock\
+""",
+                                        'stderr': '',
+                                        'interrupted': False,
+                                        'isImage': False,
+                                        'noOutputExpected': False,
+                                    },
+                                }
+                            ],
+                        },
+                    ],
+                    'gen_ai.usage.partial.input_tokens': 9529,
+                    'gen_ai.request.model': 'claude-sonnet-4-6',
+                    'gen_ai.usage.partial.output_tokens': 1,
+                    'gen_ai.usage.partial.cache_read.input_tokens': 9340,
+                    'gen_ai.response.id': 'msg_015HEK7Jn8ExYpnauec8nXMJ',
+                    'gen_ai.usage.partial.cache_creation.input_tokens': 188,
+                    'logfire.msg_template': 'chat',
+                    'logfire.msg': 'chat claude-sonnet-4-6',
+                    'logfire.json_schema': {
+                        'type': 'object',
+                        'properties': {
+                            'gen_ai.operation.name': {},
+                            'gen_ai.provider.name': {},
+                            'gen_ai.system': {},
+                            'gen_ai.response.model': {},
+                            'gen_ai.system_instructions': {'type': 'array'},
+                            'gen_ai.output.messages': {'type': 'array'},
+                            'gen_ai.request.model': {},
+                            'gen_ai.input.messages': {'type': 'array'},
+                            'gen_ai.response.id': {},
+                            'gen_ai.usage.partial.input_tokens': {},
+                            'gen_ai.usage.partial.output_tokens': {},
+                            'gen_ai.usage.partial.cache_read.input_tokens': {},
+                            'gen_ai.usage.partial.cache_creation.input_tokens': {},
+                            'gen_ai.response.finish_reasons': {'type': 'array'},
+                        },
+                    },
+                    'gen_ai.response.finish_reasons': ['end_turn'],
+                    'logfire.span_type': 'span',
+                },
+            },
+            {
+                'name': 'invoke_agent',
+                'context': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'parent': None,
+                'start_time': 1000000000,
+                'end_time': 8000000000,
+                'attributes': {
+                    'code.filepath': 'test_claude_agent_sdk.py',
+                    'code.function': 'test_tool_use_conversation_cassette',
+                    'code.lineno': 123,
+                    'gen_ai.operation.name': 'invoke_agent',
+                    'gen_ai.provider.name': 'anthropic',
+                    'gen_ai.system': 'anthropic',
+                    'gen_ai.system_instructions': [{'type': 'text', 'content': 'Be helpful'}],
+                    'gen_ai.input.messages': [
+                        {
+                            'role': 'user',
+                            'parts': [{'type': 'text', 'content': 'List files in the current directory'}],
+                        }
+                    ],
+                    'gen_ai.usage.input_tokens': 18872,
+                    'gen_ai.usage.output_tokens': 415,
+                    'gen_ai.usage.cache_read.input_tokens': 17653,
+                    'gen_ai.usage.cache_creation.input_tokens': 1215,
+                    'logfire.msg_template': 'invoke_agent',
+                    'operation.cost': 0.01608915,
+                    'gen_ai.conversation.id': 'ca03765b-a7e1-483b-9629-448c7aba5e7a',
+                    'num_turns': 2,
+                    'duration_ms': 9352,
+                    'logfire.msg': 'invoke_agent',
+                    'logfire.json_schema': {
+                        'type': 'object',
+                        'properties': {
+                            'gen_ai.operation.name': {},
+                            'gen_ai.provider.name': {},
+                            'gen_ai.system': {},
+                            'gen_ai.system_instructions': {'type': 'array'},
+                            'gen_ai.input.messages': {'type': 'array'},
+                            'gen_ai.usage.input_tokens': {},
+                            'gen_ai.usage.output_tokens': {},
+                            'gen_ai.usage.cache_read.input_tokens': {},
+                            'gen_ai.usage.cache_creation.input_tokens': {},
+                            'operation.cost': {},
+                            'gen_ai.conversation.id': {},
+                            'num_turns': {},
+                            'duration_ms': {},
+                            'gen_ai.request.model': {},
+                            'gen_ai.response.model': {},
+                        },
+                    },
+                    'gen_ai.request.model': 'claude-sonnet-4-6',
+                    'gen_ai.response.model': 'claude-sonnet-4-6',
+                    'logfire.span_type': 'span',
+                },
+            },
+        ]
+    )

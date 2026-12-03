@@ -15,7 +15,7 @@ This guide will walk you through how to enable this feature and use it with both
 
 ## Enabling Metric Aggregation
 
-This feature is _always_ enabled for any metric named `operation.cost`, which in particular is recorded by [Pydantic AI](https://ai.pydantic.dev/) (since [v1.0.11](https://github.com/pydantic/pydantic-ai/releases/tag/v1.0.11)) when [instrumented](../../integrations/llms/pydanticai.md) for LLM costs.
+This feature is _always_ enabled for any metric named `operation.cost`, which in particular is recorded by [Pydantic AI](https://pydantic.dev/docs/ai/overview/) (since [v1.0.11](https://github.com/pydantic/pydantic-ai/releases/tag/v1.0.11)) when [instrumented](../../integrations/llms/pydanticai.md) for LLM costs.
 
 To enable this feature for all metrics, you need to configure Logfire with the `collect_in_spans` option in [`MetricsOptions`][logfire.MetricsOptions]. This should be done once when your application starts.
 
@@ -46,7 +46,7 @@ with logfire.span('doing stuff'):
 ```
 
 The `doing stuff` span will now contain a `logfire.metrics` attribute that holds the aggregated total of the `my_amount` counter, i.e. `3`.
-Running the following query in the Explore view:
+Running the following query in SQL Workbench:
 
 ```sql
 SELECT attributes->>'logfire.metrics'->>'my_amount'->>'total' AS total_amount
@@ -70,7 +70,7 @@ import logfire
 logfire.configure(metrics=logfire.MetricsOptions(collect_in_spans=True))
 logfire.instrument_pydantic_ai()
 
-agent = Agent('gpt-4o')
+agent = Agent('openai:gpt-4o')
 
 
 @agent.tool_plain

@@ -1,16 +1,22 @@
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import inline_snapshot.extra
 import pytest
 from inline_snapshot import snapshot
 from opentelemetry.context import Context
+from opentelemetry.sdk._logs.export import SimpleLogRecordProcessor
+from opentelemetry.sdk.trace import ReadableSpan, Span, SpanProcessor, TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.sampling import ALWAYS_OFF, ALWAYS_ON, Sampler, SamplingResult
 
 import logfire
 from logfire._internal.constants import LEVEL_NUMBERS
+from logfire._internal.exporters.test import TestLogExporter
 from logfire.sampling import SpanLevel, TailSamplingSpanInfo
+from logfire.sampling._tail_sampling import TailSamplingProcessor
 from logfire.testing import SeededRandomIdGenerator, TestExporter, TimeGenerator
 
 
@@ -462,8 +468,10 @@ def test_span_levels():
     assert not (warn <= 'debug')
 
     assert warn == 'warn'
+    assert warn == 'warning'
     assert warn != 'error'
     assert not (warn != 'warn')
+    assert not (warn != 'warning')
     assert not (warn == 'error')
     assert warn == warn.number
     assert warn != 123
@@ -482,7 +490,19 @@ def test_span_levels():
     assert not (warn == [1, 2, 3])
     assert not ([1, 2, 3] == warn)
 
-    assert {warn, SpanLevel(LEVEL_NUMBERS['warn'])} == {warn}
+    with pytest.warns(UserWarning, match='Hashing a SpanLevel is discouraged'):
+        assert {warn, SpanLevel(LEVEL_NUMBERS['warn'])} == {warn}
+
+
+def test_span_level_hashes_as_its_name():
+    warn = SpanLevel(LEVEL_NUMBERS['warn'])
+
+    with pytest.warns(UserWarning, match='Hashing a SpanLevel is discouraged'):
+        assert warn in {'warn', 'error'}
+        assert warn not in {'info', 'error'}
+        by_name: dict[object, int] = {'warn': 1}
+        assert by_name[warn] == 1
+        assert hash(SpanLevel(1234)) == hash(None)
 
 
 def test_invalid_rates():
@@ -496,21 +516,273 @@ def test_invalid_rates():
         logfire.SamplingOptions.level_or_duration(head=2)
 
 
-def test_trace_sample_rate(config_kwargs: dict[str, Any]):
-    with pytest.warns(UserWarning) as warnings:
-        logfire.configure(trace_sample_rate=0.123, **config_kwargs)  # type: ignore
-    assert logfire.DEFAULT_LOGFIRE_INSTANCE.config.sampling.head == 0.123
-    assert len(warnings) == 1
-    assert str(warnings[0].message) == snapshot(
-        'The `trace_sample_rate` argument is deprecated. Use `sampling=logfire.SamplingOptions(head=...)` instead.'
+def test_tail_sampling_no_warning_on_ended_span(
+    exporter: TestExporter,
+    id_generator: Any,
+    time_generator: TimeGenerator,
+    caplog: pytest.LogCaptureFixture,
+):
+    """Test that tail sampling with baggage doesn't trigger 'Setting attribute on ended span' warnings.
+
+    With the redesigned TailSamplingProcessor, on_start is called immediately on the main processor
+    (including DirectBaggageAttributesSpanProcessor), so attributes are set before the span ends.
+    """
+    config_kwargs = dict(
+        send_to_logfire=False,
+        console=False,
+        advanced=logfire.AdvancedOptions(
+            id_generator=id_generator,
+            ns_timestamp_generator=time_generator,
+            log_record_processors=[SimpleLogRecordProcessor(TestLogExporter(time_generator))],
+        ),
+        additional_span_processors=[SimpleSpanProcessor(exporter)],
+        add_baggage_to_attributes=True,
     )
 
+    logfire.configure(
+        **config_kwargs,  # type: ignore
+        sampling=logfire.SamplingOptions(tail=lambda info: 1.0 if info.level >= 'error' else 0.0),
+    )
 
-def test_both_trace_and_head():
-    with inline_snapshot.extra.raises(
-        snapshot(
-            'ValueError: Cannot specify both `trace_sample_rate` and `sampling`. '
-            'Use `sampling.head` instead of `trace_sample_rate`.'
+    caplog.set_level(logging.WARNING, logger='opentelemetry.sdk.trace')
+
+    with logfire.span('root'):
+        with logfire.span('child_1'):
+            pass
+        with logfire.span('child_2'):
+            pass
+        logfire.error('Trigger sampling')
+
+    warnings = [r for r in caplog.records if 'Setting attribute on ended span' in r.message]
+    assert warnings == [], f'Unexpected warnings: {[r.message for r in warnings]}'
+
+    # Exercise force_flush with deferred_processor present (via PendingSpanProcessor)
+    logfire.force_flush()
+
+
+def test_on_start_attribute_set_by_processor(
+    exporter: TestExporter,
+    id_generator: Any,
+    time_generator: TimeGenerator,
+):
+    """Test that a custom processor's on_start attribute-setting works during tail sampling.
+
+    The attribute should be set immediately (before the span ends) and appear on exported spans.
+    """
+
+    class AttributeSettingProcessor(SpanProcessor):
+        def on_start(self, span: Span, parent_context: Any = None) -> None:
+            span.set_attribute('custom.from_on_start', 'hello')
+
+    config_kwargs = dict(
+        send_to_logfire=False,
+        console=False,
+        advanced=logfire.AdvancedOptions(
+            id_generator=id_generator,
+            ns_timestamp_generator=time_generator,
+        ),
+        additional_span_processors=[
+            SimpleSpanProcessor(exporter),
+            AttributeSettingProcessor(),
+        ],
+    )
+
+    logfire.configure(
+        **config_kwargs,  # type: ignore
+        sampling=logfire.SamplingOptions(tail=lambda info: 1.0 if info.level >= 'error' else 0.0),
+    )
+
+    with logfire.span('root'):
+        logfire.error('trigger')
+
+    spans = exporter.exported_spans_as_dict()
+    for span in spans:
+        assert span['attributes'].get('custom.from_on_start') == 'hello', (
+            f"Expected 'custom.from_on_start' attribute on span {span['name']}"
         )
-    ):
-        logfire.configure(trace_sample_rate=0.5, sampling=logfire.SamplingOptions())  # type: ignore
+
+
+def test_deferred_processor_marker(
+    exporter: TestExporter,
+    id_generator: Any,
+    time_generator: TimeGenerator,
+):
+    """Test that a processor with tail_sampling_defer_on_start=True has on_start deferred."""
+    on_start_order: list[str] = []
+
+    class DeferredProcessor(SpanProcessor):
+        tail_sampling_defer_on_start = True
+
+        def on_start(self, span: Span, parent_context: Any = None) -> None:
+            on_start_order.append(f'deferred:{span.name}')
+
+        def on_end(self, span: ReadableSpan) -> None:
+            pass
+
+    class ImmediateProcessor(SpanProcessor):
+        def on_start(self, span: Span, parent_context: Any = None) -> None:
+            on_start_order.append(f'immediate:{span.name}')
+
+        def on_end(self, span: ReadableSpan) -> None:
+            pass
+
+    config_kwargs = dict(
+        send_to_logfire=False,
+        console=False,
+        advanced=logfire.AdvancedOptions(
+            id_generator=id_generator,
+            ns_timestamp_generator=time_generator,
+        ),
+        additional_span_processors=[
+            SimpleSpanProcessor(exporter),
+            DeferredProcessor(),
+            ImmediateProcessor(),
+        ],
+    )
+
+    logfire.configure(
+        **config_kwargs,  # type: ignore
+        sampling=logfire.SamplingOptions(tail=lambda info: 1.0 if info.level >= 'error' else 0.0),
+    )
+
+    # Create a span that doesn't trigger sampling — immediate processor gets on_start,
+    # but deferred processor does NOT get on_start yet.
+    on_start_order.clear()
+    with logfire.span('buffered'):
+        # At this point, immediate processor should have received on_start
+        assert 'immediate:buffered' in on_start_order
+        assert 'deferred:buffered' not in on_start_order
+
+    # Now create a trace that triggers sampling
+    on_start_order.clear()
+    with logfire.span('root'):
+        logfire.error('trigger')
+
+    # Both processors should have received on_start for the sampled trace
+    assert any('immediate:' in s for s in on_start_order)
+    assert any('deferred:' in s for s in on_start_order)
+
+
+def test_tail_sampling_processor_without_deferred():
+    """Test TailSamplingProcessor directly without a deferred_processor.
+
+    Covers the deferred_processor-is-None branches in on_start, on_end,
+    push_buffer, shutdown, and force_flush.
+    """
+    on_end_spans: list[str] = []
+
+    class CollectorProcessor(SpanProcessor):
+        def on_start(self, span: Span, parent_context: Any = None) -> None:
+            pass
+
+        def on_end(self, span: ReadableSpan) -> None:
+            on_end_spans.append(span.name)
+
+        def shutdown(self) -> None:
+            pass
+
+        def force_flush(self, timeout_millis: int = 30000) -> bool:
+            return True
+
+    collector = CollectorProcessor()
+    processor = TailSamplingProcessor(
+        collector,
+        get_tail_sample_rate=lambda info: 1.0,  # Always sample
+    )
+
+    assert processor.deferred_processor is None
+
+    provider = TracerProvider()
+    provider.add_span_processor(processor)
+    tracer = provider.get_tracer('test')
+
+    # The root span triggers sampling (rate=1.0), dropping the buffer.
+    # The child span then arrives with buffer=None, covering the
+    # deferred_processor-is-None branch in on_start and on_end.
+    with tracer.start_as_current_span('parent'):
+        with tracer.start_as_current_span('child'):
+            pass
+
+    assert 'parent' in on_end_spans
+    assert 'child' in on_end_spans
+
+    # Exercise shutdown and force_flush with no deferred_processor
+    processor.force_flush()
+    processor.shutdown()
+
+
+def test_tail_sampling_config_without_pending_span_processors():
+    """Test config.py wiring when tail sampling is active but no processors have pending spans.
+
+    Covers the deferred_processors-is-empty branch in config.py (if deferred_processors: → False),
+    which means TailSamplingProcessor is constructed with deferred_processor=None.
+
+    Must NOT use SimpleSpanProcessor(TestExporter) here — that would make has_pending=True,
+    populating processors_with_pending_spans and making deferred_processors non-empty,
+    which would cover the wrong branch.
+    """
+    on_end_spans: list[str] = []
+
+    class CollectorProcessor(SpanProcessor):
+        def on_end(self, span: ReadableSpan) -> None:
+            on_end_spans.append(span.name)
+
+    logfire.configure(
+        send_to_logfire=False,
+        console=False,
+        additional_span_processors=[CollectorProcessor()],
+        sampling=logfire.SamplingOptions(tail=lambda info: 1.0),
+    )
+    logfire.info('test')
+    logfire.force_flush()
+    assert 'test' in on_end_spans
+
+
+class _NameCollector(SpanProcessor):
+    def __init__(self) -> None:
+        self.names: list[str] = []
+
+    def on_start(self, span: Span, parent_context: Any = None) -> None:
+        pass
+
+    def on_end(self, span: ReadableSpan) -> None:
+        self.names.append(span.name)
+
+    def shutdown(self) -> None:
+        pass
+
+    def force_flush(self, timeout_millis: int = 30000) -> bool:
+        return True
+
+
+def test_dropped_trace_does_not_export_span_ending_after_root():
+    """A child that outlives a dropped root must not take the pass-through export path."""
+    collector = _NameCollector()
+    processor = TailSamplingProcessor(collector, get_tail_sample_rate=lambda info: 0.0)
+    provider = TracerProvider()
+    provider.add_span_processor(processor)
+    tracer = provider.get_tracer('test')
+
+    with tracer.start_as_current_span('root'):
+        child = tracer.start_span('child')
+    child.end()
+
+    assert collector.names == []
+
+
+def test_late_span_can_still_sample_trace_after_root_ends():
+    """A child ending after the root can still include the whole trace."""
+    collector = _NameCollector()
+    processor = TailSamplingProcessor(
+        collector,
+        get_tail_sample_rate=lambda info: 1.0 if info.event == 'end' and info.span.name == 'child' else 0.0,
+    )
+    provider = TracerProvider()
+    provider.add_span_processor(processor)
+    tracer = provider.get_tracer('test')
+
+    with tracer.start_as_current_span('root'):
+        child = tracer.start_span('child')
+    child.end()
+
+    assert collector.names == ['root', 'child']
