@@ -5,10 +5,11 @@ integration: otel
 ---
 # Valkey
 
-See every command your Python app sends to [Valkey][valkey] as a **span** (one unit of work: a
-single operation, with a name, a start, and a duration). Each span records which command ran, how
-long it took, and whether it failed. Related spans link into a **trace** (the full journey of one
-request, made of nested spans), so a slow lookup shows up right next to the code that triggered it.
+See commands run through the synchronous `valkey.Valkey` and asynchronous `valkey.asyncio.Valkey`
+clients as **spans** (units of work with a name, a start, and a duration). Each span records which
+command ran, how long it took, and whether it failed. Related spans link into a **trace** (the full
+journey of one request, made of nested spans), so a slow lookup shows up right next to the code that
+triggered it.
 
 [Valkey](https://valkey.io/) is an open source fork of Redis. Its Python client
 ([`valkey-py`](https://valkey-py.readthedocs.io/en/stable/)) is API-compatible with `redis-py`,
