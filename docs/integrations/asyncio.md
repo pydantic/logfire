@@ -72,8 +72,8 @@ asyncio.run(main())
 
     The default warning threshold is 0.1 seconds. Set `slow_duration` to change it.
 
-    The instrumentor intercepts `create_task()` to measure `do_work()`. A
-    direct `await do_work()` bypasses that hook and produces no separate asyncio metric or span.
+The duration metric in this example comes from passing `do_work()` to `create_task()`.
+A direct `await do_work()` bypasses that hook and produces no separate asyncio metric or span.
 
 If you already manage the OpenTelemetry asyncio instrumentor or only want these warnings,
 [`logfire.log_slow_async_callbacks()`][logfire.Logfire.log_slow_async_callbacks] is available
