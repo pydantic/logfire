@@ -192,7 +192,7 @@ def _capture_statement(span: LogfireSpan, args: tuple[Any, ...], command: str, c
     if (
         not capture_statement
         or not span.is_recording()
-        or command in {'ACL', 'AUTH', 'CONFIG', 'HELLO', 'MIGRATE', 'valkey'}
+        or command in {'ACL', 'AUTH', 'CONFIG', 'HELLO', 'MIGRATE', 'SENTINEL', 'valkey'}
     ):
         return
     parts: list[str] = []

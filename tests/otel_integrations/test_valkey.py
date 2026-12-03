@@ -605,6 +605,7 @@ def test_valkey_capture_scrubs_secrets(valkey_behavior: dict[str, Any], exporter
     logfire.instrument_valkey(capture_statement=True)
     client = Valkey()
     _sync_execute(client, 'AUTH', 'opaque-credential-123')
+    _sync_execute(client, 'SENTINEL CONFIG SET', 'sentinel-pass', 'sentinel-credential-789')
     _sync_execute(client, 'SET', 'password', 'another-credential-456')
     spans = exporter.exported_spans_as_dict(parse_json_attributes=True)
     assert spans[0]['name'] == 'AUTH'
@@ -612,8 +613,11 @@ def test_valkey_capture_scrubs_secrets(valkey_behavior: dict[str, Any], exporter
     assert spans[0]['attributes']['db.query.text'] == 'AUTH ?'
     assert spans[0]['attributes']['logfire.msg'] == 'AUTH ?'
     assert 'db.valkey.command' not in spans[0]['attributes']
-    assert 'Scrubbed' in spans[1]['attributes']['db.valkey.command']
+    assert spans[1]['name'] == 'SENTINEL'
+    assert 'db.valkey.command' not in spans[1]['attributes']
+    assert 'Scrubbed' in spans[2]['attributes']['db.valkey.command']
     assert 'opaque-credential-123' not in str(spans)
+    assert 'sentinel-credential-789' not in str(spans)
     assert 'another-credential-456' not in str(spans)
 
 
