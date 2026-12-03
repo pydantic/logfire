@@ -107,6 +107,43 @@ Both metrics have a `type` (`coroutine`, `future`, or `to_thread`) and a `state`
 `name` label. Coroutine names are bare function names, so functions with the same name can
 appear in the same group.
 
+### Generate sample metrics
+
+Run this script in a test project to generate data for both queries below. It completes three
+quick checks and two cache refreshes, then cancels one more refresh by giving it a shorter
+timeout than it needs to finish.
+
+```py title="asyncio_metrics.py" hl_lines="5 6" skip-run="true" skip-reason="external-connection"
+import asyncio
+
+import logfire
+
+logfire.configure()
+logfire.instrument_asyncio()
+
+
+async def quick_check():
+    await asyncio.sleep(0.01)
+
+
+async def refresh_cache():
+    await asyncio.sleep(0.04)
+
+
+async def main():
+    for _ in range(3):
+        await asyncio.create_task(quick_check())
+    for _ in range(2):
+        await asyncio.create_task(refresh_cache())
+    try:
+        await asyncio.wait_for(refresh_cache(), timeout=0.01)
+    except TimeoutError:
+        pass
+
+
+asyncio.run(main())
+```
+
 ### Find the slowest coroutines
 
 This query ranks successful coroutine observations by their mean elapsed duration in the
@@ -126,6 +163,14 @@ GROUP BY attributes->>'name'
 ORDER BY mean_seconds DESC
 ```
 
+With only the sample metrics in the time range, the results look like this. The cancelled
+refresh is excluded by the `finished` filter.
+
+| `coroutine` | `observations` | `mean_seconds` |
+| --- | ---: | ---: |
+| `refresh_cache` | 2 | ~0.04 |
+| `quick_check` | 3 | ~0.01 |
+
 ### Count cancellations and failures over time
 
 Group duration observations by outcome to see when cancellations, timeouts, or exceptions
@@ -142,6 +187,15 @@ WHERE metric_name = 'asyncio.process.duration'
 GROUP BY bucket, attributes->>'state'
 ORDER BY bucket, state
 ```
+
+If the sample falls within one five-minute bucket, expect these rows. Here, `wait_for()`
+raises `TimeoutError` in the caller after cancelling the coroutine, so the coroutine's
+metric records `cancelled`.
+
+| `bucket` (example) | `state` | `observations` |
+| --- | --- | ---: |
+| 14:00 | `cancelled` | 1 |
+| 14:00 | `finished` | 5 |
 
 See [Working with metrics](../how-to-guides/write-dashboard-queries.md#working-with-metrics)
 for more ways to aggregate metric data.
