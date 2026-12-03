@@ -977,7 +977,7 @@ class Logfire:
 
         Args:
             slow_duration: The threshold in seconds for [logging slow callbacks](../../integrations/asyncio.md#find-what-blocks-the-event-loop).
-            **kwargs: Additional keyword arguments forwarded to the OpenTelemetry instrumentor.
+            **kwargs: Passed through for compatibility with future OpenTelemetry asyncio options.
 
         Returns:
             A context manager that removes both patches on exit if this call installed them.
