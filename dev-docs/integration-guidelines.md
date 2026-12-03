@@ -163,6 +163,7 @@ Use this checklist when creating, changing, reviewing, or auditing a Logfire int
   - Don't state which upstream package version was used to verify documented defaults, either in guides or API docstrings. Check both when updating this wording. Include version details only when they explain behavior users need to account for.
 - Required: provide a concrete verification step with expected telemetry and troubleshooting for likely failures.
   - When directing readers to the Live view, link to its guide at `docs/guides/web-ui/live.md` using a source-relative link.
+  - When a global instrumentor keeps the first installation's configuration, explain this under **Troubleshooting**. The original configuration stays active after a second call, even from a separate Logfire instance created with `logfire.configure(local=True)`. Explain why telemetry keeps going to the original destination and how to restart the process with the desired configuration and a single global installation.
 - Conditional: when an integration emits metrics, give them a dedicated section. Name the metrics and explain
   what they measure, their units, and the labels readers can group or filter by. Show a representative result
   and a query readers can run to answer a practical question about the data.
