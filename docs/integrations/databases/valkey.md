@@ -98,8 +98,8 @@ logfire.instrument_valkey(capture_statement=True)
     Captured arguments leave your application. Turn capture on only when your command arguments are
     safe to send. When enabled, Logfire's [scrubbing](../../how-to-guides/scrubbing.md) attempts to
     hide sensitive values in this attribute before sending it, but it may miss them. Commands that
-    can carry credentials (`ACL`, `AUTH`, `CONFIG`, `HELLO`, and `MIGRATE`) always have their arguments
-    hidden.
+    can carry credentials (`ACL`, `AUTH`, `CONFIG`, `HELLO`, `MIGRATE`, and `SENTINEL`) always have their
+    arguments hidden.
 
 The redacted command text and the captured command are limited to 2,048 characters.
 
