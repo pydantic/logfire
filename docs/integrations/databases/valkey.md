@@ -161,11 +161,11 @@ logfire run --exclude valkey main.py
 
 Attribute names follow the [proposed Valkey semantic conventions](https://github.com/open-telemetry/semantic-conventions/pull/4128),
 which are still under review. The `db.namespace` attribute is the client's configured database
-index. Failed commands record the exception class in `error.type`. When a server error starts with a
-recognized [Valkey error prefix](https://valkey.io/topics/protocol/#simple-errors), its prefix is
-also recorded in `db.response.status_code`. Failed commands record exceptions normally, including
-their messages and tracebacks. Valkey error messages can contain command arguments, even when
-`capture_statement` is `False`.
+index. Failed commands record the exception class in `error.type`, or the server's
+[Valkey error prefix](https://valkey.io/topics/protocol/#simple-errors) when Logfire can identify it.
+Identified prefixes are also recorded in `db.response.status_code`. Failed commands record exceptions
+normally, including their messages and tracebacks. Valkey error messages can contain command
+arguments, even when `capture_statement` is `False`.
 
 ::: logfire.Logfire.instrument_valkey
     options:
