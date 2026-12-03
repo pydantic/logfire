@@ -4,7 +4,7 @@ description: "Add the Collector's own opamp extension to a Collector you already
 ---
 # Connect an existing Collector
 
-See the health, components, and running configuration of an OpenTelemetry Collector you already manage yourself, with Helm, GitOps, or a file on disk, without handing over its configuration. Add the [`opamp` extension](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/extension/opampextension) that ships in the Collector Contrib distribution and give it a Fleet connection key. The extension connects to Fleet over the Open Agent Management Protocol (OpAMP), the OpenTelemetry standard for managing telemetry software remotely. You do not install anything else.
+See the health, components, and running configuration of an OpenTelemetry Collector you already manage yourself, with Helm, GitOps, or a file on disk, without letting Fleet change its configuration. Add the [`opamp` extension](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/extension/opampextension) that ships in the Collector Contrib distribution and give it a Fleet connection key. The extension connects to Fleet over the Open Agent Management Protocol (OpAMP), the OpenTelemetry standard for managing telemetry software remotely. You do not install anything else.
 
 !!! note "Beta"
 
@@ -94,12 +94,14 @@ If the Collector does not appear, look for `opamp` in the Collector's own logs:
 
 ## Replace or revoke the connection key
 
-To rotate or revoke an existing Collector's connection key without losing contact:
+To rotate an existing Collector's connection key without losing contact:
 
 1. In **Fleet management**, select **Settings** and open the connection key (under the **Name** you entered in step 1).
 2. Select **Issue replacement key**. For a non-expiring key, the replacement also does not expire.
 3. Set `LOGFIRE_OPAMP_TOKEN` to the new key on your Collectors and restart them.
 4. Once they all show as connected, select **Revoke key** on the old key.
+
+To revoke a compromised or unused key right away, open it in **Settings** and select **Revoke key** without issuing a replacement first. Collectors using that key disconnect from Fleet immediately; any telemetry write tokens they use keep working.
 
 ## Next steps
 

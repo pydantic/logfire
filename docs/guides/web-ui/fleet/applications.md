@@ -175,7 +175,9 @@ Each application has its own **SDK policy**, edited directly inside the applicat
 
         Fleet does not renew an application's connection key. [Rotate it](#rotate-an-applications-connection-key) before it expires, or the application stops receiving setting changes. Its telemetry write token continues to work either way.
 
-5. **Step 3 of 3 (Check the connection)**: start or restart the application, then continue to step 3.
+    Select **Continue to check connection**.
+
+5. **Step 3 of 3 (Check the connection)**: start or restart the application, then wait a few seconds for step 3 to show it as connected.
 
 Each language has a full guide in [pydantic/opamp-clients](https://github.com/pydantic/opamp-clients), including frameworks and deployment examples.
 

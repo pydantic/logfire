@@ -15,7 +15,7 @@ Your telemetry reaches Logfire from two kinds of software, and Fleet manages bot
 - **Collectors**: an OpenTelemetry Collector is a separate program that sits between your apps and Logfire, gathering host metrics, log files, or application telemetry and forwarding it. Fleet manages Collectors on hosts (servers, virtual machines, laptops) and in Kubernetes clusters. See [Manage Collectors](collectors.md).
 - **Applications**: the SDK inside your application decides what it records and sends. Fleet changes its settings while it runs: minimum log level, rate limits, sampling (keeping a representative subset of traces to control cost and volume), data privacy (scrubbing and attribute redaction), and signal exports. See [Manage applications](applications.md).
 
-Each Collector and application takes its settings from a **policy**: a versioned set of settings you edit and publish in Logfire. A **Collector policy** holds a Collector's whole pipeline and lives on the **Policies** tab. An **SDK policy** belongs to one application on the **SDKs** tab; it sets only the controls you choose and leaves the rest to the application. A Collector configured elsewhere, such as by Helm or GitOps, can [show in Fleet](existing-collectors.md) as **Report only** while keeping its own configuration. See [Change policies](policies.md).
+Fleet-managed Collectors and applications take their settings from a **policy**: a versioned set of settings you edit and publish in Logfire. A **Collector policy** holds a Collector's whole pipeline and lives on the **Policies** tab. An **SDK policy** belongs to one application on the **SDKs** tab; it sets only the controls you choose and leaves the rest to the application. A Collector configured elsewhere, such as by Helm or GitOps, can [show in Fleet](existing-collectors.md) as **Report only** while keeping its own configuration. See [Change policies](policies.md).
 
 Clients connect over the Open Agent Management Protocol ([OpAMP](https://opentelemetry.io/docs/specs/opamp/)), the OpenTelemetry standard for managing telemetry software remotely. Each client reports its health and active settings, so Fleet also shows what runs where.
 
@@ -53,13 +53,14 @@ Your plan sets organization-wide limits across all projects (connected SDK insta
 | Team | 100 | 5 | 5 |
 | Growth | 1,000 | 50 | 50 |
 | Enterprise Cloud | 10,000 | Unlimited | Unlimited |
-| Self-hosted | Unlimited | Unlimited | Unlimited |
+| Enterprise Dedicated | Custom | Unlimited | Unlimited |
+| Enterprise Self-Hosted | Unlimited | Unlimited | Unlimited |
 
 Fleet shows your usage when you reach a limit; existing clients and policies keep working if a plan change leaves you over it.
 
 ## Next steps
 
 - [Manage Collectors](collectors.md): install a Collector on one or many hosts, or connect a Kubernetes cluster.
-- [Connect an existing Collector](existing-collectors.md): see a Collector you already run without handing over its configuration.
+- [Connect an existing Collector](existing-collectors.md): see a Collector you already run without letting Fleet change its configuration.
 - [Manage applications](applications.md): connect a Python, Node.js, Java, .NET, or Go application.
 - [Change policies](policies.md): edit policies, preview rules on recent telemetry, publish, and roll back.
