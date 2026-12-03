@@ -971,8 +971,9 @@ class Logfire:
         See the [asyncio guide](../../integrations/asyncio.md) and the
         [OpenTelemetry asyncio documentation](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/asyncio/asyncio.html).
 
-        If OpenTelemetry asyncio instrumentation is already active, the call leaves
-        that installation in place and returns a no-op context manager.
+        If OpenTelemetry asyncio instrumentation is already active, this call only
+        returns a no-op context manager. To add slow-callback warnings to an existing
+        installation, call `logfire.log_slow_async_callbacks()` directly.
 
         Args:
             slow_duration: The threshold in seconds for [logging slow callbacks](../../integrations/asyncio.md#slow-callbacks).
