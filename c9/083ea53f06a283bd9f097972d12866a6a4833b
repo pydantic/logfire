@@ -1,0 +1,26 @@
+logfire-sdk/logfire/_internal/integrations/asyncio_.py
+  s_a276502efc0a02::t_1f38e7671165ec 57-61
+tests/otel_integrations/test_asyncio.py
+  s_a276502efc0a02::t_1f38e7671165ec 242-257
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c9083ea53f06a283bd9f097972d12866a6a4833b",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_a276502efc0a02": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b81-94ae-74e0-8aa4-4bddca1aefad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
