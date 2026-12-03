@@ -290,9 +290,11 @@ In [the Live view](../guides/web-ui/live.md), look for `asyncio coro-do_work`, `
   the exact bare function name. Pass the coroutine through a supported API such as
   `asyncio.create_task()`. For a directly awaited function you control, use
   [`@logfire.instrument`][logfire.Logfire.instrument].
-- **Changes to trace settings have no effect.** The environment is read at installation. An
-  existing OpenTelemetry asyncio installation takes precedence, so restart with the desired
-  settings and a single installer.
+- **A second call has no effect.** Asyncio instrumentation applies to the whole Python process.
+  While it is active, another `logfire.instrument_asyncio()` call has no effect, even on a
+  different instance from `logfire.configure(local=True)`. The first installation determines the
+  destination and reads the trace settings from the environment. To change either, restart the
+  process with the desired configuration and a single instrumentation call.
 
 ## Advanced
 
