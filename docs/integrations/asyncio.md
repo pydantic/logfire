@@ -326,9 +326,9 @@ In **Live**, look for `asyncio coro-do_work`, `asyncio future`, and
 
 ## Troubleshooting
 
-- **The metrics query is empty.** Check the project and time range in the SQL Workbench, and confirm
-  the example passed work to a supported API. The SDK sends metrics on collection, so data can
-  arrive separately from spans and warnings.
+- **The metrics query is empty.** Check the project and time range in the SQL Workbench. If you
+  adapted the example, check that your coroutine goes through `asyncio.create_task()` or another
+  supported call. Metrics can arrive separately from spans and warnings.
 - **There are metrics but the expected span is missing.** Check the environment variable and
   the exact bare function name. Pass the coroutine through a supported API such as
   `asyncio.create_task()`. For a directly awaited function you control, use
