@@ -1,0 +1,209 @@
+from __future__ import annotations
+
+import asyncio
+import contextvars
+import json
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+from arq import Retry
+from arq.connections import RedisSettings, create_pool
+from arq.worker import Worker, func
+from inline_snapshot import snapshot
+from opentelemetry import baggage, context, trace
+from testcontainers.redis import RedisContainer
+
+import logfire
+from logfire.testing import TestExporter
+
+
+@pytest.fixture(scope='module')
+def redis_settings() -> Iterator[RedisSettings]:
+    with RedisContainer('redis:7') as redis:
+        yield RedisSettings(host=redis.get_container_host_ip(), port=int(redis.get_exposed_port(6379)))
+
+
+@pytest.mark.anyio
+async def test_arq_snapshot(redis_settings: RedisSettings, exporter: TestExporter) -> None:
+    async def hello(ctx: dict[str, Any], *, value: int) -> int:
+        return value + 1
+
+    redis = await create_pool(redis_settings)
+    worker = Worker([func(hello, name='hello')], redis_pool=redis, burst=True, handle_signals=False)
+    logfire.instrument_arq(redis)
+    logfire.instrument_arq(worker)
+    try:
+        job = await redis.enqueue_job(function='hello', value=7, _job_id='snapshot')
+        assert job is not None
+        await asyncio.create_task(worker.async_run(), context=contextvars.Context())
+        assert await job.result(timeout=1) == 8
+    finally:
+        await redis.aclose(close_connection_pool=True)
+    assert exporter.exported_spans_as_dict() == snapshot(
+        [
+            {
+                'name': 'send arq',
+                'context': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'parent': None,
+                'start_time': 1000000000,
+                'end_time': 2000000000,
+                'attributes': {
+                    'messaging.system.name': 'arq',
+                    'messaging.operation.type': 'send',
+                    'logfire.span_type': 'span',
+                    'logfire.msg': 'send arq',
+                    'arq.job.name': 'hello',
+                    'messaging.message.id': 'snapshot',
+                },
+            },
+            {
+                'name': 'process arq',
+                'context': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': True},
+                'start_time': 3000000000,
+                'end_time': 4000000000,
+                'attributes': {
+                    'logfire.span_type': 'span',
+                    'logfire.msg': 'process arq',
+                    'messaging.system.name': 'arq',
+                    'messaging.operation.type': 'process',
+                    'arq.job.name': 'hello',
+                    'messaging.message.id': 'snapshot',
+                },
+            },
+        ]
+    )
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('producer,consumer', [(True, True), (True, False), (False, True)])
+async def test_arq_json_and_mixed_workers(
+    redis_settings: RedisSettings, exporter: TestExporter, producer: bool, consumer: bool
+) -> None:
+    received: list[tuple[int, str]] = []
+    serialized: list[dict[str, Any]] = []
+
+    def serialize(data: dict[str, Any]) -> bytes:
+        assert set(data) <= {'f', 'a', 'k', 't', 'et', 's', 'r', 'st', 'ft', 'q', 'id'}
+        serialized.append(data)
+        return json.dumps(data).encode()
+
+    def deserialize(data: bytes) -> dict[str, Any]:
+        return json.loads(data)
+
+    async def hello(ctx: dict[str, Any], value: int, **kwargs: Any) -> None:
+        assert kwargs == {'_carrier': 'application-owned'}
+        received.append((value, str(baggage.get_baggage('example'))))
+
+    redis = await create_pool(redis_settings, job_serializer=serialize, job_deserializer=deserialize)
+    worker = Worker(
+        [func(hello, name='hello')],
+        redis_pool=redis,
+        burst=True,
+        handle_signals=False,
+        keep_result=0,
+        job_serializer=serialize,
+        job_deserializer=deserialize,
+    )
+    original = worker.functions['hello']
+    if producer:
+        logfire.instrument_arq(redis)
+        logfire.instrument_arq(redis)
+    if consumer:
+        logfire.instrument_arq(worker)
+        logfire.instrument_arq(worker)
+        assert worker.functions['hello'] is not original
+        assert original.coroutine is hello
+    token = context.attach(baggage.set_baggage('example', 'propagated'))
+    try:
+        job = await redis.enqueue_job('hello', 3, _carrier='application-owned', _job_id='mixed')
+        assert job is not None
+        assert await redis.enqueue_job('hello', 4, _job_id='mixed') is None
+    finally:
+        context.detach(token)
+    try:
+        await asyncio.create_task(worker.async_run(), context=contextvars.Context())
+        assert worker.jobs_complete == 1
+        assert received == [(3, 'None')]
+        assert serialized[0]['k'] == {'_carrier': 'application-owned'}
+        assert len(
+            [
+                s
+                for s in exporter.exported_spans
+                if s.kind == trace.SpanKind.PRODUCER and (s.attributes or {}).get('logfire.span_type') != 'pending_span'
+            ]
+        ) == (2 if producer else 0)
+        assert len(
+            [
+                s
+                for s in exporter.exported_spans
+                if s.kind == trace.SpanKind.CONSUMER and (s.attributes or {}).get('logfire.span_type') != 'pending_span'
+            ]
+        ) == (1 if consumer else 0)
+        assert all(s.status.status_code != trace.StatusCode.ERROR for s in exporter.exported_spans)
+    finally:
+        await redis.aclose(close_connection_pool=True)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('retry', [False, True])
+async def test_arq_exceptions(redis_settings: RedisSettings, exporter: TestExporter, retry: bool) -> None:
+    async def fails(ctx: dict[str, Any]) -> None:
+        if retry:
+            raise Retry(defer=0)
+        raise ValueError('application failure')
+
+    redis = await create_pool(redis_settings)
+    worker = Worker([func(fails, name='fails')], redis_pool=redis, burst=True, max_tries=1, handle_signals=False)
+    logfire.instrument_arq(worker)
+    try:
+        await redis.enqueue_job('fails')
+        await worker.async_run()
+        spans = [
+            s
+            for s in exporter.exported_spans
+            if s.kind == trace.SpanKind.CONSUMER and (s.attributes or {}).get('logfire.span_type') != 'pending_span'
+        ]
+        assert len(spans) == 1
+        assert (spans[0].status.status_code == trace.StatusCode.ERROR) is not retry
+        assert bool(spans[0].events) is not retry
+        assert worker.jobs_failed == 1
+    finally:
+        await redis.aclose(close_connection_pool=True)
+
+
+def test_arq_invalid_object() -> None:
+    with pytest.raises(TypeError, match='ArqRedis'):
+        logfire.instrument_arq(object())  # type: ignore
+
+
+@pytest.mark.anyio
+async def test_arq_concurrent_contexts(redis_settings: RedisSettings, exporter: TestExporter) -> None:
+    seen: dict[int, Any] = {}
+    ready = asyncio.Event()
+
+    async def hello(ctx: dict[str, Any], value: int) -> None:
+        seen[value] = baggage.get_baggage('job')
+        if len(seen) == 2:
+            ready.set()
+        await asyncio.wait_for(ready.wait(), 5)
+        assert baggage.get_baggage('job') == seen[value]
+
+    redis = await create_pool(redis_settings)
+    worker = Worker([func(hello, name='hello')], redis_pool=redis, burst=True, handle_signals=False)
+    logfire.instrument_arq(redis)
+    logfire.instrument_arq(worker)
+    try:
+        for value in (1, 2):
+            token = context.attach(baggage.set_baggage('job', str(value)))
+            try:
+                await redis.enqueue_job('hello', value)
+            finally:
+                context.detach(token)
+        await asyncio.create_task(worker.async_run(), context=contextvars.Context())
+        assert seen == {1: '1', 2: '2'}
+        assert worker.jobs_complete == 2
+        assert baggage.get_baggage('job') is None
+    finally:
+        await redis.aclose(close_connection_pool=True)

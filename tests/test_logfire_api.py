@@ -380,6 +380,12 @@ def test_runtime(logfire_api_factory: Callable[[], ModuleType], module_name: str
         assert getattr(logfire_api, member)() is None
         logfire__all__.remove(member)
 
+    assert hasattr(logfire_api, 'instrument_arq')
+    from arq import ArqRedis
+
+    logfire_api.instrument_arq(ArqRedis())
+    logfire__all__.remove('instrument_arq')
+
     for member in [m for m in logfire__all__ if m.startswith('instrument_')]:
         assert hasattr(logfire_api, member), member
         if member == 'instrument_monty' and module_name == 'logfire.':

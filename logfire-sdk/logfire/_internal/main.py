@@ -83,6 +83,7 @@ if TYPE_CHECKING:
         AnthropicBedrock as _AnthropicBedrock,
         AsyncAnthropicBedrock as _AsyncAnthropicBedrock,
     )
+    from arq import ArqRedis, Worker
     from django.http import HttpRequest, HttpResponse
     from fastapi import FastAPI
     from flask.app import Flask
@@ -1830,6 +1831,21 @@ class Logfire:
             async_response_hook=async_response_hook,
             **kwargs,
         )
+
+    def instrument_arq(self, obj: ArqRedis | Worker) -> None:
+        """Instrument an ARQ Redis pool or worker in place.
+
+        See the [ARQ guide](../../integrations/event-streams/arq.md) and
+        [ARQ documentation](https://arq-docs.helpmanual.io/).
+
+        Args:
+            obj: An ArqRedis pool or Worker. Call before using the pool or running the worker.
+                Repeated calls retain the first configuration. Arguments and results are not captured.
+        """
+        self._warn_if_not_initialized_for_instrumentation()
+        from .integrations.arq import instrument_arq
+
+        instrument_arq(self, obj)
 
     def instrument_celery(self, **kwargs: Any) -> None:
         """Instrument `celery` so that spans are automatically created for each task.
