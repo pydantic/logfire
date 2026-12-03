@@ -5,23 +5,24 @@ integration: otel
 ---
 # Valkey
 
-See commands your Python clients send to [Valkey][valkey] (which command ran, how long it took, and which
-ones failed) as a **span** (one unit of work with a name, a start, and a duration) in Logfire.
-Related spans link together into a **trace** (the full journey of one request), so a slow lookup shows
-up right next to the code that triggered it.
+See every command your Python app sends to [Valkey][valkey] as a **span** (one unit of work: a
+single operation, with a name, a start, and a duration). Each span records which command ran, how
+long it took, and whether it failed. Related spans link into a **trace** (the full journey of one
+request, made of nested spans), so a slow lookup shows up right next to the code that triggered it.
 
 [Valkey](https://valkey.io/) is an open source fork of Redis. Its Python client
 ([`valkey-py`](https://valkey-py.readthedocs.io/en/stable/)) is API-compatible with `redis-py`,
-but the OpenTelemetry Redis instrumentation only patches the `redis` package, so Valkey commands
-need their own instrumentation.
+but the OpenTelemetry Redis instrumentation only patches the `redis` package. Valkey clients need
+their own integration.
 
 ## What you'll capture
 
-- Each command executed by a synchronous or asynchronous Valkey client, with its duration
-- Error types and available server error codes. Server error messages are omitted because they can contain command arguments
-- The server address and port when the client provides them
-- Command names and redacted query text
-- Stored function names and script identifiers. Script bodies require command capture.
+- Each command a synchronous or asynchronous client runs, with its duration
+- The error type, plus the server error code when Valkey returns one. Server error messages are
+  left out because they can contain command arguments.
+- The server address, plus the port when it isn't the default
+- The command name, with arguments replaced by `?`
+- The name of the stored function or script a command runs
 
 {{ before_you_start() }}
 
@@ -71,8 +72,9 @@ Not seeing your commands in Logfire? Check these first:
 
 - **`logfire.configure()` runs before `logfire.instrument_valkey()`.** Configure the connection first,
   then instrument.
-- **Your write token is set.** In local development, run `logfire projects use <your-project>`; in
-  production, set the `LOGFIRE_TOKEN` environment variable. See [Getting Started](../../index.md).
+- **Your write token is set.** In local development, run `uvx logfire-cli auth` and then
+  `uvx logfire-cli init` from your application's directory; in production, set the `LOGFIRE_TOKEN`
+  environment variable. See [Getting Started](../../index.md).
 - **You actually ran a command.** Spans appear only after a command executes.
 - **You're using the `valkey` package, not `redis`.** Use `instrument_valkey()` for `valkey-py` and
   [`instrument_redis()`](./redis.md) for `redis-py`.
@@ -81,9 +83,9 @@ Not seeing your commands in Logfire? Check these first:
 
 ### Capturing the command
 
-Logfire replaces each argument with `?` in the span message and `db.query.text` attribute. To
-include arguments in a separate `db.valkey.command` attribute, pass `capture_statement=True`.
-Query text and captured commands are limited to 2,048 characters.
+By default, Logfire replaces each argument with `?` in the span message and the `db.query.text`
+attribute. To record the full command, including its arguments, in a separate `db.valkey.command`
+attribute, pass `capture_statement=True`:
 
 ```py skip-run="true" skip-reason="external-connection"
 import logfire
@@ -92,17 +94,21 @@ logfire.configure()
 logfire.instrument_valkey(capture_statement=True)
 ```
 
-Logfire applies [scrubbing](../../how-to-guides/scrubbing.md), which finds and hides sensitive values
-before sending data, to this attribute. Configure scrubbing there to add rules for your application.
-Enable capture only when your command arguments are suitable to send to Logfire. Commands that can
-carry credentials (`ACL`, `AUTH`, `CONFIG`, `HELLO`, and `MIGRATE`) always have their arguments hidden.
+!!! warning "Captured commands are sent to Logfire"
+    Captured arguments leave your application. Turn capture on only when your command arguments are
+    safe to send. Logfire applies [scrubbing](../../how-to-guides/scrubbing.md) to this attribute
+    before sending it: scrubbing finds and hides sensitive values on your machine. Commands that can
+    carry credentials (`ACL`, `AUTH`, `CONFIG`, `HELLO`, and `MIGRATE`) always have their arguments
+    hidden.
+
+The redacted command text and the captured command are limited to 2,048 characters.
 
 ### Adding attributes with hooks
 
 Pass `request_hook` to add attributes before a command runs, or `response_hook` to inspect its
-successful result. Both default to `None`, which disables the hook. Each hook receives one context
-object with the current span and Valkey client. The request context also contains the command's
-`args` and `kwargs`. The response context contains the parsed `response`.
+successful result. Each hook receives one context object with the current span and Valkey client.
+The request context also contains the command's `args` and `kwargs`; the response context contains
+the parsed `response`.
 
 ```py title="hooks.py" hl_lines="15 16-19" skip-run="true" skip-reason="external-connection"
 import valkey
@@ -130,28 +136,34 @@ with valkey.Valkey(host='localhost', port=6379) as client:
 ```
 
 The `GET` span now includes `cache.name` and `cache.hit` attributes. Hooks run synchronously for both
-synchronous and asynchronous clients. If a command fails, Logfire skips the response hook. It logs
-hook exceptions and lets the command continue.
+synchronous and asynchronous clients. If a command fails, Logfire skips the response hook. Logfire
+logs exceptions raised by a hook and lets the command continue.
 
-### Supported operations and configuration
+### Supported operations
 
 The integration records commands from `valkey.Valkey` and `valkey.asyncio.Valkey`, including clients
-created before instrumentation. Pipelines, cluster clients, and publish/subscribe operations are
-outside its scope. See the [Valkey client documentation](https://valkey-py.readthedocs.io/en/stable/connections.html#valkey.Valkey)
+created before you call `instrument_valkey()`. Pipelines, cluster clients, and publish/subscribe
+operations are outside its scope. See the [Valkey client documentation](https://valkey-py.readthedocs.io/en/stable/connections.html#valkey.Valkey)
 for connection options.
 
-The first `instrument_valkey()` call sets the configuration for the whole process. Later calls
-leave those settings in place. `logfire run` enables this integration with the default settings when
-it finds the `valkey` package. To set custom options in your application, use
-`logfire run --exclude valkey` and call `logfire.instrument_valkey()` in the application.
+### Configuration
+
+The first `instrument_valkey()` call sets the options for the whole process. Later calls leave those
+settings in place. `logfire run` enables the integration with the default options when it finds the
+`valkey` package. To set custom options from your application, exclude the integration from
+`logfire run` and call `logfire.instrument_valkey()` yourself:
+
+```bash
+logfire run --exclude valkey main.py
+```
 
 ## Reference
 
 Attribute names follow the [proposed Valkey semantic conventions](https://github.com/open-telemetry/semantic-conventions/pull/4128),
-which are still under review. The `db.namespace` attribute uses the client's configured database number.
-When a server error code can be recovered, Logfire records it in `db.response.status_code` and
-`error.type`. Otherwise, `error.type` contains the exception class name.
-
+which are still under review. The `db.namespace` attribute is the client's configured database
+index. When Logfire can recover a server error code, it records the code in
+`db.response.status_code` and `error.type`; otherwise, `error.type` contains the exception class
+name.
 
 ::: logfire.Logfire.instrument_valkey
     options:
