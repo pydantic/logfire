@@ -140,33 +140,6 @@ The metric has a `type` (`coroutine`, `future`, or `to_thread`) and a `state` (`
 `name` label. Coroutine names are bare function names, so functions with the same name can
 appear in the same group.
 
-### Enable the optional counter
-
-Use `metric_count(value)` to count observations from the duration histogram. If you also need
-OpenTelemetry's separate `asyncio.process.created` counter, use the following startup code in
-place of the setup in the examples. The view enables the counter and keeps Logfire's other
-default metric settings.
-
-```py title="Configure Logfire to export the asyncio counter" hl_lines="9-13" skip-run="true" skip-reason="external-connection"
-from opentelemetry.sdk.metrics.view import SumAggregation, View
-
-import logfire
-
-logfire.configure(
-    metrics=logfire.MetricsOptions(
-        views=[
-            *logfire.MetricsOptions.DEFAULT_VIEWS,
-            View(
-                meter_name='opentelemetry.instrumentation.asyncio',
-                instrument_name='asyncio.process.created',
-                aggregation=SumAggregation(),
-            ),
-        ],
-    ),
-)
-logfire.instrument_asyncio()
-```
-
 ### Generate sample metrics
 
 Run this script in a test project to generate data for the query below. It completes three
@@ -321,5 +294,33 @@ In [the Live view](../guides/web-ui/live.md), look for `asyncio coro-do_work`, `
 - **Changes to trace settings have no effect.** The environment is read at installation. An
   existing OpenTelemetry asyncio installation takes precedence, so restart with the desired
   settings and a single installer.
+
+## Advanced
+
+### Enable the optional counter
+
+If you need OpenTelemetry's separate `asyncio.process.created` counter, use the following startup code in
+place of the setup in the examples. The view enables the counter and keeps Logfire's other
+default metric settings.
+
+```py title="Configure Logfire to export the asyncio counter" hl_lines="9-13" skip-run="true" skip-reason="external-connection"
+from opentelemetry.sdk.metrics.view import SumAggregation, View
+
+import logfire
+
+logfire.configure(
+    metrics=logfire.MetricsOptions(
+        views=[
+            *logfire.MetricsOptions.DEFAULT_VIEWS,
+            View(
+                meter_name='opentelemetry.instrumentation.asyncio',
+                instrument_name='asyncio.process.created',
+                aggregation=SumAggregation(),
+            ),
+        ],
+    ),
+)
+logfire.instrument_asyncio()
+```
 
 [opentelemetry-asyncio]: https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/asyncio/asyncio.html
