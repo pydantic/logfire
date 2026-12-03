@@ -36,7 +36,7 @@ If a package you are using is not listed in this documentation, please let us kn
 - _Web Frameworks_: FastAPI, Django, Flask, Starlette, AIOHTTP, ASGI, WSGI
 - _Database Clients_: Psycopg, SQLAlchemy, Asyncpg, PyMongo, MySQL, SQLite3, Redis, BigQuery, Elasticsearch, Snowflake
 - _HTTP Clients_: HTTPX, HTTPX2, Requests, urllib3, AIOHTTP
-- _Task Queues and Schedulers_: Airflow, FastStream, Celery
+- _Task Queues and Schedulers_: Airflow, ARQ, FastStream, Celery
 - _Logging Libraries_: Standard Library Logging, Loguru, Structlog
 - _Testing_: Pytest
 - _Sandboxed code execution_: Pydantic Monty
@@ -68,6 +68,7 @@ The below table lists these integrations and any corresponding `logfire.instrume
 | [Asyncpg](databases/asyncpg.md)           | Database                | [`logfire.instrument_asyncpg()`][logfire.Logfire.instrument_asyncpg]                                                                                                   |
 | [BigQuery](databases/bigquery.md)         | Database                | N/A (built in, no config needed)                                                                                                                                       |
 | [Boto3](boto3.md)                         | AWS API Client          | [`logfire.instrument_botocore()`][logfire.Logfire.instrument_botocore]                                                                                                 |
+| [ARQ](event-streams/arq.md) | Task Queue | [`logfire.instrument_arq()`][logfire.Logfire.instrument_arq] |
 | [Celery](event-streams/celery.md)         | Task Queue              | [`logfire.instrument_celery()`][logfire.Logfire.instrument_celery]                                                                                                     |
 | [Django](web-frameworks/django.md)        | Web Framework           | [`logfire.instrument_django()`][logfire.Logfire.instrument_django]                                                                                                     |
 | [Elasticsearch](databases/elasticsearch.md) | Database              | N/A (native OpenTelemetry support in the client)                                                                                                                       |

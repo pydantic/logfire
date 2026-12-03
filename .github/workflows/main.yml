@@ -225,6 +225,13 @@ jobs:
       - run: uv run --no-sync coverage run -m pytest -n logical --dist=loadgroup
         env:
           COVERAGE_FILE: coverage/.coverage.${{ runner.os }}-py${{ matrix.python-version }}-pydantic-${{ matrix.pydantic-version }}-otel-${{ matrix.otel-version }}
+      - name: Test current Redis compatibility
+        if: matrix.python-version == '3.12' && matrix.pydantic-version == '2'
+        run: >-
+          uv run --no-sync --with 'redis>=8' coverage run -m pytest
+          tests/otel_integrations/test_redis.py --record-mode=none --inline-snapshot=disable
+        env:
+          COVERAGE_FILE: coverage/.coverage.redis-latest
       - name: Test Litestar 2.11 compatibility
         if: matrix.python-version == '3.12' && matrix.pydantic-version == '2'
         run: >-
