@@ -2540,7 +2540,8 @@ class Logfire:
 
         Args:
             capture_statement: Include command arguments in the `db.valkey.command` span attribute.
-                Defaults to `False`. Logfire scrubs captured values and excludes credential commands.
+                Defaults to `False`. Logfire attempts to scrub captured values and always excludes
+                credential commands.
                 See [capturing the command](../../integrations/databases/valkey.md#capturing-the-command).
             request_hook: A synchronous callback called before a command runs with a `RequestHookContext`.
                 Defaults to `None`. See [hooks](../../integrations/databases/valkey.md#adding-attributes-with-hooks).
