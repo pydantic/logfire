@@ -241,3 +241,30 @@ async def test_arq_deserializer_outside_job() -> None:
     logfire.instrument_arq(worker)
     assert worker.job_deserializer is not None
     assert worker.job_deserializer(pickle.dumps({'application': 'data'})) == {'application': 'data'}
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('metadata', [None, 'invalid', {'traceparent': 3}, {3: 'invalid'}, {}])
+async def test_arq_malformed_metadata(redis_settings: RedisSettings, exporter: TestExporter, metadata: Any) -> None:
+    import pickle
+
+    async def hello(ctx: dict[str, Any]) -> int:
+        return 42
+
+    redis = await create_pool(redis_settings)
+    worker = Worker([func(hello, name='hello')], redis_pool=redis, burst=True, handle_signals=False)
+    logfire.instrument_arq(worker)
+    try:
+        job = await redis.enqueue_job('hello')
+        assert job is not None
+        raw = await redis.get(f'arq:job:{job.job_id}')
+        assert raw is not None
+        data = pickle.loads(raw)
+        data['__logfire_trace_context__'] = metadata
+        await redis.set(f'arq:job:{job.job_id}', pickle.dumps(data))
+        await worker.async_run()
+        assert await job.result(timeout=1) == 42
+        [span] = exporter.exported_spans_as_dict()
+        assert span['parent'] is None
+    finally:
+        await cast(ConnectionPool, redis.connection_pool).disconnect()
