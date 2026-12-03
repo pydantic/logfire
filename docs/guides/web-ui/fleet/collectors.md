@@ -20,7 +20,7 @@ One command installs a Collector and its Supervisor (the helper service that kee
 
 1. In **Fleet management**, open **Collectors**, select **Add Collector**, then **Host**.
 2. Choose the **Host operating system** (Linux, Windows, or macOS). Fleet lists only policies compatible with that operating system and warns if a policy uses receivers that only run on another operating system.
-3. Under **Policy**, choose **Create a new policy** (from a template such as host monitoring for that operating system, file logs, Prometheus scraping (pulling metrics from `/metrics` endpoints), or OpenTelemetry Protocol (OTLP, the standard wire format Logfire uses to receive telemetry) application telemetry) or **Use an existing policy**. You can edit the policy later.
+3. Choose a policy. If your project has no Host Collector policies yet, Fleet opens **What to collect** directly; otherwise select **Create a new policy** or **Use an existing policy**. For a new policy, pick a template (such as host monitoring for that operating system, file logs, Prometheus scraping (pulling metrics from `/metrics` endpoints), OpenTelemetry Protocol (OTLP, the standard wire format Logfire uses to receive telemetry) application telemetry, or **Import configuration**) and enter a **Policy name**. For an existing policy, choose one under **Policy to apply**. You can edit the policy later.
 4. Optionally set an **Environment** label (defaults to `production`; used for filtering and grouping in Fleet and not added to telemetry) and choose when the **Enrollment key expires after** (24 hours, 7 days, or 30 days). To enroll more than one host, set **Number of hosts** (up to 100,000); Fleet defaults the key lifetime to 7 days.
 5. Select **Create policy, assignment and key** (or **Create assignment and key** / **Create enrollment key** for an existing policy).
 6. Run the command Logfire shows on the host. On Linux or macOS, for a project in the US region:
@@ -131,12 +131,12 @@ The **Collectors** tab lists one row per Collector instance (named by the host n
 
 Select **Needs attention** to show Collectors that are disconnected, degraded, or failed (unfinished setups and **Uninstalled** hosts are excluded; a healthy, connected **Report only** Collector is not flagged merely because Fleet does not manage its configuration, though it appears if disconnected or degraded). By default the list shows Collectors that are connected now, or that reported or were added in the last hour; select **Show inactive** to list all Collectors.
 
-Select a Collector to inspect its health per component, running configuration, available components, and warnings and errors from the last hour (with a link to [Live View](../live.md)). From the detail panel you can:
+Select a Collector to inspect its **Component health**, **Effective configuration**, **Available components**, and warnings and errors from the last hour (with a link to [Live View](../live.md)). From the detail panel you can:
 
 - **Retry now** when a policy failed (outside a rollout, Fleet also retries automatically after 1 minute, 5 minutes, 30 minutes, and then every 2 hours).
 - **Restart** a managed host Collector.
-- **Rename** a cluster (display name in Fleet) or a host's installation (**Rename installation**; a reporting host keeps the name it reports in the **Collectors** list). Renaming does not change connection keys or telemetry attributes.
-- **Remove instance record** for a disconnected instance, or **Delete** the installation.
+- **Rename** a cluster (display name in Fleet) or a host's installation (under **Installation details**; a reporting host keeps the name it reports in the **Collectors** list). Renaming does not change connection keys or telemetry attributes.
+- **Remove instance record** for a disconnected instance, or delete the installation (**Delete host** / **Delete**).
 
 !!! warning "Deleting a host or cluster revokes its Fleet keys"
 

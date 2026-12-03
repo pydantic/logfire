@@ -90,7 +90,7 @@ If the Collector does not appear, look for `opamp` in the Collector's own logs:
 
 | Log message | Check |
 | --- | --- |
-| `Failed to connect to the OpAMP server` with `websocket: bad handshake` | The endpoint matches the URL Logfire showed in step 1, and the connection key is active. An expired or revoked key fails the same way. |
+| `Connection failed (websocket: bad handshake)` | The endpoint matches the URL Logfire showed in step 1, and the connection key is active. An expired or revoked key fails the same way. |
 | `enrollment needs an agent that accepts connection settings` | The Collector is using an enrollment key, such as one from the **Host** setup. Get a connection key from **Existing Collector** instead. |
 
 ## Replace or revoke the connection key

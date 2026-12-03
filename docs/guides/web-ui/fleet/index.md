@@ -21,7 +21,7 @@ Clients connect over OpAMP, the OpenTelemetry standard for managing telemetry so
 
 ## Find Fleet in Logfire
 
-Fleet is on for every Logfire Cloud plan, and available as an optional feature on Enterprise Self-Hosted. Open **Fleet management** in your project's sidebar. The [Hosts](../hosts.md), [Kubernetes](../kubernetes.md), and [Services](../services.md) pages also link to it.
+Fleet is on for every Logfire Cloud plan, and available as an optional feature on Enterprise Self-Hosted. Open **Infrastructure → Fleet management** in your project's sidebar. The [Hosts](../hosts.md), [Kubernetes](../kubernetes.md), and [Services](../services.md) pages also link to it.
 
 If Fleet was turned off in your browser, opening any Fleet URL offers **Turn on Fleet** to bring it back in that browser; hiding Fleet does not stop your Collectors, applications, or policies.
 
@@ -35,7 +35,7 @@ The page has five tabs:
 - **Collectors**: host and Kubernetes Collectors with connection, health, policy status, and policy. **Add Collector** connects a host, cluster, or existing Collector.
 - **Policies**: Host Collector and Kubernetes Collector policies. **Add policy** creates one.
 
-Use the header time picker (shown on **Overview** and **Flows**, up to the last day) for **Data volume** and **Flows**, **How this works** for a short five-page tour, and **Settings** for keys and **Disconnected hosts** cleanup.
+Use the header time picker (up to the last day) for **Data volume**, **Flows**, and stored counts, **How this works** for a short five-page tour, and **Settings** for keys and **Disconnected hosts** cleanup.
 
 ## When to use Fleet
 

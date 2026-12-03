@@ -216,7 +216,7 @@ Each language has a full guide in [pydantic/opamp-clients](https://github.com/py
 In **Step 2 of 3 (Connect)**, choose **In my code** for Python with OpenTelemetry or Node.js. With `manage()`, your application keeps its own OpenTelemetry setup, and Fleet places its controls in front of every exporter that setup has:
 
 - **Applied:** minimum log level, log rate limit, data privacy (scrubbing and attribute redaction), and which signals are exported.
-- **Kept in your code:** the sampler (head sampling, sampling rules, and trace rate limit) and the instrumentations. A policy that changes sampling, trace rate limit, or instrumentations reports **Failed** for this application, naming the setting, and the application logs a warning at start.
+- **Kept in your code:** the sampler (head sampling, sampling rules, and trace rate limit) and the instrumentations. At startup, the application logs a warning listing these unsupported controls and advertises only its supported controls to Fleet. If you publish a policy that overrides sampling, trace rate limit, or instrumentations, Fleet withholds it from that instance (showing **Pending** while keeping its previous settings), and the client refuses it (`FAILED`) if sent directly.
 
 The connection still comes from `OTEL_OPAMP_ENDPOINT` and `OTEL_OPAMP_HEADERS`. Call `manage()` once, after your setup: with no SDK set up, it warns and the application runs unmanaged. For full control, including sampling and trace rate limits, use the launcher (`opentelemetry-instrument` or `--import`) or, in Python, `logfire_fleet_otel.configure()`. The [Python](https://github.com/pydantic/opamp-clients/blob/main/docs/python-otel.md#an-sdk-set-up-already-manage) and [Node.js](https://github.com/pydantic/opamp-clients/blob/main/docs/node-otel.md#an-sdk-set-up-already-manage) guides cover `manage()` in full.
 
@@ -247,18 +247,18 @@ Fleet warns 14 days before an application's connection key expires. To rotate it
 1. In **Fleet management**, select **Settings** and open the application's connection key (or open it from the application's panel).
 2. Choose **Replacement expires after** (90 days, 180 days, or 1 year), select **Issue a replacement key**, and copy the new key (shown once).
 3. Update `OTEL_OPAMP_HEADERS` to `Authorization=Bearer%20<new key>` in your secret manager and restart the application.
-4. Return to the key panel and watch **Key use** (select **Check again** to refresh). Fleet tracks live authenticated connections for **This key** and **Replacement**. Once at least one instance connects with the replacement and zero instances remain on the old key, Fleet allows a planned revocation of the old key.
+4. Return to the key panel and watch the live connection counts for **This key** and **Replacement** (select **Check again** to refresh). Once at least one instance connects with the replacement and zero instances remain on the old key, select **Revoke key** for a planned revocation of the old key.
 
 !!! warning "Compromised keys"
 
-    If a connection key is leaked, use immediate revocation instead of waiting for replacement connections. Connected instances using that key lose their Fleet connection right away; their telemetry write tokens keep working.
+    If a connection key is leaked, select **Revoke key now** (or **Revoke key** without issuing a replacement) instead of waiting for replacement connections. Connected instances using that key lose their Fleet connection right away; their telemetry write tokens keep working.
 
 ## Troubleshooting
 
 | Symptom | Check |
 | --- | --- |
 | The application never connects | Check that the Fleet package loads before your application starts, and that `OTEL_OPAMP_ENDPOINT` and `OTEL_OPAMP_HEADERS` (`Authorization=Bearer%20<key>`) are set in the application's environment. Check the application logs for HTTP 401 or 403 authentication errors. |
-| Connected, but a policy reports **Failed** | Open the application on **SDKs**. It reports which setting it could not apply and why. An application set up [in code](#in-code) cannot take sampling, trace rate limit, or instrumentation changes. |
+| Connected, but a policy stays **Pending** or reports **Failed** | Open the application on **SDKs**. Fleet withholds policies that override controls an instance does not support (for example, sampling, trace rate limit, or instrumentations for an application set up [in code](#in-code)), or reports which setting the client could not apply and why. |
 | Connected, but health shows **Degraded** | Check **Overview** for a summary of recent SDK export counter errors (last 5 minutes), or open the application on **SDKs** to inspect each degraded instance's reported health errors and **Logs** (**Warnings and errors**). |
 | A setting shows as unsupported | Not every SDK integration supports every control. Check the language's guide in `pydantic/opamp-clients` for supported controls. |
 | No telemetry arrives | Fleet does not send telemetry. Check the application's write token (`LOGFIRE_TOKEN` or `OTEL_EXPORTER_OTLP_HEADERS`) and region settings. |
