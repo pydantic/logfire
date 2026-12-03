@@ -298,9 +298,12 @@ In [the Live view](../guides/web-ui/live.md), look for `asyncio coro-do_work`, `
 
 ### Enable the optional counter
 
-If you need OpenTelemetry's separate `asyncio.process.created` counter, use the following startup code in
-place of the setup in the examples. The view enables the counter and keeps Logfire's other
-default metric settings.
+The `asyncio.process.duration` histogram already counts each recorded operation, including
+cancelled and failed operations. Use `SUM(metric_count(value))`, as in the query above, to get
+those counts by operation type, name, or outcome.
+
+If an existing dashboard or alert expects OpenTelemetry's `asyncio.process.created` metric, use
+this startup code to export the separate counter and keep Logfire's other default metric settings.
 
 ```py title="Configure Logfire to export the asyncio counter" hl_lines="9-13" skip-run="true" skip-reason="external-connection"
 from opentelemetry.sdk.metrics.view import SumAggregation, View
