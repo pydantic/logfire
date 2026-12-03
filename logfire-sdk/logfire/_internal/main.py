@@ -125,6 +125,7 @@ if TYPE_CHECKING:
     from ..integrations.psycopg import CommenterOptions as PsycopgCommenterOptions
     from ..integrations.redis import RequestHook as RedisRequestHook, ResponseHook as RedisResponseHook
     from ..integrations.sqlalchemy import CommenterOptions as SQLAlchemyCommenterOptions
+    from ..integrations.valkey import RequestHook as ValkeyRequestHook, ResponseHook as ValkeyResponseHook
     from ..integrations.wsgi import RequestHook as WSGIRequestHook, ResponseHook as WSGIResponseHook
     from ..variables import (
         ResolveFunction,
@@ -2522,6 +2523,39 @@ class Logfire:
                 'meter_provider': self._config.get_meter_provider(),
                 **kwargs,
             },
+        )
+
+    def instrument_valkey(
+        self,
+        capture_statement: bool = False,
+        request_hook: ValkeyRequestHook | None = None,
+        response_hook: ValkeyResponseHook | None = None,
+    ) -> None:
+        """Instrument synchronous and asynchronous Valkey clients.
+
+        See the [Valkey integration guide](../../integrations/databases/valkey.md) and the
+        [Valkey client reference](https://valkey-py.readthedocs.io/en/stable/connections.html#valkey.Valkey).
+        The first call sets options for the whole process, including clients that already exist.
+        Later calls leave those settings in place.
+
+        Args:
+            capture_statement: Include command arguments in the `db.valkey.command` span attribute.
+                Defaults to `False`. Logfire attempts to scrub captured values and always excludes
+                credential commands.
+                See [capturing the command](../../integrations/databases/valkey.md#capturing-the-command).
+            request_hook: A synchronous callback called before a command runs with a `RequestHookContext`.
+                Defaults to `None`. See [hooks](../../integrations/databases/valkey.md#adding-attributes-with-hooks).
+            response_hook: A synchronous callback called after a successful command with a `ResponseHookContext`.
+                Defaults to `None`. See [hooks](../../integrations/databases/valkey.md#adding-attributes-with-hooks).
+        """
+        from .integrations.valkey import instrument_valkey
+
+        self._warn_if_not_initialized_for_instrumentation()
+        return instrument_valkey(
+            capture_statement=capture_statement,
+            request_hook=request_hook,
+            response_hook=response_hook,
+            logfire_instance=self.with_settings(custom_scope_suffix='valkey'),
         )
 
     def instrument_mysql(self, conn: MySQLConnection = None, **kwargs: Any) -> MySQLConnection:
