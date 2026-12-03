@@ -46,7 +46,8 @@ logfire.instrument_asyncio()
 
 
 async def do_work():
-    time.sleep(0.2)
+    # Deliberately block the event loop to trigger a warning.
+    time.sleep(0.2)  # noqa: ASYNC251
 
 
 async def main():
