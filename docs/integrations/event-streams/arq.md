@@ -60,8 +60,9 @@ explicitly without the warning, or `False` to start a new trace.
 ## What is captured
 
 The integration records enqueue and task execution spans, registered task names, job IDs, and
-exception details. Arguments, return values, and metrics are omitted. Requested retries and
-cancellation do not mark task spans as errors. Failures that happen before ARQ calls the task,
+exception details. Arguments, return values, and metrics are omitted. Retried attempts and
+cancellation do not mark task spans as errors. If the worker sets `retry_jobs=False`, a task
+that raises `Retry` fails and its span records the error. Failures that happen before ARQ calls the task,
 such as an expired job, are outside the task span.
 
 Repeated instrumentation retains the first Logfire configuration. Other pools and workers remain
