@@ -148,6 +148,8 @@ Use this checklist when creating, changing, reviewing, or auditing a Logfire int
   2. `{{ before_you_start() }}` provides shared prerequisites before installation when the example assumes a Logfire project and credentials.
   3. **Installation** gives the install instructions.
   4. **Usage** shows the runnable example and highlights the instrumentation calls.
+  5. **Verify** tells readers what telemetry to look for and where to find it.
+  6. **Troubleshooting** explains how to diagnose and fix likely problems.
 
   Use task-specific headings when they help readers find a step, and keep installation and usage in separate sections.
 - Use `{{ install_logfire(extras=['...']) }}` in the docs when an extra is required for the integration, and `{{ install_logfire() }}` when no extra is required. Do not hardcode `pip install logfire[extra]` in the docs.
