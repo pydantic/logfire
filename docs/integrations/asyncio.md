@@ -8,18 +8,27 @@ integration: otel
 See which `asyncio` operations take time and which callbacks hold up the event loop, the
 scheduler that runs your asynchronous code. Logfire uses [OpenTelemetry][opentelemetry-asyncio],
 the open industry standard for collecting traces, metrics, and logs, to measure selected
-`asyncio` APIs. It also logs callbacks that spend too long running before the event loop
-can move on to other work.
+`asyncio` APIs.
 
-## Install and configure
+## What you'll capture
+
+- **Metrics** count supported asyncio operations and measure their duration in seconds. Recordings can include
+  the operation name and outcome.
+- **Warnings** identify callbacks that hold up the event loop. A warning can include the task or
+  callback name and source location.
+- **Spans**, records of individual operations with a name, start, and duration, are opt-in. Choose
+  which coroutines, futures, or functions passed to `asyncio.to_thread()` to trace.
+  Error spans can include exception details.
+
+{{ before_you_start() }}
+
+## Installation
 
 {{ install_logfire(extras=['asyncio']) }}
 
-To send the example's data to a Logfire project, follow the [getting started guide](../index.md)
-to set up the project and a credential.
+## Usage
 
-This example selects a coroutine by name so it produces a span, a record of one operation
-with a name, a start, and a duration.
+This example selects one coroutine by name to record a span for it.
 
 ```py title="main.py" hl_lines="6 7 8" skip-run="true" skip-reason="external-connection"
 import asyncio
@@ -61,16 +70,14 @@ Set these environment variables before calling
 | `OTEL_PYTHON_ASYNCIO_FUTURE_TRACE_ENABLED` | `true` to trace futures, which represent results that may arrive later. |
 | `OTEL_PYTHON_ASYNCIO_TO_THREAD_FUNCTION_NAMES_TO_TRACE` | Comma-separated names of functions passed to `asyncio.to_thread()`. |
 
-Span capture is off by default. OpenTelemetry reports operation names and outcomes.
-An error span can include exception details. See the [OpenTelemetry asyncio documentation][opentelemetry-asyncio]
-for the supported APIs.
+See the [OpenTelemetry asyncio documentation][opentelemetry-asyncio] for the supported APIs.
 
 ## Slow callbacks
 
 The `slow_duration` argument sets the warning threshold in seconds and defaults to `0.1`.
 For example, `logfire.instrument_asyncio(slow_duration=0.5)` logs callbacks that occupy
 the event loop for at least half a second. Waiting in `await asyncio.sleep(...)` yields
-control to the event loop. A warning can include the task or callback name and source location.
+control to the event loop.
 
 Install at application startup. The integration takes effect immediately across the process.
 If you use the return value as a context manager, exiting removes the patches installed by that call.
