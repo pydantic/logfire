@@ -1,0 +1,27 @@
+logfire-sdk/logfire/_internal/integrations/valkey.py
+  s_0d422980d01ac2::t_1f98f1e64bddac 4,11,22,26,44,58-59,154,184,191,202,215,226
+  s_0d422980d01ac2::t_3bb374735fe625 6,185-187
+logfire-sdk/logfire/_internal/main.py
+  s_0d422980d01ac2::t_1f98f1e64bddac 2557
+tests/otel_integrations/test_valkey.py
+  s_0d422980d01ac2::t_662f90956ce0e1 386-389
+  s_0d422980d01ac2::t_01b917e8bdcd4a 68-70,79-89,115-117,128-139,161-163,171-180,204-206,215-225,249-251,259-268,333-335,342-350,374,445-447,456-466
+logfire-sdk/logfire/integrations/valkey.py
+  s_0d422980d01ac2::t_1f98f1e64bddac 11-12,18,28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d8b76fd80bf0f7fc2f6283c14799793decfe84e6",
+  "prompts": {},
+  "sessions": {
+    "s_0d422980d01ac2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b4b-3a94-7c52-b6fd-eb7c114c85ee",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
