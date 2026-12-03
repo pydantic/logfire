@@ -618,8 +618,8 @@ Use the instance, organization, and project the user selected. Inspect existing 
 
 ## Service levels
 
-1. Open the project's SLO list and choose the service or LLM provider the user wants to track. For a service, choose an availability, latency, or custom target. For a provider, open its SLO settings.
-2. Agree on the population, bad events, target percentage, rolling window, environments, and notification channels for the generated burn-rate alerts. For example, an availability target could measure the fraction of checkout requests that succeed over 30 days. Preview matching records for a record-based target.
+1. On the SLO introduction, choose **Choose a service**, then **Add SLO** on the service row. From the project’s SLO list, **New SLO** also offers a service or an LLM provider. For a service, pick a template such as **Availability**.
+2. Agree on the population, bad events, target percentage, rolling window, environments, and notification channels for the generated burn-rate alerts. For example, an availability target could measure the fraction of checkout requests that succeed over 30 days. Review the live backtest before choosing **Create SLO**. Starting notification channels are optional.
 3. Reopen the saved SLO and verify its scope, target, and window. The burn rate can still be unknown until enough data arrives. [Service levels](https://pydantic.dev/docs/logfire/observe/service-levels/)
 
 <a id="reference-logfire-setup-references-project-features-md--feature-flags"></a>
@@ -634,7 +634,7 @@ Use the instance, organization, and project the user selected. Inspect existing 
 
 ## Error tracking
 
-1. Open **Error tracking**. Enable tracking if needed and preserve the requested filters and notification channels. Channels are optional.
+1. Open **Error tracking**. On a new project, choose **Set up error tracking**, then **Enable Issue Tracking**. Preserve the requested filters and channels. If the user wants in-app tracking only, leave channels empty and choose **Enable anyway**.
 2. Open an existing grouped exception and its trace. To verify a new setup end to end, exercise a controlled exception in an instrumented development request and allow time for grouping. A plain error-level log lacks the exception data needed to form an issue.
 3. Report the issue and trace you observed. If you could only confirm that tracking is enabled, say so. [Error tracking](https://pydantic.dev/docs/logfire/observe/issues/)
 
@@ -642,31 +642,31 @@ Use the instance, organization, and project the user selected. Inspect existing 
 
 ## Alerts
 
-1. Open **Alerts** and choose a template or a custom query. For example, preview an HTTP 5xx template against the intended service before picking a threshold.
-2. Confirm the firing condition, lookback, evaluation frequency, and recipients. Reopen the saved alert and verify those settings.
+1. Open **Alerts** and choose a template or a custom query. The **HTTP 5xx errors** template matches individual server errors. Add a service filter if needed and choose **Preview results**.
+2. Confirm **Check every**, **Look at rows from**, **Notify on**, and the intended recipients. Leave channels empty for an in-app alert. Reopen the saved alert and verify those settings.
 3. Inspect its run history if a check has completed. A quiet alert can be configured correctly. Sending a test notification is a separate action. [Alerts](https://pydantic.dev/docs/logfire/observe/alerts/)
 
 <a id="reference-logfire-setup-references-project-features-md--reports"></a>
 
 ## Reports
 
-1. Open **Reports** and choose **New report**. Select the requested template or query. For a latency summary, **Slowest endpoints** ranks routes by p95 latency.
-2. Preview the query with the service filter and reporting period. Set the delivery schedule, timezone, and notification channel. Review the settings and choose **Create report**.
-3. Reopen the saved report and confirm the query, schedule, and destination. Claim delivery only when a delivery record or the recipient confirms it.
+1. The Reports introduction offers **Use this report template**, which opens **Slowest endpoints** with the template already selected. It ranks routes by p95 latency. From the reports list, choose **New report** for another template or a custom query.
+2. Preview the query with the service filter and reporting period. Set the schedule and timezone. In **Delivery**, choose a channel if requested, or leave channels empty to keep results on the report page. Under **Review**, check the name and choose **Schedule report**.
+3. Reopen the saved report and confirm the query, schedule, and delivery settings. Claim delivery only when a delivery record or the recipient confirms it.
 
 <a id="reference-logfire-setup-references-project-features-md--product-experiments"></a>
 
 ## Product experiments
 
-1. Open **Product Experiments** and choose a feature flag with two variants sharing 100% of traffic and no targeting overrides. If a flag is ineligible, report the reason shown. Do not change a running rollout just to qualify it.
-2. Identify the control and treatment. Choose the successful outcome span with the user, such as a completed checkout. Start the experiment only when those choices are settled.
-3. Reopen the experiment and verify its flag, variants, and outcome span. Report observed exposures or results separately. A saved experiment with no exposures has no measured winner.
+1. Open **Product Experiments**, choose **New experiment**, and select a feature flag with two variants sharing 100% of traffic and no targeting overrides. If a flag is ineligible, report the reason shown. Do not change a running rollout just to qualify it.
+2. Select the **Control variant**. The other variant becomes the treatment. For **Successful outcome span**, enter the exact span name the app emits when the action succeeds. Start the experiment only when those choices are settled.
+3. Reopen the experiment and verify its flag, variants, and outcome span. Report observed exposures or results separately. The saved experiment shows the control, treatment, and outcome even before it has exposures.
 
 <a id="reference-logfire-setup-references-project-features-md--annotation-queues"></a>
 
 ## Annotation queues
 
-1. Open **Annotation queues** and choose **New queue**. Select **An agent's runs** for one agent or **A query** for specific completed spans. If the project lacks access to queues, tell the user.
+1. Open **Annotation queues** and choose **New queue**. Select **An agent's runs** for one agent. For **A query**, enter a filter such as `is_exception AND service_name = 'checkout'`. Matching logs contribute their completed parent spans. If the project lacks access to queues, tell the user.
 2. Name the queue and apply any requested reviewer assignments. Reopen it and verify the source and reviewers.
 3. When matching records exist, check one against the selection criteria. Leave the verdict to the reviewer. An empty queue can still have the correct source and assignments. [Human review](https://pydantic.dev/docs/logfire/evaluate/human-review/)
 
