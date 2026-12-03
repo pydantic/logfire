@@ -1,0 +1,19 @@
+docs/integrations/index.md
+  s_5b0915bfda6593::t_bb85aab14803e3 39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "60502666578850d8804e0be283992e5517239d16",
+  "prompts": {},
+  "sessions": {
+    "s_5b0915bfda6593": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b78-8d6c-72a3-b37c-d53d8bb6d58b",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
