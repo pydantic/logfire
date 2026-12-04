@@ -959,6 +959,46 @@ class Logfire:
         """
         return self._config.force_flush(timeout_millis)
 
+    def instrument_asyncio(
+        self,
+        slow_duration: float = 0.1,
+        **kwargs: Any,
+    ) -> AbstractContextManager[None]:
+        """Measure asyncio operations and log slow event loop callbacks.
+
+        Install at application startup. OpenTelemetry records metrics by default and
+        creates spans for the operations selected by its environment variables.
+        See the [asyncio guide](../../integrations/asyncio.md) and the
+        [OpenTelemetry asyncio documentation](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/asyncio/asyncio.html).
+
+        Asyncio instrumentation is process-wide. If OpenTelemetry asyncio instrumentation is
+        already active, this call returns a no-op context manager, even on a different Logfire
+        instance created with `logfire.configure(local=True)`. The first installation's settings
+        stay active. To add slow-callback warnings to an existing OpenTelemetry installation,
+        see [slow callbacks](../../integrations/asyncio.md#find-what-blocks-the-event-loop).
+
+        Args:
+            slow_duration: The threshold in seconds for [logging slow callbacks](../../integrations/asyncio.md#find-what-blocks-the-event-loop).
+            **kwargs: Passed through for compatibility with future OpenTelemetry asyncio options.
+
+        Returns:
+            A context manager that removes both patches on exit if this call installed them.
+                Installation takes effect immediately and applies across the process.
+                Use the context manager only when you control the process-wide lifecycle.
+        """
+        from .integrations.asyncio_ import instrument_asyncio
+
+        self._warn_if_not_initialized_for_instrumentation()
+        return instrument_asyncio(
+            self,
+            slow_duration=slow_duration,
+            **{
+                'tracer_provider': self._config.get_tracer_provider(),
+                'meter_provider': self._config.get_meter_provider(),
+                **kwargs,
+            },
+        )
+
     def url_from_eval(self, report: EvaluationReport[Any, Any, Any]) -> str | None:
         """Generate a Logfire URL to view an evaluation report.
 
@@ -979,12 +1019,16 @@ class Logfire:
         return f'{evals_url}/compare?experiment={trace_id}-{span_id}'
 
     def log_slow_async_callbacks(self, slow_duration: float = 0.1) -> AbstractContextManager[None]:
-        """Log a warning whenever a function running in the asyncio event loop blocks for too long.
+        """Log a warning when a callback or a step of an asyncio task holds up the event loop.
 
-        This works by patching the `asyncio.events.Handle._run` method.
+        This legacy helper enables slow-callback warnings on their own. Use
+        `logfire.instrument_asyncio()` to also collect metrics or trace selected asyncio operations.
+
+        See the [slow callbacks guide](../../integrations/asyncio.md#find-what-blocks-the-event-loop)
+        for setup, an example, and how to read the warning.
 
         Args:
-            slow_duration: the threshold in seconds for when a callback is considered slow.
+            slow_duration: The minimum blocking duration, in seconds, that triggers a warning.
 
         Returns:
             A context manager that will revert the patch when exited.
@@ -993,6 +1037,7 @@ class Logfire:
                 without waiting for the context manager to be opened,
                 i.e. it's not necessary to use this as a context manager.
         """
+        self._warn_if_not_initialized_for_instrumentation()
         return async_.log_slow_callbacks(self, slow_duration)
 
     def install_auto_tracing(
