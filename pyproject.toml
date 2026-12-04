@@ -142,6 +142,7 @@ dev = [
     "pytest-asyncio>=0.24.0",
     "pydantic-handlebars>=0.2.1",
     "claude-agent-sdk>=0",
+    "hypothesis>=6.0",
     "opentelemetry-instrumentation-threading>=0.46b0",
 ]
 [tool.inline-snapshot]
