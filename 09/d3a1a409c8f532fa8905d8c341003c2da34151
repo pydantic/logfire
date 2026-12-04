@@ -1,0 +1,30 @@
+tests/otel_integrations/test_asyncio.py
+  s_e1ea0c079d6c33::t_6ffcb1adfe9892 276,279,283,291,312-325
+  s_e1ea0c079d6c33::t_3ce5d73f49f3bd 6-7,96-124
+  s_e1ea0c079d6c33::t_9ecff02687e39b 125
+  s_e1ea0c079d6c33::t_c7f0e8b9615c6e 126-127
+  s_e1ea0c079d6c33::t_15530e1cabeb99 326-327
+logfire-sdk/logfire/_internal/integrations/asyncio_.py
+  s_e1ea0c079d6c33::t_fff34cece9e55f 16-17,62-75,77,82,94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "09d3a1a409c8f532fa8905d8c341003c2da34151",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_e1ea0c079d6c33": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24151-bf1f-7c93-b897-24794d9ff093",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
