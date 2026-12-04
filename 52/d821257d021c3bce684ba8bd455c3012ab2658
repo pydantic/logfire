@@ -1,0 +1,21 @@
+logfire-sdk/logfire/_internal/exporters/console.py
+  s_1ceb243750cece::t_0c63b9bde30bb7 12,438
+logfire-sdk/logfire/_internal/exporters/wrapper.py
+  s_1ceb243750cece::t_7fca95c513315e 5,89,102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "52d821257d021c3bce684ba8bd455c3012ab2658",
+  "prompts": {},
+  "sessions": {
+    "s_1ceb243750cece": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24151-cfcd-7601-802d-0ac1fdd3ec40",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
