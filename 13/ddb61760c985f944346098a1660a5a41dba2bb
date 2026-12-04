@@ -1,0 +1,23 @@
+logfire-sdk/logfire/_internal/exporters/test.py
+  s_1ceb243750cece::t_65c305c2702e28 12,256
+tests/conftest.py
+  s_1ceb243750cece::t_0fe1b22276e89e 9,128
+tests/test_otel_logs.py
+  s_1ceb243750cece::t_ed42f0ce100051 6,178,256
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "13ddb61760c985f944346098a1660a5a41dba2bb",
+  "prompts": {},
+  "sessions": {
+    "s_1ceb243750cece": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24151-cfcd-7601-802d-0ac1fdd3ec40",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
