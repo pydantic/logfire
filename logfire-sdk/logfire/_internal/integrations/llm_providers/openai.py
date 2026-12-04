@@ -632,6 +632,11 @@ def convert_responses_outputs_to_semconv(response: Response) -> OutputMessages:
             pending_reasoning = []
     if pending_reasoning:
         output_messages.append(OutputMessage(role='assistant', parts=pending_reasoning))
+    # The semantic conventions require a `finish_reason` on every output message.
+    # A response has one for all its output items, as `gen_ai.response.finish_reasons` records.
+    if finish_reasons := responses_finish_reasons(response):
+        for message in output_messages:
+            message['finish_reason'] = finish_reasons[0]
     return output_messages
 
 
