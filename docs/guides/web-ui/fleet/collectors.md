@@ -114,7 +114,7 @@ In a cluster, Fleet manages Collectors through the [OpenTelemetry Operator](http
 
     ![The Add Kubernetes Collectors dialog with a cluster name, policy name, What to collect checkboxes, environment field, and setup summary](../../../images/fleet/connect-kubernetes.png)
 
-3. Under **Advanced**, set the **Collector namespaces** Fleet may run Collectors in (defaults to `observability`). Fleet refuses `logfire-fleet`, `kube-system`, `kube-public`, `kube-node-lease`, and `opentelemetry-operator-system`. **Limit the bridge to this policy's components** is on by default so the bridge refuses a later policy that uses any other receiver, processor, or exporter (turn it off to allow new components without updating the bridge manifest).
+3. Under **Advanced**, set the **Collector namespaces** Fleet may run Collectors in (defaults to `observability`). Fleet refuses `logfire-fleet`, `kube-system`, `kube-public`, `kube-node-lease`, and `opentelemetry-operator-system`. Leave **Connection key expires after** on **Never** (the default, because Fleet does not renew a cluster's key), or choose 90 days, 180 days, or 1 year; if your organization limits API key lifetimes, that limit caps the key. **Limit the bridge to this policy's components** is on by default so the bridge refuses a later policy that uses any other receiver, processor, or exporter (turn it off to allow new components without updating the bridge manifest).
 4. Select **Create policy, assignment and key** (or **Create assignment and key** / **Create connection key** for an existing policy), then follow the two steps Logfire shows:
     1. **Install the OpenTelemetry Operator**: check your `kubectl` context and whether the Operator resource definitions (`opentelemetrycollectors.opentelemetry.io` and `opampbridges.opentelemetry.io`) exist. If not, install Operator `v0.160.0` with **Helm** (chart `0.125.0`, which generates its own webhook certificate and does not need `cert-manager`) or **kubectl** (which installs `cert-manager` `v1.21.3` first).
     2. **Connect this cluster**: run the Bash/zsh command block Logfire shows. It prompts (with hidden input) for the **Fleet connection key** (shown once) and a **Logfire write token** (the credential your Collectors use to send data to a Logfire project), creates the `logfire-opamp` and `logfire-write-token` Secrets, and applies the complete Fleet manifest (Collector namespaces, the bridge, and cluster-metrics read access when selected). You can mint a cluster-linked write token directly inside setup with **Create write token**, or use one from **Project settings → Write tokens** (see [Create write tokens](../../../how-to-guides/create-write-tokens.md)).
@@ -131,10 +131,10 @@ To connect additional clusters to the same published Kubernetes policy, open tha
 
 ### Replace a cluster's connection key
 
-A Kubernetes bridge connection key lasts 90 days and does not renew automatically. Fleet warns 14 days before it expires. To rotate it:
+Fleet does not renew a Kubernetes bridge connection key automatically. By default, a new cluster's connection key does not expire (unless your organization limits API key lifetimes), and revoking it ends it. If you choose a lifetime, your organization caps key lifetimes, or the cluster still uses an older 90-day key, Fleet warns 14 days before it expires. To rotate a cluster's key:
 
 1. In **Fleet management**, select **Settings** and open the cluster's connection key.
-2. Select **Issue a replacement key** and copy the new key (shown once).
+2. Choose **Replacement expires after** (**Never** by default, or 90 days, 180 days, or 1 year, bounded by your organization's API key lifetime limit), select **Issue a replacement key**, and copy the new key (shown once).
 3. Run the `kubectl` command Fleet shows to update the `logfire-opamp` Secret in `logfire-fleet`, then restart the bridge pod. It reconnects within about 30 seconds.
 4. Once connected, select **Revoke key** on the old key.
 

@@ -21,7 +21,7 @@ The extension reports to Fleet, but Fleet cannot change the Collector's configur
 | The configuration it runs, and its components | Yes | Yes |
 | Collector policies | No | Yes |
 | **Restart** | No (unless `accepts_restart_command` is enabled) | Yes |
-| Connection key lifetime | Does not expire (replace or revoke anytime) | Renewed automatically (hosts) or 90 days (Kubernetes bridge) |
+| Connection key lifetime | Does not expire (replace or revoke anytime) | Renewed automatically (hosts) or does not expire by default (Kubernetes bridge; optional expiry or organization limit) |
 | Setup | Edit your Collector's configuration | One command, or the Kubernetes bridge |
 
 Fleet shows such a Collector with **Policy status** set to **Report only**, and does not flag it under **Needs attention** for lacking remote configuration (it still appears under **Needs attention** if it disconnects or reports degraded health). To let Fleet manage a Collector's configuration, [install it with Fleet](collectors.md) instead.
