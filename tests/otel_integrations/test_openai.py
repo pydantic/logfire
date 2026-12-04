@@ -310,7 +310,8 @@ def request_handler(request: httpx2.Request) -> httpx2.Response:
                     'model': 'gpt-3.5-turbo-instruct',
                     'choices': [{'index': index, 'text': text, 'logprobs': None, 'finish_reason': None}],
                 }
-                for index, text in [(0, 'Nine'), (1, 'The answer'), (0, '.'), (1, ' is 9')]
+                # Choice 1 arrives first, so the messages must follow the choice index, not arrival order.
+                for index, text in [(1, 'The answer'), (0, 'Nine'), (1, ' is 9'), (0, '.')]
             ]
             return httpx2.Response(200, text=''.join(f'data: {json.dumps(chunk)}\n\n' for chunk in interleaved_chunks))
         elif json_body.get('stream'):
@@ -5477,6 +5478,40 @@ def test_completion_stream_state_version_v2_only() -> None:
     assert result['gen_ai.output.messages'] == snapshot(
         [{'role': 'assistant', 'parts': [{'type': 'text', 'content': 'Hello world'}]}]
     )
+
+
+def test_completion_stream_state_choices() -> None:
+    """A choice with no text keeps its position, and legacy response_data keeps its shape."""
+    from logfire._internal.integrations.llm_providers.openai import (
+        OpenaiCompletionStreamState,
+        _versioned_stream_cls,  # pyright: ignore[reportPrivateUsage]
+    )
+
+    stream_cls = _versioned_stream_cls(OpenaiCompletionStreamState, frozenset({1, 2}))
+    state = stream_cls()
+    # One chunk carries both choices: choice 0 has no text, choice 1 has text.
+    state.record_chunk(
+        completion.Completion(
+            id='1',
+            choices=[
+                completion_choice.CompletionChoice(finish_reason='stop', index=0, text=''),
+                completion_choice.CompletionChoice(finish_reason='stop', index=1, text='Nine'),
+            ],
+            created=1,
+            model='gpt-3.5-turbo',
+            object='text_completion',
+        )
+    )
+
+    result = state.get_attributes({'gen_ai.request.model': 'gpt-3.5-turbo'})
+    assert result['gen_ai.output.messages'] == snapshot(
+        [
+            {'role': 'assistant', 'parts': [{'type': 'text', 'content': ''}]},
+            {'role': 'assistant', 'parts': [{'type': 'text', 'content': 'Nine'}]},
+        ]
+    )
+    # As before this change, response_data reads only the first choice of each chunk.
+    assert result['response_data'] == snapshot({'combined_chunk_content': '', 'chunk_count': 0})
 
 
 def test_completion_stream_state_version_v2_empty_content() -> None:

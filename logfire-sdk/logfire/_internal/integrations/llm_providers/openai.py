@@ -665,6 +665,12 @@ def make_tool_call_part(
     )
 
 
+def content_from_completions(chunk: Completion | None) -> str | None:
+    if chunk and chunk.choices:
+        return chunk.choices[0].text
+    return None  # pragma: no cover
+
+
 class OpenaiCompletionStreamState(StreamState):
     _versions: frozenset[NormalizedSemconvVersion] = frozenset({2})
 
@@ -674,10 +680,15 @@ class OpenaiCompletionStreamState(StreamState):
         self._content_by_choice: dict[int, list[str]] = {}
 
     def record_chunk(self, chunk: Completion) -> None:
+        # The legacy `response_data` keeps its existing shape: the first choice of each chunk.
+        content = content_from_completions(chunk)
+        if content:
+            self._content.append(content)
         for choice in chunk.choices:
+            # Register every choice, even one with no text yet, so each message stays at its choice's position.
+            texts = self._content_by_choice.setdefault(choice.index, [])
             if choice.text:
-                self._content.append(choice.text)
-                self._content_by_choice.setdefault(choice.index, []).append(choice.text)
+                texts.append(choice.text)
 
     def get_response_data(self) -> Any:
         return {'combined_chunk_content': ''.join(self._content), 'chunk_count': len(self._content)}
@@ -687,7 +698,8 @@ class OpenaiCompletionStreamState(StreamState):
         result = dict(**span_data)
         if 1 in versions:
             result['response_data'] = self.get_response_data()
-        if 2 in versions and self._content_by_choice:
+        # A stream with no text at all records no output messages, as before.
+        if 2 in versions and any(self._content_by_choice.values()):
             result[OUTPUT_MESSAGES] = [
                 {
                     'role': 'assistant',
