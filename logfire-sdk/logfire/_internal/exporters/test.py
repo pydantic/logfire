@@ -9,7 +9,7 @@ from collections.abc import Mapping, Sequence
 from functools import partial
 from json import JSONDecodeError
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Never, cast
 
 from opentelemetry import trace
 from opentelemetry.sdk._logs import ReadableLogRecord
@@ -253,5 +253,5 @@ class TestLogExporter(InMemoryLogRecordExporter):
 
         return [build_log(log) for log in self.get_finished_logs()]
 
-    def shutdown(self) -> None:
+    def shutdown(self, **_kwargs: Never) -> None:
         self.clear()
