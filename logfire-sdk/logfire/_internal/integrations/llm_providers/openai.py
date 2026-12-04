@@ -24,6 +24,7 @@ from .semconv import (
     INPUT_MESSAGES,
     OPERATION_NAME,
     OUTPUT_MESSAGES,
+    REQUEST_CHOICE_COUNT,
     REQUEST_FREQUENCY_PENALTY,
     REQUEST_MAX_TOKENS,
     REQUEST_MODEL,
@@ -101,6 +102,11 @@ def _extract_request_parameters(json_data: dict[str, Any], span_data: dict[str, 
 
     if (tools := json_data.get('tools')) is not None:
         span_data[TOOL_DEFINITIONS] = json.dumps(_without_credentials(tools))
+
+
+def _extract_choice_count(json_data: dict[str, Any], span_data: dict[str, Any]) -> None:
+    if (n := json_data.get('n')) is not None and n != 1:
+        span_data[REQUEST_CHOICE_COUNT] = n
 
 
 def _without_credentials(
@@ -196,6 +202,7 @@ def get_endpoint_config(
             return EndpointConfig(message_template='', span_data={})
 
         span_data = common_attrs('chat')
+        _extract_choice_count(json_data, span_data)
 
         if 2 in versions:
             # Convert messages to semantic convention format
@@ -235,6 +242,7 @@ def get_endpoint_config(
         )
     elif url == '/completions':
         span_data = common_attrs('text_completion')
+        _extract_choice_count(json_data, span_data)
         if 2 in versions:
             prompt_messages = convert_completions_prompt_to_semconv(json_data.get('prompt'))
             if prompt_messages:
