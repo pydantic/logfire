@@ -138,6 +138,8 @@ Fleet does not renew a Kubernetes bridge connection key automatically. By defaul
 3. Run the `kubectl` command Fleet shows to update the `logfire-opamp` Secret in `logfire-fleet`, then restart the bridge pod. It reconnects within about 30 seconds.
 4. Once connected, select **Revoke key** on the old key.
 
+If a key leaks, open it in **Settings** and select **Revoke key** right away without issuing a replacement first. The bridge loses its Fleet connection immediately, while your Collectors keep sending telemetry with their write token.
+
 ## Check your Collectors
 
 The **Collectors** tab lists one row per Collector instance (named by the host name or pod name it reports) or per Kubernetes cluster bridge under the **Collector** column. Each row shows:
