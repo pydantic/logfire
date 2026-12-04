@@ -74,6 +74,7 @@ INPUT_TOKENS = 'gen_ai.usage.input_tokens'
 OUTPUT_TOKENS = 'gen_ai.usage.output_tokens'
 CACHE_READ_INPUT_TOKENS = 'gen_ai.usage.cache_read.input_tokens'
 CACHE_CREATION_INPUT_TOKENS = 'gen_ai.usage.cache_creation.input_tokens'
+REASONING_OUTPUT_TOKENS = 'gen_ai.usage.reasoning.output_tokens'
 USAGE_RAW = 'gen_ai.usage.raw'
 
 # Message content

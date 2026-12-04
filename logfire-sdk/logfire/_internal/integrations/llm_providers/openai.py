@@ -825,6 +825,7 @@ def get_openai_usage_attributes(response: Any, base_url: str | None = None) -> d
     # Chat completions report cached prompt tokens under `prompt_tokens_details`, the Responses API
     # under `input_tokens_details`. Cache reads are `cached_tokens` and cache writes `cache_write_tokens`.
     details = getattr(usage, 'prompt_tokens_details', None) or getattr(usage, 'input_tokens_details', None)
+    output_details = getattr(usage, 'completion_tokens_details', None) or getattr(usage, 'output_tokens_details', None)
     return get_usage_attributes(
         response,
         usage,
@@ -835,6 +836,7 @@ def get_openai_usage_attributes(response: Any, base_url: str | None = None) -> d
         provider_url=base_url,
         cache_read_tokens=getattr(details, 'cached_tokens', None),
         cache_write_tokens=getattr(details, 'cache_write_tokens', None),
+        reasoning_tokens=getattr(output_details, 'reasoning_tokens', None),
     )
 
 

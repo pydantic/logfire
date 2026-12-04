@@ -36,6 +36,7 @@ from agents import (
     agent_span,
     custom_span,
     function_tool,
+    generation_span,
     get_current_span,
     get_current_trace,
     input_guardrail,
@@ -2984,3 +2985,28 @@ def test_generation_span_operation_name_without_usage() -> None:
     attributes = openai_agents.attributes_from_span_data(GenerationSpanData(), 'Chat completion')
     assert attributes['gen_ai.operation.name'] == 'chat'
     assert 'gen_ai.usage.input_tokens' not in attributes
+
+
+def test_generation_span_reasoning_tokens(exporter: TestExporter) -> None:
+    logfire.instrument_openai_agents()
+    with trace('t'):
+        with generation_span(
+            model='o3',
+            usage={'input_tokens': 10, 'output_tokens': 50, 'output_tokens_details': {'reasoning_tokens': 37}},
+        ):
+            pass
+    [span] = [s for s in exporter.exported_spans_as_dict() if s['name'].startswith('Chat completion')]
+    assert span['attributes']['gen_ai.usage.reasoning.output_tokens'] == 37
+    assert span['attributes']['gen_ai.usage.output_tokens'] == 50
+
+
+def test_generation_span_zero_reasoning_tokens_omitted(exporter: TestExporter) -> None:
+    logfire.instrument_openai_agents()
+    with trace('t'):
+        with generation_span(
+            model='gpt-4o',
+            usage={'input_tokens': 10, 'output_tokens': 50, 'output_tokens_details': {'reasoning_tokens': 0}},
+        ):
+            pass
+    [span] = [s for s in exporter.exported_spans_as_dict() if s['name'].startswith('Chat completion')]
+    assert 'gen_ai.usage.reasoning.output_tokens' not in span['attributes']
