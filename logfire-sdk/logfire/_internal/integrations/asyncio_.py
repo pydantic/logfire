@@ -89,7 +89,7 @@ def _patch_to_thread_name_lookup(
     otel_asyncio: ModuleType, instrumentor: AsyncioInstrumentor, patches: ExitStack
 ) -> None:
     original_get_func_name = getattr(otel_asyncio, '_get_func_name', None)
-    if original_get_func_name is None:  # pragma: no cover
+    if original_get_func_name is None:
         # Older OpenTelemetry releases look up the name inline in trace_to_thread.
         original_trace_to_thread = cast('Callable[[_ThreadWorker], _ThreadWorker]', instrumentor.trace_to_thread)
 

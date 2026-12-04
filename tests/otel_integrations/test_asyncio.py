@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import sys
 from asyncio.events import Handle
+from collections.abc import Callable
 from contextvars import ContextVar
 from functools import partial
 from typing import Any
@@ -341,23 +342,43 @@ def test_instrument_asyncio_keeps_coroutine_if_wrapper_creation_fails(monkeypatc
         asyncio.run(main())
 
 
+@pytest.mark.parametrize('legacy_name_lookup', [False, True])
 def test_asyncio_to_thread_keeps_worker_if_name_lookup_fails(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, legacy_name_lookup: bool
 ) -> None:
     class Work:
-        @property
-        def __name__(self) -> str:
-            raise RuntimeError('worker name lookup failed')
-
         def __call__(self) -> int:
             return 42
+
+    class WorkWithBrokenName(Work):
+        @property
+        def __name__(self) -> str:
+            if legacy_name_lookup:
+                raise AttributeError('worker name lookup failed', name='other_attribute')
+            raise RuntimeError('worker name lookup failed')
+
+    if legacy_name_lookup:
+
+        def trace_to_thread(self: AsyncioInstrumentor, worker: partial[int]) -> partial[int]:
+            _ = worker.func.__name__  # Older OpenTelemetry reads the partial target's name inline.
+            return worker
+
+        def wrap_to_thread_func(self: AsyncioInstrumentor, worker: partial[int]) -> Callable[..., int]:
+            return self.trace_to_thread(worker)
+
+        monkeypatch.delattr(otel_asyncio, '_get_func_name', raising=False)
+        monkeypatch.setattr(AsyncioInstrumentor, 'trace_to_thread', trace_to_thread)
+        monkeypatch.setattr(AsyncioInstrumentor, 'wrap_to_thread_func', wrap_to_thread_func, raising=False)
 
     monkeypatch.delenv('PYTEST_CURRENT_TEST')  # Exercise the production internal error handler.
 
     with logfire.instrument_asyncio(slow_duration=100):
+        assert asyncio.run(asyncio.to_thread(partial(abs, -42))) == 42
         assert asyncio.run(asyncio.to_thread(partial(Work()))) == 42
+        assert asyncio.run(asyncio.to_thread(partial(WorkWithBrokenName()))) == 42
 
     assert 'worker name lookup failed' in caplog.text
+    assert 'trace_to_thread' not in vars(AsyncioInstrumentor())
 
 
 def test_instrument_asyncio_missing_dependency(monkeypatch: pytest.MonkeyPatch) -> None:
