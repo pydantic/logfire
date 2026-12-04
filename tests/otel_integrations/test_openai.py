@@ -4901,6 +4901,45 @@ def test_get_endpoint_config_completions_v1_and_v2() -> None:
     )
 
 
+def _choice_count_attribute(url: str, json_data: dict[str, Any]) -> Any:
+    from logfire._internal.integrations.llm_providers.openai import get_endpoint_config
+
+    class MockOptions:
+        pass
+
+    options = MockOptions()
+    options.url = url  # type: ignore
+    options.json_data = json_data  # type: ignore
+    return get_endpoint_config(options, version=2).span_data.get('gen_ai.request.choice.count')  # type: ignore
+
+
+@pytest.mark.parametrize('url', ['/chat/completions', '/completions'])
+def test_request_choice_count_recorded_when_not_one(url: str) -> None:
+    assert _choice_count_attribute(url, {'model': 'gpt-4', 'n': 3}) == 3
+
+
+@pytest.mark.parametrize('url', ['/chat/completions', '/completions'])
+def test_request_choice_count_omitted_when_one_or_absent(url: str) -> None:
+    assert _choice_count_attribute(url, {'model': 'gpt-4', 'n': 1}) is None
+    assert _choice_count_attribute(url, {'model': 'gpt-4'}) is None
+    assert _choice_count_attribute(url, {'model': 'gpt-4', 'n': None}) is None
+
+
+@pytest.mark.parametrize('url', ['/embeddings', '/images/generations', '/responses'])
+def test_request_choice_count_not_recorded_for_other_endpoints(url: str) -> None:
+    assert _choice_count_attribute(url, {'model': 'gpt-4', 'n': 3}) is None
+
+
+def test_sync_chat_completions_request_choice_count(instrumented_client: openai.Client, exporter: TestExporter) -> None:
+    instrumented_client.chat.completions.create(
+        model='gpt-4',
+        messages=[{'role': 'user', 'content': 'What is four plus five?'}],
+        n=3,
+    )
+    [span] = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    assert span['attributes']['gen_ai.request.choice.count'] == 3
+
+
 def test_convert_responses_inputs_no_instructions() -> None:
     """Test convert_responses_inputs_to_semconv with no instructions."""
     from logfire._internal.integrations.llm_providers.openai import convert_responses_inputs_to_semconv

@@ -56,6 +56,7 @@ REQUEST_MODEL = 'gen_ai.request.model'
 RESPONSE_MODEL = 'gen_ai.response.model'
 
 # Request parameters
+REQUEST_CHOICE_COUNT = 'gen_ai.request.choice.count'
 REQUEST_MAX_TOKENS = 'gen_ai.request.max_tokens'
 REQUEST_TEMPERATURE = 'gen_ai.request.temperature'
 REQUEST_TOP_P = 'gen_ai.request.top_p'
