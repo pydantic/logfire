@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import contextvars
 import inspect
 import sys
@@ -43,6 +44,7 @@ from logfire._internal.integrations.llm_providers.openai import (
 )
 from logfire._internal.integrations.llm_providers.semconv import (
     CACHE_READ_INPUT_TOKENS,
+    ERROR_TYPE,
     RESPONSE_FINISH_REASONS,
     RESPONSE_ID,
     provider_attrs,
@@ -328,6 +330,13 @@ class LogfireSpanWrapper(LogfireWrapperBase[Span[TSpanData]], Span[TSpanData]):
             message += f': {truncate_string(span_data.input, max_length=100)}'
 
         logfire_span.message = message
+
+    def __exit__(self, exc_type: type[BaseException], exc_val: BaseException, exc_tb: TracebackType) -> None:
+        if isinstance(exc_val, (Exception, asyncio.CancelledError)) and isinstance(
+            self.span_data, (GenerationSpanData, ResponseSpanData)
+        ):
+            self.span_helper.span.set_attribute(ERROR_TYPE, type(exc_val).__name__)
+        super().__exit__(exc_type, exc_val, exc_tb)
 
     @property
     def trace_id(self) -> str:

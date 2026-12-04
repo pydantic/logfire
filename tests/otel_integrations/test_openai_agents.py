@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import contextvars
 import os
 from typing import Any
@@ -36,12 +37,13 @@ from agents import (
     agent_span,
     custom_span,
     function_tool,
+    generation_span,
     get_current_span,
     get_current_trace,
     input_guardrail,
     trace,
 )
-from agents.tracing import get_trace_provider
+from agents.tracing import get_trace_provider, response_span
 from agents.tracing.span_data import MCPListToolsSpanData, ResponseSpanData, TaskSpanData, TurnSpanData
 from agents.tracing.spans import NoOpSpan
 from agents.tracing.traces import NoOpTrace
@@ -2984,3 +2986,69 @@ def test_generation_span_operation_name_without_usage() -> None:
     attributes = openai_agents.attributes_from_span_data(GenerationSpanData(), 'Chat completion')
     assert attributes['gen_ai.operation.name'] == 'chat'
     assert 'gen_ai.usage.input_tokens' not in attributes
+
+
+def test_failed_generation_span_error_type(exporter: TestExporter) -> None:
+    logfire.instrument_openai_agents()
+    with pytest.raises(RuntimeError):
+        with trace('t'):
+            with generation_span(model='gpt-4o'):
+                raise RuntimeError('boom')
+    [span] = [s for s in exporter.exported_spans_as_dict() if s['name'].startswith('Chat completion')]
+    assert span['attributes']['logfire.level_num'] == 17
+    assert span['attributes']['error.type'] == 'RuntimeError'
+
+
+def test_failed_response_span_error_type(exporter: TestExporter) -> None:
+    logfire.instrument_openai_agents()
+    with pytest.raises(ValueError):
+        with trace('t'):
+            with response_span():
+                raise ValueError('boom')
+    [span] = [s for s in exporter.exported_spans_as_dict() if s['name'].startswith('Responses API')]
+    assert span['attributes']['logfire.level_num'] == 17
+    assert span['attributes']['error.type'] == 'ValueError'
+
+
+def test_cancelled_generation_span_error_type(exporter: TestExporter) -> None:
+    logfire.instrument_openai_agents()
+    with pytest.raises(asyncio.CancelledError):
+        with trace('t'):
+            with generation_span(model='gpt-4o'):
+                raise asyncio.CancelledError()
+    [span] = [s for s in exporter.exported_spans_as_dict() if s['name'].startswith('Chat completion')]
+    assert span['attributes']['error.type'] == 'CancelledError'
+
+
+def test_generation_span_closed_early_has_no_error_type(exporter: TestExporter) -> None:
+    logfire.instrument_openai_agents()
+
+    def stream():
+        with generation_span(model='gpt-4o'):
+            yield 1
+            yield 2
+
+    with trace('t'):
+        chunks = stream()
+        next(chunks)
+        chunks.close()
+    [span] = [s for s in exporter.exported_spans_as_dict() if s['name'].startswith('Chat completion')]
+    assert 'error.type' not in span['attributes']
+
+
+def test_failed_non_model_span_has_no_error_type(exporter: TestExporter) -> None:
+    logfire.instrument_openai_agents()
+    with pytest.raises(RuntimeError):
+        with trace('t'):
+            with custom_span('c'):
+                raise RuntimeError('boom')
+    assert [s['attributes'].get('error.type') for s in exporter.exported_spans_as_dict()] == [None, None]
+
+
+def test_successful_generation_span_has_no_error_type(exporter: TestExporter) -> None:
+    logfire.instrument_openai_agents()
+    with trace('t'):
+        with generation_span(model='gpt-4o'):
+            pass
+    [span] = [s for s in exporter.exported_spans_as_dict() if s['name'].startswith('Chat completion')]
+    assert 'error.type' not in span['attributes']
