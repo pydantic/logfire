@@ -145,6 +145,9 @@ navigation:
             aliases:
               - "instrument/scrubbing"
               - "how-to-guides/scrubbing"
+          - page: "Keep Prompts and Responses Out"
+            path: "how-to-guides/llm-content-capture.md"
+            slug: "instrument/python/llm-content-capture"
           - page: "Suppress Spans and Metrics"
             path: "how-to-guides/suppress.md"
             slug: "instrument/python/suppress"

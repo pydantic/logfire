@@ -238,3 +238,5 @@ logfire.instrument_pydantic_ai(include_content=False)
 ```
 
 This will still log spans for LLM calls and agent runs with timing and metadata, but will exclude the actual prompts, completions, and tool call arguments/responses.
+
+Other AI integrations have their own setting. See [Keep prompts and responses out of Logfire](llm-content-capture.md).
