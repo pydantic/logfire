@@ -665,22 +665,19 @@ def make_tool_call_part(
     )
 
 
-def content_from_completions(chunk: Completion | None) -> str | None:
-    if chunk and chunk.choices:
-        return chunk.choices[0].text
-    return None  # pragma: no cover
-
-
 class OpenaiCompletionStreamState(StreamState):
     _versions: frozenset[NormalizedSemconvVersion] = frozenset({2})
 
     def __init__(self):
         self._content: list[str] = []
+        # With `n` > 1 or a list of prompts, chunks of different choices arrive interleaved.
+        self._content_by_choice: dict[int, list[str]] = {}
 
     def record_chunk(self, chunk: Completion) -> None:
-        content = content_from_completions(chunk)
-        if content:
-            self._content.append(content)
+        for choice in chunk.choices:
+            if choice.text:
+                self._content.append(choice.text)
+                self._content_by_choice.setdefault(choice.index, []).append(choice.text)
 
     def get_response_data(self) -> Any:
         return {'combined_chunk_content': ''.join(self._content), 'chunk_count': len(self._content)}
@@ -690,15 +687,14 @@ class OpenaiCompletionStreamState(StreamState):
         result = dict(**span_data)
         if 1 in versions:
             result['response_data'] = self.get_response_data()
-        if 2 in versions:
-            combined_content = ''.join(self._content)
-            if combined_content:
-                result[OUTPUT_MESSAGES] = [
-                    {
-                        'role': 'assistant',
-                        'parts': [{'type': 'text', 'content': combined_content}],
-                    }
-                ]
+        if 2 in versions and self._content_by_choice:
+            result[OUTPUT_MESSAGES] = [
+                {
+                    'role': 'assistant',
+                    'parts': [{'type': 'text', 'content': ''.join(self._content_by_choice[index])}],
+                }
+                for index in sorted(self._content_by_choice)
+            ]
         return result
 
 

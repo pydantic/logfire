@@ -300,7 +300,20 @@ def request_handler(request: httpx2.Request) -> httpx2.Response:
             )
     elif request.url == 'https://api.openai.com/v1/completions':
         json_body = json.loads(request.content)
-        if json_body.get('stream'):
+        if json_body.get('stream') and json_body.get('n') == 2:
+            # Like the real API, the chunks of the two choices arrive interleaved.
+            interleaved_chunks = [
+                {
+                    'id': '1',
+                    'object': 'text_completion',
+                    'created': 1,
+                    'model': 'gpt-3.5-turbo-instruct',
+                    'choices': [{'index': index, 'text': text, 'logprobs': None, 'finish_reason': None}],
+                }
+                for index, text in [(0, 'Nine'), (1, 'The answer'), (0, '.'), (1, ' is 9')]
+            ]
+            return httpx2.Response(200, text=''.join(f'data: {json.dumps(chunk)}\n\n' for chunk in interleaved_chunks))
+        elif json_body.get('stream'):
             completion_chunks = [
                 completion.Completion(
                     id='1',
@@ -312,7 +325,7 @@ def request_handler(request: httpx2.Request) -> httpx2.Response:
                 ),
                 completion.Completion(
                     id='2',
-                    choices=[completion_choice.CompletionChoice(finish_reason='stop', index=1, text=' is Nine')],
+                    choices=[completion_choice.CompletionChoice(finish_reason='stop', index=0, text=' is Nine')],
                     created=2,
                     model='gpt-3.5-turbo-instruct',
                     object='text_completion',
@@ -320,7 +333,7 @@ def request_handler(request: httpx2.Request) -> httpx2.Response:
                 completion.Completion(
                     id='3',
                     # finish_reason is wrong, should be None
-                    choices=[completion_choice.CompletionChoice(finish_reason='stop', index=2, text='')],
+                    choices=[completion_choice.CompletionChoice(finish_reason='stop', index=0, text='')],
                     created=3,
                     model='gpt-3.5-turbo-instruct',
                     object='text_completion',
@@ -3380,6 +3393,27 @@ def test_completions_stream(instrumented_client: openai.Client, exporter: TestEx
     )
 
 
+def test_completions_stream_multiple_choices(instrumented_client: openai.Client, exporter: TestExporter) -> None:
+    response = instrumented_client.completions.create(
+        model='gpt-3.5-turbo-instruct',
+        prompt='What is four plus five?',
+        n=2,
+        stream=True,
+    )
+    texts = ['', '']
+    for chunk in response:
+        for choice in chunk.choices:
+            texts[choice.index] += choice.text
+    assert texts == ['Nine.', 'The answer is 9']
+    streaming_span = exporter.exported_spans_as_dict(parse_json_attributes=True)[-1]
+    assert streaming_span['attributes']['gen_ai.output.messages'] == snapshot(
+        [
+            {'role': 'assistant', 'parts': [{'type': 'text', 'content': 'Nine.'}]},
+            {'role': 'assistant', 'parts': [{'type': 'text', 'content': 'The answer is 9'}]},
+        ]
+    )
+
+
 def test_embeddings(instrumented_client: openai.Client, exporter: TestExporter) -> None:
     response = instrumented_client.embeddings.create(
         input='This is a sentence to embed.',
@@ -5427,7 +5461,16 @@ def test_completion_stream_state_version_v2_only() -> None:
 
     stream_cls = _versioned_stream_cls(OpenaiCompletionStreamState, frozenset({2}))
     state = stream_cls()
-    state._content = ['Hello', ' world']  # type: ignore[attr-defined]
+    for text in ['Hello', ' world']:
+        state.record_chunk(
+            completion.Completion(
+                id='1',
+                choices=[completion_choice.CompletionChoice(finish_reason='stop', index=0, text=text)],
+                created=1,
+                model='gpt-3.5-turbo',
+                object='text_completion',
+            )
+        )
 
     result = state.get_attributes({'gen_ai.request.model': 'gpt-3.5-turbo'})
     assert 'response_data' not in result
