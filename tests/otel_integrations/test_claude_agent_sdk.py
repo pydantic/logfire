@@ -651,21 +651,41 @@ async def test_parallel_tool_results_lead_to_one_chat_span(exporter: TestExporte
             _clear_state(state)
 
     chat_spans = [
-        (
-            [message['role'] for message in span['attributes'].get('gen_ai.input.messages', [])],
-            [
-                part['type']
-                for message in span['attributes'].get('gen_ai.output.messages', [])
-                for part in message['parts']
-            ],
-        )
+        span['attributes']
         for span in exporter.exported_spans_as_dict(parse_json_attributes=True)
         if span['name'].startswith('chat')
     ]
-    assert chat_spans == snapshot(
+    assert [span.get('gen_ai.output.messages') for span in chat_spans] == snapshot(
         [
-            ([], ['tool_call', 'tool_call']),
-            (['assistant', 'tool', 'tool'], ['text']),
+            [
+                {
+                    'role': 'assistant',
+                    'parts': [
+                        {'type': 'tool_call', 'id': 'tool_a', 'name': 'Bash', 'arguments': {'command': 'echo alpha'}},
+                        {'type': 'tool_call', 'id': 'tool_b', 'name': 'Bash', 'arguments': {'command': 'echo beta'}},
+                    ],
+                }
+            ],
+            [{'role': 'assistant', 'parts': [{'type': 'text', 'content': 'alpha and beta'}]}],
+        ]
+    )
+    assert chat_spans[1]['gen_ai.input.messages'] == snapshot(
+        [
+            {
+                'role': 'assistant',
+                'parts': [
+                    {'type': 'tool_call', 'id': 'tool_a', 'name': 'Bash', 'arguments': {'command': 'echo alpha'}},
+                    {'type': 'tool_call', 'id': 'tool_b', 'name': 'Bash', 'arguments': {'command': 'echo beta'}},
+                ],
+            },
+            {
+                'role': 'tool',
+                'parts': [{'type': 'tool_call_response', 'id': 'tool_a', 'name': 'Bash', 'response': 'alpha'}],
+            },
+            {
+                'role': 'tool',
+                'parts': [{'type': 'tool_call_response', 'id': 'tool_b', 'name': 'Bash', 'response': 'beta'}],
+            },
         ]
     )
 
