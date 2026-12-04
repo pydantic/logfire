@@ -6,7 +6,7 @@ import sys
 import unittest.mock
 import warnings
 from pathlib import Path
-from typing import Any
+from typing import Any, Never
 
 import anyio._backends._asyncio  # noqa  # type: ignore
 import pydantic
@@ -125,7 +125,7 @@ class ReusableSimpleSpanProcessor(SimpleSpanProcessor):
 
 
 class ReusableSimpleLogRecordProcessor(SimpleLogRecordProcessor):
-    def shutdown(self) -> None:
+    def shutdown(self, **_kwargs: Never) -> None:
         # Tests reconfigure Logfire with the same exporter, so keep it available.
         pass
 
