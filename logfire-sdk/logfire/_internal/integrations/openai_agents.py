@@ -398,28 +398,16 @@ def attributes_from_span_data(
                 attributes['events'] = events
             if (usage := getattr(span_data.response, 'usage', None)) and getattr(usage, 'total_tokens', None):
                 attributes.update(get_openai_usage_attributes(span_data.response, openai_cost_provider_url))
+            elif span_data.response is None and (usage := span_data.usage) and usage.get('total_tokens'):
+                # With `trace_include_sensitive_data=False`, the SDK leaves out the response but still records usage.
+                attributes.update(usage_dict_attributes(usage))
         elif isinstance(span_data, GenerationSpanData):
             attributes['gen_ai.operation.name'] = 'chat'
             attributes['request_data'] = dict(
                 messages=list(span_data.input or []) + list(span_data.output or []), model=span_data.model
             )
             if usage := span_data.usage:
-                attributes['gen_ai.usage.input_tokens'] = usage['input_tokens']
-                attributes['gen_ai.usage.output_tokens'] = usage['output_tokens']
-                details = usage.get('input_tokens_details')
-                cached_tokens = (
-                    cast('dict[str, Any]', details).get('cached_tokens') if isinstance(details, dict) else None
-                )
-                if isinstance(cached_tokens, int) and cached_tokens:
-                    attributes[CACHE_READ_INPUT_TOKENS] = cached_tokens
-                output_details = usage.get('output_tokens_details')
-                reasoning_tokens = (
-                    cast('dict[str, Any]', output_details).get('reasoning_tokens')
-                    if isinstance(output_details, dict)
-                    else None
-                )
-                if isinstance(reasoning_tokens, int) and reasoning_tokens:
-                    attributes[REASONING_OUTPUT_TOKENS] = reasoning_tokens
+                attributes.update(usage_dict_attributes(usage))
         elif isinstance(span_data, TranscriptionSpanData):
             if 'input' in attributes:  # pragma: no branch
                 attributes['input'] = {k: v for k, v in attributes['input'].items() if k != 'data'}
@@ -436,6 +424,25 @@ def attributes_from_span_data(
     except Exception:  # pragma: no cover
         log_internal_error()
         return {}
+
+
+def usage_dict_attributes(usage: dict[str, Any]) -> dict[str, Any]:
+    """Token usage attributes from the usage dict that the Agents SDK records on generation and response spans."""
+    attributes: dict[str, Any] = {
+        'gen_ai.usage.input_tokens': usage['input_tokens'],
+        'gen_ai.usage.output_tokens': usage['output_tokens'],
+    }
+    details = usage.get('input_tokens_details')
+    cached_tokens = cast('dict[str, Any]', details).get('cached_tokens') if isinstance(details, dict) else None
+    if isinstance(cached_tokens, int) and cached_tokens:
+        attributes[CACHE_READ_INPUT_TOKENS] = cached_tokens
+    output_details = usage.get('output_tokens_details')
+    reasoning_tokens = (
+        cast('dict[str, Any]', output_details).get('reasoning_tokens') if isinstance(output_details, dict) else None
+    )
+    if isinstance(reasoning_tokens, int) and reasoning_tokens:
+        attributes[REASONING_OUTPUT_TOKENS] = reasoning_tokens
+    return attributes
 
 
 def get_basic_response_attributes(response: Response):
