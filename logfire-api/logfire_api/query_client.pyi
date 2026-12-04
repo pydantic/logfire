@@ -4,8 +4,7 @@ from httpx import AsyncClient, Client, Response, Timeout
 from httpx._client import BaseClient
 from pyarrow import Table
 from types import TracebackType
-from typing import Any, Generic, TypeVar, TypedDict
-from typing_extensions import Self
+from typing import Any, Generic, Self, TypeVar, TypedDict
 
 __all__ = ['QueryExecutionError', 'QueryRequestError', 'InfoRequestError', 'UnexpectedResponseError', 'QueryRateLimitedError', 'ReadTokenInfo', 'ColumnDetails', 'RowQueryResults', 'LogfireQueryClient', 'AsyncLogfireQueryClient']
 

@@ -45,6 +45,60 @@ def request_handler(request: httpx2.Request) -> httpx2.Response:
     assert request.method == 'POST'
     if request.url == 'https://api.openai.com/v1/chat/completions':
         json_body = json.loads(request.content)
+        if json_body['model'] == 'o3-reasoning':
+            reasoning_usage = completion_usage.CompletionUsage(
+                completion_tokens=50,
+                prompt_tokens=10,
+                total_tokens=60,
+                completion_tokens_details=completion_usage.CompletionTokensDetails(reasoning_tokens=37),
+            )
+            if json_body.get('stream'):
+                reasoning_chunks = [
+                    cc_chunk.ChatCompletionChunk(
+                        id='1',
+                        choices=[
+                            cc_chunk.Choice(
+                                index=0,
+                                delta=cc_chunk.ChoiceDelta(content='Nine', role='assistant'),
+                                finish_reason='stop',
+                            )
+                        ],
+                        created=1,
+                        model='o3-reasoning',
+                        object='chat.completion.chunk',
+                    ),
+                    cc_chunk.ChatCompletionChunk(
+                        id='1',
+                        choices=[],
+                        created=1,
+                        model='o3-reasoning',
+                        object='chat.completion.chunk',
+                        usage=reasoning_usage,
+                    ),
+                ]
+                return httpx2.Response(
+                    200,
+                    text=''.join(
+                        f'data: {chunk.model_dump_json(exclude_unset=True)}\n\n' for chunk in reasoning_chunks
+                    ),
+                )
+            return httpx2.Response(
+                200,
+                json=chat_completion.ChatCompletion(
+                    id='test_id',
+                    choices=[
+                        chat_completion.Choice(
+                            finish_reason='stop',
+                            index=0,
+                            message=chat_completion_message.ChatCompletionMessage(content='Nine', role='assistant'),
+                        ),
+                    ],
+                    created=1634720000,
+                    model='o3-reasoning',
+                    object='chat.completion',
+                    usage=reasoning_usage,
+                ).model_dump(mode='json'),
+            )
         if json_body.get('stream'):
             if json_body['messages'][0]['content'] == 'empty response chunk':
                 return httpx2.Response(200, text='data: []\n\n')
@@ -516,6 +570,43 @@ def test_sync_chat_completions(instrumented_client: openai.Client, exporter: Tes
             }
         ]
     )
+
+
+def test_sync_chat_completions_reasoning_tokens(instrumented_client: openai.Client, exporter: TestExporter) -> None:
+    response = instrumented_client.chat.completions.create(
+        model='o3-reasoning', messages=[{'role': 'user', 'content': 'What is four plus five?'}]
+    )
+    assert response.choices[0].message.content == 'Nine'
+    (span,) = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    assert span['attributes']['gen_ai.usage.reasoning.output_tokens'] == 37
+    assert span['attributes']['gen_ai.usage.output_tokens'] == 50
+
+
+def test_sync_chat_completions_stream_reasoning_tokens(
+    instrumented_client: openai.Client, exporter: TestExporter
+) -> None:
+    response = instrumented_client.chat.completions.create(
+        model='o3-reasoning',
+        messages=[{'role': 'user', 'content': 'What is four plus five?'}],
+        stream=True,
+        stream_options={'include_usage': True},
+    )
+    assert ''.join(chunk.choices[0].delta.content or '' for chunk in response if chunk.choices) == 'Nine'
+    spans = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    span = next(x for x in spans if x['name'].startswith('streaming response'))
+    assert span['attributes']['gen_ai.usage.reasoning.output_tokens'] == 37
+    assert span['attributes']['gen_ai.usage.output_tokens'] == 50
+
+
+async def test_async_chat_completions_reasoning_tokens(
+    instrumented_async_client: openai.AsyncClient, exporter: TestExporter
+) -> None:
+    response = await instrumented_async_client.chat.completions.create(
+        model='o3-reasoning', messages=[{'role': 'user', 'content': 'What is four plus five?'}]
+    )
+    assert response.choices[0].message.content == 'Nine'
+    (span,) = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    assert span['attributes']['gen_ai.usage.reasoning.output_tokens'] == 37
 
 
 def test_sync_chat_completions_with_all_request_params(
@@ -993,6 +1084,32 @@ def test_semconv_version_defaults() -> None:
     assert config.span_data['request_data'] == {'model': 'gpt-4'}
     assert config.span_data['gen_ai.input.messages'] == [
         {'role': 'user', 'parts': [{'type': 'text', 'content': 'Hello'}]}
+    ]
+
+
+def test_chat_completions_input_reasoning() -> None:
+    from logfire._internal.integrations.llm_providers.openai import get_endpoint_config
+
+    class MockOptions:
+        url = '/chat/completions'
+        json_data = {
+            'model': 'deepseek-reasoner',
+            'messages': [
+                {'role': 'assistant', 'content': 'Eight'},
+                {'role': 'assistant', 'content': 'Nine', 'reasoning_content': 'Four plus five is nine.'},
+            ],
+        }
+
+    config = get_endpoint_config(MockOptions())  # type: ignore
+    assert config.span_data['gen_ai.input.messages'] == [
+        {'role': 'assistant', 'parts': [{'type': 'text', 'content': 'Eight'}]},
+        {
+            'role': 'assistant',
+            'parts': [
+                {'type': 'reasoning', 'content': 'Four plus five is nine.'},
+                {'type': 'text', 'content': 'Nine'},
+            ],
+        },
     ]
 
 
@@ -2262,6 +2379,9 @@ def test_completions(instrumented_client: openai.Client, exporter: TestExporter)
                     'async': False,
                     'gen_ai.operation.name': 'text_completion',
                     'logfire.msg_template': 'Completion with {request_data[model]!r}',
+                    'gen_ai.input.messages': [
+                        {'role': 'user', 'parts': [{'type': 'text', 'content': 'What is four plus five?'}]}
+                    ],
                     'logfire.msg': "Completion with 'gpt-3.5-turbo-instruct'",
                     'logfire.span_type': 'span',
                     'logfire.tags': ('LLM',),
@@ -2296,6 +2416,7 @@ def test_completions(instrumented_client: openai.Client, exporter: TestExporter)
                             'async': {},
                             'gen_ai.operation.name': {},
                             'gen_ai.system': {},
+                            'gen_ai.input.messages': {'type': 'array'},
                             'gen_ai.request.model': {},
                             'gen_ai.response.model': {},
                             'gen_ai.usage.input_tokens': {},
@@ -3186,6 +3307,9 @@ def test_completions_stream(instrumented_client: openai.Client, exporter: TestEx
                     'gen_ai.provider.name': 'openai',
                     'gen_ai.request.model': 'gpt-3.5-turbo-instruct',
                     'gen_ai.operation.name': 'text_completion',
+                    'gen_ai.input.messages': [
+                        {'role': 'user', 'parts': [{'type': 'text', 'content': 'What is four plus five?'}]}
+                    ],
                     'async': False,
                     'logfire.msg_template': 'Completion with {request_data[model]!r}',
                     'logfire.msg': "Completion with 'gpt-3.5-turbo-instruct'",
@@ -3197,6 +3321,7 @@ def test_completions_stream(instrumented_client: openai.Client, exporter: TestEx
                             'gen_ai.provider.name': {},
                             'gen_ai.request.model': {},
                             'gen_ai.operation.name': {},
+                            'gen_ai.input.messages': {'type': 'array'},
                             'async': {},
                         },
                     },
@@ -3229,6 +3354,9 @@ def test_completions_stream(instrumented_client: openai.Client, exporter: TestEx
                     'gen_ai.provider.name': 'openai',
                     'logfire.span_type': 'log',
                     'gen_ai.operation.name': 'text_completion',
+                    'gen_ai.input.messages': [
+                        {'role': 'user', 'parts': [{'type': 'text', 'content': 'What is four plus five?'}]}
+                    ],
                     'logfire.tags': ('LLM',),
                     'duration': 1.0,
                     'gen_ai.output.messages': [
@@ -3244,6 +3372,7 @@ def test_completions_stream(instrumented_client: openai.Client, exporter: TestEx
                             'gen_ai.provider.name': {},
                             'async': {},
                             'gen_ai.operation.name': {},
+                            'gen_ai.input.messages': {'type': 'array'},
                             'duration': {},
                             'response_data': {'type': 'object'},
                             'gen_ai.output.messages': {'type': 'array'},
@@ -3470,6 +3599,7 @@ def test_dont_suppress_httpx(exporter: TestExporter) -> None:
                     'async': False,
                     'gen_ai.operation.name': 'text_completion',
                     'logfire.msg_template': 'Completion with {request_data[model]!r}',
+                    'gen_ai.input.messages': [{'role': 'user', 'parts': [{'type': 'text', 'content': 'xxx'}]}],
                     'logfire.msg': "Completion with 'gpt-3.5-turbo-instruct'",
                     'logfire.span_type': 'span',
                     'logfire.tags': ('LLM',),
@@ -3504,6 +3634,7 @@ def test_dont_suppress_httpx(exporter: TestExporter) -> None:
                             'async': {},
                             'gen_ai.operation.name': {},
                             'gen_ai.system': {},
+                            'gen_ai.input.messages': {'type': 'array'},
                             'gen_ai.request.model': {},
                             'gen_ai.response.model': {},
                             'gen_ai.usage.input_tokens': {},
@@ -3591,6 +3722,7 @@ def test_suppress_httpx(exporter: TestExporter) -> None:
                     'async': False,
                     'gen_ai.operation.name': 'text_completion',
                     'logfire.msg_template': 'Completion with {request_data[model]!r}',
+                    'gen_ai.input.messages': [{'role': 'user', 'parts': [{'type': 'text', 'content': 'xxx'}]}],
                     'logfire.msg': "Completion with 'gpt-3.5-turbo-instruct'",
                     'logfire.span_type': 'span',
                     'logfire.tags': ('LLM',),
@@ -3625,6 +3757,7 @@ def test_suppress_httpx(exporter: TestExporter) -> None:
                             'async': {},
                             'gen_ai.operation.name': {},
                             'gen_ai.system': {},
+                            'gen_ai.input.messages': {'type': 'array'},
                             'gen_ai.request.model': {},
                             'gen_ai.response.model': {},
                             'gen_ai.usage.input_tokens': {},
@@ -4297,6 +4430,16 @@ I'm zeroing in on the core of the query. The "how are you" is basic, but the "tr
                             'role': 'assistant',
                             'parts': [
                                 {
+                                    'type': 'reasoning',
+                                    'content': """\
+**Interpreting User Intent**
+
+I'm zeroing in on the core of the query. The "how are you" is basic, but the "trick question" label is key. My focus is on decoding what the user *really* wants. I'm anticipating something beyond a simple pleasantry.
+
+
+""",
+                                },
+                                {
                                     'type': 'text',
                                     'content': """\
 That's a clever way to put it! You're right, it is a bit of a trick question for an AI.
@@ -4307,7 +4450,7 @@ However, I am fully operational, my systems are running smoothly, and I'm ready 
 
 So, while I can't genuinely answer it for myself, how are *you* doing today, and what can I help you with?\
 """,
-                                }
+                                },
                             ],
                             'finish_reason': 'stop',
                         }
@@ -4709,6 +4852,101 @@ def test_get_endpoint_config_responses_v2_no_inputs() -> None:
     assert 'gen_ai.system_instructions' not in config.span_data
 
 
+def _completions_config(prompt: Any, version: Any = 2) -> Any:
+    from logfire._internal.integrations.llm_providers.openai import get_endpoint_config
+
+    class MockOptions:
+        url = '/completions'
+        json_data: dict[str, Any] = {'model': 'gpt-3.5-turbo-instruct', 'prompt': prompt}
+
+    return get_endpoint_config(MockOptions(), version=version)  # type: ignore
+
+
+def test_get_endpoint_config_completions_v2_string_prompt() -> None:
+    config = _completions_config('Hello')
+    assert config.span_data['request_data'] == snapshot({'model': 'gpt-3.5-turbo-instruct'})
+    assert config.span_data['gen_ai.input.messages'] == snapshot(
+        [{'role': 'user', 'parts': [{'type': 'text', 'content': 'Hello'}]}]
+    )
+
+
+def test_get_endpoint_config_completions_v2_list_of_strings() -> None:
+    config = _completions_config(['first', 'second'])
+    assert config.span_data['gen_ai.input.messages'] == snapshot(
+        [
+            {'role': 'user', 'parts': [{'type': 'text', 'content': 'first'}]},
+            {'role': 'user', 'parts': [{'type': 'text', 'content': 'second'}]},
+        ]
+    )
+
+
+def test_get_endpoint_config_completions_v2_empty_string_prompt() -> None:
+    for prompt in ('', ['']):
+        config = _completions_config(prompt)
+        assert config.span_data['gen_ai.input.messages'] == snapshot(
+            [{'role': 'user', 'parts': [{'type': 'text', 'content': ''}]}]
+        )
+
+
+def test_get_endpoint_config_completions_v2_token_ids_skipped() -> None:
+    for prompt in ([1, 2, 3], [[1, 2], [3, 4]], None, [], 5):
+        config = _completions_config(prompt)
+        assert 'gen_ai.input.messages' not in config.span_data
+
+
+def test_get_endpoint_config_completions_v1_only_unchanged() -> None:
+    config = _completions_config('Hello', version=1)
+    assert config.span_data['request_data'] == snapshot({'model': 'gpt-3.5-turbo-instruct', 'prompt': 'Hello'})
+    assert 'gen_ai.input.messages' not in config.span_data
+
+
+def test_get_endpoint_config_completions_v1_and_v2() -> None:
+    config = _completions_config('Hello', version=frozenset({1, 2}))
+    assert config.span_data['request_data'] == snapshot({'model': 'gpt-3.5-turbo-instruct', 'prompt': 'Hello'})
+    assert config.span_data['gen_ai.input.messages'] == snapshot(
+        [{'role': 'user', 'parts': [{'type': 'text', 'content': 'Hello'}]}]
+    )
+
+
+def _choice_count_attribute(url: str, json_data: dict[str, Any]) -> Any:
+    from logfire._internal.integrations.llm_providers.openai import get_endpoint_config
+
+    class MockOptions:
+        pass
+
+    options = MockOptions()
+    options.url = url  # type: ignore
+    options.json_data = json_data  # type: ignore
+    return get_endpoint_config(options, version=2).span_data.get('gen_ai.request.choice.count')  # type: ignore
+
+
+@pytest.mark.parametrize('url', ['/chat/completions', '/completions'])
+def test_request_choice_count_recorded_when_not_one(url: str) -> None:
+    assert _choice_count_attribute(url, {'model': 'gpt-4', 'n': 3}) == 3
+
+
+@pytest.mark.parametrize('url', ['/chat/completions', '/completions'])
+def test_request_choice_count_omitted_when_one_or_absent(url: str) -> None:
+    assert _choice_count_attribute(url, {'model': 'gpt-4', 'n': 1}) is None
+    assert _choice_count_attribute(url, {'model': 'gpt-4'}) is None
+    assert _choice_count_attribute(url, {'model': 'gpt-4', 'n': None}) is None
+
+
+@pytest.mark.parametrize('url', ['/embeddings', '/images/generations', '/responses'])
+def test_request_choice_count_not_recorded_for_other_endpoints(url: str) -> None:
+    assert _choice_count_attribute(url, {'model': 'gpt-4', 'n': 3}) is None
+
+
+def test_sync_chat_completions_request_choice_count(instrumented_client: openai.Client, exporter: TestExporter) -> None:
+    instrumented_client.chat.completions.create(
+        model='gpt-4',
+        messages=[{'role': 'user', 'content': 'What is four plus five?'}],
+        n=3,
+    )
+    [span] = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    assert span['attributes']['gen_ai.request.choice.count'] == 3
+
+
 def test_convert_responses_inputs_no_instructions() -> None:
     """Test convert_responses_inputs_to_semconv with no instructions."""
     from logfire._internal.integrations.llm_providers.openai import convert_responses_inputs_to_semconv
@@ -5089,6 +5327,85 @@ def test_convert_responses_outputs_no_content() -> None:
     )
 
 
+def test_convert_responses_outputs_reasoning_summary() -> None:
+    """Reasoning summaries and raw text are kept with the message or tool call that follows them."""
+    from unittest.mock import MagicMock
+
+    from logfire._internal.integrations.llm_providers.openai import convert_responses_outputs_to_semconv
+
+    def item(**fields: Any) -> MagicMock:
+        out = MagicMock()
+        out.model_dump.return_value = fields
+        return out
+
+    response = MagicMock()
+    response.output = [
+        item(type='reasoning', summary=[{'type': 'summary_text', 'text': 'Check the weather first.'}]),
+        item(type='function_call', call_id='call_1', name='weather', arguments='{"city": "Paris"}'),
+        item(type='reasoning', summary=[]),
+        item(
+            type='reasoning',
+            summary=[{'type': 'summary_text', 'text': 'Now answer.'}],
+            content=[
+                {'type': 'reasoning_text', 'text': ''},
+                {'type': 'reasoning_text', 'text': 'Report the forecast.'},
+            ],
+        ),
+        item(type='web_search_call', id='ws_1', status='completed'),
+        item(type='message', content=[{'type': 'output_text', 'text': 'Sunny.'}]),
+        item(type='reasoning', summary=[{'type': 'summary_text', 'text': 'Use the custom tool.'}]),
+        item(type='custom_tool_call', call_id='call_2', name='apply_patch', input='*** Begin Patch'),
+        item(type='reasoning', summary=[{'type': 'summary_text', 'text': 'Done.'}]),
+    ]
+
+    assert convert_responses_outputs_to_semconv(response) == snapshot(
+        [
+            {
+                'role': 'assistant',
+                'parts': [
+                    {'type': 'reasoning', 'content': 'Check the weather first.'},
+                    {'type': 'tool_call', 'id': 'call_1', 'name': 'weather', 'arguments': {'city': 'Paris'}},
+                ],
+            },
+            {
+                'role': 'assistant',
+                'parts': [
+                    {'type': 'reasoning', 'content': 'Now answer.'},
+                    {'type': 'reasoning', 'content': 'Report the forecast.'},
+                    {'type': 'text', 'content': 'Sunny.'},
+                ],
+            },
+            {
+                'role': 'assistant',
+                'parts': [
+                    {'type': 'reasoning', 'content': 'Use the custom tool.'},
+                    {'type': 'tool_call', 'id': 'call_2', 'name': 'apply_patch', 'arguments': '*** Begin Patch'},
+                ],
+            },
+            {'role': 'assistant', 'parts': [{'type': 'reasoning', 'content': 'Done.'}]},
+        ]
+    )
+
+
+def test_convert_responses_inputs_reasoning_summary() -> None:
+    """Reasoning items replayed in the input keep their summary text."""
+    from logfire._internal.integrations.llm_providers.openai import convert_responses_inputs_to_semconv
+
+    inputs: list[dict[str, Any]] = [
+        {'role': 'user', 'content': 'Weather?'},
+        {'type': 'reasoning', 'id': 'rs_1', 'summary': [{'type': 'summary_text', 'text': 'Look it up.'}]},
+        {'type': 'reasoning', 'id': 'rs_2', 'summary': []},
+    ]
+    input_messages, _ = convert_responses_inputs_to_semconv(inputs, None)
+
+    assert input_messages == snapshot(
+        [
+            {'role': 'user', 'parts': [{'type': 'text', 'content': 'Weather?'}]},
+            {'role': 'assistant', 'parts': [{'type': 'reasoning', 'content': 'Look it up.'}]},
+        ]
+    )
+
+
 def test_convert_responses_outputs_non_text_content() -> None:
     """Test convert_responses_outputs_to_semconv with content items that aren't output_text."""
     from unittest.mock import MagicMock
@@ -5317,6 +5634,9 @@ def test_completions_version_latest_only(exporter: TestExporter) -> None:
                     'gen_ai.request.model': 'gpt-3.5-turbo-instruct',
                     'gen_ai.request.max_tokens': 10,
                     'async': False,
+                    'gen_ai.input.messages': [
+                        {'role': 'user', 'parts': [{'type': 'text', 'content': 'What is four plus five?'}]}
+                    ],
                     'logfire.msg_template': 'Completion with {request_data[model]!r}',
                     'logfire.msg': "Completion with 'gpt-3.5-turbo-instruct'",
                     'logfire.tags': ('LLM',),
@@ -5341,6 +5661,7 @@ def test_completions_version_latest_only(exporter: TestExporter) -> None:
                             'gen_ai.request.model': {},
                             'gen_ai.request.max_tokens': {},
                             'async': {},
+                            'gen_ai.input.messages': {'type': 'array'},
                             'gen_ai.system': {},
                             'gen_ai.response.model': {},
                             'operation.cost': {},
@@ -6477,6 +6798,132 @@ def test_embeddings_gateway_cost(exporter: TestExporter) -> None:
                         },
                     },
                 },
+            }
+        ]
+    )
+
+
+def test_sync_chat_completions_reasoning_content(exporter: TestExporter) -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
+            200,
+            json={
+                'id': 'test_id',
+                'object': 'chat.completion',
+                'created': 1634720000,
+                'model': 'deepseek-reasoner',
+                'choices': [
+                    {
+                        'index': 0,
+                        'finish_reason': 'stop',
+                        'message': {
+                            'role': 'assistant',
+                            'content': 'Nine',
+                            'reasoning_content': 'Four plus five is nine.',
+                        },
+                    }
+                ],
+                'usage': {'completion_tokens': 1, 'prompt_tokens': 2, 'total_tokens': 3},
+            },
+        )
+
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as httpx_client:
+        client = openai.Client(api_key='foobar', http_client=httpx_client)
+        with logfire.instrument_openai(client, version=[1, 'latest']):
+            client.chat.completions.create(
+                model='deepseek-reasoner', messages=[{'role': 'user', 'content': 'What is four plus five?'}]
+            )
+
+    [span] = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    assert span['attributes']['gen_ai.output.messages'] == snapshot(
+        [
+            {
+                'role': 'assistant',
+                'parts': [
+                    {'type': 'reasoning', 'content': 'Four plus five is nine.'},
+                    {'type': 'text', 'content': 'Nine'},
+                ],
+                'finish_reason': 'stop',
+            }
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    ('extra', 'expected_parts'),
+    [
+        (
+            {'reasoning': '', 'reasoning_content': 'rc'},
+            [{'type': 'reasoning', 'content': 'rc'}, {'type': 'text', 'content': 'Nine'}],
+        ),
+        (
+            {'reasoning': 'r', 'reasoning_content': 'rc'},
+            [{'type': 'reasoning', 'content': 'r'}, {'type': 'text', 'content': 'Nine'}],
+        ),
+        ({'reasoning': {'summary': 'x'}}, [{'type': 'text', 'content': 'Nine'}]),
+    ],
+)
+def test_convert_openai_response_reasoning_extras(extra: dict[str, Any], expected_parts: list[dict[str, str]]) -> None:
+    from logfire._internal.integrations.llm_providers.openai import convert_openai_response_to_semconv
+
+    message = chat_completion_message.ChatCompletionMessage.model_validate(
+        {'role': 'assistant', 'content': 'Nine', **extra}
+    )
+    assert convert_openai_response_to_semconv(message, 'stop') == {
+        'role': 'assistant',
+        'parts': expected_parts,
+        'finish_reason': 'stop',
+    }
+
+
+@pytest.mark.parametrize('field', ['reasoning', 'reasoning_content'])
+def test_sync_chat_completions_streaming_reasoning_deltas(exporter: TestExporter, field: str) -> None:
+    def chunk(delta: dict[str, Any], finish_reason: str | None = None) -> dict[str, Any]:
+        return {
+            'id': 'test_id',
+            'object': 'chat.completion.chunk',
+            'created': 1634720000,
+            'model': 'deepseek-reasoner',
+            'choices': [{'index': 0, 'delta': delta, 'finish_reason': finish_reason}],
+        }
+
+    chunks = [
+        chunk({'role': 'assistant', 'content': '', field: 'Four '}),
+        chunk({'content': '', field: 'plus five '}),
+        chunk({'content': '', field: 'is nine.'}),
+        chunk({'content': 'Ni'}),
+        chunk({'content': 'ne'}),
+        chunk({}, 'stop'),
+    ]
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
+            200,
+            text=''.join(f'data: {json.dumps(c)}\n\n' for c in chunks) + 'data: [DONE]\n\n',
+            headers={'content-type': 'text/event-stream'},
+        )
+
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as httpx_client:
+        client = openai.Client(api_key='foobar', http_client=httpx_client)
+        with logfire.instrument_openai(client, version=[1, 'latest']):
+            response = client.chat.completions.create(
+                model='deepseek-reasoner',
+                messages=[{'role': 'user', 'content': 'What is four plus five?'}],
+                stream=True,
+            )
+            for _ in response:
+                ...
+
+    span = exporter.exported_spans_as_dict(parse_json_attributes=True)[-1]
+    assert span['attributes']['gen_ai.output.messages'] == snapshot(
+        [
+            {
+                'role': 'assistant',
+                'parts': [
+                    {'type': 'reasoning', 'content': 'Four plus five is nine.'},
+                    {'type': 'text', 'content': 'Nine'},
+                ],
+                'finish_reason': 'stop',
             }
         ]
     )

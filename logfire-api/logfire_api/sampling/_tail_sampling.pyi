@@ -9,8 +9,7 @@ from logfire.types import SpanLevel as SpanLevel
 from opentelemetry import context
 from opentelemetry.sdk.trace import ReadableSpan, Span, SpanProcessor
 from opentelemetry.sdk.trace.sampling import Sampler
-from typing import Literal
-from typing_extensions import Self
+from typing import Literal, Self
 
 @dataclass
 class TraceBuffer:

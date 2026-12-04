@@ -37,6 +37,8 @@ Select a target to open its detail page. It brings together the evaluation resul
 
 An evaluator error is different from a failed evaluation: it means the evaluator itself could not produce a result. Open its trace and explanation first, then decide whether the application behavior or the evaluator needs attention.
 
+To give reviewers a worklist of the spans that received failed scores, create an [annotation queue](human-review.md#queue-runs-with-failed-live-evaluations).
+
 ## Interpret result shapes
 
 The page presents a result according to the value returned by the evaluator:

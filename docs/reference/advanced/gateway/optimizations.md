@@ -14,7 +14,7 @@ You need organization-admin access to create optimizations and change their targ
 
 ## Install a recommended optimization
 
-1. Open [**AI Engineering → Gateway → Optimizations**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/optimizations), check the selected organization, and click **New optimization**. From an endpoint with no optimizations, **Create optimization** opens the same catalog.
+1. Open [**AI Inference → Gateway → Optimizations**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/optimizations), check the selected organization, and click **New optimization**. From an endpoint with no optimizations, **Create optimization** opens the same catalog.
 
    <div align="center">
 
