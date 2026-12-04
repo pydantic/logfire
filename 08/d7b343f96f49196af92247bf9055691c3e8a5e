@@ -1,0 +1,24 @@
+dev-docs/integration-guidelines.md
+  s_e1ea0c079d6c33::t_2d13e7100b6e53 165
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "08d7b343f96f49196af92247bf9055691c3e8a5e",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_e1ea0c079d6c33": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24151-bf1f-7c93-b897-24794d9ff093",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
