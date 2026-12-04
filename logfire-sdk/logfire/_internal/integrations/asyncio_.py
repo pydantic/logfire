@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from contextlib import AbstractContextManager, contextmanager, nullcontext
+from contextlib import AbstractContextManager, ExitStack, contextmanager, nullcontext
+from functools import partial
 from types import CodeType, CoroutineType
 from typing import TYPE_CHECKING, Any, cast
 from weakref import ReferenceType, WeakKeyDictionary, ref
@@ -10,6 +11,9 @@ from ..utils import handle_internal_errors
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
+    from types import ModuleType
+
+    from opentelemetry.instrumentation.asyncio import AsyncioInstrumentor
 
     from ..main import Logfire
 
@@ -22,7 +26,7 @@ def instrument_asyncio(
     **kwargs: Any,
 ) -> AbstractContextManager[None]:
     try:
-        from opentelemetry.instrumentation.asyncio import AsyncioInstrumentor
+        import opentelemetry.instrumentation.asyncio as otel_asyncio
     except ModuleNotFoundError as exc:
         if exc.name not in {'opentelemetry.instrumentation', 'opentelemetry.instrumentation.asyncio'}:
             raise
@@ -31,7 +35,7 @@ def instrument_asyncio(
             "Install it with `pip install 'logfire[asyncio]'`."
         ) from exc
 
-    instrumentor = AsyncioInstrumentor()
+    instrumentor = otel_asyncio.AsyncioInstrumentor()
     if instrumentor.is_instrumented_by_opentelemetry:
         return nullcontext()
 
@@ -59,28 +63,12 @@ def instrument_asyncio(
             original, code = source
             return original() or code
 
-    # Older OpenTelemetry releases use trace_to_thread to prepare the worker.
-    to_thread_hook = 'wrap_to_thread_func' if hasattr(instrumentor, 'wrap_to_thread_func') else 'trace_to_thread'
-    original_wrap_to_thread = cast('Callable[[_ThreadWorker], _ThreadWorker]', getattr(instrumentor, to_thread_hook))
-
-    def wrap_to_thread(func: _ThreadWorker) -> _ThreadWorker:
-        with handle_internal_errors:
-            try:
-                return original_wrap_to_thread(func)
-            except AttributeError as exc:
-                # OpenTelemetry can assume the worker (or a partial's target) has a __name__.
-                if exc.name != '__name__':
-                    raise
-        return func
-
-    instrumentor.trace_coroutine = trace_coroutine
-    setattr(instrumentor, to_thread_hook, wrap_to_thread)
-    try:
+    with ExitStack() as patches:
+        instrumentor.trace_coroutine = trace_coroutine
+        patches.callback(delattr, instrumentor, 'trace_coroutine')
+        _patch_to_thread_name_lookup(otel_asyncio, instrumentor, patches)
         instrumentor.instrument(**kwargs)
-    except BaseException:
-        del instrumentor.trace_coroutine
-        delattr(instrumentor, to_thread_hook)
-        raise
+        restore_patches = patches.pop_all()
 
     slow_callbacks = log_slow_callbacks(logfire_instance, slow_duration, get_coroutine_source=get_coroutine_source)
 
@@ -90,9 +78,42 @@ def instrument_asyncio(
             with slow_callbacks:
                 yield
         finally:
-            del instrumentor.trace_coroutine
-            delattr(instrumentor, to_thread_hook)
+            restore_patches.close()
             if instrumentor.is_instrumented_by_opentelemetry:
                 instrumentor.uninstrument()
 
     return cleanup()
+
+
+def _patch_to_thread_name_lookup(
+    otel_asyncio: ModuleType, instrumentor: AsyncioInstrumentor, patches: ExitStack
+) -> None:
+    original_get_func_name = getattr(otel_asyncio, '_get_func_name', None)
+    if original_get_func_name is None:  # pragma: no cover
+        # Older OpenTelemetry releases look up the name inline in trace_to_thread.
+        original_trace_to_thread = cast('Callable[[_ThreadWorker], _ThreadWorker]', instrumentor.trace_to_thread)
+
+        def trace_to_thread(func: _ThreadWorker) -> _ThreadWorker:
+            with handle_internal_errors:
+                try:
+                    return original_trace_to_thread(func)
+                except AttributeError as exc:
+                    if exc.name != '__name__':
+                        raise
+            return func
+
+        instrumentor.trace_to_thread = trace_to_thread
+        patches.callback(delattr, instrumentor, 'trace_to_thread')
+        return
+
+    setattr(otel_asyncio, '_get_func_name', _get_func_name)
+    patches.callback(setattr, otel_asyncio, '_get_func_name', original_get_func_name)
+
+
+@handle_internal_errors
+def _get_func_name(func: object) -> str | None:
+    name: str | None = getattr(func, '__name__', None)
+    while name is None and isinstance(func, partial):
+        func = func.func
+        name = getattr(func, '__name__', None)
+    return name
