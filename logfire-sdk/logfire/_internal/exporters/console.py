@@ -9,7 +9,7 @@ import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, TextIO, cast
+from typing import Any, Never, TextIO, cast
 
 from opentelemetry._logs import LogRecord
 from opentelemetry.sdk._logs import ReadableLogRecord
@@ -435,5 +435,5 @@ class ConsoleLogExporter(LogRecordExporter):
     def force_flush(self, timeout_millis: int = 10_000) -> bool:
         return self.span_exporter.force_flush(timeout_millis)
 
-    def shutdown(self):
+    def shutdown(self, **_kwargs: Never) -> None:
         self.span_exporter.shutdown()
