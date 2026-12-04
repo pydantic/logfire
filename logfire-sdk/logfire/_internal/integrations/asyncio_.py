@@ -13,6 +13,8 @@ if TYPE_CHECKING:
 
     from ..main import Logfire
 
+    _ThreadWorker = Callable[..., Any]
+
 
 def instrument_asyncio(
     logfire_instance: Logfire,
@@ -57,11 +59,27 @@ def instrument_asyncio(
             original, code = source
             return original() or code
 
+    # Older OpenTelemetry releases use trace_to_thread to prepare the worker.
+    to_thread_hook = 'wrap_to_thread_func' if hasattr(instrumentor, 'wrap_to_thread_func') else 'trace_to_thread'
+    original_wrap_to_thread = cast('Callable[[_ThreadWorker], _ThreadWorker]', getattr(instrumentor, to_thread_hook))
+
+    def wrap_to_thread(func: _ThreadWorker) -> _ThreadWorker:
+        with handle_internal_errors:
+            try:
+                return original_wrap_to_thread(func)
+            except AttributeError as exc:
+                # OpenTelemetry can assume the worker (or a partial's target) has a __name__.
+                if exc.name != '__name__':
+                    raise
+        return func
+
     instrumentor.trace_coroutine = trace_coroutine
+    setattr(instrumentor, to_thread_hook, wrap_to_thread)
     try:
         instrumentor.instrument(**kwargs)
     except BaseException:
         del instrumentor.trace_coroutine
+        delattr(instrumentor, to_thread_hook)
         raise
 
     slow_callbacks = log_slow_callbacks(logfire_instance, slow_duration, get_coroutine_source=get_coroutine_source)
@@ -73,6 +91,7 @@ def instrument_asyncio(
                 yield
         finally:
             del instrumentor.trace_coroutine
+            delattr(instrumentor, to_thread_hook)
             if instrumentor.is_instrumented_by_opentelemetry:
                 instrumentor.uninstrument()
 
