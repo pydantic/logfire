@@ -71,6 +71,26 @@ You can run the CLI command on each host, or deploy with your own configuration 
 
     Install and enroll separately on each host. Keep the Supervisor's state directory out of machine images, because it holds that host's identity and credentials. When your rollout finishes, revoke the enrollment key in **Settings** to stop new hosts from enrolling; already enrolled hosts keep their own connection keys.
 
+### Limit what policies may do on a host
+
+By default, a Fleet-enrolled host runs any configuration its policy sends: any Collector component, any file the Collector can read, and any destination.
+
+To restrict a host, pass `--restricted` to `logfire-cli collector install` (`logfire-cli` 0.1.22 or later; `--restricted` is a CLI flag only and has no toggle in the Fleet UI). The CLI passes `--restricted`, `--host-logs`, and `--exporter-endpoint` (`-Restricted`, `-HostLogs`, and `-ExporterEndpoint` on Windows) to the package's enrollment helper, limiting Fleet policies to Logfire's components, the host's system logs, and the project's Logfire endpoint. Run `uvx --from 'logfire-cli>=0.1.22' logfire-cli --beta collector install --help` to see all install options.
+<!-- TODO: link to the public `logfire-cli` collector reference ("What Fleet policies may do on the host") once it is published. -->
+
+For current Supervisor packages (older packages, such as 0.6.0, write a shorter list without `resource` or `transform`), a host enrolled with `collector install --restricted` allows:
+
+- **Receivers**: `otlp`, `host_metrics`, `file_log`, `nop`, plus the system log receiver for the operating system (`journald` on Linux, `macos_unified_logging` on macOS, `windows_event_log` on Windows)
+- **Processors**: `batch`, `memory_limiter`, `resource`, `resource_detection`, `transform`
+- **Exporters**: `otlp_grpc`, `otlp_http`, `debug`, `nop`
+- **Extensions**: `health_check`, `file_storage`
+
+The system log receiver and `file_storage` are included because the CLI passes `--host-logs`; running `pydantic-opamp-enroll --restricted` directly without `--host-logs` omits them.
+
+Anything outside the allow list is refused on the host (`host_policy_refused`), including components that the bundled `otelcol-contrib` Collector includes, such as the `docker_stats` receiver or Prometheus scraping (`prometheus`).
+
+The server cannot change a host's local policy. To allow additional components on a restricted host, edit `agent.remote_config_policy.allowed_components` in `supervisor.yaml` (`/etc/pydantic-opamp/supervisor.yaml` on Linux, `/opt/pydantic-opamp/etc/supervisor.yaml` on macOS, or `%ProgramData%\pydantic-opamp\supervisor.yaml` on Windows) and restart the Supervisor service. Fleet sends the policy version again automatically, so changing the host is enough. See [the restricted policy](https://github.com/pydantic/opamp-clients/blob/main/go/opampsupervisor/packaging/README.md#the-restricted-policy) for widening log paths, storage directories, and exporter endpoints.
+
 ### Manage or uninstall a host
 
 The setup dialog and each host's detail panel include service commands (status, logs, stop, start, restart) for Linux (`systemd` service `pydantic-opamp-supervisor.service`), macOS (`launchd` service `dev.pydantic.opamp-supervisor`), and Windows (`pydantic-opamp-supervisor`).
@@ -157,7 +177,7 @@ A removed host that connects again appears as a new entry.
 | --- | --- |
 | A host never appears | Run the install command again with `--dry-run` to inspect each step. The host needs outbound HTTPS to Logfire. |
 | A host's key was revoked or expired | Open the host's revoked or expired key in **Settings** (switch the status filter from Active if needed) and select **Re-enroll this host** to generate a new enrollment key and run the install again. |
-| **Policy status** shows **Failed** | Open the Collector: Fleet explains the failure code (such as `config_invalid`, `port_in_use`, `host_policy_refused`, or `components_not_allowed`). A host Collector validates each version before running it, refuses incompatible ones, and keeps running its previous configuration. Fix the policy and publish again, or fix the host/bridge and select **Retry now**. |
+| **Policy status** shows **Failed** | Open the Collector: Fleet explains the failure code (such as `config_invalid`, `port_in_use`, `host_policy_refused`, or `components_not_allowed`). A host Collector validates each version before running it, refuses incompatible ones, and keeps running its previous configuration. On a restricted host (`host_policy_refused`), a policy that names a component, log path, storage directory, destination, or configuration provider outside the host's allow list is refused even when the Collector includes that component: allow it in `remote_config_policy` in the host's `supervisor.yaml` and restart the Supervisor (Fleet sends the version again on its own), or remove it from the policy and publish again (see [Limit what policies may do on a host](#limit-what-policies-may-do-on-a-host)). On Kubernetes, `components_not_allowed` means a component is missing from the bridge's `componentsAllowed` list: update the bridge resource or the policy. For other failures, fix the policy and publish again, or fix the host or bridge and select **Retry now**. |
 | **Failed** says another program holds the port (`port_in_use`) | Another Collector or agent on the host already listens on a port the policy uses, often `4317` or `4318` for OTLP. Stop that program, or change the receiver's port in the policy and publish again. If applications send to that receiver, point their OTLP endpoint at the new port too. A host's first policy has nothing earlier to fall back to, so the Supervisor keeps restarting the Collector until the port is free or you publish a policy it can run. |
 | Connected, but **Health** shows **Degraded** | Open the Collector and check **Exporter failures** (exporter failure counters increased in the last 5 minutes, for example from an invalid write token or unreachable destination) and **Component health** (for OpAMP-reported component errors). |
 | Kubernetes Collector pods keep restarting after a publish | Kubernetes Collectors do not validate a version before running it. Fleet warns in review when a policy uses components the Collector Contrib (`otelcol-contrib`) image lacks. Publish a fixed version, or restore the previous one (see [roll back](policies.md#see-past-versions-and-roll-back)). |
