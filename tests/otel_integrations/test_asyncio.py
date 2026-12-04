@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import sys
 from asyncio.events import Handle
-from collections.abc import Callable
 from contextvars import ContextVar
 from functools import partial
 from typing import Any
@@ -102,7 +101,7 @@ def test_asyncio_to_thread_partial_callable_instance(
     worker_context: ContextVar[str] = ContextVar('worker_context')
     worker_error = AttributeError('worker failed', name='__name__')
     original_to_thread = asyncio.to_thread
-    original_get_func_name = getattr(otel_asyncio, '_get_func_name', None)
+    original_get_func_name = getattr(otel_asyncio, '_get_func_name')
 
     class Work:
         def __call__(self, value: int, *, offset: int = 0) -> tuple[int, str]:
@@ -127,7 +126,7 @@ def test_asyncio_to_thread_partial_callable_instance(
         asyncio.run(main())
 
     assert asyncio.to_thread is original_to_thread
-    assert getattr(otel_asyncio, '_get_func_name', None) is original_get_func_name
+    assert getattr(otel_asyncio, '_get_func_name') is original_get_func_name
     assert [span['name'] for span in exporter.exported_spans_as_dict()] == ['asyncio to_thread-named_work']
     data = metrics_reader.get_metrics_data()
     assert data is not None
@@ -148,10 +147,7 @@ def test_asyncio_to_thread_partial_callable_instance(
         assert name is None or isinstance(name, str)
         assert isinstance(state, str)
         counts[name, state] = point.count
-    expected_counts: dict[tuple[str | None, str], int] = {('named_work', 'finished'): 1}
-    if original_get_func_name is not None:
-        expected_counts.update({(None, 'finished'): 2, (None, 'exception'): 1})
-    assert counts == expected_counts
+    assert counts == {('named_work', 'finished'): 1, (None, 'finished'): 2, (None, 'exception'): 1}
 
 
 @pytest.mark.parametrize('include_counter', [False, True])
@@ -305,14 +301,11 @@ def test_instrument_asyncio_cleanup_after_error() -> None:
 def test_instrument_asyncio_restores_hooks_if_setup_fails(monkeypatch: pytest.MonkeyPatch) -> None:
     instrumentor = AsyncioInstrumentor()
     original_run = Handle._run
-    original_get_func_name = getattr(otel_asyncio, '_get_func_name', None)
+    original_get_func_name = getattr(otel_asyncio, '_get_func_name')
 
     def fail(**kwargs: Any) -> None:
         assert 'trace_coroutine' in vars(instrumentor)
-        if original_get_func_name is None:
-            assert 'trace_to_thread' in vars(instrumentor)
-        else:
-            assert getattr(otel_asyncio, '_get_func_name') is not original_get_func_name
+        assert getattr(otel_asyncio, '_get_func_name') is not original_get_func_name
         raise RuntimeError('setup failed')
 
     monkeypatch.setattr(instrumentor, 'instrument', fail)
@@ -320,8 +313,7 @@ def test_instrument_asyncio_restores_hooks_if_setup_fails(monkeypatch: pytest.Mo
         logfire.instrument_asyncio()
 
     assert 'trace_coroutine' not in vars(instrumentor)
-    assert 'trace_to_thread' not in vars(instrumentor)
-    assert getattr(otel_asyncio, '_get_func_name', None) is original_get_func_name
+    assert getattr(otel_asyncio, '_get_func_name') is original_get_func_name
     assert Handle._run is original_run
 
 
@@ -342,9 +334,8 @@ def test_instrument_asyncio_keeps_coroutine_if_wrapper_creation_fails(monkeypatc
         asyncio.run(main())
 
 
-@pytest.mark.parametrize('legacy_name_lookup', [False, True])
 def test_asyncio_to_thread_keeps_worker_if_name_lookup_fails(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, legacy_name_lookup: bool
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     class Work:
         def __call__(self) -> int:
@@ -353,22 +344,7 @@ def test_asyncio_to_thread_keeps_worker_if_name_lookup_fails(
     class WorkWithBrokenName(Work):
         @property
         def __name__(self) -> str:
-            if legacy_name_lookup:
-                raise AttributeError('worker name lookup failed', name='other_attribute')
             raise RuntimeError('worker name lookup failed')
-
-    if legacy_name_lookup:
-
-        def trace_to_thread(self: AsyncioInstrumentor, worker: partial[int]) -> partial[int]:
-            _ = worker.func.__name__  # Older OpenTelemetry reads the partial target's name inline.
-            return worker
-
-        def wrap_to_thread_func(self: AsyncioInstrumentor, worker: partial[int]) -> Callable[..., int]:
-            return self.trace_to_thread(worker)
-
-        monkeypatch.delattr(otel_asyncio, '_get_func_name', raising=False)
-        monkeypatch.setattr(AsyncioInstrumentor, 'trace_to_thread', trace_to_thread)
-        monkeypatch.setattr(AsyncioInstrumentor, 'wrap_to_thread_func', wrap_to_thread_func, raising=False)
 
     monkeypatch.delenv('PYTEST_CURRENT_TEST')  # Exercise the production internal error handler.
 
@@ -378,7 +354,12 @@ def test_asyncio_to_thread_keeps_worker_if_name_lookup_fails(
         assert asyncio.run(asyncio.to_thread(partial(WorkWithBrokenName()))) == 42
 
     assert 'worker name lookup failed' in caplog.text
-    assert 'trace_to_thread' not in vars(AsyncioInstrumentor())
+
+
+def test_instrument_asyncio_requires_latest_dependency(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(otel_asyncio, '__version__', '0.66b2')
+    with pytest.raises(RuntimeError, match=r'opentelemetry-instrumentation-asyncio >= 0\.66b3'):
+        logfire.instrument_asyncio()
 
 
 def test_instrument_asyncio_missing_dependency(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -7,17 +7,14 @@ from typing import TYPE_CHECKING, Any, cast
 from weakref import ReferenceType, WeakKeyDictionary, ref
 
 from ..async_ import log_slow_callbacks
-from ..utils import handle_internal_errors
+from ..utils import get_version, handle_internal_errors
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
-    from types import ModuleType
-
-    from opentelemetry.instrumentation.asyncio import AsyncioInstrumentor
 
     from ..main import Logfire
 
-    _ThreadWorker = Callable[..., Any]
+_MINIMUM_VERSION = '0.66b3'
 
 
 def instrument_asyncio(
@@ -31,9 +28,15 @@ def instrument_asyncio(
         if exc.name not in {'opentelemetry.instrumentation', 'opentelemetry.instrumentation.asyncio'}:
             raise
         raise RuntimeError(
-            '`logfire.instrument_asyncio()` requires `opentelemetry-instrumentation-asyncio`. '
+            f'`logfire.instrument_asyncio()` requires `opentelemetry-instrumentation-asyncio >= {_MINIMUM_VERSION}`. '
             "Install it with `pip install 'logfire[asyncio]'`."
         ) from exc
+
+    if get_version(otel_asyncio.__version__) < get_version(_MINIMUM_VERSION):
+        raise RuntimeError(
+            f'`logfire.instrument_asyncio()` requires `opentelemetry-instrumentation-asyncio >= {_MINIMUM_VERSION}`. '
+            "Upgrade it with `pip install --upgrade 'logfire[asyncio]'`."
+        )
 
     instrumentor = otel_asyncio.AsyncioInstrumentor()
     if instrumentor.is_instrumented_by_opentelemetry:
@@ -66,7 +69,9 @@ def instrument_asyncio(
     with ExitStack() as patches:
         instrumentor.trace_coroutine = trace_coroutine
         patches.callback(delattr, instrumentor, 'trace_coroutine')
-        _patch_to_thread_name_lookup(otel_asyncio, instrumentor, patches)
+        original_get_func_name = getattr(otel_asyncio, '_get_func_name')
+        setattr(otel_asyncio, '_get_func_name', _get_func_name)
+        patches.callback(setattr, otel_asyncio, '_get_func_name', original_get_func_name)
         instrumentor.instrument(**kwargs)
         restore_patches = patches.pop_all()
 
@@ -83,31 +88,6 @@ def instrument_asyncio(
                 instrumentor.uninstrument()
 
     return cleanup()
-
-
-def _patch_to_thread_name_lookup(
-    otel_asyncio: ModuleType, instrumentor: AsyncioInstrumentor, patches: ExitStack
-) -> None:
-    original_get_func_name = getattr(otel_asyncio, '_get_func_name', None)
-    if original_get_func_name is None:
-        # Older OpenTelemetry releases look up the name inline in trace_to_thread.
-        original_trace_to_thread = cast('Callable[[_ThreadWorker], _ThreadWorker]', instrumentor.trace_to_thread)
-
-        def trace_to_thread(func: _ThreadWorker) -> _ThreadWorker:
-            with handle_internal_errors:
-                try:
-                    return original_trace_to_thread(func)
-                except AttributeError as exc:
-                    if exc.name != '__name__':
-                        raise
-            return func
-
-        instrumentor.trace_to_thread = trace_to_thread
-        patches.callback(delattr, instrumentor, 'trace_to_thread')
-        return
-
-    setattr(otel_asyncio, '_get_func_name', _get_func_name)
-    patches.callback(setattr, otel_asyncio, '_get_func_name', original_get_func_name)
 
 
 @handle_internal_errors
