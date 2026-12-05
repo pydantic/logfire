@@ -154,11 +154,19 @@ def test_unsupported_partition_stops_before_aws_calls(release: Release, region: 
     assert not manifest.exists()
 
 
-def test_template_endpoint_and_failure_backup_permissions() -> None:
-    template = json.loads(
-        (Path(__file__).parents[1] / 'docs/assets/cloudformation/logfire-firehose-v2.json').read_text()
-    )
-    assert template['Resources']['MetricStream']['Properties']['OutputFormat'] == 'opentelemetry1.0'
+@pytest.mark.parametrize(
+    ('version', 'output_format', 'sha256'),
+    [
+        ('v1', 'json', '51c9d30f52b1dbbc112d4b6d0bf5eb6168a6ad8d7d2b17b40728d305994106f1'),
+        ('v2', 'opentelemetry1.0', 'e99a3daca0972ed23f0f8604484c2b63880eb9c8a227f509b3d4b3d69abbe832'),
+    ],
+)
+def test_template_endpoint_and_failure_backup_permissions(version: str, output_format: str, sha256: str) -> None:
+    source = Path(__file__).parents[1] / f'docs/assets/cloudformation/logfire-firehose-{version}.json'
+    data = source.read_bytes()
+    assert hashlib.sha256(data).hexdigest() == sha256
+    template = json.loads(data)
+    assert template['Resources']['MetricStream']['Properties']['OutputFormat'] == output_format
     pattern = template['Parameters']['LogfireEndpoint']['AllowedPattern']
     assert re.fullmatch(pattern, 'https://telemetry.example.test')
     for invalid in ['https://host/path', 'https://host?x=1', 'https://host#fragment', 'https://user@host']:

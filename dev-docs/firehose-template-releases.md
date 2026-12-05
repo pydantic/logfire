@@ -7,6 +7,8 @@ CloudFormation does not accept a generic HTTPS server or Google Cloud Storage UR
 See the [supported quick-create URL formats](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/cfn-console-create-stacks-quick-create-links.html).
 Downloadable copies can use another host.
 
+Roll out the compatible Direct Firehose receiver before directing users to version 2. Verify delivery from an AWS metric stream through to stored statistics on that deployment.
+
 Publish to an existing public template bucket with the AWS CLI:
 
 ```bash

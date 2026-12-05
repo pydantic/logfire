@@ -9,7 +9,7 @@ Amazon Data Firehose buffers the data and delivers it to Logfire over HTTPS.
 !!! warning "Experimental"
     This feature is experimental. Contact Pydantic for access.
     Your Logfire deployment must enable Firehose ingestion.
-    Confirm support for both selected signals with your administrator before you create resources.
+    Before you create AWS resources for metrics, confirm that your deployment's Direct Firehose endpoint accepts CloudWatch OpenTelemetry 1.0 metric streams.
     This guide does not enable Firehose on your deployment.
 
 ## Before you start
@@ -70,7 +70,7 @@ Organization lifetime policies apply to generated tokens. Update the stack when 
 Open CloudFormation and choose **Create stack → With new resources → Upload a template file**.
 The downloaded file contains the endpoint and setup ID. It does not contain a token.
 
-You can also [download the unconfigured version 2 template](https://raw.githubusercontent.com/pydantic/logfire/main/docs/assets/cloudformation/logfire-firehose-v2.json).
+You can also [download the unconfigured version 2 template](https://raw.githubusercontent.com/pydantic/logfire/e99321170e8f7c161d505d2f5be9d8ce5606e27d/docs/assets/cloudformation/logfire-firehose-v2.json).
 Enter the endpoint and a distinct setup ID yourself when you use this file.
 CloudFormation masks the write token with `NoEcho`.
 Enter the token only in AWS. Do not put it in a launch URL or source control.
