@@ -9,7 +9,7 @@ from typing import Any
 
 import opentelemetry.instrumentation.asyncio as otel_asyncio
 import pytest
-from dirty_equals import IsFloat
+from dirty_equals import IsFloat, IsInt
 from inline_snapshot import snapshot
 from opentelemetry.instrumentation.asyncio import AsyncioInstrumentor
 from opentelemetry.sdk.metrics.export import ExponentialHistogram, InMemoryMetricReader, Sum
@@ -30,6 +30,8 @@ def test_instrument_asyncio(monkeypatch: pytest.MonkeyPatch, exporter: TestExpor
 
     async def main() -> None:
         with logfire.span('parent'):
+            # Unrelated callbacks also advance the clock used to timestamp spans.
+            asyncio.get_running_loop().call_soon(lambda: None)
             assert await asyncio.create_task(work()) == 42
 
     with logfire.instrument_asyncio(slow_duration=100):
@@ -42,14 +44,15 @@ def test_instrument_asyncio(monkeypatch: pytest.MonkeyPatch, exporter: TestExpor
     assert Handle._run is original_run
     assert asyncio.create_task is original_create_task
     assert 'trace_coroutine' not in vars(AsyncioInstrumentor())
-    assert exporter.exported_spans_as_dict(parse_json_attributes=True, include_instrumentation_scope=True) == snapshot(
+    spans = exporter.exported_spans_as_dict(parse_json_attributes=True, include_instrumentation_scope=True)
+    assert spans == snapshot(
         [
             {
                 'name': 'asyncio coro-work',
                 'context': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
                 'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
-                'start_time': 5000000000,
-                'end_time': 6000000000,
+                'start_time': IsInt(gt=0),
+                'end_time': IsInt(gt=0),
                 'instrumentation_scope': 'opentelemetry.instrumentation.asyncio',
                 'attributes': {'logfire.span_type': 'span', 'logfire.msg': 'asyncio coro-work'},
             },
@@ -57,8 +60,8 @@ def test_instrument_asyncio(monkeypatch: pytest.MonkeyPatch, exporter: TestExpor
                 'name': 'parent',
                 'context': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
                 'parent': None,
-                'start_time': 2000000000,
-                'end_time': 9000000000,
+                'start_time': IsInt(gt=0),
+                'end_time': IsInt(gt=0),
                 'instrumentation_scope': 'logfire',
                 'attributes': {
                     'code.filepath': 'test_asyncio.py',
@@ -88,6 +91,9 @@ def test_instrument_asyncio(monkeypatch: pytest.MonkeyPatch, exporter: TestExpor
             },
         ]
     )
+
+    child, parent = spans
+    assert parent['start_time'] < child['start_time'] < child['end_time'] < parent['end_time']
 
     with logfire.instrument_asyncio(slow_duration=100):
         assert Handle._run is not original_run
