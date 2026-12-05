@@ -16,7 +16,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
-TEMPLATE = Path(__file__).resolve().parents[1] / 'docs/assets/cloudformation/logfire-firehose-v1.json'
+TEMPLATE = Path(__file__).resolve().parents[1] / 'docs/assets/cloudformation/logfire-firehose-v2.json'
 
 
 def main() -> None:
@@ -49,7 +49,7 @@ def main() -> None:
         parser.error('The public template must not contain a default write token')
     run('cloudformation', 'validate-template', '--template-body', f'file://{TEMPLATE}')
     digest = hashlib.sha256(source).hexdigest()
-    key = f'firehose/v1/{digest}.json'
+    key = f'firehose/v2/{digest}.json'
     url = f'https://s3.{args.region}.amazonaws.com/{args.bucket}/{key}'
     try:
         with urlopen(url, timeout=30) as response:
@@ -86,7 +86,7 @@ def main() -> None:
     if args.output_template is not None:
         args.output_template.write_bytes(source)
     args.output_manifest.write_text(
-        json.dumps({'version': 'v1', 'sha256': digest, 'templateUrl': url}, indent=2) + '\n'
+        json.dumps({'version': 'v2', 'sha256': digest, 'templateUrl': url}, indent=2) + '\n'
     )
     print(f'Published and verified {url}')
 
