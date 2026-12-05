@@ -1,5 +1,22 @@
 # Release Notes
 
+## [v6.2.0] (2026-12-05)
+
+* Add asyncio instrumentation by @alexmojaki in [#2998](https://github.com/pydantic/logfire/pull/2998)
+* Add Botocore instrumentation for Boto3 and Bedrock by @alexmojaki in [#2990](https://github.com/pydantic/logfire/pull/2990)
+* Add urllib3 instrumentation by @alexmojaki in [#2989](https://github.com/pydantic/logfire/pull/2989)
+* Make rich an optional dependency of logfire-sdk by @samuelcolvin in [#2889](https://github.com/pydantic/logfire/pull/2889)
+* Allow custom span names on logging methods by @alexmojaki in [#2983](https://github.com/pydantic/logfire/pull/2983)
+* Prefer an installed console command over a same-named local file in logfire run by @alexmojaki in [#2968](https://github.com/pydantic/logfire/pull/2968)
+* Record cache read and write tokens on litellm spans by @basil-k-aji-dev in [#2976](https://github.com/pydantic/logfire/pull/2976)
+* Don't label OpenAI Agents LiteLLM generation spans as OpenAI by @basil-k-aji-dev in [#2974](https://github.com/pydantic/logfire/pull/2974)
+* Record reasoning from chat completions as reasoning parts in gen_ai.output.messages by @basil-k-aji-dev in [#2975](https://github.com/pydantic/logfire/pull/2975)
+* Mark failed MCP tool calls as errors by @Koobi33 in [#2985](https://github.com/pydantic/logfire/pull/2985)
+* Preserve reasoning in Chat Completions input traces by @pcbeingused33 in [#2993](https://github.com/pydantic/logfire/pull/2993)
+* Don't open an empty Claude Agent SDK chat span for each parallel tool result by @SanyamWadhwa07 in [#3005](https://github.com/pydantic/logfire/pull/3005)
+* feat(openai): record gen_ai.usage.reasoning.output_tokens by @basil-k-aji-dev in [#3003](https://github.com/pydantic/logfire/pull/3003)
+* feat(openai): record gen_ai.request.choice.count when n is not 1 by @basil-k-aji-dev in [#3002](https://github.com/pydantic/logfire/pull/3002)
+
 ## [v6.1.0] (2026-11-30)
 
 * Remove legacy Python CLI commands by @alexmojaki in [#2893](https://github.com/pydantic/logfire/pull/2893)
@@ -1584,3 +1601,4 @@ First release from new repo!
 [v6.0.0]: https://github.com/pydantic/logfire/compare/v5.6.0...v6.0.0
 [v6.0.1]: https://github.com/pydantic/logfire/compare/v6.0.0...v6.0.1
 [v6.1.0]: https://github.com/pydantic/logfire/compare/v6.0.1...v6.1.0
+[v6.2.0]: https://github.com/pydantic/logfire/compare/v6.1.0...v6.2.0
