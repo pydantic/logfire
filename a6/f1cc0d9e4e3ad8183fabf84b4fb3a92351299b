@@ -1,0 +1,62 @@
+CHANGELOG.md
+  s_25ba14dad1b750::t_3c456933aaddf4 5
+  s_25ba14dad1b750::t_9ac6e0c9b310e8 6-7
+  h_d9dd17644dded9 9
+  s_25ba14dad1b750::t_328e598220c071 3-4
+  h_d9dd17644dded9 8,10-19,1604
+logfire-api/logfire_api/__init__.pyi
+  h_d9dd17644dded9 19,26,46,57,83-89
+logfire-api/logfire_api/_internal/async_.pyi
+  h_d9dd17644dded9 4,12
+logfire-api/logfire_api/_internal/config.pyi
+  h_d9dd17644dded9 23
+logfire-api/logfire_api/_internal/exporters/console.pyi
+  h_d9dd17644dded9 3,12,72
+logfire-api/logfire_api/_internal/exporters/processor_wrapper.pyi
+  h_d9dd17644dded9 3
+logfire-api/logfire_api/_internal/exporters/wrapper.pyi
+  h_d9dd17644dded9 11,44,51
+logfire-api/logfire_api/_internal/integrations/asyncio_.pyi
+  h_d9dd17644dded9 1-9
+logfire-api/logfire_api/_internal/integrations/botocore.pyi
+  h_d9dd17644dded9 1-8
+logfire-api/logfire_api/_internal/integrations/mcp.pyi
+  h_d9dd17644dded9 3
+logfire-api/logfire_api/_internal/integrations/openai_agents.pyi
+  h_d9dd17644dded9 9,12
+logfire-api/logfire_api/_internal/integrations/urllib3.pyi
+  h_d9dd17644dded9 1-5
+logfire-api/logfire_api/_internal/main.pyi
+  h_d9dd17644dded9 49,51,70-71,88,103,109,124,130,145,151,166,172,189,196,211,217,232,238,247,321,343,400-422,433,435-439,442,570,927-967,1120-1145
+logfire-api/logfire_api/_internal/maybe_rich.pyi
+  h_d9dd17644dded9 1-22
+logfire-api/pyproject.toml
+  h_d9dd17644dded9 7
+logfire-sdk/pyproject.toml
+  h_d9dd17644dded9 7
+logfire/pyproject.toml
+  h_d9dd17644dded9 7,47,56-90
+uv.lock
+  h_d9dd17644dded9 2883,3041,3372
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a6f1cc0d9e4e3ad8183fabf84b4fb3a92351299b",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_25ba14dad1b750": {
+      "agent_id": {
+        "tool": "github-copilot-jetbrains",
+        "id": "1796488791001",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
