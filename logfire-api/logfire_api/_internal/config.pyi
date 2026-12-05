@@ -20,6 +20,7 @@ from .http_transport import install_connection_policy as install_connection_poli
 from .integrations.executors import instrument_executors as instrument_executors
 from .logs import ProxyLoggerProvider as ProxyLoggerProvider
 from .main import Logfire as Logfire
+from .maybe_rich import print_project_url as print_project_url
 from .metrics import ProxyMeterProvider as ProxyMeterProvider
 from .regions import LOGFIRE_TOKEN_REGION_PATTERN as LOGFIRE_TOKEN_REGION_PATTERN, REGIONS as REGIONS
 from .scrubbing import BaseScrubber as BaseScrubber, NOOP_SCRUBBER as NOOP_SCRUBBER, Scrubber as Scrubber, ScrubbingOptions as ScrubbingOptions
