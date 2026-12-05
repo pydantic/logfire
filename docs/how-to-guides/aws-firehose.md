@@ -47,7 +47,7 @@ Avoid collecting the same metrics through both Firehose and an OpenTelemetry Col
 2. To create a token, click **Create write token**. Logfire creates a dedicated key that can only send data to this project and copies it.
    If copying fails, copy the visible token. Save it before leaving the Logfire page.
    To use an existing project write token, clear **Create a dedicated write token for Firehose** and keep that token ready instead.
-   Click **Launch in AWS** to open CloudFormation.
+   Click **Download CloudFormation template** and upload the file in CloudFormation. If your deployment offers **Launch in AWS**, you can use that link.
    The endpoint, setup ID, and logs-and-metrics default are filled in.
 3. In AWS, choose the source account and region. Review these parameters:
 
@@ -67,17 +67,16 @@ CloudFormation does not prefill secret parameters from a quick-create link.
 Paste the token into its masked field in AWS.
 Organization lifetime policies apply to generated tokens. Update the stack when you rotate an expiring token.
 
-For a manual setup, expand **Manual setup and template details** to download the template.
 Open CloudFormation and choose **Create stack → With new resources → Upload a template file**.
 The downloaded file contains the endpoint and setup ID. It does not contain a token.
 
-You can also [download the unconfigured version 1 template](https://s3.us-east-1.amazonaws.com/pydantic-logfire-templates-dev-e9ec7424/firehose/v1/51c9d30f52b1dbbc112d4b6d0bf5eb6168a6ad8d7d2b17b40728d305994106f1.json).
+You can also [download the unconfigured version 2 template](https://raw.githubusercontent.com/pydantic/logfire/main/docs/assets/cloudformation/logfire-firehose-v2.json).
 Enter the endpoint and a distinct setup ID yourself when you use this file.
 CloudFormation masks the write token with `NoEcho`.
 Enter the token only in AWS. Do not put it in a launch URL or source control.
 
 The stack creates a delivery stream for each selected signal.
-It subscribes the selected log group and creates a JSON metric stream for the selected namespace.
+It subscribes the selected log group and creates an OpenTelemetry 1.0 metric stream for the selected namespace.
 It does not include metrics from linked AWS accounts.
 The delivery streams use GZIP, a 1 MiB buffer, a 60-second buffer interval, and a 300-second retry window.
 Keep log decompression, message extraction, and Lambda transformations disabled.
@@ -116,15 +115,14 @@ Open Logs and Metrics to inspect the data:
 - Each metric point retains its namespace, metric name, statistic, and dimensions.
   A dimension identifies a source resource, such as an EC2 instance.
 
-The JSON format provides `min`, `max`, `sum`, and `count` for each sampling window.
+CloudWatch sends an OpenTelemetry Summary with `min`, `max`, `sum`, and `count` for each sampling window.
 Logfire stores each statistic as a gauge, which is a value for that window.
 It also derives `Average` as `sum / count` when the count is positive and the result is finite.
 For example, a sum of 90 and a count of 3 produce an average of 30.
 These four source statistics normally produce five stored data points per sample.
-Additional statistics produce more points.
-Logfire preserves fractional sample counts and does not infer histogram buckets or a counter interval.
-Counts and trimmed counts use the dimensionless unit `1`. Percentile ranks use `%`.
-Each metric point keeps the original CloudWatch unit in its `Unit` attribute.
+Each configured percentile produces one additional point, such as `p99`.
+Sample count is a whole number and uses unit `1`. Each point keeps the stream's OpenTelemetry unit in its `Unit` attribute. The resource identifies the source metric stream with `aws.exporter.arn`.
+AWS exports trimmed statistics, Winsorized means, percentile ranks, and interquartile means only in its JSON stream format.
 Use these gauge values directly. Do not calculate counter rates from them.
 
 ## Troubleshooting
@@ -132,7 +130,7 @@ Use these gauge values directly. Do not calculate counter rates from them.
 **No data arrives.** Check the account, region, log group, namespace, and project token.
 Check each delivery stream separately in AWS.
 Inspect incoming records, HTTP delivery success, data freshness, and delivery error logs.
-CloudWatch metric streams must use **JSON** output for this endpoint.
+CloudWatch metric streams must use **OpenTelemetry 1.0.0** output for this endpoint.
 Local development hostnames are not reachable from Firehose.
 
 **AWS reports an HTTP error.** For `401` or `403`, check the write token.

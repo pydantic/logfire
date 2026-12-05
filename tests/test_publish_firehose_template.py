@@ -72,8 +72,8 @@ def test_existing_release_preserves_verified_bytes(release: Release) -> None:
     run, source, manifest, bundle, commands, _, requests = release
     run()
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
-    url = f'https://s3.us-east-1.amazonaws.com/example-templates/firehose/v1/{digest}.json'
-    assert json.loads(manifest.read_text()) == {'version': 'v1', 'sha256': digest, 'templateUrl': url}
+    url = f'https://s3.us-east-1.amazonaws.com/example-templates/firehose/v2/{digest}.json'
+    assert json.loads(manifest.read_text()) == {'version': 'v2', 'sha256': digest, 'templateUrl': url}
     assert bundle.read_bytes() == source.read_bytes()
     assert requests == [url, url]
     assert not any('put-object' in command for command in commands)
@@ -88,7 +88,7 @@ def test_new_release_requires_conditional_upload(release: Release, status: int) 
     assert len(uploads) == 1
     upload = uploads[0]
     assert upload[upload.index('--if-none-match') + 1] == '*'
-    assert upload[upload.index('--key') + 1] == f'firehose/v1/{hashlib.sha256(source.read_bytes()).hexdigest()}.json'
+    assert upload[upload.index('--key') + 1] == f'firehose/v2/{hashlib.sha256(source.read_bytes()).hexdigest()}.json'
     assert manifest.exists()
 
 
@@ -156,8 +156,9 @@ def test_unsupported_partition_stops_before_aws_calls(release: Release, region: 
 
 def test_template_endpoint_and_failure_backup_permissions() -> None:
     template = json.loads(
-        (Path(__file__).parents[1] / 'docs/assets/cloudformation/logfire-firehose-v1.json').read_text()
+        (Path(__file__).parents[1] / 'docs/assets/cloudformation/logfire-firehose-v2.json').read_text()
     )
+    assert template['Resources']['MetricStream']['Properties']['OutputFormat'] == 'opentelemetry1.0'
     pattern = template['Parameters']['LogfireEndpoint']['AllowedPattern']
     assert re.fullmatch(pattern, 'https://telemetry.example.test')
     for invalid in ['https://host/path', 'https://host?x=1', 'https://host#fragment', 'https://user@host']:
