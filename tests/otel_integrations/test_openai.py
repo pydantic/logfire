@@ -326,6 +326,18 @@ def request_handler(request: httpx2.Request) -> httpx2.Response:
                     object='text_completion',
                 ),
             ]
+            if (json_body.get('stream_options') or {}).get('include_usage'):
+                # Requested usage arrives in a final chunk without choices.
+                completion_chunks.append(
+                    completion.Completion(
+                        id='3',
+                        choices=[],
+                        created=3,
+                        model='gpt-3.5-turbo-instruct',
+                        object='text_completion',
+                        usage=completion_usage.CompletionUsage(completion_tokens=3, prompt_tokens=6, total_tokens=9),
+                    )
+                )
             return httpx2.Response(
                 200, text=''.join(f'data: {chunk.model_dump_json()}\n\n' for chunk in completion_chunks)
             )
@@ -3279,9 +3291,13 @@ def test_completions_stream(instrumented_client: openai.Client, exporter: TestEx
         prompt='What is four plus five?',
         stream=True,
     )
-    combined = ''.join(chunk.choices[0].text for chunk in response if chunk.choices[0].text)
+    combined = ''.join(chunk.choices[0].text for chunk in response if chunk.choices and chunk.choices[0].text)
     assert combined == 'The answer is Nine'
-    assert exporter.exported_spans_as_dict(parse_json_attributes=True) == snapshot(
+    spans = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    attributes = spans[-1]['attributes']
+    assert not any(key.startswith('gen_ai.usage.') for key in attributes)
+    assert 'operation.cost' not in attributes
+    assert spans == snapshot(
         [
             {
                 'name': 'Completion with {request_data[model]!r}',
@@ -3358,6 +3374,8 @@ def test_completions_stream(instrumented_client: openai.Client, exporter: TestEx
                         {'role': 'assistant', 'parts': [{'type': 'text', 'content': 'The answer is Nine'}]}
                     ],
                     'response_data': {'combined_chunk_content': 'The answer is Nine', 'chunk_count': 2},
+                    'gen_ai.response.id': '3',
+                    'gen_ai.response.finish_reasons': ['stop', 'stop', 'stop'],
                     'logfire.json_schema': {
                         'type': 'object',
                         'properties': {
@@ -3371,6 +3389,9 @@ def test_completions_stream(instrumented_client: openai.Client, exporter: TestEx
                             'duration': {},
                             'response_data': {'type': 'object'},
                             'gen_ai.output.messages': {'type': 'array'},
+                            'gen_ai.response.id': {},
+                            'gen_ai.response.model': {},
+                            'gen_ai.response.finish_reasons': {'type': 'array'},
                         },
                     },
                     'gen_ai.response.model': 'gpt-3.5-turbo-instruct',
@@ -3378,6 +3399,27 @@ def test_completions_stream(instrumented_client: openai.Client, exporter: TestEx
             },
         ]
     )
+
+
+def test_completions_stream_with_usage(instrumented_client: openai.Client, exporter: TestExporter) -> None:
+    response = instrumented_client.completions.create(
+        model='gpt-3.5-turbo-instruct',
+        prompt='What is four plus five?',
+        stream=True,
+        stream_options={'include_usage': True},
+    )
+    chunks = list(response)
+    assert not chunks[-1].choices
+    assert chunks[-1].usage is not None
+
+    attributes = exporter.exported_spans_as_dict(parse_json_attributes=True)[-1]['attributes']
+    assert attributes['gen_ai.response.id'] == '3'
+    assert attributes['gen_ai.response.model'] == 'gpt-3.5-turbo-instruct'
+    assert attributes['gen_ai.response.finish_reasons'] == ['stop', 'stop', 'stop']
+    assert attributes['gen_ai.usage.input_tokens'] == 6
+    assert attributes['gen_ai.usage.output_tokens'] == 3
+    assert attributes['gen_ai.usage.raw'] == {'completion_tokens': 3, 'prompt_tokens': 6, 'total_tokens': 9}
+    assert attributes['operation.cost'] == 1.5e-05
 
 
 def test_embeddings(instrumented_client: openai.Client, exporter: TestExporter) -> None:
@@ -5449,6 +5491,33 @@ def test_completion_stream_state_version_v2_empty_content() -> None:
     result = state.get_attributes({})
     assert 'response_data' not in result
     assert 'gen_ai.output.messages' not in result
+
+
+def test_completion_stream_state_response_metadata() -> None:
+    """Chunks without an id, model or finish reason (as in mid-stream chunks) leave the response attributes unset."""
+    from openai.types import completion, completion_choice
+
+    from logfire._internal.integrations.llm_providers.openai import (
+        OpenaiCompletionStreamState,
+        _versioned_stream_cls,  # pyright: ignore[reportPrivateUsage]
+    )
+
+    stream_cls = _versioned_stream_cls(OpenaiCompletionStreamState, frozenset({2}))
+    state = stream_cls()
+    state.record_chunk(
+        completion.Completion(
+            id='',
+            choices=[completion_choice.CompletionChoice.model_construct(finish_reason=None, index=0, text='Hello')],
+            created=1,
+            model='',
+            object='text_completion',
+        )
+    )
+
+    result = state.get_attributes({})
+    assert result == snapshot(
+        {'gen_ai.output.messages': [{'role': 'assistant', 'parts': [{'type': 'text', 'content': 'Hello'}]}]}
+    )
 
 
 def test_completion_stream_state_v1_only() -> None:
