@@ -1,0 +1,20 @@
+tests/otel_integrations/test_asyncio.py
+  s_ab5169ef09f9cb::t_da82378627054d 12,33-34,47-48,54-55,63-64,95-96
+  s_ab5169ef09f9cb::t_bd7692e1212ac8 97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4d7f2740a356ee2931efb6ae86fb27ab2c93c283",
+  "prompts": {},
+  "sessions": {
+    "s_ab5169ef09f9cb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24775-ef21-75d3-9a3d-db6b98cff76c",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
