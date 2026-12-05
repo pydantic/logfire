@@ -9,7 +9,8 @@ Amazon Data Firehose buffers the data and delivers it to Logfire over HTTPS.
 !!! warning "Experimental"
     This feature is experimental. Contact Pydantic for access.
     Your Logfire deployment must enable Firehose ingestion.
-    Before you create AWS resources for metrics, confirm that your deployment's Direct Firehose endpoint accepts CloudWatch OpenTelemetry 1.0 metric streams.
+    Before you create AWS resources, confirm that your deployment supports each signal you select.
+    For metrics, the Direct Firehose endpoint must accept CloudWatch OpenTelemetry 1.0 metric streams.
     This guide does not enable Firehose on your deployment.
 
 ## Before you start
