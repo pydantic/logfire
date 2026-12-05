@@ -5237,6 +5237,46 @@ def test_convert_responses_inputs_function_call_non_string_args() -> None:
     )
 
 
+def test_convert_responses_inputs_function_call_output_content_list() -> None:
+    """A tool can return a list of content parts, e.g. an image; each one is converted like message content."""
+    from logfire._internal.integrations.llm_providers.openai import convert_responses_inputs_to_semconv
+
+    inputs: list[dict[str, Any]] = [
+        {
+            'type': 'function_call_output',
+            'call_id': 'call_1',
+            'output': [
+                {'type': 'input_text', 'text': 'Here is the chart'},
+                {'type': 'input_image', 'image_url': 'https://example.com/chart.png', 'detail': 'auto'},
+                {'type': 'input_file', 'file_id': 'file_123'},
+            ],
+        },
+        {'type': 'function_call_output', 'call_id': 'call_2', 'output': []},
+    ]
+
+    input_messages, _ = convert_responses_inputs_to_semconv(inputs, None)
+
+    assert input_messages == snapshot(
+        [
+            {
+                'role': 'tool',
+                'parts': [
+                    {
+                        'type': 'tool_call_response',
+                        'id': 'call_1',
+                        'response': [
+                            {'type': 'text', 'content': 'Here is the chart'},
+                            {'type': 'uri', 'uri': 'https://example.com/chart.png', 'modality': 'image'},
+                            {'type': 'file', 'file_id': 'file_123', 'modality': 'document'},
+                        ],
+                    }
+                ],
+            },
+            {'role': 'tool', 'parts': [{'type': 'tool_call_response', 'id': 'call_2', 'response': []}]},
+        ]
+    )
+
+
 def test_convert_responses_inputs_unknown_type() -> None:
     """Test convert_responses_inputs_to_semconv with unknown type."""
     from logfire._internal.integrations.llm_providers.openai import convert_responses_inputs_to_semconv
