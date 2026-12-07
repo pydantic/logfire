@@ -1022,6 +1022,34 @@ def test_exception(exporter: TestExporter) -> None:
     ]
 
 
+def test_output_encoding_cannot_represent_text(exporter: TestExporter) -> None:
+    try:
+        1 / 0  # type: ignore
+    except ZeroDivisionError:
+        logfire.exception('error ✓ {a}', a='test')
+
+    # Like stdout redirected to a file on Windows, which uses a legacy code page by default.
+    buffer = io.BytesIO()
+    out = io.TextIOWrapper(buffer, encoding='cp1252')
+    SimpleConsoleSpanExporter(output=out, colors='never', include_timestamp=False, include_attributes=True).export(
+        exporter.exported_spans
+    )
+    out.flush()
+    assert buffer.getvalue().decode('cp1252').splitlines() == snapshot(
+        [
+            'error \\u2713 test',
+            "| a='test'",
+            '| ZeroDivisionError: division by zero',
+            '| Traceback (most recent call last):',
+            IsStr(regex=r'\|   File ".+", line \d+, in test_output_encoding_cannot_represent_text'),
+            '|     1 / 0  # type: ignore',
+            '|     ~~^~~',
+            '| ZeroDivisionError: division by zero',
+            '',
+        ]
+    )
+
+
 def test_console_exporter_invalid_text(capsys: pytest.CaptureFixture[str]) -> None:
     logfire.configure(
         send_to_logfire=False,
