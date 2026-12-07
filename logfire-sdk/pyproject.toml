@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "logfire-sdk"
-version = "6.1.0"
+version = "6.2.0"
 description = "The best Python observability tool! 🪵🔥"
 requires-python = ">=3.11"
 authors = [
@@ -68,6 +68,7 @@ aiohttp = ["opentelemetry-instrumentation-aiohttp-client >= 0.42b0"]
 aiohttp-client = ["opentelemetry-instrumentation-aiohttp-client >= 0.42b0"]
 aiohttp-server = ["opentelemetry-instrumentation-aiohttp-server >= 0.55b0"]
 botocore = ["opentelemetry-instrumentation-botocore >= 0.42b0"]
+asyncio = ["opentelemetry-instrumentation-asyncio >= 0.66b3"]
 celery = ["opentelemetry-instrumentation-celery >= 0.42b0"]
 django = ["opentelemetry-instrumentation-django >= 0.42b0", "opentelemetry-instrumentation-asgi >= 0.42b0"]
 fastapi = ["opentelemetry-instrumentation-fastapi >= 0.42b0"]

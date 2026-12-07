@@ -56,6 +56,7 @@ REQUEST_MODEL = 'gen_ai.request.model'
 RESPONSE_MODEL = 'gen_ai.response.model'
 
 # Request parameters
+REQUEST_CHOICE_COUNT = 'gen_ai.request.choice.count'
 REQUEST_MAX_TOKENS = 'gen_ai.request.max_tokens'
 REQUEST_TEMPERATURE = 'gen_ai.request.temperature'
 REQUEST_TOP_P = 'gen_ai.request.top_p'
@@ -74,6 +75,7 @@ INPUT_TOKENS = 'gen_ai.usage.input_tokens'
 OUTPUT_TOKENS = 'gen_ai.usage.output_tokens'
 CACHE_READ_INPUT_TOKENS = 'gen_ai.usage.cache_read.input_tokens'
 CACHE_CREATION_INPUT_TOKENS = 'gen_ai.usage.cache_creation.input_tokens'
+REASONING_OUTPUT_TOKENS = 'gen_ai.usage.reasoning.output_tokens'
 USAGE_RAW = 'gen_ai.usage.raw'
 
 # Message content

@@ -7,7 +7,7 @@ Send new CloudWatch logs and metric samples to a Logfire project without running
 Amazon Data Firehose buffers the data and delivers it to Logfire over HTTPS.
 
 !!! warning "Experimental"
-    The Cloud onboarding guide is available in staging and local development.
+    This feature is experimental. Contact Pydantic for access.
     Your Logfire deployment must enable Firehose ingestion.
     Confirm support for both selected signals with your administrator before you create resources.
     This guide does not enable Firehose on your deployment.

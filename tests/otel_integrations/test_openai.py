@@ -47,6 +47,60 @@ def request_handler(request: httpx2.Request) -> httpx2.Response:
     assert request.method == 'POST'
     if request.url == 'https://api.openai.com/v1/chat/completions':
         json_body = json.loads(request.content)
+        if json_body['model'] == 'o3-reasoning':
+            reasoning_usage = completion_usage.CompletionUsage(
+                completion_tokens=50,
+                prompt_tokens=10,
+                total_tokens=60,
+                completion_tokens_details=completion_usage.CompletionTokensDetails(reasoning_tokens=37),
+            )
+            if json_body.get('stream'):
+                reasoning_chunks = [
+                    cc_chunk.ChatCompletionChunk(
+                        id='1',
+                        choices=[
+                            cc_chunk.Choice(
+                                index=0,
+                                delta=cc_chunk.ChoiceDelta(content='Nine', role='assistant'),
+                                finish_reason='stop',
+                            )
+                        ],
+                        created=1,
+                        model='o3-reasoning',
+                        object='chat.completion.chunk',
+                    ),
+                    cc_chunk.ChatCompletionChunk(
+                        id='1',
+                        choices=[],
+                        created=1,
+                        model='o3-reasoning',
+                        object='chat.completion.chunk',
+                        usage=reasoning_usage,
+                    ),
+                ]
+                return httpx2.Response(
+                    200,
+                    text=''.join(
+                        f'data: {chunk.model_dump_json(exclude_unset=True)}\n\n' for chunk in reasoning_chunks
+                    ),
+                )
+            return httpx2.Response(
+                200,
+                json=chat_completion.ChatCompletion(
+                    id='test_id',
+                    choices=[
+                        chat_completion.Choice(
+                            finish_reason='stop',
+                            index=0,
+                            message=chat_completion_message.ChatCompletionMessage(content='Nine', role='assistant'),
+                        ),
+                    ],
+                    created=1634720000,
+                    model='o3-reasoning',
+                    object='chat.completion',
+                    usage=reasoning_usage,
+                ).model_dump(mode='json'),
+            )
         if json_body.get('stream'):
             if json_body['messages'][0]['content'] == 'empty response chunk':
                 return httpx2.Response(200, text='data: []\n\n')
@@ -518,6 +572,43 @@ def test_sync_chat_completions(instrumented_client: openai.Client, exporter: Tes
             }
         ]
     )
+
+
+def test_sync_chat_completions_reasoning_tokens(instrumented_client: openai.Client, exporter: TestExporter) -> None:
+    response = instrumented_client.chat.completions.create(
+        model='o3-reasoning', messages=[{'role': 'user', 'content': 'What is four plus five?'}]
+    )
+    assert response.choices[0].message.content == 'Nine'
+    (span,) = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    assert span['attributes']['gen_ai.usage.reasoning.output_tokens'] == 37
+    assert span['attributes']['gen_ai.usage.output_tokens'] == 50
+
+
+def test_sync_chat_completions_stream_reasoning_tokens(
+    instrumented_client: openai.Client, exporter: TestExporter
+) -> None:
+    response = instrumented_client.chat.completions.create(
+        model='o3-reasoning',
+        messages=[{'role': 'user', 'content': 'What is four plus five?'}],
+        stream=True,
+        stream_options={'include_usage': True},
+    )
+    assert ''.join(chunk.choices[0].delta.content or '' for chunk in response if chunk.choices) == 'Nine'
+    spans = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    span = next(x for x in spans if x['name'].startswith('streaming response'))
+    assert span['attributes']['gen_ai.usage.reasoning.output_tokens'] == 37
+    assert span['attributes']['gen_ai.usage.output_tokens'] == 50
+
+
+async def test_async_chat_completions_reasoning_tokens(
+    instrumented_async_client: openai.AsyncClient, exporter: TestExporter
+) -> None:
+    response = await instrumented_async_client.chat.completions.create(
+        model='o3-reasoning', messages=[{'role': 'user', 'content': 'What is four plus five?'}]
+    )
+    assert response.choices[0].message.content == 'Nine'
+    (span,) = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    assert span['attributes']['gen_ai.usage.reasoning.output_tokens'] == 37
 
 
 def test_sync_chat_completions_with_all_request_params(
@@ -4810,6 +4901,45 @@ def test_get_endpoint_config_completions_v1_and_v2() -> None:
     assert config.span_data['gen_ai.input.messages'] == snapshot(
         [{'role': 'user', 'parts': [{'type': 'text', 'content': 'Hello'}]}]
     )
+
+
+def _choice_count_attribute(url: str, json_data: dict[str, Any]) -> Any:
+    from logfire._internal.integrations.llm_providers.openai import get_endpoint_config
+
+    class MockOptions:
+        pass
+
+    options = MockOptions()
+    options.url = url  # type: ignore
+    options.json_data = json_data  # type: ignore
+    return get_endpoint_config(options, version=2).span_data.get('gen_ai.request.choice.count')  # type: ignore
+
+
+@pytest.mark.parametrize('url', ['/chat/completions', '/completions'])
+def test_request_choice_count_recorded_when_not_one(url: str) -> None:
+    assert _choice_count_attribute(url, {'model': 'gpt-4', 'n': 3}) == 3
+
+
+@pytest.mark.parametrize('url', ['/chat/completions', '/completions'])
+def test_request_choice_count_omitted_when_one_or_absent(url: str) -> None:
+    assert _choice_count_attribute(url, {'model': 'gpt-4', 'n': 1}) is None
+    assert _choice_count_attribute(url, {'model': 'gpt-4'}) is None
+    assert _choice_count_attribute(url, {'model': 'gpt-4', 'n': None}) is None
+
+
+@pytest.mark.parametrize('url', ['/embeddings', '/images/generations', '/responses'])
+def test_request_choice_count_not_recorded_for_other_endpoints(url: str) -> None:
+    assert _choice_count_attribute(url, {'model': 'gpt-4', 'n': 3}) is None
+
+
+def test_sync_chat_completions_request_choice_count(instrumented_client: openai.Client, exporter: TestExporter) -> None:
+    instrumented_client.chat.completions.create(
+        model='gpt-4',
+        messages=[{'role': 'user', 'content': 'What is four plus five?'}],
+        n=3,
+    )
+    [span] = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    assert span['attributes']['gen_ai.request.choice.count'] == 3
 
 
 def test_convert_responses_inputs_no_instructions() -> None:

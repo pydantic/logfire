@@ -31,6 +31,7 @@ from .semconv import (
     INPUT_MESSAGES,
     OPERATION_NAME,
     OUTPUT_MESSAGES,
+    REQUEST_CHOICE_COUNT,
     REQUEST_FREQUENCY_PENALTY,
     REQUEST_MAX_TOKENS,
     REQUEST_MODEL,
@@ -111,6 +112,11 @@ def _extract_request_parameters(json_data: dict[str, Any], span_data: dict[str, 
 
     if (tools := json_data.get('tools')) is not None:
         span_data[TOOL_DEFINITIONS] = json.dumps(_without_credentials(tools))
+
+
+def _extract_choice_count(json_data: dict[str, Any], span_data: dict[str, Any]) -> None:
+    if (n := json_data.get('n')) is not None and n != 1:
+        span_data[REQUEST_CHOICE_COUNT] = n
 
 
 def _without_credentials(
@@ -235,6 +241,7 @@ def get_endpoint_config(
             return EndpointConfig(message_template='', span_data={})
 
         span_data = common_attrs('chat')
+        _extract_choice_count(json_data, span_data)
 
         if 2 in versions:
             # Convert messages to semantic convention format
@@ -262,6 +269,7 @@ def get_endpoint_config(
         )
     elif url == '/completions':
         span_data = common_attrs('text_completion')
+        _extract_choice_count(json_data, span_data)
         if 2 in versions:
             prompt_messages = convert_completions_prompt_to_semconv(json_data.get('prompt'))
             if prompt_messages:
@@ -852,6 +860,7 @@ def get_openai_usage_attributes(response: Any, base_url: str | None = None) -> d
     # Chat completions report cached prompt tokens under `prompt_tokens_details`, the Responses API
     # under `input_tokens_details`. Cache reads are `cached_tokens` and cache writes `cache_write_tokens`.
     details = getattr(usage, 'prompt_tokens_details', None) or getattr(usage, 'input_tokens_details', None)
+    output_details = getattr(usage, 'completion_tokens_details', None) or getattr(usage, 'output_tokens_details', None)
     return get_usage_attributes(
         response,
         usage,
@@ -862,6 +871,7 @@ def get_openai_usage_attributes(response: Any, base_url: str | None = None) -> d
         provider_url=base_url,
         cache_read_tokens=getattr(details, 'cached_tokens', None),
         cache_write_tokens=getattr(details, 'cache_write_tokens', None),
+        reasoning_tokens=getattr(output_details, 'reasoning_tokens', None),
     )
 
 

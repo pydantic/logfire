@@ -544,6 +544,11 @@ class _ConversationState:
 
     def handle_user_message(self) -> None:
         """Handle UserMessage: open a new chat span for the next LLM call."""
+        # The CLI sends each result of parallel tool calls in its own UserMessage,
+        # all before the single LLM call that follows them.
+        if self._current_span is not None and not self._current_output_parts:
+            self._current_span.set_attribute(INPUT_MESSAGES, list(self._history))
+            return
         self.open_chat_span()
 
     def handle_assistant_message(self, message: AssistantMessage) -> None:

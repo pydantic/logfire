@@ -40,7 +40,7 @@ If a package you are using is not listed in this documentation, please let us kn
 - _Logging Libraries_: Standard Library Logging, Loguru, Structlog
 - _Testing_: Pytest
 - _Sandboxed code execution_: Pydantic Monty
-- and more, such as Stripe, AWS Lambda, and system metrics.
+- and more, such as Stripe, AWS Lambda, asyncio, and system metrics.
 
 The below table lists these integrations and any corresponding `logfire.instrument_<package>()` calls:
 
@@ -64,6 +64,7 @@ The below table lists these integrations and any corresponding `logfire.instrume
 | [smolagents](llms/smolagents.md)          | AI Agent Framework      | N/A (OpenInference instrumentor)                                                                                                                                       |
 | [Strands Agents](llms/strands.md)         | AI Agent Framework      | N/A (native OpenTelemetry support)                                                                                                                                     |
 | [ASGI](web-frameworks/asgi.md)            | Web Framework Interface | [`logfire.instrument_asgi()`][logfire.Logfire.instrument_asgi]                                                                                                         |
+| [Asyncio](asyncio.md)                    | Async Runtime           | [`logfire.instrument_asyncio()`][logfire.Logfire.instrument_asyncio]                                                                                                   |
 | [AWS Lambda](aws-lambda.md)               | Cloud Function          | [`logfire.instrument_aws_lambda()`][logfire.Logfire.instrument_aws_lambda]                                                                                             |
 | [Asyncpg](databases/asyncpg.md)           | Database                | [`logfire.instrument_asyncpg()`][logfire.Logfire.instrument_asyncpg]                                                                                                   |
 | [BigQuery](databases/bigquery.md)         | Database                | N/A (built in, no config needed)                                                                                                                                       |

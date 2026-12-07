@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Never
 
 from opentelemetry import context
 from opentelemetry.sdk._logs import LogRecordProcessor, ReadableLogRecord, ReadWriteLogRecord
@@ -86,7 +86,7 @@ class WrapperLogExporter(LogRecordExporter):
     def force_flush(self, timeout_millis: int = 10_000) -> bool:
         return self.exporter.force_flush(timeout_millis)
 
-    def shutdown(self):
+    def shutdown(self, **_kwargs: Never) -> None:
         return self.exporter.shutdown()
 
 
@@ -99,7 +99,7 @@ class WrapperLogProcessor(LogRecordProcessor):
     def on_emit(self, log_record: ReadWriteLogRecord) -> None:
         return self.processor.on_emit(log_record)
 
-    def shutdown(self):
+    def shutdown(self, **_kwargs: Never) -> None:
         return self.processor.shutdown()
 
     def force_flush(self, timeout_millis: int = 30000):

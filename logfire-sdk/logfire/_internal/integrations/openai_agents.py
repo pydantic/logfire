@@ -43,6 +43,7 @@ from logfire._internal.integrations.llm_providers.openai import (
 )
 from logfire._internal.integrations.llm_providers.semconv import (
     CACHE_READ_INPUT_TOKENS,
+    REASONING_OUTPUT_TOKENS,
     RESPONSE_FINISH_REASONS,
     RESPONSE_ID,
     provider_attrs,
@@ -411,6 +412,14 @@ def attributes_from_span_data(
                 )
                 if isinstance(cached_tokens, int) and cached_tokens:
                     attributes[CACHE_READ_INPUT_TOKENS] = cached_tokens
+                output_details = usage.get('output_tokens_details')
+                reasoning_tokens = (
+                    cast('dict[str, Any]', output_details).get('reasoning_tokens')
+                    if isinstance(output_details, dict)
+                    else None
+                )
+                if isinstance(reasoning_tokens, int) and reasoning_tokens:
+                    attributes[REASONING_OUTPUT_TOKENS] = reasoning_tokens
         elif isinstance(span_data, TranscriptionSpanData):
             if 'input' in attributes:  # pragma: no branch
                 attributes['input'] = {k: v for k, v in attributes['input'].items() if k != 'data'}

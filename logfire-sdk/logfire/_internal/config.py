@@ -389,6 +389,11 @@ class MetricsOptions:
             aggregation=DropAggregation(),
         ),
         View(
+            meter_name='opentelemetry.instrumentation.asyncio',
+            instrument_name='asyncio.process.created',
+            aggregation=DropAggregation(),
+        ),
+        View(
             instrument_type=Histogram,
             aggregation=ExponentialBucketHistogramAggregation(),
         ),
@@ -412,6 +417,7 @@ class MetricsOptions:
     The default views include:
 
     - **Dropping all 'meta' metrics from the OpenTelemetry SDK** to avoid unnecessary noise and overhead.
+    - **Dropping the asyncio operation counter**, whose counts are available in the duration histogram.
     - **Exponential bucket histogram aggregation** for all `Histogram` instruments, which provides
       better resolution and smaller payload sizes compared to fixed-bucket histograms.
     - **Attribute filtering** for the `http.server.active_requests` `UpDownCounter`, limiting

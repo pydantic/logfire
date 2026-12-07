@@ -618,6 +618,79 @@ async def test_tool_hooks_find_their_conversation(exporter: TestExporter) -> Non
 
 
 @pytest.mark.anyio
+async def test_parallel_tool_results_lead_to_one_chat_span(exporter: TestExporter) -> None:
+    """The CLI sends each result of parallel tool calls in its own UserMessage, but the model is called once."""
+    logfire_instance = logfire.DEFAULT_LOGFIRE_INSTANCE.with_settings(custom_scope_suffix='claude_agent_sdk')
+
+    with logfire_instance.span('root') as root_span:
+        state = _ConversationState(logfire=logfire_instance, root_span=root_span, input_messages=[])
+        _set_state(state)
+        try:
+            ctx: HookContext = {'signal': None}
+            state.open_chat_span()
+            state.handle_assistant_message(
+                AssistantMessage(
+                    content=[
+                        ToolUseBlock(id='tool_a', name='Bash', input={'command': 'echo alpha'}),
+                        ToolUseBlock(id='tool_b', name='Bash', input={'command': 'echo beta'}),
+                    ],
+                    model='claude-haiku-4-5',
+                )
+            )
+            await pre_tool_use_hook({'tool_name': 'Bash', 'tool_input': {'command': 'echo alpha'}}, 'tool_a', ctx)
+            await pre_tool_use_hook({'tool_name': 'Bash', 'tool_input': {'command': 'echo beta'}}, 'tool_b', ctx)
+            await post_tool_use_hook({'tool_name': 'Bash', 'tool_response': 'alpha'}, 'tool_a', ctx)
+            state.handle_user_message()
+            await post_tool_use_hook({'tool_name': 'Bash', 'tool_response': 'beta'}, 'tool_b', ctx)
+            state.handle_user_message()
+            state.handle_assistant_message(
+                AssistantMessage(content=[TextBlock(text='alpha and beta')], model='claude-haiku-4-5')
+            )
+            state.close()
+        finally:
+            _clear_state(state)
+
+    chat_spans = [
+        span['attributes']
+        for span in exporter.exported_spans_as_dict(parse_json_attributes=True)
+        if span['name'].startswith('chat')
+    ]
+    assert [span.get('gen_ai.output.messages') for span in chat_spans] == snapshot(
+        [
+            [
+                {
+                    'role': 'assistant',
+                    'parts': [
+                        {'type': 'tool_call', 'id': 'tool_a', 'name': 'Bash', 'arguments': {'command': 'echo alpha'}},
+                        {'type': 'tool_call', 'id': 'tool_b', 'name': 'Bash', 'arguments': {'command': 'echo beta'}},
+                    ],
+                }
+            ],
+            [{'role': 'assistant', 'parts': [{'type': 'text', 'content': 'alpha and beta'}]}],
+        ]
+    )
+    assert chat_spans[1]['gen_ai.input.messages'] == snapshot(
+        [
+            {
+                'role': 'assistant',
+                'parts': [
+                    {'type': 'tool_call', 'id': 'tool_a', 'name': 'Bash', 'arguments': {'command': 'echo alpha'}},
+                    {'type': 'tool_call', 'id': 'tool_b', 'name': 'Bash', 'arguments': {'command': 'echo beta'}},
+                ],
+            },
+            {
+                'role': 'tool',
+                'parts': [{'type': 'tool_call_response', 'id': 'tool_a', 'name': 'Bash', 'response': 'alpha'}],
+            },
+            {
+                'role': 'tool',
+                'parts': [{'type': 'tool_call_response', 'id': 'tool_b', 'name': 'Bash', 'response': 'beta'}],
+            },
+        ]
+    )
+
+
+@pytest.mark.anyio
 async def test_waiting_tool_hook_finds_announcing_conversation() -> None:
     """A waiting hook follows the announcement from A, even when B is the newest conversation."""
     logfire_instance = logfire.DEFAULT_LOGFIRE_INSTANCE.with_settings(custom_scope_suffix='claude_agent_sdk')

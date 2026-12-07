@@ -30,7 +30,7 @@ Use this checklist when creating, changing, reviewing, or auditing a Logfire int
   - With `_UNSET` representing omission, include `None` in a public parameter type only when it has a useful meaning distinct from omission and other accepted values. Check the upstream behavior, including environment-variable fallbacks. Prefer an empty collection for disabling collection-based settings when upstream accepts it, and document how explicit values override inherited configuration.
   - For OTel contrib instrumentors, inspect their source code to determine the parameters they accept and their types, then use those on the Logfire wrapper.
   - Tracer/logger/meter providers are an exception, they should be obtained from a Logfire instance rather than exposed in the public API.
-  - Add `**kwargs: Any` to also pass through any future upstream parameters. Allow these to override the tracer/meter/logger provider parameters just in case an advanced user needs this, but don't document or test it, e.g. `upstream_instrumentor(**{'tracer_provider': logfire_instance.config.get_tracer_provider(), **kwargs})`.
+  - Add `**kwargs: Any` to pass through future upstream parameters. In the docstring, describe this as compatibility with future upstream options. Document existing upstream options explicitly. Allow these to override the tracer/meter/logger provider parameters just in case an advanced user needs this, but don't document or test it, e.g. `upstream_instrumentor(**{'tracer_provider': logfire_instance.config.get_tracer_provider(), **kwargs})`.
 - Required: keep optional-library imports lazy so importing Logfire does not require every integration dependency.
 - Required: keep typing rigorous, including tests. Contain unavoidable dynamic patching or untyped upstream boundaries rather than spreading `Any` or blanket suppressions.
 - Conditional: if possible without footguns, a `logfire.instrument_*` method should work with zero arguments and instrument globally.
@@ -74,7 +74,9 @@ Use this checklist when creating, changing, reviewing, or auditing a Logfire int
 ## Preserving application behavior
 
 - Required: preserve arguments, return values, object identity where significant, exceptions, and library side effects.
-- Required: keep instrumentation failures from breaking otherwise successful application work, using the repository's internal-error handling conventions where appropriate. Do not swallow application exceptions.
+- Required: use `handle_internal_errors` liberally around instrumentation work that runs alongside application code. Guard wrapper creation, hooks, metadata capture, and telemetry emission wherever a failure could interrupt the application or replace its exception.
+  - Use `@handle_internal_errors` for instrumentation-only hooks whose caller can accept `None`. Use `with handle_internal_errors:` around instrumentation inside a wrapper that must return a value. Establish a fallback first, such as the original callable or coroutine, so the application can continue if instrumentation fails.
+  - Keep application calls and awaits outside the guard so their return values, exceptions, and cancellation propagate normally.
   - Inspect whether upstream instrumentation catches exceptions raised by user hooks. If it does not, wrap the hooks with `handle_internal_errors` so hook failures are logged without interrupting application operations or replacing their exceptions. Test both successful and failed operations.
 - Required: preserve function metadata and binding behavior where wrapping affects them.
 - Conditional: preserve positional arguments, keyword arguments, custom subclasses, inherited methods, and calls through `super()` for APIs that allow them.
@@ -142,12 +144,29 @@ Use this checklist when creating, changing, reviewing, or auditing a Logfire int
 
 - Required: follow `dev-docs/documentation-style-guide.md` for public documentation, including plain-language explanations of unfamiliar terms.
 - Conditional: add or update the integration page, integrations index, and `docs/navigation.yml` when introducing or changing a public integration. An existing general page may suffice when it accurately covers the feature.
+- For Python integration guides, use this structure by default:
+
+  1. **What you'll capture** explains what Logfire records by default and what readers must opt into.
+  2. `{{ before_you_start() }}` provides shared prerequisites before installation when the example assumes a Logfire project and credentials.
+  3. **Installation** gives the install instructions.
+  4. **Usage** shows the runnable example and highlights the instrumentation calls.
+  5. **Verify** tells readers what telemetry to look for and where to find it.
+  6. **Troubleshooting** explains how to diagnose and fix likely problems.
+
+  Most guides will also need sections for integration-specific topics such as capture controls,
+  advanced configuration, or reference links. Use task-specific headings when they help readers find
+  a step, and keep installation and usage in separate sections.
 - Use `{{ install_logfire(extras=['...']) }}` in the docs when an extra is required for the integration, and `{{ install_logfire() }}` when no extra is required. Do not hardcode `pip install logfire[extra]` in the docs.
   - Assume the integrated library is already installed; omit separate instructions to install it. Include it only in combined installation instructions for a larger demo that also needs packages beyond Logfire and the integrated library.
 - Required: explain what users will capture, prerequisites, installation, configuration order, and a complete runnable example with the instrumentation change easy to spot.
 - Required: describe supported versions, capture defaults, significant limitations, process-wide effects, and repeated-call behavior where these affect user decisions. A lower bound that is enforced by the extra (e.g. a minimum version of `opentelemetry-instrumentation-fastapi` as opposed to `fastapi` itself) doesn't need to be documented since the user doesn't have to think about it. A lower bound that is at least a year old doesn't need to be documented unless it is a significant limitation. Supporting all versions doesn't need to be documented.
   - Don't state which upstream package version was used to verify documented defaults, either in guides or API docstrings. Check both when updating this wording. Include version details only when they explain behavior users need to account for.
 - Required: provide a concrete verification step with expected telemetry and troubleshooting for likely failures.
+  - When directing readers to the Live view, use a source-relative link such as `../guides/web-ui/live.md` from a page in `docs/integrations/`. Omit the `docs/` prefix.
+  - When a global instrumentor keeps the first installation's configuration, explain this under **Troubleshooting**. The original configuration stays active after a second call, even from a separate Logfire instance created with `logfire.configure(local=True)`. Explain why telemetry keeps going to the original destination and how to restart the process with the desired configuration and a single global installation.
+- Conditional: when an integration emits metrics, give them a dedicated section. Name the metrics and explain
+  what they measure, their units, and the labels readers can group or filter by. Show a representative result
+  and a query readers can run to answer a practical question about the data.
 - Required: provide a minimal, complete, runnable python code example that users can copy and run to verify the integration works.
   - This should be a 'hello world' intended to demonstrate the integration, not the library. Assume readers already know basic usage of the integrated library. Omit explanations of ordinary library setup, authentication, or API usage; keep the runnable example complete and focus on adding and verifying instrumentation.
   - Aim for one file, or as few as possible.
@@ -159,6 +178,7 @@ Use this checklist when creating, changing, reviewing, or auditing a Logfire int
   - Avoid manual spans unless they demonstrate context the integration does not already capture. In particular,
     do not wrap an instrumented operation in a second span that describes the same operation.
   - Use `hl_lines` to highlight the instrumentation method calls, particularly `logfire.configure()` and `logfire.instrument_*()`.
+- Keep instrumentation context-manager usage and cleanup details in the API reference by default. Include them in the guide when the normal setup requires a context manager.
 - Conditional: mention `logfire run` on an integration page only when there is integration-specific behavior,
   setup, or a limitation to explain. Omit generic auto-instrumentation instructions from the page.
 - Required: keep install commands, method signatures, examples, API-reference links, and actual behavior consistent.

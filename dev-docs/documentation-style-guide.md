@@ -485,6 +485,9 @@ it, not all required day one):
 5. **Only then, an LLM review pass**: non-blocking inline suggestions on the human-judgment issues
    linters can't catch (does it open with the outcome? is the term defined? is the consequence stated?).
 
+Keep inline `noqa` directives out of code examples. When an example deliberately demonstrates
+behavior the linter flags, set `skip-lint="true"` on its code fence and explain the behavior in the example.
+
 ### Persona testing
 Before a high-traffic page ships, feed it to an agent role-playing the target reader (above all the
 **cross-field newcomer** from §1) and ask: where did you get lost, what term stopped you, what

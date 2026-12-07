@@ -46,7 +46,9 @@ from flask.app import Flask
 from litestar import Litestar
 from opentelemetry.context import Context as Context
 from opentelemetry.instrumentation.asgi.types import ClientRequestHook, ClientResponseHook, ServerRequestHook
+from opentelemetry.instrumentation.urllib3 import RequestInfo as RequestInfo
 from opentelemetry.metrics import CallbackT as CallbackT, Counter, Histogram, UpDownCounter, _Gauge as Gauge
+from opentelemetry.propagators.textmap import TextMapPropagator
 from opentelemetry.sdk.trace import ReadableSpan, Span
 from opentelemetry.trace import SpanContext, SpanKind
 from opentelemetry.util import types as otel_types
@@ -65,6 +67,8 @@ from surrealdb.connections.sync_template import SyncTemplate
 from types import ModuleType
 from typing import Any, Callable, Literal, LiteralString, TypeVar, overload
 from typing_extensions import ParamSpec, Unpack
+from urllib3.connectionpool import HTTPConnectionPool as HTTPConnectionPool
+from urllib3.response import HTTPResponse as HTTPResponse
 from wsgiref.types import WSGIApplication
 
 ExcInfo = SysExcInfo | BaseException | bool | None
@@ -81,7 +85,7 @@ class Logfire:
     def config(self) -> LogfireConfig: ...
     @property
     def resource_attributes(self) -> Mapping[str, Any]: ...
-    def trace(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
+    def trace(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
         """Log a trace message.
 
         ```py
@@ -96,12 +100,13 @@ class Logfire:
             msg_template: The message to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
 
                 Set to `True` to use the currently handled exception.
         """
-    def debug(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
+    def debug(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
         """Log a debug message.
 
         ```py
@@ -116,12 +121,13 @@ class Logfire:
             msg_template: The message to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
 
                 Set to `True` to use the currently handled exception.
         """
-    def info(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
+    def info(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
         """Log an info message.
 
         ```py
@@ -136,12 +142,13 @@ class Logfire:
             msg_template: The message to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
 
                 Set to `True` to use the currently handled exception.
         """
-    def notice(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
+    def notice(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
         """Log a notice message.
 
         ```py
@@ -156,12 +163,13 @@ class Logfire:
             msg_template: The message to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
 
                 Set to `True` to use the currently handled exception.
         """
-    def warning(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
+    def warning(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
         """Log a warning message.
 
         ```py
@@ -178,13 +186,14 @@ class Logfire:
             msg_template: The message to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
 
                 Set to `True` to use the currently handled exception.
         """
     warn = warning
-    def error(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
+    def error(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
         """Log an error message.
 
         ```py
@@ -199,12 +208,13 @@ class Logfire:
             msg_template: The message to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
 
                 Set to `True` to use the currently handled exception.
         """
-    def fatal(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
+    def fatal(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
         """Log a fatal message.
 
         ```py
@@ -219,12 +229,13 @@ class Logfire:
             msg_template: The message to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
 
                 Set to `True` to use the currently handled exception.
         """
-    def exception(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _exc_info: ExcInfo = True, **attributes: Any) -> None:
+    def exception(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _exc_info: ExcInfo = True, **attributes: Any) -> None:
         """The same as `error` but with `_exc_info=True` by default.
 
         This means that a traceback will be logged for any currently handled exception.
@@ -233,6 +244,7 @@ class Logfire:
             msg_template: The message to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
         """
@@ -306,7 +318,7 @@ class Logfire:
             logfire.info('new log {a=}', a=a)
         ```
         """
-    def log(self, level: LevelName | int, msg_template: str, attributes: dict[str, Any] | None = None, tags: Sequence[str] | None = None, exc_info: ExcInfo = False, console_log: bool | None = None) -> None:
+    def log(self, level: LevelName | int, msg_template: str, attributes: dict[str, Any] | None = None, tags: Sequence[str] | None = None, exc_info: ExcInfo = False, console_log: bool | None = None, _span_name: str | None = None) -> None:
         """Log a message.
 
         ```py
@@ -328,6 +340,7 @@ class Logfire:
 
                 Set to `True` to use the currently handled exception.
             console_log: Whether to log to the console, defaults to `True`.
+            _span_name: The span name. If not provided, the `msg_template` will be used.
         """
     def with_tags(self, *tags: str) -> Logfire:
         """A new Logfire instance which always uses the given tags.
@@ -384,6 +397,29 @@ class Logfire:
         Returns:
             Whether every component that reports a status flushed successfully.
         """
+    def instrument_asyncio(self, slow_duration: float = 0.1, **kwargs: Any) -> AbstractContextManager[None]:
+        """Measure asyncio operations and log slow event loop callbacks.
+
+        Install at application startup. OpenTelemetry records metrics by default and
+        creates spans for the operations selected by its environment variables.
+        See the [asyncio guide](../../integrations/asyncio.md) and the
+        [OpenTelemetry asyncio documentation](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/asyncio/asyncio.html).
+
+        Asyncio instrumentation is process-wide. If OpenTelemetry asyncio instrumentation is
+        already active, this call returns a no-op context manager, even on a different Logfire
+        instance created with `logfire.configure(local=True)`. The first installation's settings
+        stay active. To add slow-callback warnings to an existing OpenTelemetry installation,
+        see [slow callbacks](../../integrations/asyncio.md#find-what-blocks-the-event-loop).
+
+        Args:
+            slow_duration: The threshold in seconds for [logging slow callbacks](../../integrations/asyncio.md#find-what-blocks-the-event-loop).
+            **kwargs: Passed through for compatibility with future OpenTelemetry asyncio options.
+
+        Returns:
+            A context manager that removes both patches on exit if this call installed them.
+                Installation takes effect immediately and applies across the process.
+                Use the context manager only when you control the process-wide lifecycle.
+        """
     def url_from_eval(self, report: EvaluationReport[Any, Any, Any]) -> str | None:
         """Generate a Logfire URL to view an evaluation report.
 
@@ -394,12 +430,16 @@ class Logfire:
             The URL string, or `None` if the project URL or trace/span IDs are not available.
         """
     def log_slow_async_callbacks(self, slow_duration: float = 0.1) -> AbstractContextManager[None]:
-        """Log a warning whenever a function running in the asyncio event loop blocks for too long.
+        """Log a warning when a callback or a step of an asyncio task holds up the event loop.
 
-        This works by patching the `asyncio.events.Handle._run` method.
+        This legacy helper enables slow-callback warnings on their own. Use
+        `logfire.instrument_asyncio()` to also collect metrics or trace selected asyncio operations.
+
+        See the [slow callbacks guide](../../integrations/asyncio.md#find-what-blocks-the-event-loop)
+        for setup, an example, and how to read the warning.
 
         Args:
-            slow_duration: the threshold in seconds for when a callback is considered slow.
+            slow_duration: The minimum blocking duration, in seconds, that triggers a warning.
 
         Returns:
             A context manager that will revert the patch when exited.
@@ -527,7 +567,7 @@ class Logfire:
         It records Monty sessions, executed code, inputs, outputs, external calls,
         exceptions, printed text, and pool metrics. Recorded values are subject to Logfire's configured scrubbing.
         """
-    def agent_sandboxes(self, *, api_key: str | None = None, url: str | None = None, max_processes: int | None | _Unset = ..., checkout_timeout: float | None | _Unset = ..., request_timeout: float | None | _Unset = ..., metadata: Callable[[], Mapping[str, str]] | None | _Unset = ..., connect_headers: Callable[[], Mapping[str, str]] | None | _Unset = ..., feed_duration_limit_grace: float | None | _Unset = ..., turn_duration_limit_grace: float | None | _Unset = ..., auto_resume: bool | _Unset = ..., **kwargs: Any) -> AsyncMontyRemote:
+    def agent_sandboxes(self, *, api_key: str | None = None, url: str | None = None, max_processes: int | None = ..., checkout_timeout: float | None = ..., request_timeout: float | None = ..., metadata: Callable[[], Mapping[str, str]] | None = ..., connect_headers: Callable[[], Mapping[str, str]] | None = ..., feed_duration_limit_grace: float | None = ..., turn_duration_limit_grace: float | None = ..., auto_resume: bool = ..., **kwargs: Any) -> AsyncMontyRemote:
         """Connect to Logfire Agent Sandboxes, remote Pydantic Monty workers hosted by Logfire.
 
         Requires the `agent-sandboxes` extra, e.g. `pip install 'logfire[agent-sandboxes]'`.
@@ -884,6 +924,47 @@ class Logfire:
             response_hook: A function called right before a span is finished for the response.
             **kwargs: Additional keyword arguments to pass to the OpenTelemetry `instrument` methods, for future compatibility.
         """
+    def instrument_urllib3(self, *, excluded_urls: str = ..., request_hook: Callable[[trace_api.Span, HTTPConnectionPool, RequestInfo], None] = ..., response_hook: Callable[[trace_api.Span, HTTPConnectionPool, HTTPResponse], None] = ..., url_filter: Callable[[str], str] = ..., captured_request_headers: list[str] = ..., captured_response_headers: list[str] = ..., sensitive_headers: list[str] = ..., **kwargs: Any) -> None:
+        """Instrument urllib3 connection pools throughout the process.
+
+        See the [urllib3 integration guide](../../integrations/http-clients/urllib3.md) for setup
+        and the [OpenTelemetry urllib3 reference](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html)
+        for upstream configuration.
+
+        OpenTelemetry keeps the first active installation and ignores later calls.
+        Omitted options use OpenTelemetry's defaults, which may change between releases.
+        Exceptions raised by request and response hooks are logged without interrupting the request.
+
+        Args:
+            excluded_urls: Comma-separated regular expressions for URLs to skip.
+                See [URL exclusions](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html#exclude-lists).
+                Defaults to the `OTEL_PYTHON_URLLIB3_EXCLUDED_URLS` environment variable,
+                falling back to `OTEL_PYTHON_EXCLUDED_URLS`.
+            request_hook: Called after creating the request span. Defaults to no hook.
+                See [request and response hooks](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html#request-response-hooks).
+            response_hook: Called before ending the response span. Defaults to no hook.
+                See [request and response hooks](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html#request-response-hooks).
+            url_filter: Transforms the URL recorded by OpenTelemetry.
+                Defaults to no filter. Pass `opentelemetry.util.http.redact_url` to redact embedded
+                credentials and recognized sensitive query parameters, or `remove_url_credentials`
+                from the same module to remove only embedded credentials.
+                If the filter raises, Logfire logs the error and records the unfiltered URL.
+                See [URL filtering](../../integrations/http-clients/urllib3.md#capture-controls).
+            captured_request_headers: Header name patterns to record from requests.
+                See [capture controls](../../integrations/http-clients/urllib3.md#capture-controls).
+                An empty list disables capture, overriding environment settings.
+                Defaults to the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_REQUEST` environment variable.
+            captured_response_headers: Header name patterns to record from responses.
+                See [capture controls](../../integrations/http-clients/urllib3.md#capture-controls).
+                An empty list disables capture, overriding environment settings.
+                Defaults to the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_CLIENT_RESPONSE` environment variable.
+            sensitive_headers: Case-insensitive regular expressions matching captured header names
+                whose values OpenTelemetry replaces with `[REDACTED]` before adding them to spans.
+                See [header sanitization](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/urllib3/urllib3.html#sanitizing-headers).
+                An empty list disables upstream header redaction, overriding environment settings.
+                Defaults to the `OTEL_INSTRUMENTATION_HTTP_CAPTURE_HEADERS_SANITIZE_FIELDS` environment variable.
+            **kwargs: Additional keyword arguments for the OpenTelemetry instrumentor.
+        """
     @overload
     def instrument_psycopg(self, conn_or_module: PsycopgConnection | Psycopg2Connection, **kwargs: Any) -> None: ...
     @overload
@@ -1035,6 +1116,32 @@ class Logfire:
 
         Returns:
             If a connection is provided, returns the instrumented connection. If no connection is provided, returns `None`.
+        """
+    def instrument_botocore(self, *, request_hook: Callable[[trace_api.Span, str, str, dict[str, Any]], None] = ..., response_hook: Callable[[trace_api.Span, str, str, dict[str, Any] | None], None] = ..., propagator: TextMapPropagator = ..., **kwargs: Any) -> None:
+        """Instrument boto3 and botocore so that spans are created for AWS API calls.
+
+        See the [Boto3 guide](../../integrations/boto3.md) and the
+        [OpenTelemetry Botocore documentation](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/botocore/botocore.html#api).
+        Instrumentation applies to all synchronous clients in the process, including existing clients.
+        Repeated calls warn and keep the first installation's settings.
+
+        Omitted options use upstream defaults, which may change between versions.
+        Exceptions raised by request and response hooks are logged without interrupting the AWS call.
+
+        Args:
+            request_hook: Called before the AWS request with the span, service name, operation name,
+                and request parameters. The upstream default is no hook.
+                See [request and response hooks](../../integrations/boto3.md#request-and-response-hooks).
+            response_hook: Called after the AWS request with the span, service name, operation name,
+                and response dictionary, or `None` when no response is available.
+                The upstream default is no hook.
+                See [request and response hooks](../../integrations/boto3.md#request-and-response-hooks).
+            propagator: Injects trace context into outgoing request headers. The upstream default is
+                `AwsXRayPropagator`. This controls outgoing headers independently of the
+                `distributed_tracing` configuration, which controls incoming context extraction.
+                See [trace context propagation](../../integrations/boto3.md#trace-context-propagation).
+            **kwargs: Additional keyword arguments passed to the
+                [OpenTelemetry instrument method](https://opentelemetry-python-contrib.readthedocs.io/en/latest/instrumentation/botocore/botocore.html#api).
         """
     def instrument_aws_lambda(self, lambda_handler: LambdaHandler, event_context_extractor: Callable[[LambdaEvent], Context] | None = None, **kwargs: Any) -> None:
         """Instrument AWS Lambda so that spans are automatically created for each invocation.
