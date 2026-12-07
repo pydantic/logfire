@@ -5,19 +5,19 @@ description: "Choose a provider, get a project API key, and verify a request thr
 
 # Send your first AI Gateway request
 
-The Gateway **Connect** tab gives you a working request for your region, provider, model, and project. You can use your existing SDK. You need a Logfire organization with a project.
+The Gateway **Connect** page gives you a working request for your region, provider, model, and project. You can use your existing SDK. You need a Logfire organization with a project.
 
 This flow is available on every Gateway plan, including Personal. [Per-key and organization-wide spending limits](spending-policies.md) are included too. Advanced controls have [separate plan and Early Access requirements](index.md#plan-availability).
 
 ## Choose a route
 
-1. Open [**AI Engineering → Gateway → Connect**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/connect) and check that the selected organization is the one you want to use.
+1. Open [**AI Inference → Gateway → Connect**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/connect) and check that the selected organization is the one you want to use.
 2. If Gateway is not enabled, ask an organization admin to choose **Enable recommended setup**. This enables Gateway, configures telemetry and recommended protections, and creates a first API key.
 3. Open **Connect** and select a provider under **Connect through**. A direct provider is enough for a first request; you can [add an endpoint](endpoints.md) later.
 
    <div align="center">
 
-   [![The Connect tab with a selected provider and the Get your credential actions](../../../images/guide/ai-gateway/connect-route.png)](../../../images/guide/ai-gateway/connect-route.png)
+   [![The Connect page with a selected provider and the Get your credential actions](../../../images/guide/ai-gateway/connect-route.png)](../../../images/guide/ai-gateway/connect-route.png)
 
    *Connect after selecting an OpenAI-compatible provider.*
 

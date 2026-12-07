@@ -17,7 +17,6 @@ from requests import RequestException, Response
 from types import TracebackType
 from typing import Any, ParamSpec, TypeVar, TypedDict
 
-_ = BaseExceptionGroup
 SysExcInfo = tuple[type[BaseException], BaseException, TracebackType | None] | tuple[None, None, None]
 P = ParamSpec('P')
 T = TypeVar('T')
@@ -54,7 +53,7 @@ def truncate_sequence(seq: Truncatable, *, max_length: int, middle: Truncatable)
 def read_toml_file(path: Path) -> dict[str, Any]:
     """Read a TOML file and return the parsed data.
 
-    It wraps the `tomllib.load` function from Python 3.11 or the `tomli.load` function from older versions.
+    It wraps `tomllib.load`.
     """
 
 class ReadableSpanDict(TypedDict):
@@ -88,10 +87,6 @@ class UnexpectedResponse(RequestException):
     def raise_for_status(cls, response: Response) -> None:
         """Like the requests method, but raises a more informative exception."""
 
-READ_TOKEN_FILENAME: str
-DATA_DIR_FILENAMES: Incomplete
-
-def ensure_data_dir_exists(data_dir: Path) -> None: ...
 def get_version(version: str) -> Version:
     """Return a packaging.version.Version object from a version string.
 

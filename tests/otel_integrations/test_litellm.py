@@ -246,6 +246,7 @@ def test_litellm_instrumentation(exporter: TestExporter) -> None:
                     'gen_ai.usage.output_tokens': 18,
                     'gen_ai.system': 'openai',
                     'gen_ai.provider.name': 'openai',
+                    'gen_ai.response.finish_reasons': ['tool_calls'],
                     'logfire.tags': ['LLM'],
                     'logfire.json_schema': {
                         'type': 'object',
@@ -401,6 +402,7 @@ def test_litellm_instrumentation(exporter: TestExporter) -> None:
                     'gen_ai.usage.input_tokens': 62,
                     'gen_ai.usage.output_tokens': 26,
                     'gen_ai.provider.name': 'openai',
+                    'gen_ai.response.finish_reasons': ['stop'],
                     'gen_ai.system': 'openai',
                     'logfire.tags': ['LLM'],
                     'logfire.json_schema': {
@@ -435,6 +437,10 @@ def test_guess_system():
     assert guess_system('o4-mini') == 'openai'
     assert guess_system('azure/o3-mini') == 'openai'
     assert guess_system('chatgpt-5-latest') == 'openai'
+    assert guess_system('gpt-6-sol') == 'openai'
+    assert guess_system('gpt-6.1-terra') == 'openai'
+    assert guess_system('GPT-6.2-sol') == 'openai'
+    assert guess_system('azure/gpt-6.2-astra') == 'openai'
     assert guess_system('unknown-model', 'litellm') == 'litellm'
     assert guess_system('o') == ''
     assert guess_system('o1x') == ''
@@ -447,6 +453,130 @@ def test_guess_system():
     assert guess_system('gpt-50') == ''
     assert guess_system('provider/gpt-5x') == ''
     assert guess_system('gpt-5o') == ''
+    assert guess_system('minigpt-6') == ''
+    assert guess_system('gpt-60') == ''
     assert guess_system('gpt-neo-2.7b', 'litellm') == 'litellm'
     assert guess_system('gpt-j-6b') == ''
     assert guess_system('text-embedding-004', 'litellm') == 'litellm'
+
+
+@pytest.mark.skipif(
+    get_version(pydantic.__version__) < get_version('2.11.0'), reason='LiteLLM requires Pydantic >= 2.11'
+)
+def test_litellm_stream_without_usage(exporter: TestExporter) -> None:
+    with warnings.catch_warnings():
+        warnings.filterwarnings('ignore', category=DeprecationWarning)
+        import litellm
+
+    logging.getLogger('LiteLLM').disabled = True
+    logfire.instrument_litellm()
+
+    with warnings.catch_warnings():
+        warnings.filterwarnings('ignore', category=UserWarning)
+        response = litellm.completion(
+            model='gpt-4o-mini',
+            messages=[{'role': 'user', 'content': 'hello'}],
+            mock_response='hi',
+            stream=True,
+        )
+        for _ in response:  # type: ignore
+            pass
+
+    assert exporter.exported_spans_as_dict(parse_json_attributes=True) == snapshot(
+        [
+            {
+                'name': 'completion',
+                'context': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
+                'parent': None,
+                'start_time': 1000000000,
+                'end_time': 2000000000,
+                'attributes': {
+                    'logfire.span_type': 'span',
+                    'logfire.msg': 'completion',
+                    'llm.model_name': 'gpt-4o-mini',
+                    'llm.provider': 'openai',
+                    'llm.input_messages.0.message.role': 'user',
+                    'llm.input_messages.0.message.content': 'hello',
+                    'input.value': {'messages': [{'role': 'user', 'content': 'hello'}]},
+                    'input.mime_type': 'application/json',
+                    'llm.invocation_parameters': {'model': 'gpt-4o-mini', 'mock_response': 'hi', 'stream': True},
+                    'output.value': 'hi',
+                    'llm.finish_reason': 'stop',
+                    'llm.output_messages.0.message.role': 'assistant',
+                    'llm.output_messages.0.message.content': 'hi',
+                    'openinference.span.kind': 'LLM',
+                    'request_data': {'messages': [{'role': 'user', 'content': 'hello'}]},
+                    'response_data': {'message': {'content': 'hi', 'role': 'assistant'}},
+                    'gen_ai.request.model': 'gpt-4o-mini',
+                    'gen_ai.system': 'openai',
+                    'gen_ai.provider.name': 'openai',
+                    'gen_ai.response.finish_reasons': ['stop'],
+                    'logfire.tags': ['LLM'],
+                    'logfire.json_schema': {
+                        'type': 'object',
+                        'properties': {'request_data': {'type': 'object'}, 'response_data': {'type': 'object'}},
+                    },
+                    'gen_ai.response.model': 'gpt-4o-mini',
+                },
+            }
+        ]
+    )
+
+
+def _record_litellm_span(attributes: dict[str, Any], name: str = 'completion') -> None:
+    from opentelemetry.trace import get_tracer
+
+    tracer = get_tracer('openinference.instrumentation.litellm')
+    with tracer.start_as_current_span(name, attributes=attributes):
+        pass
+
+
+def _litellm_attributes(**token_counts: int) -> dict[str, Any]:
+    return {
+        'llm.model_name': 'claude-sonnet-4',
+        'input.value': json.dumps({'messages': [{'role': 'user', 'content': 'hello'}]}),
+        'output.value': 'hi',
+        'llm.output_messages.0.message.content': 'hi',
+        **token_counts,
+    }
+
+
+def test_litellm_span_cache_tokens(exporter: TestExporter) -> None:
+    _record_litellm_span(
+        _litellm_attributes(
+            **{
+                'llm.token_count.prompt': 1200,
+                'llm.token_count.completion': 20,
+                'llm.token_count.prompt_details.cache_read': 1000,
+                'llm.token_count.prompt_details.cache_write': 100,
+            }
+        )
+    )
+
+    [span] = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    assert {k: v for k, v in span['attributes'].items() if k.startswith('gen_ai.usage.')} == snapshot(
+        {
+            'gen_ai.usage.input_tokens': 1200,
+            'gen_ai.usage.output_tokens': 20,
+            'gen_ai.usage.cache_read.input_tokens': 1000,
+            'gen_ai.usage.cache_creation.input_tokens': 100,
+        }
+    )
+
+
+def test_litellm_span_zero_cache_tokens_omitted(exporter: TestExporter) -> None:
+    _record_litellm_span(
+        _litellm_attributes(
+            **{
+                'llm.token_count.prompt': 80,
+                'llm.token_count.completion': 18,
+                'llm.token_count.prompt_details.cache_read': 0,
+                'llm.token_count.prompt_details.cache_write': 0,
+            }
+        )
+    )
+
+    [span] = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    assert {k: v for k, v in span['attributes'].items() if k.startswith('gen_ai.usage.')} == snapshot(
+        {'gen_ai.usage.input_tokens': 80, 'gen_ai.usage.output_tokens': 18}
+    )

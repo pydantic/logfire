@@ -114,6 +114,37 @@ async def test_mcp_tool_name_is_data(exporter: TestExporter, tool_name: str):
     assert attributes['request']['params']['name'] == tool_name
 
 
+@pytest.mark.anyio
+async def test_mcp_tool_error_marks_spans(exporter: TestExporter):
+    fastmcp = FastMCP()
+
+    async def failing_tool() -> str:
+        raise ValueError('card declined')
+
+    fastmcp.tool(name='failing_tool')(failing_tool)
+    ClientSession = import_module('mcp.client.session').ClientSession
+    async with create_client_server_memory_streams() as (client_streams, server_streams):
+        async with anyio.create_task_group() as task_group:
+            server = fastmcp._mcp_server
+            task_group.start_soon(server.run, *server_streams, server.create_initialization_options())
+            async with ClientSession(*client_streams) as session:
+                await session.initialize()
+                result = await session.call_tool('failing_tool', {})
+                assert result.isError
+            task_group.cancel_scope.cancel()
+    spans = {
+        span['name']: (span['attributes'].get('error.type'), span['attributes'].get('logfire.level_num'))
+        for span in exporter.exported_spans_as_dict(parse_json_attributes=True)
+        if span['name'] in ('MCP request: tools/call failing_tool', 'MCP server handle request: tools/call')
+    }
+    assert spans == snapshot(
+        {
+            'MCP request: tools/call failing_tool': ('tool_error', 17),
+            'MCP server handle request: tools/call': ('tool_error', 17),
+        }
+    )
+
+
 @pytest.mark.vcr()
 @pytest.mark.anyio
 async def test_mcp(exporter: TestExporter):

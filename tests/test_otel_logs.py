@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import warnings
 from collections.abc import Sequence
-from typing import Any, cast
+from typing import Any, Never, cast
 from unittest.mock import Mock
 
 import pytest
@@ -175,7 +175,7 @@ def test_quiet_log_exporter(caplog: pytest.LogCaptureFixture):
     class ConnectionErrorExporter(LogRecordExporter):
         shutdown_called = False
 
-        def shutdown(self):
+        def shutdown(self, **_kwargs: Never) -> None:
             self.shutdown_called = True
 
         def export(self, batch: Sequence[ReadableLogRecord]):
@@ -253,7 +253,7 @@ def test_otel_logging_handler_during_force_flush_does_not_deadlock(config_kwargs
         def on_emit(self, log_record: ReadWriteLogRecord) -> None:
             emitted.append(log_record)
 
-        def shutdown(self) -> None:
+        def shutdown(self, **_kwargs: Never) -> None:
             pass
 
         def force_flush(self, timeout_millis: int = 30_000) -> bool:

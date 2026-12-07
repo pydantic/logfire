@@ -42,19 +42,13 @@ def _appendix_headings(bundle: str) -> set[str]:
 
 
 def test_mandatory_references_are_never_dropped() -> None:
-    """The compact (`--no-references`) build must still inline MANDATORY_REFERENCES.
-
-    Every skill's Step 1 links to the shared auth reference. Omitting it entirely (the
-    original behavior of `--no-references`) left that link pointing at nothing in the one
-    artifact whose whole point is "works with no fetching" -- the most safety-critical
-    reference in the bundle, unreachable.
-    """
-    # An empty MANDATORY_REFERENCES would make the loop below vacuously pass -- guard the
-    # guard, since that's the same "no config found scores as passing" shape this repo's
-    # own CI treats as a real defect elsewhere.
-    assert MANDATORY_REFERENCES, 'MANDATORY_REFERENCES is empty; nothing for this test to check'
+    """A reader can reach the shared auth steps and project workflows offline."""
     compact = build(include_references=False)
     headings = _appendix_headings(compact)
+    assert 'logfire-instrumentation/references/auth.md' in headings
+    project_features = 'logfire-setup/references/project-features.md'
+    assert project_features in headings
+    assert '](#reference-logfire-setup-references-project-features-md)' in compact
     for mandatory in MANDATORY_REFERENCES:
         assert mandatory in headings, f'{mandatory} missing from the compact build appendix'
 

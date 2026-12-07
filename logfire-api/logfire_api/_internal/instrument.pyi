@@ -6,8 +6,8 @@ from _typeshed import Incomplete
 from collections.abc import Callable, Iterable, Sequence
 from contextlib import AbstractContextManager as AbstractContextManager
 from opentelemetry.util import types as otel_types
-from typing import Any, TypeVar
-from typing_extensions import LiteralString, ParamSpec
+from typing import Any, LiteralString, TypeVar
+from typing_extensions import ParamSpec
 
 P = ParamSpec('P')
 R = TypeVar('R')
