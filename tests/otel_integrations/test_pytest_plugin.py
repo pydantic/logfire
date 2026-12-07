@@ -436,13 +436,7 @@ def test_failed_test_records_exception(logfire_pytester: pytest.Pytester):
 
 
 def test_skipped_test_with_reason(logfire_pytester: pytest.Pytester):
-    """Skipped tests should create a span with basic test attributes.
-
-    Note: Currently, tests that are skipped during setup (via @pytest.mark.skip)
-    don't have test.outcome or test.skip_reason attributes because the pytest plugin
-    only records these on the 'call' phase. This test verifies that the test span
-    is still created with basic attributes.
-    """
+    """Tests skipped during setup (via @pytest.mark.skip) should record the outcome and skip reason."""
     logfire_pytester.makepyfile("""
         import pytest
 
@@ -457,11 +451,47 @@ def test_skipped_test_with_reason(logfire_pytester: pytest.Pytester):
     test_span = find_span_by_pattern(spans, 'test_skipped')
     assert test_span is not None, 'Test span not found'
 
-    # Verify basic test attributes are still recorded
     attrs = test_span['attributes']
     assert attrs['test.name'] == 'test_skipped'
     assert 'test.nodeid' in attrs
     assert 'code.filepath' in attrs
+    assert attrs['test.outcome'] == 'skipped'
+    assert attrs['test.skip_reason'] == 'Skipped: not ready yet'
+    assert 'test.duration_ms' not in attrs
+
+
+def test_fixture_errors_record_failure(logfire_pytester: pytest.Pytester):
+    """Errors in fixture setup or teardown should mark the test span as failed with the exception."""
+    logfire_pytester.makepyfile("""
+        import pytest
+
+        @pytest.fixture
+        def broken_setup():
+            raise RuntimeError("setup failed")
+
+        @pytest.fixture
+        def broken_teardown():
+            yield
+            raise RuntimeError("teardown failed")
+
+        def test_setup_error(broken_setup):
+            pass
+
+        def test_teardown_error(broken_teardown):
+            pass
+    """)
+    result = logfire_pytester.runpytest_subprocess('-p', 'no:django', '-p', 'no:pretty', '--logfire')
+    result.assert_outcomes(passed=1, errors=2)
+
+    spans = load_spans(logfire_pytester)
+    for name, message in [('test_setup_error', 'setup failed'), ('test_teardown_error', 'teardown failed')]:
+        test_span = find_span_by_pattern(spans, f'::{name}')
+        assert test_span is not None, f'{name} span not found'
+        assert test_span['attributes']['test.outcome'] == 'failed'
+        exception_events = [e for e in test_span.get('events', []) if e.get('name') == 'exception']
+        assert [
+            (e['attributes']['exception.type'], e['attributes']['exception.message']) for e in exception_events
+        ] == [('RuntimeError', message)]
 
 
 def test_xfail_test(logfire_pytester: pytest.Pytester):
