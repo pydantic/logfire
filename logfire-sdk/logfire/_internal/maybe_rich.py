@@ -138,7 +138,7 @@ class ConsoleWriter:
             self._print_plain(f'{indent_str}│ {exc_type}: {exc_msg}\n{indented_tb}')
 
     def _print_plain(self, text: str) -> None:
-        output = self._output or sys.stdout
+        output = self._output if self._output is not None else sys.stdout
         try:
             print(text, file=output)
         except UnicodeEncodeError:
