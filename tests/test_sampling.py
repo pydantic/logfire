@@ -178,12 +178,15 @@ def test_sampling_rate_does_not_get_overwritten() -> None:  # pragma: no cover
     assert build_tree(exporter.exported_spans_as_dict()) == snapshot([])
 
 
-def test_with_trace_sample_rate_preserves_settings() -> None:  # pragma: no cover
-    base = logfire.DEFAULT_LOGFIRE_INSTANCE.with_settings(
-        custom_scope_suffix='asyncio', console_log=False, tags=('t',)
-    )
-    scoped = base.with_trace_sample_rate(0.5)
-    assert scoped._sample_rate == 0.5
-    assert scoped._tags == ('t',)
-    assert scoped._console_log is False
-    assert scoped._otel_scope == 'logfire.asyncio'
+def test_with_trace_sample_rate_preserves_settings(exporter: TestExporter) -> None:  # pragma: no cover
+    base = logfire.DEFAULT_LOGFIRE_INSTANCE.with_settings(custom_scope_suffix='asyncio', console_log=False, tags=('t',))
+    scoped = base.with_trace_sample_rate(1.0)
+    scoped.info('hello')
+
+    assert len(exporter.exported_spans) == 1
+    span = exporter.exported_spans[0]
+    assert span.instrumentation_scope is not None
+    assert span.instrumentation_scope.name == 'logfire.asyncio'
+    assert span.attributes is not None
+    assert span.attributes.get('logfire.disable_console_log') is True
+    assert span.attributes.get('logfire.tags') == ('t',)
