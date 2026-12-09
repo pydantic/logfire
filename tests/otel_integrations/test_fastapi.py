@@ -3,7 +3,7 @@ from __future__ import annotations
 import importlib
 import json
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
 from unittest import mock
@@ -1852,7 +1852,7 @@ def test_instrumented_sub_app_mounted_in_instrumented_app(exporter: TestExporter
 def test_lifespan_dependencies_without_request(exporter: TestExporter) -> None:
     # FastAPI 0.166+ calls `solve_dependencies` with `request=None` on startup.
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         yield
 
     app = FastAPI(lifespan=lifespan)

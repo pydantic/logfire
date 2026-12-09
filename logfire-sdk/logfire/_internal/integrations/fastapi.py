@@ -220,7 +220,7 @@ def patch_fastapi() -> _FastAPIRegistry:
 
     @wraps(original_solve_dependencies)
     async def patched_solve_dependencies(*, request: Request | WebSocket | None, **kwargs: Any) -> Any:
-        original = original_solve_dependencies(request=request, **kwargs)
+        original = original_solve_dependencies(request=request, **kwargs)  # pyright: ignore[reportArgumentType]
         # FastAPI 0.166+ also resolves lifespan dependencies here, with no request to instrument.
         if request is not None and (instrumentation := registry.get_instrumentation(request)):
             return await instrumentation.solve_dependencies(request, original)
