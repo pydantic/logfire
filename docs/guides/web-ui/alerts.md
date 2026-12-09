@@ -39,9 +39,9 @@ WHERE
 1. The `SELECT ... FROM records` statement is the base query that will be executed. The **records** table contains the spans and logs data. `trace_id` links to the trace in the live view when viewing the alert run results in the web UI.
 2. The `attributes` field is a JSON field that contains additional information about the record. In this case, we're using the `http.route` attribute to filter the records by route.
 
-The **When this alert fires** section controls the evaluation: a **Fire when** condition (see [Notification modes](#notification-modes) below), a **Look at rows from** lookback window, and a **Check every** cadence. A friendly preview line under the controls spells out the resulting behavior in plain English.
+The **When this alert fires** section controls the evaluation: a **Fire when** condition (see [Notification modes](#notification-modes) below), a **Look at rows from** lookback window, and a **Check every** cadence. A friendly preview line under the controls spells out the resulting behavior in plain English. Your plan sets the shortest **Check every** interval and the longest lookback window. See [Plan limits](#plan-limits).
 
-The **Send notifications to** section is where you pick one or more notification channels. Without a channel the alert still evaluates and shows up on the Alerts page. It just won't notify anyone outside Logfire.
+The **Send notifications to** section is where you pick one or more notification channels. Without a channel the alert still evaluates and shows up on the Alerts page. It just won't notify anyone outside Logfire. The channel types you can add depend on your plan. See [Notification channels for each plan](#notification-channels-for-each-plan).
 
 After filling in the form, click **Create alert**. And... Alert created! :tada:
 
@@ -53,7 +53,7 @@ The **"Notify me when"** setting controls when you receive notifications. There 
 
 This is the default mode. You'll receive a notification **every time** the alert runs and the query returns one or more rows. This is useful for simple threshold alerts where you always want to be notified.
 
-**Example use case:** Alert me every 5 minutes if there are any 5xx errors.
+**Example use case:** Alert me every 10 minutes if there are any 5xx errors.
 
 ### The query starts or stops having results
 
@@ -101,5 +101,62 @@ Click an alert's name to open the detail page. The top of the page summarizes th
 Below the status callout, a **Setup** card shows the firing condition, schedule, notification channels, environment filter, and the SQL query (collapsed by default). A **Runs history** list at the bottom shows every run in the selected time window. Expand a row to see the matched rows.
 
 Use the **Edit alert** button in the header to change the query, channels, or evaluation timing. Toggle the **Active** switch in the edit form to disable the alert without deleting it.
+
+## Plan limits
+
+Your organization's plan sets how many alerts you can have, how often an alert can run, and which notification channels you can add. These limits apply to Logfire Cloud. To compare plans, see [pricing](https://pydantic.dev/pricing).
+
+### Alerts and schedules for each plan
+
+| Limit | Personal | Team | Growth | Enterprise |
+| --- | --- | --- | --- | --- |
+| Alerts in the organization | 10 | 50 | 250 | 1,000 |
+| Shortest **Check every** interval | 10 minutes | 5 minutes | 5 minutes | 1 minute |
+| Longest **Look at rows from** window | 4 times the interval | 4 times the interval | 4 times the interval | 4 times the interval (warning only) |
+
+The alert count is for the whole organization, across all of its projects. These alerts count toward it:
+
+- Each alert that you create from a custom query or a template.
+- Each [Issues](issues.md) alert other than the default issue notifications of a project.
+
+These alerts do not count:
+
+- The burn-rate alerts that a [Service Level Objective](service-levels.md) generates.
+- The alerts that an [integration](integrations.md) installs.
+- The default issue notifications of a project.
+
+The window rule ties how far an alert looks back to how often it runs. For example, an alert that checks every 10 minutes can look at rows from the last 40 minutes at most. The longest interval is 1 day, so the longest window is 4 days. On the Enterprise plan, Logfire shows a warning for a longer window and still saves the alert.
+
+Logfire checks these limits only when you create or change an alert:
+
+- At the alert limit, you cannot create another alert. Delete an alert or upgrade your plan to create more.
+- Logfire refuses a schedule outside your plan, and the error message names the interval or window that your plan allows.
+- An existing alert keeps running on its current schedule, even if the schedule is outside your plan. For example, this can happen after a downgrade. You can still edit the alert, but you cannot move its schedule further outside the plan.
+
+If you need higher limits than your plan gives, [contact us](../../help.md).
+
+### Notification channels for each plan
+
+| Channel type | Personal | Team | Growth | Enterprise |
+| --- | --- | --- | --- | --- |
+| Email (organization members) | ✓ | ✓ | ✓ | ✓ |
+| [Slack App](../../how-to-guides/slack-app.md) | - | ✓ | ✓ | ✓ |
+| Webhook, including a [Slack incoming webhook](../../how-to-guides/setup-slack-alerts.md) | - | ✓ | ✓ | ✓ |
+| Opsgenie | - | ✓ | ✓ | ✓ |
+| [PagerDuty](../../how-to-guides/pagerduty.md) | - | ✓ | ✓ | ✓ |
+| Push (organization members) | - | ✓ | ✓ | ✓ |
+| Email (custom addresses) | - | - | ✓ | ✓ |
+
+On the Personal plan, alerts and issue notifications can email the members of your organization. The other channel types appear locked in the channel form, with a link to the plans. You cannot:
+
+- Create a channel of a locked type.
+- Change an existing channel to a locked type.
+- Add a channel of a locked type to an alert or to issue notifications.
+
+Channels and alerts that already exist are not affected. A channel of a locked type keeps delivering, an alert keeps the channels it already has, and you can still edit the channel as long as its type stays the same.
+
+The same rules apply when you create channels and alerts with the [public API](../../reference/advanced/use-api-keys.md) or the [MCP server](../../how-to-guides/mcp-server.md).
+
+Self-hosted deployments can use every channel type.
 
 [Slack format]: https://api.slack.com/reference/surfaces/formatting

@@ -55,7 +55,7 @@ Each hour, a budget gets back 1/24 of its full size. You can use all of the budg
 
 Daily budgets do not apply to these queries:
 
-- Queries that check your [alerts](../guides/web-ui/alerts.md). Alert limits apply only when you create or change an alert.
+- Queries that check your [alerts](../guides/web-ui/alerts.md). Alerts have their own [plan limits](../guides/web-ui/alerts.md#plan-limits), which apply only when you create or change an alert.
 - The Live view stream of new records.
 - [Public trace](../guides/web-ui/public-traces.md) links.
 - Scheduled work that Logfire does for your organization.

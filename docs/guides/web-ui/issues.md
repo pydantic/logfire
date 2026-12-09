@@ -95,6 +95,8 @@ To create a channel:
 4. If the type requires a connectivity test, select **Send test message**. This sends a notification to that destination.
 5. Select **Create channel**, then select the channel in the issue configuration and select **Save changes**.
 
+The channel types you can add depend on your plan. On the Personal plan, issue notifications can email the members of your organization. Webhook and the other outbound types need the Team plan or above. See [Notification channels for each plan](alerts.md#notification-channels-for-each-plan).
+
 ## Investigate with an AI assistant
 
 Connect your coding assistant to the [Logfire Model Context Protocol (MCP) server](../../how-to-guides/mcp-server.md). Copy the prompt from the banner above the issue list into your assistant to start an investigation.
