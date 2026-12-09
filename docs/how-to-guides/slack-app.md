@@ -7,6 +7,9 @@ description: "Connect a Slack workspace to Logfire once, then send alerts and is
 
 The Logfire Slack app brings your observability notifications into Slack. Install it into your workspace once, connect it to your Logfire organization, and then send alerts and issues to an eligible channel by picking it from a list.
 
+!!! note "Requires the Team plan or above"
+    On Logfire Cloud, the Personal plan cannot add this channel type. See [Notification channels for each plan](../guides/web-ui/alerts.md#notification-channels-for-each-plan).
+
 ## What the app does in Slack
 
 - **Posts notifications** to the channels you choose: a firing alert or a new issue, rendered as a Slack message with a link back to Logfire.
