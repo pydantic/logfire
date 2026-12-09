@@ -95,7 +95,7 @@ To create a channel:
 4. If the type requires a connectivity test, select **Send test message**. This sends a notification to that destination.
 5. Select **Create channel**, then select the channel in the issue configuration and select **Save changes**.
 
-The channel types you can add depend on your plan. On the Personal plan, issue notifications can email the members of your organization. Webhook and the other outbound types need the Team plan or above. See [Notification channels for each plan](alerts.md#notification-channels-for-each-plan).
+The channel types you can add depend on your plan. On the Personal plan, issue notifications can email the members of your organization. Slack, webhook, Opsgenie, PagerDuty, and push channels need the Team plan or above. Custom email addresses need the Growth plan or above. See [Notification channels for each plan](alerts.md#notification-channels-for-each-plan).
 
 ## Investigate with an AI assistant
 

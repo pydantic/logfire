@@ -130,7 +130,7 @@ The window rule ties how far an alert looks back to how often it runs. For examp
 Logfire checks these limits only when you create or change an alert:
 
 - At the alert limit, you cannot create another alert. Delete an alert or upgrade your plan to create more.
-- Logfire refuses a schedule outside your plan, and the error message names the interval or window that your plan allows.
+- Logfire refuses a schedule outside your plan, and the error message names the interval or window that your plan allows. The one exception is the window rule on the Enterprise plan, where Logfire shows a warning and saves the alert.
 - An existing alert keeps running on its current schedule, even if the schedule is outside your plan. For example, this can happen after a downgrade. You can still edit the alert, but you cannot move its schedule further outside the plan.
 
 If you need higher limits than your plan gives, [contact us](../../help.md).
