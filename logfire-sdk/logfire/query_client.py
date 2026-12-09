@@ -165,7 +165,7 @@ class _BaseLogfireQueryClient(Generic[T]):
         self.base_url = base_url
         self.read_token = read_token
         self.timeout = timeout
-        headers = client_kwargs.pop('headers', {})
+        headers = dict(client_kwargs.pop('headers', {}))
         headers['authorization'] = read_token
         headers.setdefault('user-agent', _USER_AGENT)
         self.client: T = client(timeout=timeout, base_url=base_url, headers=headers, **client_kwargs)
