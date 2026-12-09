@@ -71,9 +71,9 @@ def summarize_query(db_statement: str) -> str | None:
     # remove comments
     db_statement = re.sub(r'^[ \t]*--.*', '', db_statement, flags=re.MULTILINE)
 
-    # collapse multiple white spaces to a single space, warning - this can break/change string literals
-    # but I think that's okay in this scenario
-    db_statement = re.sub(r'\s{2,}', ' ', db_statement).strip()
+    # collapse each run of white space (including a single newline or tab) to a single space,
+    # warning - this can break/change string literals but I think that's okay in this scenario
+    db_statement = re.sub(r'\s+', ' ', db_statement).strip()
     if len(db_statement) <= MAX_QUERY_MESSAGE_LENGTH:
         return db_statement
 
