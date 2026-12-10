@@ -981,6 +981,10 @@ navigation:
       - page: "Session Replays"
         path: "guides/web-ui/session-replays.md"
         slug: "observe/session-replays"
+      - page: "Visual Tests"
+        path: "guides/web-ui/visual-tests.md"
+        slug: "observe/visual-tests"
+        hidden: true
       - section: "Feature Flags"
         contents:
           - page: "Overview"
