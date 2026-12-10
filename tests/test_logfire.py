@@ -778,6 +778,13 @@ def test_span_without_span_name(exporter: TestExporter) -> None:
     )
 
 
+def test_log_with_message_attribute_does_not_mutate_attributes(exporter: TestExporter):
+    attributes = {ATTRIBUTES_MESSAGE_KEY: 'already formatted', 'x': 1}
+    logfire.log('info', 'template', attributes=attributes)
+
+    assert attributes == {ATTRIBUTES_MESSAGE_KEY: 'already formatted', 'x': 1}
+
+
 @pytest.mark.parametrize('level', ('fatal', 'debug', 'error', 'info', 'notice', 'warn', 'warning', 'trace'))
 def test_log(exporter: TestExporter, level: LevelName):
     getattr(logfire, level)('test {name} {number} {none}', name='foo', number=2, none=None)

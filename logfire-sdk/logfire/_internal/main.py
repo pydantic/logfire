@@ -824,6 +824,7 @@ class Logfire:
             else:
                 # The message has already been filled in, presumably by a logging integration.
                 # Make sure it's a string, including when the value is None.
+                attributes = attributes.copy()
                 msg = merged_attributes[ATTRIBUTES_MESSAGE_KEY] = str(attributes.pop(ATTRIBUTES_MESSAGE_KEY))
                 msg_template = str(msg_template)
 
