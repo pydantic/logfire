@@ -665,6 +665,30 @@ def test_connect_min_timestamp_timedelta():
     conn.close()
 
 
+def test_min_timestamp_timedelta_is_relative_to_each_query(monkeypatch: pytest.MonkeyPatch):
+    """A timedelta keeps a long-lived connection querying a window ending at the time of each query."""
+    capture: dict[str, Any] = {}
+    conn = make_connection(capture=capture, min_timestamp=timedelta(hours=1))
+    cur = conn.cursor()
+
+    now = [datetime(2025, 1, 1, tzinfo=UTC)]
+
+    class FakeDatetime(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> datetime:
+            return now[0]
+
+    monkeypatch.setattr(logfire.db_api, 'datetime', FakeDatetime)
+
+    cur.execute('SELECT 1')
+    assert capture['body']['min_timestamp'] == '2024-12-31T23:00:00+00:00'
+
+    now[0] += timedelta(days=2)
+    cur.execute('SELECT 1')
+    assert capture['body']['min_timestamp'] == '2025-01-02T23:00:00+00:00'
+    conn.close()
+
+
 # ---------------------------------------------------------------------------
 # Tests: string/bytes parameter rejection
 # ---------------------------------------------------------------------------
