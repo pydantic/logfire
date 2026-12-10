@@ -5,10 +5,10 @@ description: Set up Logfire Visual Tests for a GitHub repository and review scre
 
 # Visual Tests
 
-See what a pull request changes on screen before you merge it. Visual Tests compares the PNG screenshots your test suite captures in GitHub Actions with a **baseline**, the reference screenshots for the branch. Logfire matches screenshots by name and highlights the pixels that changed so you can spot a regression or approve an intentional change.
+See what a pull request changes on screen before you merge it. Visual Tests compares the screenshots your test suite captures in GitHub Actions with a **baseline**, the reference screenshots for the branch. Logfire matches screenshots by name and highlights the pixels that changed so you can spot a regression or approve an intentional change.
 
 !!! note "Experimental"
-    Visual Tests is experimental and access is limited. [Contact Pydantic](../../help.md) to request access.
+    Visual Tests is experimental and access is limited. [Contact Pydantic](https://pydantic.dev/contact) to request access.
 
 ## Set up a repository
 
@@ -21,7 +21,7 @@ After Pydantic grants access, open **Visual tests** in your Logfire project side
     ```
 
 2. In **Project → Settings → Write tokens**, create a dedicated [write token](../../how-to-guides/create-write-tokens.md) for this repository. Set an expiration date and save the token as the repository's `COMPAROSCOPE_TOKEN` GitHub Actions secret.
-3. Copy the upload step from **Setup** into your workflow after your screenshot tests. Set `--dir` to the directory that contains your PNG files and `--name` to a suite name that no other repository in this Logfire project uses. Keep screenshot names stable across runs.
+3. Copy the upload step from **Setup** into your workflow after your screenshot tests. Set `--dir` to the directory that contains your Portable Network Graphics (PNG) files and `--name` to a suite name that no other repository in this Logfire project uses. Keep screenshot names stable across runs.
 4. Run the workflow on your default branch to establish a baseline. Then run it on a pull request that makes a visible change. Use the same suite name in both runs.
 
 !!! warning "Use trusted workflows and test data"
