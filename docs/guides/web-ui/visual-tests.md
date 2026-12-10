@@ -32,10 +32,10 @@ After Pydantic grants access, open **Visual tests** in your Logfire project side
 
 2. In **Project → Settings → Write tokens**, create a dedicated [write token](../../how-to-guides/create-write-tokens.md) for this repository. Set an expiration date and save the token as the repository's `COMPAROSCOPE_TOKEN` GitHub Actions secret.
 3. Copy the upload step from **Setup** into your workflow after your screenshot tests. Set `--dir` to the directory that contains your Portable Network Graphics (PNG) files and `--name` to a suite name that no other repository in this Logfire project uses. Keep screenshot names stable across runs.
-4. Run the workflow on your default branch to establish a baseline. Then run it on a pull request that makes a visible change. Use the same suite name in both runs.
+4. Run the workflow on your default branch to establish a baseline. Then run it on a pull request from the same repository that makes a visible change. Use the same suite name in both runs.
 
 !!! warning "Use trusted workflows and test data"
-    The upload step sends screenshot images to Logfire. Capture test accounts and sample data so the images contain no secrets or customer information. Use the write token only in trusted jobs.
+    The upload step sends screenshot images to Logfire. Capture test accounts and sample data so the images contain no secrets or customer information. Keep the write token out of jobs that run untrusted pull request code, including `pull_request_target` jobs that check out that code.
 
 ### Verify the comparison
 
