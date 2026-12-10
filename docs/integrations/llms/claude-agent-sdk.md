@@ -111,6 +111,8 @@ The example above looks like this in Logfire:
 
 Not seeing data? Check that `logfire.configure()` ran before `instrument_claude_agent_sdk()`, that your write token is set, and that you called the instrument function exactly once. Missing tool-call spans? Make sure the `ClaudeSDKClient` is created *after* the instrument call (see the warning above).
 
+If your agent delegates to a subagent, its turns can appear in the main conversation, and its tool calls can appear directly under the agent run instead of under the delegation call. For these runs, don't interpret the trace as a separate message history for each agent. See [the tracking issue](https://github.com/pydantic/logfire/issues/3018).
+
 ## Reference
 
 - API reference: [`logfire.instrument_claude_agent_sdk()`][logfire.Logfire.instrument_claude_agent_sdk]
