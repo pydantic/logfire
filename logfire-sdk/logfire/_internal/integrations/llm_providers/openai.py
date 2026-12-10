@@ -375,6 +375,13 @@ def _convert_content_part_or_parts(content: object) -> list[MessagePart]:
         return [_convert_content_part(content)]
 
 
+def _convert_tool_output(output: Any) -> Any:
+    """Convert a list of content parts returned by a tool (text, images, files) to semconv parts."""
+    if isinstance(output, list):
+        return [_convert_content_part(part) for part in cast('list[Any]', output)]
+    return output
+
+
 def _convert_content_part(part: object) -> MessagePart:
     """Convert a single content part to semconv format."""
     if not isinstance(part, dict):  # pragma: no cover
@@ -480,7 +487,7 @@ def convert_responses_inputs_to_semconv(
                             ToolCallResponsePart(
                                 type='tool_call_response',
                                 id=inp.get('call_id', ''),
-                                response=inp.get('output'),
+                                response=_convert_tool_output(inp.get('output')),
                             )
                         ],
                     }
