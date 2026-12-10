@@ -415,6 +415,10 @@ class TestValidateDatasetName:
         with pytest.raises(ValueError, match='Invalid dataset name'):
             _validate_dataset_name('special/chars')
 
+    def test_invalid_name_with_trailing_newline(self):
+        with pytest.raises(ValueError, match='Invalid dataset name'):
+            _validate_dataset_name('my-dataset\n')
+
 
 class TestPushDatasetHelpers:
     def test_get_dataset_type_args_typed_dataset(self):
