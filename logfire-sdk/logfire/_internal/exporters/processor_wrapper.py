@@ -31,6 +31,7 @@ from ..db_statement_summary import message_from_db_statement
 from ..integrations.llm_providers.semconv import (
     CACHE_CREATION_INPUT_TOKENS,
     CACHE_READ_INPUT_TOKENS,
+    OPERATION_NAME,
     PROVIDER_NAME,
     RESPONSE_FINISH_REASONS,
 )
@@ -666,10 +667,20 @@ def _transform_google_genai_span(span: ReadableSpanDict):
     )
 
 
+_LITELLM_OPERATION_NAMES = {
+    'completion': 'chat',
+    'completion_with_retries': 'chat',
+}
+
+
 def _transform_litellm_span(span: ReadableSpanDict):
     scope = span['instrumentation_scope']
     if not (scope and scope.name == 'openinference.instrumentation.litellm'):
         return
+
+    operation_name = _LITELLM_OPERATION_NAMES.get(span['name'])
+    if operation_name:
+        span['attributes'] = {**span['attributes'], OPERATION_NAME: operation_name}
 
     attributes = span['attributes']
     try:
@@ -689,7 +700,7 @@ def _transform_litellm_span(span: ReadableSpanDict):
                 new_attrs['gen_ai.response.model'] = parsed_output_value['model']
 
         new_attrs['response_data'] = json.dumps({'message': message})
-    except Exception:  # pragma: no cover
+    except Exception:
         return
 
     request_model = cast('str | None', attributes.get('llm.model_name'))
