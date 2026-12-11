@@ -3270,7 +3270,7 @@ dev = [
     { name = "fastmcp-slim", extras = ["server"], specifier = ">=4" },
     { name = "faststream", extras = ["redis"], specifier = ">=0.5.0" },
     { name = "flask", specifier = ">=3.0.3" },
-    { name = "google-genai", specifier = ">=0,<3" },
+    { name = "google-genai", specifier = ">=1.69.0,<3" },
     { name = "greenlet", specifier = ">=3.1.1" },
     { name = "grpcio", specifier = ">=1.75" },
     { name = "httpx", specifier = ">=0.27.2" },
@@ -3437,6 +3437,7 @@ fleet = [
     { name = "logfire-fleet-otel" },
 ]
 google-genai = [
+    { name = "google-genai" },
     { name = "opentelemetry-instrumentation-google-genai" },
 ]
 httpx = [
@@ -3503,6 +3504,7 @@ wsgi = [
 requires-dist = [
     { name = "certifi", specifier = ">=2026.10.19" },
     { name = "executing", specifier = ">=2.0.1" },
+    { name = "google-genai", marker = "extra == 'google-genai'", specifier = ">=1.69.0,<3" },
     { name = "httpx", marker = "extra == 'datasets'", specifier = ">=0.27.2" },
     { name = "litestar", marker = "extra == 'litestar'", specifier = ">=2.11.0" },
     { name = "logfire-fleet-otel", marker = "extra == 'fleet'", specifier = ">=0.2.1,<0.3" },

@@ -130,7 +130,7 @@ dev = [
     "langsmith < 0.15",
     "langgraph >= 0",
     "opentelemetry-instrumentation-google-genai >= 1.0b0",
-    "google-genai >= 0, < 3",
+    "google-genai >= 1.69.0, < 3",
     "openinference-instrumentation-litellm >= 0",
     "litellm >= 1.98.0",
     "openinference-instrumentation-dspy >= 0",
