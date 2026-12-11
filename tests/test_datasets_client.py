@@ -9,7 +9,7 @@ import json
 import sys
 import warnings
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 from uuid import UUID
 
@@ -19,7 +19,7 @@ from pydantic import BaseModel
 
 try:
     from pydantic_evals import Case, Dataset
-    from pydantic_evals.evaluators import Evaluator, EvaluatorContext
+    from pydantic_evals.evaluators import Evaluator, EvaluatorContext, MaxDuration
 except Exception:
     pytest.skip('pydantic_evals not compatible with this environment', allow_module_level=True)
 
@@ -251,6 +251,21 @@ class TestSerializeEvaluators:
 
         result = _serialize_evaluators([FallbackEval()])
         assert result == [{'name': 'FallbackEval', 'arguments': {'score': 1.0}}]
+
+    def test_dataclass_evaluator_with_non_json_fields(self):
+        result = _serialize_evaluators([MaxDuration(seconds=timedelta(seconds=5))])
+        assert result == [{'name': 'MaxDuration', 'arguments': {'seconds': 'PT5S'}}]
+        assert json.loads(json.dumps(result)) == result
+
+    def test_pydantic_model_evaluator_with_non_json_fields(self):
+        class TimedEvaluator(BaseModel):
+            max_wait: timedelta
+            ref_id: UUID
+
+        ref_id = UUID('12345678-1234-5678-1234-567812345678')
+        result = _serialize_evaluators([TimedEvaluator(max_wait=timedelta(seconds=3), ref_id=ref_id)])
+        assert result == [{'name': 'TimedEvaluator', 'arguments': {'max_wait': 'PT3S', 'ref_id': str(ref_id)}}]
+        assert json.loads(json.dumps(result)) == result
 
 
 class TestSerializeCase:
@@ -656,6 +671,24 @@ class TestLogfireAPIClient:
         assert 'input_schema' in body
         assert 'output_schema' in body
         assert 'metadata_schema' in body
+
+    def test_create_dataset_with_timedelta_evaluator(self):
+        requests_seen: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            requests_seen.append(request)
+            return httpx.Response(200, json=FAKE_DATASET)
+
+        client = LogfireAPIClient(
+            client=httpx.Client(transport=httpx.MockTransport(handler), base_url='https://test.logfire.dev')
+        )
+        result = client.create_dataset(
+            name='test-dataset',
+            evaluators=[MaxDuration(seconds=timedelta(seconds=5))],
+        )
+        assert result == EXPECTED_DATASET
+        body = json.loads(requests_seen[0].content)
+        assert body['evaluators'] == [{'name': 'MaxDuration', 'arguments': {'seconds': 'PT5S'}}]
 
     def test_update_dataset_minimal(self):
         """When no params change, only empty data is sent."""
