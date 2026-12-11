@@ -11,7 +11,6 @@ from . import variables as variables
 from ._internal.auto_trace import AutoTraceModule
 from ._internal.auto_trace.rewrite_ast import no_auto_trace
 from ._internal.baggage import get_baggage, set_baggage
-from ._internal.cli import logfire_info
 from ._internal.config import (
     AdvancedOptions,
     CodeSource,
@@ -23,6 +22,7 @@ from ._internal.config import (
     configure,
 )
 from ._internal.constants import LevelName
+from ._internal.logfire_info import logfire_info
 from ._internal.main import Logfire, LogfireSpan
 from ._internal.scrubbing import ScrubbingOptions, ScrubMatch
 from ._internal.stack_info import add_non_user_code_prefix
@@ -36,10 +36,12 @@ span = DEFAULT_LOGFIRE_INSTANCE.span
 instrument = DEFAULT_LOGFIRE_INSTANCE.instrument
 force_flush = DEFAULT_LOGFIRE_INSTANCE.force_flush
 log_slow_async_callbacks = DEFAULT_LOGFIRE_INSTANCE.log_slow_async_callbacks
+instrument_asyncio = DEFAULT_LOGFIRE_INSTANCE.instrument_asyncio
 install_auto_tracing = DEFAULT_LOGFIRE_INSTANCE.install_auto_tracing
 instrument_pydantic = DEFAULT_LOGFIRE_INSTANCE.instrument_pydantic
 instrument_pydantic_ai = DEFAULT_LOGFIRE_INSTANCE.instrument_pydantic_ai
 instrument_monty = DEFAULT_LOGFIRE_INSTANCE.instrument_monty
+agent_sandboxes = DEFAULT_LOGFIRE_INSTANCE.agent_sandboxes
 instrument_asgi = DEFAULT_LOGFIRE_INSTANCE.instrument_asgi
 instrument_wsgi = DEFAULT_LOGFIRE_INSTANCE.instrument_wsgi
 instrument_fastapi = DEFAULT_LOGFIRE_INSTANCE.instrument_fastapi
@@ -54,6 +56,7 @@ instrument_asyncpg = DEFAULT_LOGFIRE_INSTANCE.instrument_asyncpg
 instrument_httpx = DEFAULT_LOGFIRE_INSTANCE.instrument_httpx
 instrument_celery = DEFAULT_LOGFIRE_INSTANCE.instrument_celery
 instrument_requests = DEFAULT_LOGFIRE_INSTANCE.instrument_requests
+instrument_urllib3 = DEFAULT_LOGFIRE_INSTANCE.instrument_urllib3
 instrument_psycopg = DEFAULT_LOGFIRE_INSTANCE.instrument_psycopg
 instrument_django = DEFAULT_LOGFIRE_INSTANCE.instrument_django
 instrument_flask = DEFAULT_LOGFIRE_INSTANCE.instrument_flask
@@ -64,6 +67,7 @@ instrument_aiohttp_server = DEFAULT_LOGFIRE_INSTANCE.instrument_aiohttp_server
 instrument_sqlalchemy = DEFAULT_LOGFIRE_INSTANCE.instrument_sqlalchemy
 instrument_sqlite3 = DEFAULT_LOGFIRE_INSTANCE.instrument_sqlite3
 instrument_aws_lambda = DEFAULT_LOGFIRE_INSTANCE.instrument_aws_lambda
+instrument_botocore = DEFAULT_LOGFIRE_INSTANCE.instrument_botocore
 instrument_redis = DEFAULT_LOGFIRE_INSTANCE.instrument_redis
 instrument_pymongo = DEFAULT_LOGFIRE_INSTANCE.instrument_pymongo
 instrument_mysql = DEFAULT_LOGFIRE_INSTANCE.instrument_mysql
@@ -114,15 +118,19 @@ variables_pull_config = DEFAULT_LOGFIRE_INSTANCE.variables_pull_config
 variables_build_config = DEFAULT_LOGFIRE_INSTANCE.variables_build_config
 
 
-def loguru_handler() -> Any:
+def loguru_handler(*, console_log: bool = True) -> Any:
     """Create a **Logfire** handler for Loguru.
+
+    Args:
+        console_log: Whether Logfire also prints these logs to the console.
+            Set to `False` to keep Loguru's own console output without duplicates.
 
     Returns:
         A dictionary with the handler and format for Loguru.
     """
     from .integrations import loguru
 
-    return {'sink': loguru.LogfireHandler(), 'format': '{message}'}
+    return {'sink': loguru.LogfireHandler(console_log=console_log), 'format': '{message}'}
 
 
 __version__ = VERSION
@@ -148,14 +156,23 @@ __all__ = (
     'error',
     'exception',
     'fatal',
+    'metric_counter',
+    'metric_histogram',
+    'metric_up_down_counter',
+    'metric_gauge',
+    'metric_counter_callback',
+    'metric_gauge_callback',
+    'metric_up_down_counter_callback',
     'force_flush',
     'log_slow_async_callbacks',
+    'instrument_asyncio',
     'install_auto_tracing',
     'instrument_asgi',
     'instrument_wsgi',
     'instrument_pydantic',
     'instrument_pydantic_ai',
     'instrument_monty',
+    'agent_sandboxes',
     'instrument_fastapi',
     'instrument_openai',
     'instrument_openai_agents',
@@ -168,6 +185,7 @@ __all__ = (
     'instrument_httpx',
     'instrument_celery',
     'instrument_requests',
+    'instrument_urllib3',
     'instrument_psycopg',
     'instrument_django',
     'instrument_flask',
@@ -178,6 +196,7 @@ __all__ = (
     'instrument_sqlalchemy',
     'instrument_sqlite3',
     'instrument_aws_lambda',
+    'instrument_botocore',
     'instrument_redis',
     'instrument_pymongo',
     'instrument_mysql',

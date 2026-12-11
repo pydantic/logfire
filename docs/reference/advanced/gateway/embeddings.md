@@ -5,11 +5,11 @@ description: "Discover and call embedding models through the Logfire AI Gateway 
 
 # Embeddings
 
-The AI Gateway proxies embedding requests the same way it proxies chat: point an OpenAI-compatible client at a gateway route and call its `/embeddings` endpoint. Embedding models are discovered per route, listed separately from chat models in the **Connect** tab, and traced like any other gateway request. Usage is recorded for every embeddings call; estimated cost is tracked when pricing data is available for the model, and where the charge lands depends on the provider type: built-in provider usage draws from your prepaid gateway balance, while bring-your-own-key (BYOK) usage is billed directly by the upstream provider (see [Providers](index.md#providers)).
+The AI Gateway proxies embedding requests the same way it proxies chat: point an OpenAI-compatible client at a gateway route and call its `/embeddings` endpoint. Embedding models are discovered per route, listed separately from chat models in the **Connect** page, and traced like any other gateway request. Usage is recorded for every embeddings call; estimated cost is tracked when pricing data is available for the model, and where the charge lands depends on the provider type: built-in provider usage draws from your prepaid gateway balance, while bring-your-own-key (BYOK) usage is billed directly by the upstream provider (see [Providers](index.md#providers)).
 
 ## Which providers can serve embeddings
 
-Embeddings are available for provider types whose `/embeddings` endpoint the gateway proxies as an OpenAI-compatible request: **OpenAI**, **Azure Foundry**, **OVHcloud**, **Doubleword**, **Ollama**, and **custom** OpenAI-compatible providers (custom providers require a paid plan or self-hosted Logfire; see [Providers](index.md#providers)). These carry an **Embeddings** badge on the **Providers** tab.
+Embeddings are available for provider types whose `/embeddings` endpoint the gateway proxies as an OpenAI-compatible request: **OpenAI**, **Azure Foundry**, **OVHcloud**, **Doubleword**, **Ollama**, and **custom** OpenAI-compatible providers (custom providers require a paid plan or self-hosted Logfire; see [Providers](index.md#providers)). These carry an **Embeddings** badge on the **Providers** page.
 
 Anthropic and Google Vertex AI don't expose an OpenAI-compatible embeddings API, so they're chat-only and show no badge.
 
@@ -19,7 +19,7 @@ The badge means the provider *can* serve embeddings; which embedding models are 
 
 Each route reports its chat and embedding models separately. List them with `GET /proxy/models`.
 
-The requests on this page need two values. Create or reveal a gateway API key on the **API Keys** tab and use it in place of `<YOUR_GATEWAY_API_KEY>`; for the route, use a provider slug from the **Providers** tab or a gateway endpoint slug from **Endpoints**. The examples below use `openai`.
+The requests on this page need two values. Create or reveal a gateway API key on the **API keys** page and use it in place of `<YOUR_GATEWAY_API_KEY>`; for the route, use a provider slug from the **Providers** page or a gateway endpoint slug from **Endpoints**. The examples below use `openai`.
 
 ```bash
 curl "https://gateway-us.pydantic.dev/proxy/models?route=openai" \
@@ -42,7 +42,7 @@ The response is one entry per route, with chat models under `models` and embeddi
 ]
 ```
 
-In the **Connect** tab, the model picker groups these into **Chat models** and **Embedding models**, and selecting an embedding model switches the generated snippets to embeddings requests. If a provider advertises no embedding models, the picker stays a flat list with no split. (Google Vertex AI doesn't support model listing, so its Connect tab shows a free-text model box instead.)
+On the **Connect** page, the model picker groups these into **Chat models** and **Embedding models**, and selecting an embedding model switches the generated snippets to embeddings requests. If a provider advertises no embedding models, the picker stays a flat list with no split. (Google Vertex AI doesn't support model listing, so its **Connect** page shows a free-text model box instead.)
 
 ## Sending an embeddings request
 

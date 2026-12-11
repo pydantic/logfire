@@ -1,7 +1,7 @@
 from ..constants import ATTRIBUTES_JSON_SCHEMA_KEY as ATTRIBUTES_JSON_SCHEMA_KEY, ATTRIBUTES_LOG_LEVEL_NUM_KEY as ATTRIBUTES_LOG_LEVEL_NUM_KEY, ATTRIBUTES_MESSAGE_KEY as ATTRIBUTES_MESSAGE_KEY, ATTRIBUTES_PENDING_SPAN_REAL_PARENT_KEY as ATTRIBUTES_PENDING_SPAN_REAL_PARENT_KEY, ATTRIBUTES_SPAN_TYPE_KEY as ATTRIBUTES_SPAN_TYPE_KEY, ATTRIBUTES_TAGS_KEY as ATTRIBUTES_TAGS_KEY, DISABLE_CONSOLE_KEY as DISABLE_CONSOLE_KEY, LEVEL_NUMBERS as LEVEL_NUMBERS, LevelName as LevelName, NUMBER_TO_LEVEL as NUMBER_TO_LEVEL, ONE_SECOND_IN_NANOSECONDS as ONE_SECOND_IN_NANOSECONDS
 from ..json_formatter import json_args_value_formatter as json_args_value_formatter
+from ..maybe_rich import ConsoleColorsValues as ConsoleColorsValues, ConsoleWriter as ConsoleWriter, TextParts as TextParts
 from ..utils import truncate_string as truncate_string
-from _typeshed import Incomplete
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from opentelemetry._logs import LogRecord
@@ -9,10 +9,7 @@ from opentelemetry.sdk._logs import ReadableLogRecord as ReadableLogRecord
 from opentelemetry.sdk._logs.export import LogRecordExportResult, LogRecordExporter
 from opentelemetry.sdk.trace import Event, ReadableSpan
 from opentelemetry.sdk.trace.export import SpanExportResult, SpanExporter
-from typing import TextIO
-
-ConsoleColorsValues: Incomplete
-TextParts = list[tuple[str, str]]
+from typing import Never, TextIO
 
 @dataclass
 class Record:
@@ -72,4 +69,4 @@ class ConsoleLogExporter(LogRecordExporter):
     span_exporter: SimpleConsoleSpanExporter
     def export(self, batch: Sequence[ReadableLogRecord]) -> LogRecordExportResult: ...
     def force_flush(self, timeout_millis: int = 10000) -> bool: ...
-    def shutdown(self) -> None: ...
+    def shutdown(self, **_kwargs: Never) -> None: ...

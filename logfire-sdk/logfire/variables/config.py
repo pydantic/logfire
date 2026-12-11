@@ -242,7 +242,7 @@ class Rollout(BaseModel):
         # Note that the caching means that the `labels` field should be treated as immutable
         population: list[str | None] = []
         weights: list[float] = []
-        for k, v in self.labels.items():
+        for k, v in sorted(self.labels.items()):
             population.append(k)
             weights.append(v)
 
