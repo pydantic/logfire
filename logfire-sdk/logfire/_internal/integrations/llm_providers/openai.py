@@ -676,11 +676,19 @@ class OpenaiCompletionStreamState(StreamState):
 
     def __init__(self):
         self._content: list[str] = []
+        # With `n` > 1 or a list of prompts, chunks of different choices arrive interleaved.
+        self._content_by_choice: dict[int, list[str]] = {}
 
     def record_chunk(self, chunk: Completion) -> None:
+        # The legacy `response_data` keeps its existing shape: the first choice of each chunk.
         content = content_from_completions(chunk)
         if content:
             self._content.append(content)
+        for choice in chunk.choices:
+            # Register every choice, even one with no text yet, so each message stays at its choice's position.
+            texts = self._content_by_choice.setdefault(choice.index, [])
+            if choice.text:
+                texts.append(choice.text)
 
     def get_response_data(self) -> Any:
         return {'combined_chunk_content': ''.join(self._content), 'chunk_count': len(self._content)}
@@ -690,15 +698,15 @@ class OpenaiCompletionStreamState(StreamState):
         result = dict(**span_data)
         if 1 in versions:
             result['response_data'] = self.get_response_data()
-        if 2 in versions:
-            combined_content = ''.join(self._content)
-            if combined_content:
-                result[OUTPUT_MESSAGES] = [
-                    {
-                        'role': 'assistant',
-                        'parts': [{'type': 'text', 'content': combined_content}],
-                    }
-                ]
+        # A stream with no text at all records no output messages, as before.
+        if 2 in versions and any(self._content_by_choice.values()):
+            result[OUTPUT_MESSAGES] = [
+                {
+                    'role': 'assistant',
+                    'parts': [{'type': 'text', 'content': ''.join(self._content_by_choice[index])}],
+                }
+                for index in sorted(self._content_by_choice)
+            ]
         return result
 
 
