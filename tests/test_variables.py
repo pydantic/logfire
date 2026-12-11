@@ -3038,6 +3038,7 @@ class TestLocalVariableProviderWriteOperations:
         from logfire.variables.abstract import VariableAlreadyExistsError
 
         provider = LocalVariableProvider(config_with_var)
+        original_existing = provider.get_variable_config('existing_var')
         other_config = VariableConfig(
             name='other_var',
             labels={'v1': LabeledValue(version=1, serialized_value='"other"')},
@@ -3055,7 +3056,7 @@ class TestLocalVariableProviderWriteOperations:
         with pytest.raises(VariableAlreadyExistsError, match="Variable 'other_var' already exists"):
             provider.update_variable('existing_var', conflicting_config)
         # Neither variable should have been mutated or removed.
-        assert provider.get_variable_config('existing_var') is not None
+        assert provider.get_variable_config('existing_var') == original_existing
         assert provider.get_variable_config('other_var') == other_config
 
     def test_delete_variable_success(self, config_with_var: VariablesConfig):
