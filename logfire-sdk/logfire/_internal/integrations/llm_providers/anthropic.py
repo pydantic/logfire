@@ -369,6 +369,8 @@ def get_anthropic_usage_attributes(response: Any, base_url: str | None = None) -
     cache_write_tokens = usage.cache_creation_input_tokens or 0
     input_tokens = usage.input_tokens + cache_read_tokens + cache_write_tokens
     output_tokens = usage.output_tokens
+    # `output_tokens` already includes the thinking tokens, this is only a breakdown.
+    reasoning_tokens = getattr(getattr(usage, 'output_tokens_details', None), 'thinking_tokens', None)
 
     return get_usage_attributes(
         response,
@@ -379,6 +381,7 @@ def get_anthropic_usage_attributes(response: Any, base_url: str | None = None) -
         provider_url=base_url,
         cache_read_tokens=cache_read_tokens,
         cache_write_tokens=cache_write_tokens,
+        reasoning_tokens=reasoning_tokens,
     )
 
 
