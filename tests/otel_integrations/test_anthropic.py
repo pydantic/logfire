@@ -2564,7 +2564,8 @@ def test_messages_records_thinking_tokens(beta: bool, exporter: TestExporter) ->
     assert attributes['gen_ai.usage.reasoning.output_tokens'] == 37
 
 
-def test_messages_stream_records_thinking_tokens(exporter: TestExporter) -> None:
+@pytest.mark.parametrize('beta', [False, True])
+def test_messages_stream_records_thinking_tokens(beta: bool, exporter: TestExporter) -> None:
     events: list[dict[str, Any]] = [
         {
             'type': 'message_start',
@@ -2596,7 +2597,8 @@ def test_messages_stream_records_thinking_tokens(exporter: TestExporter) -> None
         http_client=httpx.Client(transport=MockTransport(lambda _: httpx.Response(200, text=text))),
     )
     with logfire.instrument_anthropic(client, suppress_other_instrumentation=True):
-        with client.messages.stream(
+        messages = client.beta.messages if beta else client.messages
+        with messages.stream(
             max_tokens=1000,
             model='claude-haiku-4-5',
             messages=[{'role': 'user', 'content': 'What is four plus five?'}],
