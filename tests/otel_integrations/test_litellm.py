@@ -541,6 +541,83 @@ def _litellm_attributes(**token_counts: int) -> dict[str, Any]:
     }
 
 
+@pytest.mark.skipif(
+    get_version(pydantic.__version__) < get_version('2.11.0'), reason='LiteLLM requires Pydantic >= 2.11'
+)
+@pytest.mark.parametrize('content', [None, 'Let me check the weather.'])
+def test_litellm_stream_tool_call(exporter: TestExporter, content: 'str | None') -> None:
+    import httpx2
+    import openai
+
+    with warnings.catch_warnings():
+        warnings.filterwarnings('ignore', category=DeprecationWarning)
+        import litellm
+
+    logging.getLogger('LiteLLM').disabled = True
+    logfire.instrument_litellm()
+
+    tool_call = {
+        'id': 'call_1',
+        'type': 'function',
+        'function': {'name': 'get_current_weather', 'arguments': '{"location": "Paris"}'},
+    }
+    deltas: list[dict[str, Any]] = [
+        {'choices': [{'index': 0, 'delta': {'role': 'assistant', 'content': content}, 'finish_reason': None}]},
+        {'choices': [{'index': 0, 'delta': {'tool_calls': [{'index': 0, **tool_call}]}, 'finish_reason': None}]},
+        {'choices': [{'index': 0, 'delta': {}, 'finish_reason': 'tool_calls'}]},
+        {'choices': [], 'usage': {'prompt_tokens': 50, 'completion_tokens': 15, 'total_tokens': 65}},
+    ]
+    chunk = {'id': 'chatcmpl-1', 'object': 'chat.completion.chunk', 'created': 1, 'model': 'gpt-4o-mini'}
+    body = ''.join(f'data: {json.dumps({**chunk, **delta})}\n\n' for delta in deltas) + 'data: [DONE]\n\n'
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, content=body, headers={'content-type': 'text/event-stream'})
+
+    client = openai.OpenAI(api_key='test', http_client=httpx2.Client(transport=httpx2.MockTransport(handler)))
+    with warnings.catch_warnings():
+        warnings.filterwarnings('ignore', category=UserWarning)
+        warnings.filterwarnings('ignore', category=DeprecationWarning)
+        response = litellm.completion(
+            model='gpt-4o-mini',
+            messages=[{'role': 'user', 'content': "What's the weather like in Paris?"}],
+            tools=[{'type': 'function', 'function': {'name': 'get_current_weather', 'parameters': {'type': 'object'}}}],
+            stream=True,
+            stream_options={'include_usage': True},
+            client=client,
+        )
+        for _ in response:  # type: ignore
+            pass
+
+    [span] = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    attributes = span['attributes']
+    assert attributes['response_data'] == {
+        'message': {'content': content, 'role': 'assistant', 'tool_calls': [tool_call]}
+    }
+    assert {k: v for k, v in attributes.items() if k.startswith(('gen_ai.', 'logfire.tags'))} == snapshot(
+        {
+            'gen_ai.request.model': 'gpt-4o-mini',
+            'gen_ai.usage.input_tokens': 50,
+            'gen_ai.usage.output_tokens': 15,
+            'gen_ai.system': 'openai',
+            'gen_ai.provider.name': 'openai',
+            'gen_ai.response.finish_reasons': ['tool_calls'],
+            'logfire.tags': ['LLM'],
+            'gen_ai.response.model': 'gpt-4o-mini',
+        }
+    )
+
+
+def test_litellm_span_without_output(exporter: TestExporter) -> None:
+    attributes = _litellm_attributes()
+    del attributes['output.value']
+    del attributes['llm.output_messages.0.message.content']
+    _record_litellm_span(attributes)
+
+    [span] = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    assert 'response_data' not in span['attributes']
+    assert 'logfire.tags' not in span['attributes']
+
+
 def test_litellm_span_cache_tokens(exporter: TestExporter) -> None:
     _record_litellm_span(
         _litellm_attributes(

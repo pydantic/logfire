@@ -672,16 +672,23 @@ def _transform_litellm_span(span: ReadableSpanDict):
         return
 
     attributes = span['attributes']
+    # A streamed response has no JSON `output.value`, only its text, and none at all when it is just tool calls.
+    output_value = attributes.get('output.value')
+    tool_calls = _litellm_output_tool_calls(attributes)
+    if output_value is None and not tool_calls:
+        return
+
     try:
-        output_value = attributes['output.value']
         new_attrs = {
             'request_data': attributes['input.value'],
         }
-        if output_value == attributes.get('llm.output_messages.0.message.content'):
-            message = {
+        if output_value is None or output_value == attributes.get('llm.output_messages.0.message.content'):
+            message: dict[str, Any] = {
                 'content': output_value,
                 'role': attributes.get('llm.output_messages.0.message.role', 'assistant'),
             }
+            if tool_calls:
+                message['tool_calls'] = tool_calls
         else:
             parsed_output_value = json.loads(cast(str, output_value))
             message = parsed_output_value['choices'][0]['message']
@@ -720,6 +727,22 @@ def _transform_litellm_span(span: ReadableSpanDict):
             )
         ),
     }
+
+
+def _litellm_output_tool_calls(attributes: Mapping[str, Any]) -> list[dict[str, Any]]:
+    tool_calls: list[dict[str, Any]] = []
+    while True:
+        prefix = f'llm.output_messages.0.message.tool_calls.{len(tool_calls)}.tool_call'
+        name = attributes.get(f'{prefix}.function.name')
+        if name is None:
+            return tool_calls
+        tool_calls.append(
+            {
+                'id': attributes.get(f'{prefix}.id'),
+                'type': 'function',
+                'function': {'name': name, 'arguments': attributes.get(f'{prefix}.function.arguments')},
+            }
+        )
 
 
 _OPENAI_MODEL_PREFIX = re.compile(r'(?:^|/)(?:gpt-[56](?:[-.]|$)|chatgpt-|o[134](?:-|$))')
