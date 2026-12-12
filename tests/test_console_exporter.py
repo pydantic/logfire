@@ -1136,6 +1136,22 @@ def test_console_otel_logs(capsys: pytest.CaptureFixture[str]):
     )
 
 
+def test_console_otel_log_non_string_message(capsys: pytest.CaptureFixture[str]):
+    logfire.configure(
+        send_to_logfire=False,
+        console=ConsoleOptions(colors='never', include_timestamps=False, include_tags=False),
+    )
+    logger = get_logger('logs')
+    logger.emit(
+        LogRecord(
+            severity_number=SeverityNumber.INFO,
+            attributes={ATTRIBUTES_MESSAGE_KEY: 123},
+        )
+    )
+
+    assert capsys.readouterr().out.splitlines() == ['123']
+
+
 def test_console_log_exporter_force_flush():
     exporter = ConsoleLogExporter(SimpleConsoleSpanExporter())
     assert exporter.force_flush() is True

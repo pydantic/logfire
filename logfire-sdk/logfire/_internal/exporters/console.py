@@ -56,6 +56,8 @@ class Record:
         message = attributes.get(ATTRIBUTES_MESSAGE_KEY)
         if message == '':
             message = '<empty message>'
+        elif message and not isinstance(message, str):
+            message = str(message)
         return cls(
             attributes=attributes,
             timestamp=span.start_time or 0,
@@ -70,7 +72,7 @@ class Record:
     @classmethod
     def from_log(cls, log: LogRecord) -> Record:
         attributes = log.attributes or {}
-        message: str = attributes.get(ATTRIBUTES_MESSAGE_KEY)  # pyright: ignore[reportAssignmentType]
+        message = attributes.get(ATTRIBUTES_MESSAGE_KEY)
         if message == '':
             message = '<empty message>'
         elif not message:
@@ -85,6 +87,8 @@ class Record:
                 other_attributes = {k: v for k, v in attributes.items() if k != 'event.name'}
                 parts.append(truncate_string(str(other_attributes), max_length=100))
             message = ': '.join(parts)
+        elif not isinstance(message, str):
+            message = str(message)
         return cls(
             attributes=attributes,
             timestamp=log.timestamp or log.observed_timestamp or 0,
