@@ -593,6 +593,9 @@ def test_litellm_stream_tool_call(exporter: TestExporter, content: 'str | None')
     assert attributes['response_data'] == {
         'message': {'content': content, 'role': 'assistant', 'tool_calls': [tool_call]}
     }
+    assert attributes['request_data'] == {
+        'messages': [{'role': 'user', 'content': "What's the weather like in Paris?"}]
+    }
     assert {k: v for k, v in attributes.items() if k.startswith(('gen_ai.', 'logfire.tags'))} == snapshot(
         {
             'gen_ai.request.model': 'gpt-4o-mini',
