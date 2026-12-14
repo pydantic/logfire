@@ -4574,6 +4574,21 @@ def test_http_spans_stable_semconv(exporter: TestExporter):
     )
 
 
+def test_http_span_blank_query_params(exporter: TestExporter):
+    """Query params with blank values should still be shown in the span message."""
+    tracer = get_tracer(__name__)
+    span = tracer.start_span(
+        'GET',
+        kind=SpanKind.SERVER,
+        attributes={'http.request.method': 'GET', 'url.path': '/items/1', 'url.query': 'flag&foo='},
+    )
+    span.set_attribute('http.route', '/items/{item_id}')
+    span.update_name('GET /items/{item_id}')
+    span.end()
+
+    assert exporter.exported_spans_as_dict()[0]['attributes']['logfire.msg'] == "GET /items/1 ? foo='' & flag=''"
+
+
 _ns_currnet_ts = 0
 
 
