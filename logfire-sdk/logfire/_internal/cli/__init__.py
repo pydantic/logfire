@@ -33,7 +33,7 @@ class SplitArgs(argparse.Action):
         option_string: str | None = None,
     ) -> None:
         if isinstance(values, str):  # pragma: no branch
-            values = values.split(',')
+            values = [value.strip() for value in values.split(',') if value.strip()]
         namespace_value: list[str] = getattr(namespace, self.dest) or []
         setattr(namespace, self.dest, namespace_value + list(values or []))
 

@@ -949,6 +949,13 @@ def test_split_args_action() -> None:
     assert args.foo == ['a', 'b', 'c']
 
 
+def test_split_args_action_strips_whitespace() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--foo', action=SplitArgs)
+    args = parser.parse_args(['--foo', 'a, b ,'])
+    assert args.foo == ['a', 'b']
+
+
 def test_instrumented_packages_text_filters_starlette_and_shows_urllib3():
     installed_otel_pkgs = {
         'opentelemetry-instrumentation-fastapi',
