@@ -133,7 +133,7 @@ def truncate_sequence(seq: Truncatable, *, max_length: int, middle: Truncatable)
         return seq
     middle = middle[:max_length]
     half = (max_length - len(middle)) // 2
-    return seq[:half] + middle + seq[len(seq) - half:]
+    return seq[:half] + middle + seq[len(seq) - half :]
 
 
 def read_toml_file(path: Path) -> dict[str, Any]:

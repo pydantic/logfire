@@ -12,7 +12,7 @@ from tests.import_used_for_tests.internal_error_handling import internal_logfire
 
 def test_truncate_string_small_max_length() -> None:
     assert truncate_string('abcdefgh', max_length=3) == '...'
-    assert len(truncate_string('x' * 100, max_length=20, middle='[...truncated by logfire...]')) <= 20
+    assert truncate_string('x' * 100, max_length=20, middle='[...truncated by logfire...]') == '[...truncated by log'
 
 
 def test_raise_for_status() -> None:
