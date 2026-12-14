@@ -84,22 +84,23 @@ This query sums cost and tokens per model per day. Paste it into the query edito
 
 ```sql
 SELECT
-    date_trunc('day', start_timestamp) AS day,
+    date_trunc('day', start_timestamp) AS day_start,
     attributes->>'gen_ai.request.model' AS model,
     SUM((attributes->'operation.cost')::numeric) AS cost_usd,
     SUM((attributes->'gen_ai.usage.input_tokens')::numeric) AS input_tokens,
     SUM((attributes->'gen_ai.usage.output_tokens')::numeric) AS output_tokens
 FROM records
-WHERE attributes ? 'gen_ai.request.model'
-GROUP BY day, model
-ORDER BY day DESC, cost_usd DESC
+WHERE attributes ? 'operation.cost'
+GROUP BY day_start, model
+ORDER BY day_start DESC, cost_usd DESC
 ```
 
 A few things to know about the SQL:
 
 - **Cast JSON values before you do math on them.** `SUM(attributes->'...')` errors, because the database doesn't know the JSON value is a number. `SUM((attributes->'...')::numeric)` converts it first. (Use `->` to keep the JSON value for casting, and `->>` to pull it out as plain text, as with `model` above.)
-- **`attributes ? 'key'` filters to spans that have an attribute at all.** The `?` operator is true when the span carries that key, so `WHERE attributes ? 'gen_ai.request.model'` keeps only the model-call spans.
-- **`operation.cost` is only present when the instrumentation priced the call.** If a span has no `operation.cost` attribute, the Logfire UI still shows a cost for it (computed from the tokens in your browser), but that browser-side figure **cannot be queried in SQL**. This query only sums the costs actually stored on the spans. With `genai-prices` installed (from the setup above), `operation.cost` is attached automatically for the supported providers (OpenAI, Anthropic, Pydantic AI). Keep `genai-prices` up to date for current prices. If you can't rely on `operation.cost`, sum the token columns instead and multiply by your own per-token rates.
+- **`attributes ? 'key'` filters to spans that have an attribute at all.** The `?` operator is true when the span carries that key, so `WHERE attributes ? 'operation.cost'` keeps only the spans that were priced: one per model call.
+- **Don't filter on `gen_ai.request.model`.** One model call can produce two spans that both carry the model name and the token counts. For example, an app using Pydantic AI with Anthropic gets Pydantic AI's `chat` span and, inside it, an `anthropic.messages.create` span from the Anthropic SDK's own OpenTelemetry instrumentation. Only the `chat` span has `operation.cost`, so the cost total stays right either way, but filtering on `gen_ai.request.model` counts every token twice. To see which instrumentation recorded a span, add `otel_scope_name` to your query.
+- **`operation.cost` is only present when the instrumentation priced the call.** If a span has no `operation.cost` attribute, the Logfire UI still shows a cost for it (computed from the tokens in your browser), but that browser-side figure **cannot be queried in SQL**. This query only sums the costs actually stored on the spans, and its token columns leave out calls that were never priced. With `genai-prices` installed (from the setup above), `operation.cost` is attached automatically for the supported providers (OpenAI, Anthropic, Pydantic AI). Keep `genai-prices` up to date for current prices. If you can't rely on `operation.cost`, sum the token columns instead and multiply by your own per-token rates, selecting spans by `otel_scope_name` so each call is counted once.
 
 **What you'll see in Logfire:** a table with one row per model per day, ordered so today's biggest spender is at the top.
 
@@ -117,7 +118,7 @@ SELECT
     attributes->>'gen_ai.request.model' AS model,
     SUM((attributes->'operation.cost')::numeric) AS cost_usd
 FROM records
-WHERE attributes ? 'gen_ai.request.model'
+WHERE attributes ? 'operation.cost'
 GROUP BY x, model
 ORDER BY x
 ```
@@ -134,7 +135,7 @@ In the sidebar, go to **Alerts** under **Reliability**, click **New alert**, pic
 SELECT
     SUM((attributes->'operation.cost')::numeric) AS cost_usd
 FROM records
-WHERE attributes ? 'gen_ai.request.model'
+WHERE attributes ? 'operation.cost'
 HAVING SUM((attributes->'operation.cost')::numeric) > 50
 ```
 
