@@ -29,7 +29,7 @@ To rename or delete an application, inspect its usage, or issue and revoke token
 
 Select a time range and environment, and when a project has several frontend applications, choose one application or keep **All applications** selected. You can filter the page by **Domain**, **Page**, **Version**, and **Country**.
 
-The page organizes browser activity across four default tabs (with optional **Session replays** and **Security** tabs available through Early access) and links to the underlying spans (single operations with a start time and duration) and traces (the full journey of a request) in [Live view](live.md):
+The page organizes browser activity across four default tabs (with optional **Session Replay** and **Security** tabs available through Early access) and links to the underlying spans (single operations with a start time and duration) and traces (the full journey of a request) in [Live view](live.md):
 
 - **Overview**: Summarizes **Page loads**, **p75 load**, **JS errors** (JavaScript errors), and Core Web Vitals at the 75th percentile (p75, meaning 75% of observations are at or below the displayed value). When you select one application, **Versions** compares sessions, Web Vitals, and errors across releases. Overview also shows **Main thread** blocking from Long Animation Frames and the scripts behind it, which pages, domains, countries, or scripts drag down a Core Web Vital, **Top pages**, and breakdowns by domain, country, browser, and operating system.
 - **Web Vitals**: Tracks Core Web Vitals: Largest Contentful Paint (LCP), Interaction to Next Paint (INP), and Cumulative Layout Shift (CLS), alongside page-load diagnostic metrics First Contentful Paint (FCP) and Time to First Byte (TTFB). Switch between **p75**, **p90**, **p95**, and **p99**, inspect trends over time, see **What's slow** element and interaction attribution, and compare vitals per page.
@@ -40,7 +40,7 @@ The page organizes browser activity across four default tabs (with optional **Se
 
 Some frontend capabilities remain in Early Access or Experimental and require an opt-in under **Settings → Early access** (available when your account belongs to an eligible organization or on self-hosted deployments; choices apply to your account in that browser):
 
-- **[Session Replays](session-replays.md)** (Early access): Adds the **Session replays** tab and shows related recorded sessions on **Overview** and **Errors** when you narrow the view.
+- **[Session Replay](session-replays.md)** (Early access): Adds the **Session Replay** tab and shows related recorded sessions on **Overview** and **Errors** when you narrow the view.
 - **Content Security Policy (CSP) violations** (Early access, Logfire Cloud only): Adds the **Security** tab to inspect browser CSP violation reports and configure report-only or enforced reporting headers. Enable **Frontend Content Security Policy violations** in Early access.
 - **[Browser source maps](../../how-to-guides/browser-source-maps.md)** (Experimental): Resolves minified JavaScript stack traces back to original source files and lines at ingest. Enable **Browser source maps** in the experimental section of **Settings → Early access** (select the flask icon next to the heading).
 
