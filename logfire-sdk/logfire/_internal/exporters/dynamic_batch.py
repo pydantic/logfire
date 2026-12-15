@@ -19,11 +19,23 @@ class DynamicBatchSpanProcessor(WrapperSpanProcessor):
 
     processor: BatchSpanProcessor  # pyright: ignore[reportIncompatibleVariableOverride]
 
-    def __init__(self, exporter: SpanExporter) -> None:
+    def __init__(
+        self,
+        exporter: SpanExporter,
+        max_queue_size: int | None = None,
+        max_export_batch_size: int | None = None,
+    ) -> None:
         self.final_delay = float(os.environ.get(OTEL_BSP_SCHEDULE_DELAY) or 500)
         # Start with the configured value immediately if it's less than 100ms.
         initial_delay = min(self.final_delay, 100)
-        super().__init__(BatchSpanProcessor(exporter, schedule_delay_millis=initial_delay))
+        super().__init__(
+            BatchSpanProcessor(
+                exporter,
+                max_queue_size=max_queue_size,
+                schedule_delay_millis=initial_delay,
+                max_export_batch_size=max_export_batch_size,
+            )
+        )
         self.num_processed = 0
 
     def on_end(self, span: ReadableSpan) -> None:

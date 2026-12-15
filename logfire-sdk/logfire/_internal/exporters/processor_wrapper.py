@@ -127,10 +127,14 @@ class _SpanProcessorExporter(SpanExporter):
         return SpanExportResult.SUCCESS
 
 
-def make_scrubbing_queue(processor: SpanProcessor, scrubber: BaseScrubber) -> BatchSpanProcessor:
+def make_scrubbing_queue(
+    processor: SpanProcessor, scrubber: BaseScrubber, max_queue_size: int | None = None
+) -> BatchSpanProcessor:
     """Queue records for scrubbing before delivering them to a processor."""
     return BatchSpanProcessor(
-        _SpanProcessorExporter(ScrubbingSpanProcessor(processor, scrubber)), max_export_batch_size=1
+        _SpanProcessorExporter(ScrubbingSpanProcessor(processor, scrubber)),
+        max_queue_size=max_queue_size,
+        max_export_batch_size=1,
     )
 
 

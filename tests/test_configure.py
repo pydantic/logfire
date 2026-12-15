@@ -36,7 +36,7 @@ from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
 from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.metrics import NoOpMeterProvider, get_meter_provider
-from opentelemetry.propagate import get_global_textmap
+from opentelemetry.propagate import get_global_textmap, set_global_textmap
 from opentelemetry.propagators.composite import CompositePropagator
 from opentelemetry.sdk._logs import LogRecordProcessor
 from opentelemetry.sdk._logs._internal import SynchronousMultiLogRecordProcessor
@@ -57,6 +57,7 @@ from opentelemetry.sdk.trace.export import (
     SpanExportResult,
 )
 from opentelemetry.trace import get_tracer_provider
+from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 from pydantic import __version__ as pydantic_version
 from pytest import LogCaptureFixture
 from requests.exceptions import ConnectionError as RequestsConnectionError
@@ -2895,6 +2896,74 @@ def test_local_config(exporter: TestExporter, config_kwargs: dict[str, Any]):
             }
         ]
     )
+
+
+@pytest.mark.parametrize('distributed_tracing', [None, False])
+def test_local_config_does_not_change_global_propagator(
+    config_kwargs: dict[str, Any], distributed_tracing: bool | None
+):
+    config_kwargs['distributed_tracing'] = distributed_tracing
+    original_textmap = get_global_textmap()
+    custom_textmap = CompositePropagator([TraceContextTextMapPropagator()])
+    set_global_textmap(custom_textmap)
+    try:
+        logfire.configure(**config_kwargs, local=True)
+        assert get_global_textmap() is custom_textmap
+    finally:
+        set_global_textmap(original_textmap)
+
+
+def test_advanced_span_queue_options(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(LogfireConfig, '_initialize_credentials_from_token', lambda *args: None)  # type: ignore
+    logfire.configure(
+        send_to_logfire=True,
+        token='foo',
+        console=False,
+        metrics=False,
+        scrubbing=False,
+        advanced=logfire.AdvancedOptions(span_queue_size=7, max_export_batch_size=3),
+    )
+    wait_for_check_token_thread()
+
+    [processor, *_] = get_span_processors()
+    assert isinstance(processor, DynamicBatchSpanProcessor)
+    assert processor.batch_processor._max_queue_size == 7  # pyright: ignore[reportPrivateUsage]
+    assert processor.batch_processor._max_export_batch_size == 3  # pyright: ignore[reportPrivateUsage]
+
+
+def test_advanced_span_queue_size_caps_default_export_batch_size(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(LogfireConfig, '_initialize_credentials_from_token', lambda *args: None)  # type: ignore
+    logfire.configure(
+        send_to_logfire=True,
+        token='foo',
+        console=False,
+        metrics=False,
+        scrubbing=False,
+        advanced=logfire.AdvancedOptions(span_queue_size=7),
+    )
+    wait_for_check_token_thread()
+
+    [processor, *_] = get_span_processors()
+    assert isinstance(processor, DynamicBatchSpanProcessor)
+    assert processor.batch_processor._max_queue_size == 7  # pyright: ignore[reportPrivateUsage]
+    assert processor.batch_processor._max_export_batch_size == 7  # pyright: ignore[reportPrivateUsage]
+
+
+def test_advanced_span_queue_size_applies_to_scrubbing_queue(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(LogfireConfig, '_initialize_credentials_from_token', lambda *args: None)  # type: ignore
+    logfire.configure(
+        send_to_logfire=True,
+        token='foo',
+        console=False,
+        metrics=False,
+        advanced=logfire.AdvancedOptions(span_queue_size=7, max_export_batch_size=3),
+    )
+    wait_for_check_token_thread()
+
+    root = get_span_processor_root()
+    assert isinstance(root, BackgroundScrubbingSpanProcessor)
+    assert root.background_end_processor._batch_processor._max_queue_size == 7  # pyright: ignore[reportPrivateUsage]
+    assert root.background_end_processor._batch_processor._max_export_batch_size == 1  # pyright: ignore[reportPrivateUsage]
 
 
 def test_distributed_tracing_default(exporter: TestExporter, config_kwargs: dict[str, Any]):
