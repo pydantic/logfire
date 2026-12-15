@@ -142,7 +142,7 @@ def test_instrument_monty(exporter: TestExporter, logs_exporter: TestLogExporter
             {
                 'name': 'run code',
                 'context': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': True},
                 'message': 'run code',
             },
             {
