@@ -1,0 +1,19 @@
+tests/otel_integrations/test_llm_request_errors.py
+  s_71c3097317a8ae::t_97c74f854a105b 256-257,355-356
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "19b7167b3b8d2f9fc60fe1a0b7e27a2abc833cc8",
+  "prompts": {},
+  "sessions": {
+    "s_71c3097317a8ae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27990-177b-7a01-91b2-cad7f01b438a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
