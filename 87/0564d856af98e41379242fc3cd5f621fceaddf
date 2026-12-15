@@ -1,0 +1,19 @@
+logfire-sdk/logfire/_internal/integrations/fastapi.py
+  s_71c3097317a8ae::t_5a017b1c928b2d 222,224-226
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "870564d856af98e41379242fc3cd5f621fceaddf",
+  "prompts": {},
+  "sessions": {
+    "s_71c3097317a8ae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27990-177b-7a01-91b2-cad7f01b438a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
