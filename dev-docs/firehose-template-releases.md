@@ -11,7 +11,7 @@ See the [supported quick-create URL formats](https://docs.aws.amazon.com/AWSClou
 ## Release workflow
 
 1. Update the template and `sha256` (and bump the version for incompatible changes) in `pydantic/platform`. Keep deployment endpoints and project credentials out of the template.
-2. Deploy `public/prod` so the new content-addressed S3 object is live. Previously published objects are retained (`retainOnDelete: true`) so existing links keep working.
+2. Deploy `public/prod` so the new content-addressed S3 object is live, and verify the public HTTPS URL returns `200` with bytes matching `sha256` in `firehose-template-release.json`. Previously published objects are retained (`retainOnDelete: true`) so existing links keep working.
 3. Roll out the compatible Direct Firehose receiver and verify live AWS delivery before directing users to a new version.
 4. Update `templateUrl` in `pydantic/platform`'s `firehose-template-release.json` and update the download link in `docs/how-to-guides/aws-firehose.md` in this repository.
 

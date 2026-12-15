@@ -118,7 +118,7 @@ Open Logs and Metrics to inspect the data:
   A dimension identifies a source resource, such as an EC2 instance.
 
 CloudWatch sends an OpenTelemetry Summary with `min`, `max`, `sum`, and `count` for each sampling window.
-Logfire stores each statistic as a gauge, which is a value for that window.
+The Direct Firehose receiver converts each statistic into a gauge before normal ingest (raw OTLP `Summary` metrics sent to standard OTLP endpoints remain unsupported).
 It also derives `Average` as `sum / count` when the count is positive and the result is finite.
 For example, a sum of 90 and a count of 3 produce an average of 30.
 These four source statistics normally produce five stored data points per sample.
