@@ -71,13 +71,13 @@ For a manual setup, expand **Manual setup and template details** to download the
 Open CloudFormation and choose **Create stack → With new resources → Upload a template file**.
 The downloaded file contains the endpoint and setup ID. It does not contain a token.
 
-You can also [download the unconfigured version 1 template](https://s3.us-east-1.amazonaws.com/pydantic-logfire-templates-dev-e9ec7424/firehose/v1/51c9d30f52b1dbbc112d4b6d0bf5eb6168a6ad8d7d2b17b40728d305994106f1.json).
+You can also [download the unconfigured version 2 template](https://s3.us-east-1.amazonaws.com/pydantic-logfire-templates/firehose/v2/e99a3daca0972ed23f0f8604484c2b63880eb9c8a227f509b3d4b3d69abbe832.json).
 Enter the endpoint and a distinct setup ID yourself when you use this file.
 CloudFormation masks the write token with `NoEcho`.
 Enter the token only in AWS. Do not put it in a launch URL or source control.
 
 The stack creates a delivery stream for each selected signal.
-It subscribes the selected log group and creates a JSON metric stream for the selected namespace.
+It subscribes the selected log group and creates an OpenTelemetry 1.0 metric stream for the selected namespace.
 It does not include metrics from linked AWS accounts.
 The delivery streams use GZIP, a 1 MiB buffer, a 60-second buffer interval, and a 300-second retry window.
 Keep log decompression, message extraction, and Lambda transformations disabled.
@@ -116,7 +116,7 @@ Open Logs and Metrics to inspect the data:
 - Each metric point retains its namespace, metric name, statistic, and dimensions.
   A dimension identifies a source resource, such as an EC2 instance.
 
-The JSON format provides `min`, `max`, `sum`, and `count` for each sampling window.
+The OpenTelemetry 1.0 format provides `min`, `max`, `sum`, and `count` for each sampling window.
 Logfire stores each statistic as a gauge, which is a value for that window.
 It also derives `Average` as `sum / count` when the count is positive and the result is finite.
 For example, a sum of 90 and a count of 3 produce an average of 30.
@@ -132,7 +132,7 @@ Use these gauge values directly. Do not calculate counter rates from them.
 **No data arrives.** Check the account, region, log group, namespace, and project token.
 Check each delivery stream separately in AWS.
 Inspect incoming records, HTTP delivery success, data freshness, and delivery error logs.
-CloudWatch metric streams must use **JSON** output for this endpoint.
+CloudWatch metric streams must use **OpenTelemetry 1.0** output for this endpoint.
 Local development hostnames are not reachable from Firehose.
 
 **AWS reports an HTTP error.** For `401` or `403`, check the write token.
