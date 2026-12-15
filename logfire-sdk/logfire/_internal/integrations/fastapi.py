@@ -219,8 +219,11 @@ def patch_fastapi() -> _FastAPIRegistry:
     original_solve_dependencies = fastapi.routing.solve_dependencies  # pyright: ignore[reportPrivateImportUsage]
 
     @wraps(original_solve_dependencies)
-    async def patched_solve_dependencies(*, request: Request | WebSocket, **kwargs: Any) -> Any:
+    async def patched_solve_dependencies(*, request: Request | WebSocket | None, **kwargs: Any) -> Any:
         original = original_solve_dependencies(request=request, **kwargs)
+        # FastAPI also resolves lifespan dependencies before there is a request.
+        if request is None:
+            return await original
         if instrumentation := registry.get_instrumentation(request):
             return await instrumentation.solve_dependencies(request, original)
         else:

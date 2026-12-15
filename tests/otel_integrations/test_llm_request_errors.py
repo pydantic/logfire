@@ -253,8 +253,8 @@ def test_anthropic_request_failure_records_error_type(exporter: TestExporter) ->
                         'timestamp': 4000000000,
                         'attributes': {
                             'exception.type': 'anthropic.RateLimitError',
-                            'exception.message': "Error code: 429 - {'type': 'error', 'error': {'type': 'rate_limit_error', 'message': 'slow down'}}",
-                            'exception.stacktrace': "anthropic.RateLimitError: Error code: 429 - {'type': 'error', 'error': {'type': 'rate_limit_error', 'message': 'slow down'}}",
+                            'exception.message': '429 slow down (path: /v1/messages, type: rate_limit_error)',
+                            'exception.stacktrace': 'anthropic.RateLimitError: 429 slow down (path: /v1/messages, type: rate_limit_error)',
                             'exception.escaped': 'True',
                         },
                     }
@@ -352,8 +352,8 @@ async def test_anthropic_async_request_failure_records_error_type(exporter: Test
                         'timestamp': 4000000000,
                         'attributes': {
                             'exception.type': 'anthropic.RateLimitError',
-                            'exception.message': "Error code: 429 - {'type': 'error', 'error': {'type': 'rate_limit_error', 'message': 'slow down'}}",
-                            'exception.stacktrace': "anthropic.RateLimitError: Error code: 429 - {'type': 'error', 'error': {'type': 'rate_limit_error', 'message': 'slow down'}}",
+                            'exception.message': '429 slow down (path: /v1/messages, type: rate_limit_error)',
+                            'exception.stacktrace': 'anthropic.RateLimitError: 429 slow down (path: /v1/messages, type: rate_limit_error)',
                             'exception.escaped': 'True',
                         },
                     }
