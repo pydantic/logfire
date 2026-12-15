@@ -254,6 +254,18 @@ def test_fleet_options_reach_child_processes(fleet_client: tuple[list[Any], list
     assert given[-1] == serialized['fleet']
 
 
+def test_fleet_headers_not_in_config_repr(fleet_client: tuple[list[Any], list[dict[str, Any]]]) -> None:
+    """The headers carry the enrollment key, so they stay out of reprs, like the write token."""
+    _, given = fleet_client
+    key = 'Bearer fleet-enrollment-key-0123456789'
+    options = FleetOptions(endpoint='https://fleet.example.com/v1/opamp', headers={'Authorization': key})
+    logfire.configure(send_to_logfire=False, console=False, metrics=False, fleet=options)
+
+    assert key not in repr(options)
+    assert key not in repr(GLOBAL_CONFIG)
+    assert given[-1]['headers'] == {'Authorization': key}
+
+
 def test_fleet_switched_off_in_code_stays_off_in_child_processes(
     fleet_client: tuple[list[Any], list[dict[str, Any]]],
 ) -> None:
