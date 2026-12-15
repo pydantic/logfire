@@ -1152,6 +1152,23 @@ def test_console_otel_log_non_string_message(capsys: pytest.CaptureFixture[str])
     assert capsys.readouterr().out.splitlines() == ['123']
 
 
+def test_console_span_non_string_message() -> None:
+    out = io.StringIO()
+    exporter = SimpleConsoleSpanExporter(output=out, colors='never', include_timestamp=False, include_tags=False)
+    exporter.export(
+        [
+            ReadableSpan(
+                name='span',
+                attributes={ATTRIBUTES_MESSAGE_KEY: 123, 'logfire.span_type': 'pending_span'},
+                start_time=1 * NANOSECONDS_PER_SECOND,
+                end_time=1 * NANOSECONDS_PER_SECOND,
+            )
+        ]
+    )
+
+    assert out.getvalue().splitlines() == ['123']
+
+
 def test_console_log_exporter_force_flush():
     exporter = ConsoleLogExporter(SimpleConsoleSpanExporter())
     assert exporter.force_flush() is True
