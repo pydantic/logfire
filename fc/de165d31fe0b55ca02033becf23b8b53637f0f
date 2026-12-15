@@ -1,0 +1,19 @@
+docs/integrations/http-clients/httpx.md
+  s_8812007d9ba80e::t_2ce3eb937f3163 233-267
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fcde165d31fe0b55ca02033becf23b8b53637f0f",
+  "prompts": {},
+  "sessions": {
+    "s_8812007d9ba80e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2798e-91d6-7152-a4fa-74c33e3e11a6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
