@@ -1,0 +1,19 @@
+tests/otel_integrations/test_mcp_v2.py
+  s_71c3097317a8ae::t_0d0aa995ee52e8 44,88,124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9be50bfd17f229b55d09f7acfacbe06fde261303",
+  "prompts": {},
+  "sessions": {
+    "s_71c3097317a8ae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27990-177b-7a01-91b2-cad7f01b438a",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
