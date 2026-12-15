@@ -1,0 +1,19 @@
+tests/otel_integrations/test_monty.py
+  s_71c3097317a8ae::t_cb72312506f29c 270-271
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cad273d5753c18432bd163f2930ee7e72e2e0c0c",
+  "prompts": {},
+  "sessions": {
+    "s_71c3097317a8ae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27990-177b-7a01-91b2-cad7f01b438a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
