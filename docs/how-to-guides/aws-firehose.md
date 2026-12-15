@@ -9,7 +9,8 @@ Amazon Data Firehose buffers the data and delivers it to Logfire over HTTPS.
 !!! warning "Experimental"
     This feature is experimental. Contact Pydantic for access.
     Your Logfire deployment must enable Firehose ingestion.
-    Confirm support for both selected signals with your administrator before you create resources.
+    Before you create AWS resources, confirm that your deployment supports each signal you select.
+    For metrics, the Direct Firehose endpoint must accept CloudWatch OpenTelemetry 1.0 metric streams.
     This guide does not enable Firehose on your deployment.
 
 ## Before you start
@@ -116,15 +117,14 @@ Open Logs and Metrics to inspect the data:
 - Each metric point retains its namespace, metric name, statistic, and dimensions.
   A dimension identifies a source resource, such as an EC2 instance.
 
-The OpenTelemetry 1.0 format provides `min`, `max`, `sum`, and `count` for each sampling window.
+CloudWatch sends an OpenTelemetry Summary with `min`, `max`, `sum`, and `count` for each sampling window.
 Logfire stores each statistic as a gauge, which is a value for that window.
 It also derives `Average` as `sum / count` when the count is positive and the result is finite.
 For example, a sum of 90 and a count of 3 produce an average of 30.
 These four source statistics normally produce five stored data points per sample.
-Additional statistics produce more points.
-Logfire preserves fractional sample counts and does not infer histogram buckets or a counter interval.
-Counts and trimmed counts use the dimensionless unit `1`. Percentile ranks use `%`.
-Each metric point keeps the original CloudWatch unit in its `Unit` attribute.
+Each configured percentile produces one additional point, such as `p99`.
+Sample count is a whole number and uses unit `1`. Each point keeps the stream's OpenTelemetry unit in its `Unit` attribute. The resource identifies the source metric stream with `aws.exporter.arn`.
+AWS exports trimmed statistics, Winsorized means, percentile ranks, and interquartile means only in its JSON stream format.
 Use these gauge values directly. Do not calculate counter rates from them.
 
 ## Troubleshooting
@@ -132,7 +132,7 @@ Use these gauge values directly. Do not calculate counter rates from them.
 **No data arrives.** Check the account, region, log group, namespace, and project token.
 Check each delivery stream separately in AWS.
 Inspect incoming records, HTTP delivery success, data freshness, and delivery error logs.
-CloudWatch metric streams must use **OpenTelemetry 1.0** output for this endpoint.
+CloudWatch metric streams must use **OpenTelemetry 1.0.0** output for this endpoint.
 Local development hostnames are not reachable from Firehose.
 
 **AWS reports an HTTP error.** For `401` or `403`, check the write token.
