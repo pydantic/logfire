@@ -267,7 +267,8 @@ async def monty_async_callback_spans(exporter: TestExporter, request: pytest.Fix
 async def test_instrument_monty_async_callback(monty_async_callback_spans: dict[str, Any]) -> None:
     spans = monty_async_callback_spans
     assert spans['session {script_name}']['parent'] == spans['parent']['context']
-    assert spans['run code']['parent'] == spans['session {script_name}']['context']
+    # Monty 1.7 propagates the caller's context to the runtime process.
+    assert spans['run code']['parent'] == {**spans['parent']['context'], 'is_remote': True}
     assert spans['call {function_name}']['parent'] == spans['run code']['context']
     assert spans['after await']['parent'] == spans['host callback']['context']
     assert spans['call {function_name}']['attributes']['function_name'] == 'fetch'
