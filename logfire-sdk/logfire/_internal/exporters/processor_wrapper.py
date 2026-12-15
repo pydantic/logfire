@@ -358,7 +358,7 @@ def _tweak_http_spans(span: ReadableSpanDict):
     # 4. The target doesn't already end with the query string
     #       (`http.target` is supposed to include it according to the spec, but the OTEL libraries don't include it)
     if target and isinstance(target, str) and message.endswith(target) and isinstance(query_string, str):
-        query_params = parse_qs(query_string)
+        query_params = parse_qs(query_string, keep_blank_values=True)
         if query_params and not target.endswith(query_string):
             pairs = [(k, v) for k, vs in query_params.items() for v in vs]
             # Put shorter query params first so that they'll be visible in the UI even if the whole message isn't.
