@@ -252,6 +252,9 @@ This is experimental and may change significantly in future releases.
 Usage:
 
 ```python
+import logfire
+
+
 def my_callback(helper: logfire.types.ExceptionCallbackHelper):
     # Use `helper` here to customize how an exception is recorded on a span.
     ...
@@ -267,33 +270,33 @@ Examples:
 
 Set the level:
 
-```python
+```python skip-run="true" skip-reason="requires callback context"
 helper.level = 'warning'
 ```
 
 Make the issue fingerprint less granular:
 
-```python
+```python skip-run="true" skip-reason="requires callback context"
 if isinstance(helper.exception, MyCustomError):
     helper.issue_fingerprint_source = "MyCustomError"
 ```
 
 Make the issue fingerprint more granular:
 
-```python
+```python skip-run="true" skip-reason="requires callback context"
 if helper.create_issue:
     helper.issue_fingerprint_source += str(helper.exception)
 ```
 
 Create issues for all exceptions, even warnings:
 
-```python
+```python skip-run="true" skip-reason="requires callback context"
 helper.create_issue = True
 ```
 
 Don't record the exception on the span:
 
-```python
+```python skip-run="true" skip-reason="requires callback context"
 helper.no_record_exception()
 ```
 """
