@@ -223,7 +223,10 @@ class _BaseLogfireQueryClient(Generic[T]):
                 # A problem detail body that is not a JSON object is passed as text.
                 data = problem if problem is not None else response.text
             elif media_type == 'application/json':
-                data = response.json()
+                try:
+                    data = response.json()
+                except ValueError:
+                    data = response.text
             else:
                 data = response.text
             error_cls = QueryExecutionError if response.status_code == 400 else QueryRequestError

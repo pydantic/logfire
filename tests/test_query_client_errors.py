@@ -323,16 +323,22 @@ def test_problem_body_without_error_details_is_passed_whole():
     assert exc_info.value.args == (problem,)
 
 
+MALFORMED_JSON_ERROR_BODIES = [
+    pytest.param('application/json', '{"trunca', id='undecodable-legacy-json'),
+    pytest.param('application/problem+json', '{"trunca', id='undecodable-problem-json'),
+    pytest.param('application/problem+json', '[1]', id='problem-json-not-an-object'),
+]
+
+
 @pytest.mark.parametrize(
     ['status_code', 'expected_error'],
     [(400, QueryExecutionError), (422, QueryRequestError)],
 )
-@pytest.mark.parametrize(
-    'content',
-    [pytest.param('{"trunca', id='undecodable'), pytest.param('[1]', id='not-an-object')],
-)
-def test_malformed_problem_body_request_error_sync(status_code: int, expected_error: type[Exception], content: str):
-    transport = mock_transport(status_code, headers={'content-type': 'application/problem+json'}, text=content)
+@pytest.mark.parametrize(['content_type', 'content'], MALFORMED_JSON_ERROR_BODIES)
+def test_malformed_json_body_request_error_sync(
+    status_code: int, expected_error: type[Exception], content_type: str, content: str
+):
+    transport = mock_transport(status_code, headers={'content-type': content_type}, text=content)
     with LogfireQueryClient(read_token=READ_TOKEN, base_url=BASE_URL, transport=transport) as client:
         with pytest.raises(expected_error) as exc_info:
             client.query_json_rows(SQL, min_timestamp=MIN_TIMESTAMP)
@@ -347,14 +353,11 @@ def test_malformed_problem_body_request_error_sync(status_code: int, expected_er
     ['status_code', 'expected_error'],
     [(400, QueryExecutionError), (422, QueryRequestError)],
 )
-@pytest.mark.parametrize(
-    'content',
-    [pytest.param('{"trunca', id='undecodable'), pytest.param('[1]', id='not-an-object')],
-)
-async def test_malformed_problem_body_request_error_async(
-    status_code: int, expected_error: type[Exception], content: str
+@pytest.mark.parametrize(['content_type', 'content'], MALFORMED_JSON_ERROR_BODIES)
+async def test_malformed_json_body_request_error_async(
+    status_code: int, expected_error: type[Exception], content_type: str, content: str
 ):
-    transport = mock_transport(status_code, headers={'content-type': 'application/problem+json'}, text=content)
+    transport = mock_transport(status_code, headers={'content-type': content_type}, text=content)
     async with AsyncLogfireQueryClient(read_token=READ_TOKEN, base_url=BASE_URL, transport=transport) as client:
         with pytest.raises(expected_error) as exc_info:
             await client.query_json_rows(SQL, min_timestamp=MIN_TIMESTAMP)
