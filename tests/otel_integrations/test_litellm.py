@@ -246,6 +246,7 @@ def test_litellm_instrumentation(exporter: TestExporter) -> None:
                     'gen_ai.usage.output_tokens': 18,
                     'gen_ai.system': 'openai',
                     'gen_ai.provider.name': 'openai',
+                    'gen_ai.operation.name': 'chat',
                     'gen_ai.response.finish_reasons': ['tool_calls'],
                     'logfire.tags': ['LLM'],
                     'logfire.json_schema': {
@@ -402,6 +403,7 @@ def test_litellm_instrumentation(exporter: TestExporter) -> None:
                     'gen_ai.usage.input_tokens': 62,
                     'gen_ai.usage.output_tokens': 26,
                     'gen_ai.provider.name': 'openai',
+                    'gen_ai.operation.name': 'chat',
                     'gen_ai.response.finish_reasons': ['stop'],
                     'gen_ai.system': 'openai',
                     'logfire.tags': ['LLM'],
@@ -510,6 +512,7 @@ def test_litellm_stream_without_usage(exporter: TestExporter) -> None:
                     'gen_ai.request.model': 'gpt-4o-mini',
                     'gen_ai.system': 'openai',
                     'gen_ai.provider.name': 'openai',
+                    'gen_ai.operation.name': 'chat',
                     'gen_ai.response.finish_reasons': ['stop'],
                     'logfire.tags': ['LLM'],
                     'logfire.json_schema': {
@@ -580,3 +583,63 @@ def test_litellm_span_zero_cache_tokens_omitted(exporter: TestExporter) -> None:
     assert {k: v for k, v in span['attributes'].items() if k.startswith('gen_ai.usage.')} == snapshot(
         {'gen_ai.usage.input_tokens': 80, 'gen_ai.usage.output_tokens': 18}
     )
+
+
+@pytest.mark.parametrize(
+    ('span_name', 'operation_name'),
+    [
+        ('completion', 'chat'),
+        ('completion_with_retries', 'chat'),
+        ('acompletion', None),
+        ('CreateEmbeddings', None),
+    ],
+)
+def test_litellm_span_operation_name(exporter: TestExporter, span_name: str, operation_name: str | None) -> None:
+    from opentelemetry.trace import get_tracer
+
+    tracer = get_tracer('openinference.instrumentation.litellm')
+    with tracer.start_as_current_span(
+        span_name,
+        attributes={
+            'llm.model_name': 'text-embedding-3-small',
+            'input.value': json.dumps({'input': 'hello'}),
+            'output.value': 'hi',
+            'llm.output_messages.0.message.content': 'hi',
+        },
+    ):
+        pass
+
+    [span] = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    assert span['attributes'].get('gen_ai.operation.name') == operation_name
+
+
+@pytest.mark.parametrize(
+    ('span_name', 'operation_name'),
+    [
+        ('completion', 'chat'),
+        ('completion_with_retries', 'chat'),
+        ('acompletion', None),
+    ],
+)
+@pytest.mark.parametrize('output_value', [None, 'not json'])
+def test_litellm_failed_span_operation_name(
+    exporter: TestExporter, span_name: str, operation_name: str | None, output_value: str | None
+) -> None:
+    from opentelemetry.trace import get_tracer
+
+    attributes: dict[str, Any] = {
+        'llm.model_name': 'gpt-4o-mini',
+        'input.value': json.dumps({'messages': [{'role': 'user', 'content': 'hello'}]}),
+    }
+    if output_value is not None:
+        attributes['output.value'] = output_value
+
+    tracer = get_tracer('openinference.instrumentation.litellm')
+    with pytest.raises(RuntimeError):
+        with tracer.start_as_current_span(span_name, attributes=attributes):
+            raise RuntimeError('boom')
+
+    [span] = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    assert span['attributes'].get('gen_ai.operation.name') == operation_name
+    assert 'response_data' not in span['attributes']
+    assert 'logfire.tags' not in span['attributes']
