@@ -26,7 +26,7 @@ Use a trust policy wherever a workload can get an OIDC token from its platform a
 
 Do not use a trust policy when the workload cannot get an OIDC token, such as a developer laptop. Use an [API key](../reference/advanced/use-api-keys.md) or a [write token](create-write-tokens.md) there.
 
-A workload token cannot create API keys, write tokens, or read tokens. So a leaked workload token cannot mint a credential that outlives it.
+A workload token carries only the scopes that its policy grants, and a policy grants only scopes from the workload allowlist. Today the allowlist holds no scope that creates API keys, write tokens, or read tokens. So a leaked workload token cannot mint a credential that outlives it.
 
 ## Before you start
 
