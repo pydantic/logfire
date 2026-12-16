@@ -354,12 +354,12 @@ def _serialize_evaluators(evaluators: Sequence[Any]) -> list[dict[str, Any]]:
         # Most evaluators are dataclasses or Pydantic models
         if hasattr(evaluator, 'model_dump'):
             # Pydantic model
-            arguments = evaluator.model_dump()
+            arguments = evaluator.model_dump(mode='json')
         elif hasattr(evaluator, '__dataclass_fields__'):
             # Dataclass - get field values
             from dataclasses import asdict
 
-            arguments = asdict(evaluator)
+            arguments = _serialize_value(asdict(evaluator))
         else:
             arguments = None
 
