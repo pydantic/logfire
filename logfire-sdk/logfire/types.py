@@ -251,11 +251,16 @@ This is experimental and may change significantly in future releases.
 
 Usage:
 
-    def my_callback(helper: logfire.types.ExceptionCallbackHelper):
-        # Use `helper` here to customize how an exception is recorded on a span.
-        ...
+```python
+import logfire
 
-    logfire.configure(advanced=logfire.AdvancedOptions(exception_callback=my_callback))
+
+def my_callback(helper: logfire.types.ExceptionCallbackHelper):
+    # Use `helper` here to customize how an exception is recorded on a span.
+    ...
+
+logfire.configure(advanced=logfire.AdvancedOptions(exception_callback=my_callback))
+```
 
 Note: When using `ProcessPoolExecutor`, the exception callback must be defined at the module level
 (not as a local function) to be picklable. Local functions will be excluded from the serialized
@@ -265,25 +270,35 @@ Examples:
 
 Set the level:
 
-    helper.level = 'warning'
+```python skip-run="true" skip-reason="requires callback context"
+helper.level = 'warning'
+```
 
 Make the issue fingerprint less granular:
 
-    if isinstance(helper.exception, MyCustomError):
-        helper.issue_fingerprint_source = "MyCustomError"
+```python skip-run="true" skip-reason="requires callback context"
+if isinstance(helper.exception, MyCustomError):
+    helper.issue_fingerprint_source = "MyCustomError"
+```
 
 Make the issue fingerprint more granular:
 
-    if helper.create_issue:
-        helper.issue_fingerprint_source += str(helper.exception)
+```python skip-run="true" skip-reason="requires callback context"
+if helper.create_issue:
+    helper.issue_fingerprint_source += str(helper.exception)
+```
 
 Create issues for all exceptions, even warnings:
 
-    helper.create_issue = True
+```python skip-run="true" skip-reason="requires callback context"
+helper.create_issue = True
+```
 
 Don't record the exception on the span:
 
-    helper.no_record_exception()
+```python skip-run="true" skip-reason="requires callback context"
+helper.no_record_exception()
+```
 """
 
 
