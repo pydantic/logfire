@@ -180,3 +180,6 @@ HTTP_CONNECT_TIMEOUT = 3
 """Maximum time in seconds to wait for each HTTP connection attempt."""
 
 ATTRIBUTES_EXCEPTION_FINGERPRINT_KEY = 'logfire.exception.fingerprint'
+
+ATTRIBUTES_EXCEPTION_ISSUE_KEY = 'logfire.exception.issue'
+"""Set to `False` when an exception callback sets `create_issue = False`, so the backend does not create an issue."""
