@@ -978,7 +978,7 @@ navigation:
       - page: "Frontend"
         path: "guides/web-ui/frontend.md"
         slug: "observe/frontend"
-      - page: "Session Replays"
+      - page: "Session Replay"
         path: "guides/web-ui/session-replays.md"
         slug: "observe/session-replays"
       - section: "Feature Flags"
