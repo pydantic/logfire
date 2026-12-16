@@ -250,7 +250,7 @@ def _validate_or_warn(adapter: TypeAdapter[ResponseT], data: Any) -> ResponseT:
 
 def _validate_dataset_name(name: str) -> None:
     """Validate that a dataset name is URL-safe."""
-    if not _DATASET_NAME_RE.match(name):
+    if not _DATASET_NAME_RE.fullmatch(name):
         raise ValueError(
             f'Invalid dataset name {name!r}. '
             'Names must start with a letter or digit and contain only letters, digits, dots, hyphens, and underscores.'
