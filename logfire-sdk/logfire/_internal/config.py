@@ -37,7 +37,6 @@ from opentelemetry.sdk._logs import Logger as SDKLogger, LoggerProvider as SDKLo
 from opentelemetry.sdk._logs._internal import SynchronousMultiLogRecordProcessor
 from opentelemetry.sdk._logs.export import BatchLogRecordProcessor, SimpleLogRecordProcessor
 from opentelemetry.sdk.environment_variables import (
-    OTEL_BSP_MAX_EXPORT_BATCH_SIZE,
     OTEL_EXPORTER_OTLP_ENDPOINT,
     OTEL_EXPORTER_OTLP_LOGS_ENDPOINT,
     OTEL_EXPORTER_OTLP_METRICS_ENDPOINT,
@@ -1308,7 +1307,8 @@ class LogfireConfig(_LogfireConfigData):
         span_queue_size = self.advanced.span_queue_size
         max_export_batch_size = self.advanced.max_export_batch_size
         if max_export_batch_size is None and span_queue_size is not None:
-            default_max_export_batch_size = int(os.environ.get(OTEL_BSP_MAX_EXPORT_BATCH_SIZE) or 512)
+            # Preserve OpenTelemetry's environment parsing and invalid-value fallback before capping.
+            default_max_export_batch_size = BatchSpanProcessor._default_max_export_batch_size()  # pyright: ignore[reportPrivateUsage]
             max_export_batch_size = min(default_max_export_batch_size, span_queue_size)
 
         with suppress_instrumentation():
