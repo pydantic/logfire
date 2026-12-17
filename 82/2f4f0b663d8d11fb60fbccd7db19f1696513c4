@@ -1,6 +1,8 @@
 tests/test_secret_scrubbing.py
   s_c44be601a22f25::t_6b107e12d90cad 719-724
   s_c44be601a22f25::t_4eaa144cac6c29 725-726
+  s_c0e10b978d818c::t_47f60dfea1f82a 828-831,832-833,836,841-842
+  s_c0e10b978d818c::t_14830b737c6cd5 832-833,836,841-842
 logfire-sdk/logfire/_internal/scrubbing.py
   s_c44be601a22f25::t_46ba287db4ca0a 226-227
 ---
@@ -9,7 +11,28 @@ logfire-sdk/logfire/_internal/scrubbing.py
   "git_ai_version": "1.7.5",
   "base_commit_sha": "822f4f0b663d8d11fb60fbccd7db19f1696513c4",
   "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
   "sessions": {
+    "s_7c2454978ac93a": {
+      "agent_id": {
+        "tool": "github-copilot-jetbrains",
+        "id": "1794833796487",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    },
+    "s_c0e10b978d818c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1d095-ee37-77e2-ab95-a5d577077ae0",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    },
     "s_c44be601a22f25": {
       "agent_id": {
         "tool": "codex",
