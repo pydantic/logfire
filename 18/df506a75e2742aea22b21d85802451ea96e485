@@ -1,0 +1,101 @@
+logfire-sdk/logfire/_internal/tracer.py
+  s_a6cada62534b50::t_ddf72ca344287f 460,474
+  s_a6cada62534b50::t_d86aed5a3e2768 341,371
+.github/workflows/deps_test.yml
+  s_a6cada62534b50::t_e83934ddce7ed5 41,44,46,48,50,52,54,56,58,60,62,76-77
+logfire-sdk/logfire/_internal/utils.py
+  s_a6cada62534b50::t_ddf72ca344287f 23,173,178,192-194
+tests/test_secret_scrubbing.py
+  s_a6cada62534b50::t_e83934ddce7ed5 35
+tests/conftest.py
+  s_a6cada62534b50::t_e83934ddce7ed5 24
+  s_a6cada62534b50::t_29dc145c0efe69 128
+logfire-sdk/logfire/_internal/integrations/monty.py
+  s_a6cada62534b50::t_e83934ddce7ed5 22
+  s_a6cada62534b50::t_42b3e903441ba8 5,76,101,120
+logfire-sdk/logfire/_internal/exporters/api_key_gate.py
+  s_a6cada62534b50::t_e83934ddce7ed5 19
+  s_a6cada62534b50::t_deb9be9169814e 20
+logfire-sdk/logfire/_internal/exporters/logs.py
+  s_a6cada62534b50::t_e83934ddce7ed5 8
+tests/test_logfire.py
+  s_a6cada62534b50::t_ddf72ca344287f 3028,3051-3054
+  s_a6cada62534b50::t_4d55d759d09d54 3055-3056
+logfire-sdk/logfire/_internal/logs.py
+  s_a6cada62534b50::t_e83934ddce7ed5 14
+  s_a6cada62534b50::t_34b1066e2b3887 7,38,136
+tests/test_tail_sampling.py
+  s_a6cada62534b50::t_e83934ddce7ed5 17
+tests/otel_integrations/test_botocore.py
+  s_a6cada62534b50::t_e83934ddce7ed5 31
+logfire-sdk/logfire/_internal/forwarding.py
+  s_a6cada62534b50::t_e83934ddce7ed5 37
+tests/test_otel_logs.py
+  s_a6cada62534b50::t_2e61e03b2f22e9 3,19,292-303
+  s_a6cada62534b50::t_e83934ddce7ed5 21-34,185,263,275-277,279
+logfire-sdk/logfire/_internal/exporters/wrapper.py
+  s_a6cada62534b50::t_e83934ddce7ed5 14-21
+  s_a6cada62534b50::t_2e61e03b2f22e9 97,112
+  s_a6cada62534b50::t_0c34d936686d5d 95-96,110-111
+logfire-sdk/logfire/_internal/exporters/otlp.py
+  s_a6cada62534b50::t_e83934ddce7ed5 28
+tests/otel_integrations/test_monty.py
+  s_a6cada62534b50::t_e83934ddce7ed5 20
+pyodide_test/test.mjs
+  s_a6cada62534b50::t_c7959d72e44793 47,49
+logfire-sdk/logfire/_internal/otel_logs.py
+  s_a6cada62534b50::t_e83934ddce7ed5 1-9,17-53,56-69
+  s_a6cada62534b50::t_2e61e03b2f22e9 10-16,70,72
+  s_a6cada62534b50::t_f8c7ca07303acf 54-55,71,73-98
+tests/test_configure.py
+  s_a6cada62534b50::t_e83934ddce7ed5 89-100
+tests/test_console_exporter.py
+  s_a6cada62534b50::t_e83934ddce7ed5 31
+logfire-sdk/logfire/_internal/config.py
+  s_a6cada62534b50::t_e83934ddce7ed5 69-79
+logfire-sdk/logfire/_internal/baggage.py
+  s_a6cada62534b50::t_e83934ddce7ed5 12
+  s_a6cada62534b50::t_81b02fb279604b 13
+logfire-sdk/logfire/_internal/exporters/console.py
+  s_a6cada62534b50::t_e83934ddce7ed5 17
+  s_a6cada62534b50::t_d565ecaa1325e8 18,437
+logfire-sdk/pyproject.toml
+  s_a6cada62534b50::t_d5e45fa430b57e 48-52
+logfire-sdk/logfire/_internal/scrubbing.py
+  s_a6cada62534b50::t_e83934ddce7ed5 16
+tests/otel_collector/scenario.py
+  s_a6cada62534b50::t_e83934ddce7ed5 7
+tests/test_baggage.py
+  s_a6cada62534b50::t_e83934ddce7ed5 10
+logfire-sdk/logfire/testing.py
+  s_a6cada62534b50::t_e83934ddce7ed5 15
+logfire-sdk/logfire/_internal/exporters/test.py
+  s_a6cada62534b50::t_e83934ddce7ed5 18
+  s_a6cada62534b50::t_7d45219b490d39 19,255
+logfire-sdk/logfire/_internal/integrations/llm_providers/openai.py
+  s_a6cada62534b50::t_46dd00362a0d60 931
+logfire-sdk/logfire/_internal/metrics.py
+  s_a6cada62534b50::t_0f1e962f00e7db 7,47,122,124,131,133,141,144,161,163,171,174,183,186
+pyproject.toml
+  s_a6cada62534b50::t_1c90bf3aaf7907 269
+tests/test_stdlib_logging.py
+  s_a6cada62534b50::t_f1fcf5aebcd88e 510
+uv.lock
+  s_a6cada62534b50::t_6f915b50490632 3524-3526,3556-3557,4509,4514,4516,4521,4526,4528,4538,4544,4546,4551,4556,4558,4563,4568,4570,4575,4587,4589,4594,4607,4609,4614,4622,4624,4629,4638,4640,4645,4654,4656,4661,4670,4672,4677,4685,4687,4692,4699,4701,4706,4714,4716,4721,4730,4732,4737,4744,4746,4751,4759,4761,4766,4775,4777,4782,4791,4793,4798,4808,4810,4831,4840,4842,4847,4854,4856,4861,4868,4870,4875,4882,4884,4889,4896,4898,4903,4911,4913,4918,4926,4928,4933,4942,4944,4949,4956,4958,4963,4972,4974,4979,4987,4989,4994,5001,5003,5008,5016,5018,5023,5032,5034,5039,5047,5049,5066,5071,5073,5078,5085,5087,5092,5098,5100,5120,5122,5124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "18df506a75e2742aea22b21d85802451ea96e485",
+  "prompts": {},
+  "sessions": {
+    "s_a6cada62534b50": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28414-3e5a-7383-b500-02eb5e381379",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
