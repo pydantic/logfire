@@ -1,0 +1,14 @@
+docs/how-to-guides/browser-source-maps.md
+  h_d9dd17644dded9 25,79-86,112,114,162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "38c93210cc4a10a6e7c465bc4c0c2732119852c4",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
