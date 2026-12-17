@@ -1,0 +1,16 @@
+docs/guides/web-ui/live.md
+  h_d9dd17644dded9 103-119
+docs/guides/web-ui/services.md
+  h_d9dd17644dded9 41-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8091e25a910cd6bfdc35a57200b4a29ef037b49f",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
