@@ -1,0 +1,30 @@
+CLAUDE.md
+  s_cab2a672cff3ad::t_bb9983e536fe78 82-83
+  s_cab2a672cff3ad::t_1df4c48d4e9d7f 84
+  s_cab2a672cff3ad::t_2a509c5abcba9a 81
+uv.lock
+  s_cab2a672cff3ad::t_65901fc7091d7c 52,2179,2181,2183
+pyproject.toml
+  s_cab2a672cff3ad::t_6e47b5a1a400e3 154-157
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "be41c0369194f5b9d0a31be44af2e98617b16c9e",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_cab2a672cff3ad": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f3a7-895a-7610-ab68-5183a3b95238",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
