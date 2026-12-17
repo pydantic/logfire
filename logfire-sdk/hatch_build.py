@@ -6,7 +6,7 @@ from hatchling.builders.hooks.plugin.interface import BuildHookInterface
 
 
 class CustomBuildHook(BuildHookInterface):
-    """Keep editable installs linked to the source tree instead of copied."""
+    """Keep the SDK importable across upgrades from the monolithic Logfire package."""
 
     def initialize(self, version: str, build_data: dict[str, Any]) -> None:
         """Include the migration fallback only in standard wheels."""
