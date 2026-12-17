@@ -6,6 +6,11 @@ dev-docs/integration-guidelines.md
   "git_ai_version": "1.7.5",
   "base_commit_sha": "7316b058f655aaa9bbf9739b1db8c8c01d9f270f",
   "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
   "sessions": {
     "s_a6c2c5634e0b00": {
       "agent_id": {
