@@ -1,0 +1,16 @@
+logfire-sdk/logfire/_internal/formatter.py
+  h_d9dd17644dded9 241-243
+tests/test_formatter.py
+  h_d9dd17644dded9 154-171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0cac3ba7a049686b329ab334343e820dac593788",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
