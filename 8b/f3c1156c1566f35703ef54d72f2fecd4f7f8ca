@@ -19,6 +19,14 @@ tests/test_cli.py
         "model": "gpt-6.2-sol"
       },
       "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    },
+    "s_f7e44599b50a23": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1fdf3-12fb-78b3-893e-5e9ee0348f66",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
     }
   }
 }

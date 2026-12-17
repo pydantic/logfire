@@ -6,12 +6,25 @@ tests/test_cli.py
   "git_ai_version": "1.7.8",
   "base_commit_sha": "2c9e027bbc7f8b8327d1623fd941bdb6cd9805fd",
   "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
   "sessions": {
     "s_a276502efc0a02": {
       "agent_id": {
         "tool": "codex",
         "id": "01a23b81-94ae-74e0-8aa4-4bddca1aefad",
         "model": "gpt-6.2-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    },
+    "s_f7e44599b50a23": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1fdf3-12fb-78b3-893e-5e9ee0348f66",
+        "model": "gpt-6.1-sol"
       },
       "human_author": "Alex Hall <alex.mojaki@gmail.com>"
     }
