@@ -1,0 +1,20 @@
+.github/workflows/deps_test.yml
+  s_06f49eb3bd0faa::t_afde7e39327409 31,36,41,45,48,51,54,57,60,63,66,69,72,76,79,82,85,88,91,94,97
+  s_06f49eb3bd0faa::t_572e724129fbdb 118,122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cc25bb257b912bb493c78a699638efcc2fdb1aca",
+  "prompts": {},
+  "sessions": {
+    "s_06f49eb3bd0faa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a284de-0550-7912-a5ed-30fb27b17757",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
