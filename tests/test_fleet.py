@@ -13,6 +13,7 @@ from opentelemetry.sdk.metrics.export import MetricExporter
 from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace.export import SpanExporter, SpanExportResult
 from opentelemetry.sdk.trace.sampling import ALWAYS_ON, Sampler
+from opentelemetry.trace import get_tracer
 
 import logfire
 from logfire._internal import fleet as fleet_module
@@ -263,6 +264,7 @@ def test_fleet_headers_not_in_config_repr(fleet_client: tuple[list[Any], list[di
 
     assert key not in repr(options)
     assert key not in repr(GLOBAL_CONFIG)
+    assert key not in repr(get_tracer('test'))
     assert given[-1]['headers'] == {'Authorization': key}
 
 
