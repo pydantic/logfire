@@ -26,7 +26,7 @@ Use a trust policy wherever a workload can get an OIDC token from its platform a
 
 Do not use a trust policy when the workload cannot get an OIDC token, such as a developer laptop. Use an [API key](../reference/advanced/use-api-keys.md) or a [write token](create-write-tokens.md) there.
 
-A workload token carries only the scopes that its policy grants, and a policy grants only scopes from the workload allowlist. Today the allowlist holds no scope that creates API keys, write tokens, or read tokens. So a leaked workload token cannot mint a credential that outlives it.
+A workload token carries only the scopes that its policy grants, and a policy can grant only the scopes [listed below](#scopes-a-workload-can-get).
 
 ## Before you start
 
@@ -48,18 +48,18 @@ gh api repos/my-org/my-repo --jq '{repository_id: .id, repository_owner_id: .own
 
 ### 2. Create the policy
 
-In Logfire, open **Settings > Security & access > Trust policies** and select **New trust policy**. Choose **GitHub** as the provider, then fill in:
+In Logfire, open **Settings > Security & access > Trust policies** and select **New trust policy**. Choose **GitHub Actions** as the provider. Under **Required claims**, trust one repository or every repository of an owner. Then add claims under **Additional claims** to narrow the match:
 
 | Claim | Example | Why |
 | --- | --- | --- |
-| `repository_owner_id` | `12345` | Required. Only jobs from this owner match. |
 | `repository_id` | `67890` | Only jobs from this repository match. |
+| `repository_owner_id` | `12345` | Only jobs from this owner match. Add it to a `repository_id` policy to stop trusting a repository that moves to another owner. |
 | `ref` | `refs/heads/main` | Only runs on this branch match. |
 | `event_name` or `environment` | `push`, `production` | Stops runs from other events that carry the same ref. |
 
-Select the scopes the job needs, such as `project:write_otlp`, and the project. Keep the token lifetime short: 15 minutes is enough for most jobs.
+A policy needs `repository_id` or `repository_owner_id`. Under **Scopes**, select what the job needs, such as `project:write_otlp`. Under **Project binding**, choose the project. Keep **Token TTL (seconds)** short: 900 (15 minutes) is enough for most jobs.
 
-Logfire always refuses jobs started by `pull_request_target`, because they run with the base repository's identity on code from a fork. For a job that deploys, pin a GitHub environment that has required reviewers.
+Logfire always refuses jobs started by `pull_request_target`, because they can run code from a fork with the base repository's identity. For a job that deploys, pin a GitHub environment that has required reviewers.
 
 ### 3. Use the action in your workflow
 
@@ -81,20 +81,24 @@ jobs:
           project: my-project
           scopes: project:write_otlp
       - uses: actions/checkout@v4
-      - run: pip install -e ".[test]"
+      - run: pip install pytest logfire
       - run: pytest
         env:
           LOGFIRE_TOKEN: ${{ steps.logfire.outputs.token }}
           LOGFIRE_BASE_URL: ${{ steps.logfire.outputs.logfire_url }}
+          TRACEPARENT: ${{ steps.logfire.outputs.traceparent }}  # one trace per workflow run
 ```
+
+With `LOGFIRE_TOKEN` set in CI, the [pytest integration](../integrations/pytest.md) traces the test run.
 
 | Input | Default | Use |
 | --- | --- | --- |
-| `organization` | Required | Your organization slug. |
-| `project` | None | Binds the token to one project. Required when the policy covers every project. |
+| `organization` | Required unless `audience` is set | Your organization slug. |
+| `project` | None | Binds the token to one project. Must match the policy's project, if it has one. |
 | `scopes` | All policy scopes | A space-separated subset of the policy's scopes. |
 | `region` | `us` | `us` or `eu`. See [data regions](../reference/data-regions.md). |
 | `url` | None | The base URL of a self-hosted deployment. Overrides `region`. |
+| `audience` | Built from `url`, `organization`, and `project` | A full exchange audience. Replaces `organization` and `project`. |
 | `skip-cleanup` | `false` | Keeps the token valid after the job until it expires. |
 
 The action's outputs are `token`, `expires_in`, `scopes`, `logfire_url`, `traceparent`, and `trace_id`. The token lives for the policy's token lifetime. The action cannot extend it.
@@ -105,8 +109,8 @@ Any step can do the exchange itself. The GitHub OIDC token must carry an audienc
 
 ```bash
 AUD=https://logfire-us.pydantic.dev/my-org/my-project
-OIDC_JWT=$(curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-  "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$AUD" | jq -r .value)
+OIDC_JWT=$(curl -sSf -G -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+  "$ACTIONS_ID_TOKEN_REQUEST_URL" --data-urlencode "audience=$AUD" | jq -r .value)
 LOGFIRE_TOKEN=$(curl -sSf https://logfire-us.pydantic.dev/api/oauth/token \
   --data-urlencode 'grant_type=urn:ietf:params:oauth:grant-type:token-exchange' \
   --data-urlencode "subject_token=$OIDC_JWT" \
@@ -117,16 +121,18 @@ echo "::add-mask::$LOGFIRE_TOKEN"
 
 ## Other providers
 
-Claim values must match exactly. Every policy must pin at least one claim that identifies the workload's owner:
+Claim values must match exactly. Every policy must pin at least one claim besides the issuer, and some providers need a specific one:
 
 | Provider | Pin at least one | Notes |
 | --- | --- | --- |
 | GitHub (`github`) | `repository_owner_id`, `repository_id` | Logfire refuses `pull_request_target` runs. |
-| GitLab (`gitlab`) | `namespace_id`, `project_id` | Set the issuer URL for self-managed GitLab. |
-| AWS (`aws`) | Any claim, such as `role_arn` or `account_id` | The issuer URL is specific to your AWS account. |
+| GitLab (`gitlab`) | `namespace_id`, `project_id` | The issuer is `https://gitlab.com`, or your own URL for self-managed GitLab. |
+| AWS (`aws`) | Any claim, such as `role_arn` or `account_id` | Uses AWS IAM outbound identity federation. The issuer URL is specific to your AWS account. |
 | Google Cloud (`gcp`) | `sub` | The token must have `email_verified: true`. |
-| SPIFFE (`spiffe`) | `sub`, a SPIFFE ID | The JWT-SVID may live at most 1 hour. |
-| Any OIDC issuer | Any claim | Logfire finds the signing keys through OpenID discovery. Use this for Kubernetes clusters. |
+| SPIFFE (`spiffe`) | `sub`, a SPIFFE ID | The JWT-SVID (the SPIFFE identity token) may live at most 1 hour. |
+| Any OIDC issuer | Any claim | Logfire finds the signing keys through OpenID discovery, so the issuer must serve it over public HTTPS. Use this for Kubernetes clusters. |
+
+SPIFFE (Secure Production Identity Framework for Everyone) is in early access. If the form does not offer it, create the policy with the API.
 
 ## Exchange a token
 
@@ -146,7 +152,7 @@ The OIDC token's `aud` claim must equal `audience`, or start with `audience` fol
 
 The response holds `access_token`, `token_type` (`Bearer`), `expires_in`, `scope`, and `issued_token_type`. There is no refresh token: exchange a new OIDC token when the Logfire token expires. To revoke a token early, send it as the `token` field to `POST /api/oauth/revoke`.
 
-Each workload, identified by its issuer and subject, can make 60 exchanges per hour.
+Each workload, identified by its issuer and subject, can make 60 exchanges per hour. Each IP address can make 20 exchanges per minute and 100 per hour.
 
 ## Scopes a workload can get
 
@@ -161,15 +167,41 @@ Each workload, identified by its issuer and subject, can make 60 exchanges per h
 | `project:read_alert`, `project:write_alert` | Read, or create and change, alerts and SLOs. |
 | `project:read_datasets`, `project:write_datasets` | Read, or create and change, datasets. |
 | `project:read_variables` | Read managed variables and prompts. |
-| `organization:read`, `organization:read_channel`, `organization:auditlog` | Read organization settings, notification channels, and audit logs. |
+| `project:read_workflow`, `project:write_workflow`, `project:trigger_workflow` | Read, change, or start workflows. |
+| `project:execute_agent_sandboxes` | Run code in the project's agent sandboxes. |
+| `project:read_fleet` | Read Fleet Collector policies and installations. |
+| `organization:read`, `organization:auditlog` | Read organization settings and audit logs. |
+| `organization:read_channel`, `organization:write_channel` | Read, or create and change, notification channels. |
+| `organization:read_trust_policy` | Read trust policies and their exchanges. |
 
-For `project:gateway_proxy`, a policy can also set AI Gateway spending limits (`spending_limit_daily`, `spending_limit_weekly`, `spending_limit_monthly`, `spending_limit_total`) and `cache_enabled` in `scope_claims`.
+These admin scopes manage access itself, and some create credentials that outlive the workload token:
+
+| Scope | Allows |
+| --- | --- |
+| `organization:create_api_key`, `organization:read_api_key` | Create, or read, API keys. |
+| `organization:create_project` | Create projects. |
+| `organization:write_trust_policy` | Create, change, and delete trust policies, and revoke workload tokens. |
+| `project:enroll_fleet`, `project:manage_fleet` | Enroll Fleet hosts and issue their write tokens, or manage enrollment keys and installations. |
+
+A policy that grants an admin scope issues tokens that live at most 15 minutes, whatever its token lifetime. Grant one only to a workload that you would trust with an API key.
+
+A policy cannot grant `project:write_token` or `project:read_token`, because those create tokens that never expire.
+
+For `project:gateway_proxy`, a policy can also set AI Gateway spending limits in whole US dollars and turn caching on or off:
+
+```json
+"scope_claims": {
+  "project:gateway_proxy": {"spending_limit_daily": 50, "spending_limit_monthly": 500, "cache_enabled": true}
+}
+```
+
+The other limit fields are `spending_limit_weekly` and `spending_limit_total`.
 
 ## Manage policies with the API
 
 Use the public API base URL of your region: `https://api-us.pydantic.dev/api/v1` or `https://api-eu.pydantic.dev/api/v1`.
 
-Read routes need the `organization:read_trust_policy` scope. Write routes need `organization:write_trust_policy`, and only an API key can call them, because a policy outlives the credential that creates it. A project-scoped API key sees only the policies of its project.
+Read routes need the `organization:read_trust_policy` scope. Write routes need `organization:write_trust_policy` and an API key or a workload token. They refuse a user's OAuth token, because a policy outlives the credential that creates it. A project-scoped API key sees only the policies of its project.
 
 | Method and path | Purpose | Scope |
 | --- | --- | --- |
@@ -181,7 +213,7 @@ Read routes need the `organization:read_trust_policy` scope. Write routes need `
 | `DELETE /trust-policies/{id}/` | Delete a policy and revoke its tokens. | write |
 | `POST /trust-policies/{id}/revoke-tokens/` | Revoke every live token of the policy and keep it active. | write |
 | `POST /trust-policies/evaluate/` | Test a set of claims against your policies. Issues no token. | read |
-| `GET /trust-policies/exchanges/` | List exchanges, newest first. Filters: `trust_policy_id`, `success`, `scope`, `state`, `start_time`, `end_time`. | read |
+| `GET /trust-policies/exchanges/` | List exchanges, newest first. Filters: `trust_policy_id`, `success`, `scope`, `state`, `start_time`, `end_time`, `cursor`, `limit` (1 to 500). | read |
 | `POST /trust-policies/exchanges/{id}/revoke/` | Revoke one issued token. | write |
 
 A change to `provider`, `claims`, `allowed_algorithms`, or `scopes` revokes the policy's live tokens. So does deactivating (`"active": false`) or deleting the policy.
@@ -196,7 +228,7 @@ A change to `provider`, `claims`, `allowed_algorithms`, or `scopes` revokes the 
 | `project_id` | UUID of one project, or `null` for every project | `null` |
 | `token_ttl_seconds` | 60 to 86400 | 3600 |
 | `allowed_algorithms` | `RS256`, `RS384`, `RS512`, `PS256`, `PS384`, `PS512`, `ES256`, `ES384`, `ES512` | `["RS256"]` |
-| `scope_claims` | AI Gateway limits for `project:gateway_proxy` | `{}` |
+| `scope_claims` | [AI Gateway limits](#scopes-a-workload-can-get) for `project:gateway_proxy` | `{}` |
 
 ```bash
 curl -X POST https://api-us.pydantic.dev/api/v1/trust-policies/ \
@@ -220,7 +252,7 @@ curl -X POST https://api-us.pydantic.dev/api/v1/trust-policies/ \
 ## Verify
 
 1. Run the workflow, or send a test exchange.
-2. In Logfire, open the policy under **Settings > Security & access > Trust policies**. The policy page lists each exchange, the workload's subject, and the scopes it received.
+2. In Logfire, open the policy under **Settings > Security & access > Trust policies**. The policy page lists each exchange with its result, the scopes, and the reason for any failure.
 3. Open the project's [Live view](../guides/web-ui/live.md). You should see the job's traces within a few seconds.
 
 Before you run a real job, you can test a set of claims with `POST /trust-policies/evaluate/`. It shows which policy matches and why, and issues no token.
@@ -229,16 +261,16 @@ Before you run a real job, you can test a set of claims with `POST /trust-polici
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| `400 invalid_request` | Logfire did not accept the OIDC token. For security, Logfire gives one message for every cause: an unknown organization or project, a bad signature, an expired token, or no matching policy. | Check the exchanges on the policy page, and test the token's claims with `POST /trust-policies/evaluate/`. Check that the claim values match exactly, including case. |
-| `400 invalid_target` | The project in `audience` does not match the policy's project, or `audience` is wrong. | Use `<base URL>/<organization>/<project>` with the same project as the policy. |
+| `400 invalid_request` | Logfire did not accept the OIDC token. For security, Logfire gives one message for every cause: an unknown organization or project, a project that the policy is not bound to, a bad signature, an expired token, or no matching policy. | If a policy matched, its page shows the failed exchange and the reason. Otherwise test the token's claims with `POST /trust-policies/evaluate/`, and check that the claim values match exactly. |
+| `400 invalid_target` | `audience` does not start with your region's base URL or names no organization, or the OIDC token's `aud` does not match `audience`. | Use `<base URL>/<organization>` or `<base URL>/<organization>/<project>`, and request the OIDC token with the same audience. |
 | `400 invalid_scope` | You asked for a scope that the policy does not grant. | Remove the scope from the request, or add it to the policy. |
 | `403 access_denied` | The organization is suspended, or its plan does not include trust policies. | [Contact us](../help.md). |
-| `429 slow_down` | The workload made more than 60 exchanges in one hour. | Wait for the time in the `Retry-After` header. Reuse a Logfire token until it expires. |
-| `503 temporarily_unavailable` | An administrator turned off token exchange on a self-hosted deployment. | Ask your administrator. |
+| `429` | The workload made more than 60 exchanges in one hour (`slow_down`), or its IP address passed the per-IP limit. | Wait for the time in the `Retry-After` header. Reuse a Logfire token until it expires. |
+| `503 temporarily_unavailable` | Token exchange is turned off on this deployment. | Ask your administrator. |
 | `401` when the job uses the token | The token expired, or someone revoked it or changed the policy. | Exchange a new OIDC token. Raise the policy's token lifetime if jobs run longer than it. |
 
 ## Next steps
 
 - [Use API keys](../reference/advanced/use-api-keys.md) for automation that has no OIDC identity.
-- [Manage infrastructure as code](infrastructure-as-code.md) with a workload token from CI.
+- [Manage infrastructure as code](infrastructure-as-code.md).
 - [Upload source maps](browser-source-maps.md) from a build job.
