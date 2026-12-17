@@ -338,6 +338,7 @@ class _ProxyTracer(Tracer):
         start_time: int | None = None,
         record_exception: bool = True,
         set_status_on_exception: bool = True,
+        **kwargs: Any,
     ) -> _LogfireWrappedSpan:
         config = self.provider.config
         ns_timestamp_generator = config.advanced.ns_timestamp_generator
@@ -367,7 +368,7 @@ class _ProxyTracer(Tracer):
         attributes.setdefault(ATTRIBUTES_MESSAGE_KEY, name)
 
         span = self.tracer.start_span(
-            name, context, kind, attributes, links, start_time, record_exception, set_status_on_exception
+            name, context, kind, attributes, links, start_time, record_exception, set_status_on_exception, **kwargs
         )
         if not should_sample(span.get_span_context(), attributes):  # pragma: no cover
             span = trace_api.NonRecordingSpan(
@@ -456,6 +457,7 @@ class PendingSpanProcessor(SpanProcessor):
             ),
         }
         start_and_end_time = span.start_time
+        span_type = getattr(span, '_type', None)  # OpenTelemetry >= 1.46
         pending_span = ReadableSpan(
             name=span.name,
             context=span_context,
@@ -469,6 +471,7 @@ class PendingSpanProcessor(SpanProcessor):
             start_time=start_and_end_time,
             end_time=start_and_end_time,
             instrumentation_scope=span.instrumentation_scope,
+            **({'_type': span_type} if span_type else {}),
         )
         self.processor.on_end(pending_span)
 

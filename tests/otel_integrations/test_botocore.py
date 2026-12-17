@@ -20,7 +20,6 @@ from botocore.session import get_session
 from botocore.stub import Stubber
 from inline_snapshot import snapshot
 from opentelemetry.instrumentation.botocore import BotocoreInstrumentor
-from opentelemetry.sdk._logs.export import InMemoryLogRecordExporter, SimpleLogRecordProcessor
 from opentelemetry.sdk.metrics.export import ExponentialHistogram, Histogram, InMemoryMetricReader
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.semconv._incubating.attributes import gen_ai_attributes
@@ -29,6 +28,7 @@ from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapProp
 from urllib3 import HTTPResponse
 
 import logfire
+from logfire._internal.otel_logs import InMemoryLogRecordExporter, SimpleLogRecordProcessor
 from logfire.testing import TestExporter
 
 if TYPE_CHECKING:

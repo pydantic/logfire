@@ -11,11 +11,10 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Never, TextIO, cast
 
-from opentelemetry._logs import LogRecord
-from opentelemetry.sdk._logs import ReadableLogRecord
-from opentelemetry.sdk._logs.export import LogRecordExporter, LogRecordExportResult
 from opentelemetry.sdk.trace import Event, ReadableSpan
 from opentelemetry.sdk.trace.export import SpanExporter, SpanExportResult
+
+from logfire._internal.otel_logs import LogRecord, LogRecordExporter, LogRecordExportResult, ReadableLogRecord
 
 from ..constants import (
     ATTRIBUTES_JSON_SCHEMA_KEY,
@@ -435,5 +434,5 @@ class ConsoleLogExporter(LogRecordExporter):
     def force_flush(self, timeout_millis: int = 10_000) -> bool:
         return self.span_exporter.force_flush(timeout_millis)
 
-    def shutdown(self, **_kwargs: Never) -> None:
+    def shutdown(self, timeout_millis: float = 30_000, **_kwargs: Never) -> None:
         self.span_exporter.shutdown()

@@ -5,7 +5,7 @@ from unittest import mock
 
 import mysql.connector
 import pytest
-from dirty_equals import IsInt, IsStr
+from dirty_equals import IsFloat, IsInt, IsPartialDict, IsStr
 from inline_snapshot import snapshot
 from opentelemetry.instrumentation.mysql import MySQLInstrumentor
 from testcontainers.mysql import MySqlContainer
@@ -58,6 +58,10 @@ def test_mysql_instrumentation(exporter: TestExporter, mysql_container: MySqlCon
                     'server.address': 'localhost',
                     'net.peer.port': IsInt(),
                     'server.port': IsInt(),
+                    'logfire.metrics': {
+                        'db.client.operation.duration': IsPartialDict(total=IsFloat()),
+                        'db.client.response.returned_rows': IsPartialDict(total=0),
+                    },
                 },
             },
             {
@@ -77,6 +81,10 @@ def test_mysql_instrumentation(exporter: TestExporter, mysql_container: MySqlCon
                     'server.address': 'localhost',
                     'net.peer.port': IsInt(),
                     'server.port': IsInt(),
+                    'logfire.metrics': {
+                        'db.client.operation.duration': IsPartialDict(total=IsFloat()),
+                        'db.client.response.returned_rows': IsPartialDict(total=0),
+                    },
                 },
             },
         ]
@@ -115,6 +123,10 @@ def test_instrument_mysql_connection(exporter: TestExporter, mysql_container: My
                         'server.address': 'localhost',
                         'net.peer.port': IsInt(),
                         'server.port': IsInt(),
+                        'logfire.metrics': {
+                            'db.client.operation.duration': IsPartialDict(total=IsFloat()),
+                            'db.client.response.returned_rows': IsPartialDict(total=1),
+                        },
                     },
                 }
             ]

@@ -4,10 +4,10 @@ import pytest
 from inline_snapshot import snapshot
 from inline_snapshot.extra import warns
 from opentelemetry import baggage as otel_baggage, context
-from opentelemetry._logs import get_logger
 from opentelemetry.attributes import BoundedAttributes
 
 import logfire
+from logfire._internal.otel_logs import get_logger
 from logfire.testing import TestExporter, TestLogExporter
 
 
