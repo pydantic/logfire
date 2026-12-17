@@ -4,6 +4,8 @@ examples/python/relative_source_lookup_demo.py
   s_8ad86ee01e42b5::t_2d599610cec26e 16,20
   s_8ad86ee01e42b5::t_d7680a7de12307 28
   s_8ad86ee01e42b5::t_532798b6637c48 38
+tests/test_cli.py
+  s_a276502efc0a02::t_a6152b4730c031 1624-1626,1629-1631,1633-1641,1644-1650,3974,3978,3984,3988,4023
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -21,6 +23,14 @@ examples/python/relative_source_lookup_demo.py
         "tool": "codex",
         "id": "01a20965-70a2-7df0-bf47-d8221d865439",
         "model": "gpt-6-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    },
+    "s_a276502efc0a02": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b81-94ae-74e0-8aa4-4bddca1aefad",
+        "model": "gpt-6.2-sol"
       },
       "human_author": "Alex Hall <alex.mojaki@gmail.com>"
     }
