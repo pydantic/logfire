@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 from typing import Any
 
 import pytest
@@ -604,6 +605,23 @@ def test_metrics_in_non_recording_spans(exporter: TestExporter, config_kwargs: d
             }
         ]
     )
+
+
+@pytest.mark.skipif(
+    '_attributes_advisory' not in inspect.signature(metrics.Meter.create_counter).parameters,
+    reason='OpenTelemetry < 1.46',
+)
+def test_metric_attribute_advisory(metrics_reader: InMemoryMetricReader) -> None:
+    attributes = {'keep': 'yes', 'drop': 'no'}
+    counter = meter.create_counter('advisory_counter', _attributes_advisory=['keep'])
+    counter.add(1, attributes)
+    meter.create_observable_gauge(
+        'advisory_gauge', callbacks=[lambda _: [Observation(2, attributes)]], _attributes_advisory=['keep']
+    )
+    assert {
+        metric['name']: [point['attributes'] for point in metric['data']['data_points']]
+        for metric in get_collected_metrics(metrics_reader)
+    } == {'advisory_counter': [{'keep': 'yes'}], 'advisory_gauge': [{'keep': 'yes'}]}
 
 
 def test_reconfigure(caplog: pytest.LogCaptureFixture):
