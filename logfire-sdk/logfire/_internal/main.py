@@ -915,6 +915,8 @@ class Logfire:
             config=self._config,
             tags=self._tags,
             sample_rate=sample_rate,
+            console_log=self._console_log,
+            otel_scope=self._otel_scope,
         )
 
     def with_settings(
