@@ -287,3 +287,25 @@ def test_record_score_bool_explicit_label(logs_exporter: TestLogExporter) -> Non
             'gen_ai.agent.name': 'support_agent',
         }
     )
+
+
+def test_record_score_omits_agent_name_overrides_extra(logs_exporter: TestLogExporter) -> None:
+    with logfire.span('agent run') as span:
+        traceparent = get_traceparent(span)
+
+    record_score(
+        traceparent,
+        'concise',
+        False,
+        target='support_agent',
+        agent_name='',
+        extra={'gen_ai.agent.name': 'should_not_remain', 'reviewer.role': 'ops'},
+    )
+    [record] = [log.log_record for log in logs_exporter.get_finished_logs()]
+    assert dict(record.attributes or {}) == {
+        'reviewer.role': 'ops',
+        'gen_ai.evaluation.name': 'concise',
+        'gen_ai.evaluation.target': 'support_agent',
+        'gen_ai.evaluation.score.value': 0.0,
+        'gen_ai.evaluation.score.label': 'fail',
+    }

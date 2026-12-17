@@ -143,6 +143,8 @@ def record_score(
     effective_agent_name = target if agent_name is None else agent_name
     if effective_agent_name:
         attributes['gen_ai.agent.name'] = effective_agent_name
+    else:
+        attributes.pop('gen_ai.agent.name', None)
     if evaluator_version is not None:
         attributes['gen_ai.evaluation.evaluator.version'] = evaluator_version
 
