@@ -1,0 +1,16 @@
+logfire-sdk/logfire/_internal/integrations/llm_providers/openai.py
+  h_d9dd17644dded9 264-271,305-307,501-502
+tests/otel_integrations/test_openai.py
+  h_d9dd17644dded9 999-1024
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "88254c8ba8adf61819e6ecd1aed2fc3b335fae6b",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
