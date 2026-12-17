@@ -1,0 +1,26 @@
+logfire-sdk/logfire/_internal/json_encoder.py
+  s_6b68abf9e42f1d::t_878b27708e720c 37-38
+tests/test_json_args.py
+  s_6b68abf9e42f1d::t_921a32af6bb9ee 738-748
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8c1a1201ccd0fbf94785faaf1716dce56cb5968c",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_6b68abf9e42f1d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4c89995b-2df9-42e5-ad61-0b44734d68cf",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
