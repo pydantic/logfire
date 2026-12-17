@@ -1,0 +1,26 @@
+tests/otel_integrations/test_litellm.py
+  s_45dd4a29c2d3b1::t_abd7751de507eb 249,405,455-517
+logfire-sdk/logfire/_internal/exporters/processor_wrapper.py
+  s_45dd4a29c2d3b1::t_abd7751de507eb 31,690-701
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5fe3a4277453a2e3618d76d99d9d1b0f035b062e",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_45dd4a29c2d3b1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21c8f-8184-7730-95a7-289dff5f59d7",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
