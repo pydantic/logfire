@@ -1,0 +1,30 @@
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a6641793d226f66fb97b9c20f266911d63f60710",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_2b2aa796021bf2": {
+      "agent_id": {
+        "tool": "github-copilot-jetbrains",
+        "id": "1794994376097",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    },
+    "s_8ed5c174b5511e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1ef19-1c26-7c90-ad21-c72c39bdc300",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
