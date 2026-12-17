@@ -1,0 +1,16 @@
+logfire-sdk/logfire/_internal/scrubbing.py
+  h_d9dd17644dded9 153-154,374-376,378-382,605,609
+tests/test_secret_scrubbing.py
+  h_d9dd17644dded9 2639-2640,2648,2650,2652,2654,2667,2673-2679,2689,2692-2698,2702,2718,2811-2825,2837-2840,2845-2852
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "85ee8580a484176d805dad87fd373c1c12087623",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}

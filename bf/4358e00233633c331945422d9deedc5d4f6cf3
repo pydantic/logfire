@@ -1,0 +1,14 @@
+tests/test_secret_scrubbing.py
+  h_d9dd17644dded9 2826-2827
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bf4358e00233633c331945422d9deedc5d4f6cf3",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}

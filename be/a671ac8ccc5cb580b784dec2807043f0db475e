@@ -1,0 +1,18 @@
+logfire-sdk/logfire/_internal/scrubbing.py
+  h_d9dd17644dded9 81-83,646-649,654-656,662,665
+tests/otel_integrations/test_fastapi.py
+  h_d9dd17644dded9 2217-2230
+tests/test_secret_scrubbing.py
+  h_d9dd17644dded9 2878-2905
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bea671ac8ccc5cb580b784dec2807043f0db475e",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
