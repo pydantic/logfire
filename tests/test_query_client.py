@@ -369,3 +369,10 @@ def test_query_json_rows_methods_share_returns_docstring():
     reference_doc = inspect.cleandoc(cast(str, LogfireQueryClient.query_json_rows.__doc__))
     returns = reference_doc[reference_doc.index('Returns:') :]
     assert returns in inspect.cleandoc(cast(str, AsyncLogfireQueryClient.query_json_rows.__doc__))
+
+
+@pytest.mark.parametrize('client_class', [AsyncLogfireQueryClient, LogfireQueryClient])
+def test_constructor_does_not_mutate_caller_headers(client_class: type[AsyncLogfireQueryClient | LogfireQueryClient]):
+    headers: dict[str, Any] = {'accept-encoding': 'identity'}
+    client_class(read_token='pylf_v1_us_fake', headers=headers)
+    assert headers == {'accept-encoding': 'identity'}
