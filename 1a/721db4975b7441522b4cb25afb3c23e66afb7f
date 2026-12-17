@@ -1,0 +1,19 @@
+tests/otel_integrations/test_starlette.py
+  s_a6cada62534b50::t_c713a72844efe6 235,258
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1a721db4975b7441522b4cb25afb3c23e66afb7f",
+  "prompts": {},
+  "sessions": {
+    "s_a6cada62534b50": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28414-3e5a-7383-b500-02eb5e381379",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
