@@ -1,0 +1,24 @@
+tests/test_cli.py
+  s_a276502efc0a02::t_edc978a0937fbb 22,35-39,45-47,50-54,126,349-351,353-355,357,359-365,368-380,382-389,391-393,396-402,404,406-407,410-441,443,446-452,455-463,465-467,797,799-800,802-804,807-808,810-813,815,817-819,822-826
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bf62f961d4917e5fc858d179198948c158701d40",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_a276502efc0a02": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b81-94ae-74e0-8aa4-4bddca1aefad",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
