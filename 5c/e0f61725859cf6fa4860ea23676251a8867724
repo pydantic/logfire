@@ -7,6 +7,14 @@ logfire-sdk/logfire/_internal/main.py
   "base_commit_sha": "5ce0f61725859cf6fa4860ea23676251a8867724",
   "prompts": {},
   "sessions": {
+    "s_64cf3ac3af34cf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23207-2242-7451-afee-998015f75400",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    },
     "s_a276502efc0a02": {
       "agent_id": {
         "tool": "codex",

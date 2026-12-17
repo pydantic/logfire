@@ -7,11 +7,75 @@ dev-docs/integration-guidelines.md
   "base_commit_sha": "1749cd6bf35dd1ff8d46ec6bfd51492db3d20863",
   "prompts": {},
   "sessions": {
+    "s_04039d883f490b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23667-3b3e-7780-93d5-fc427fa6294e",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    },
+    "s_0d422980d01ac2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23b4b-3a94-7c52-b6fd-eb7c114c85ee",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    },
+    "s_24475900226bf0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a738-ba7e-7d13-9243-3f06f3635be2",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    },
+    "s_3a3f50ff305ad0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23211-6708-7953-b9b7-2e55e2583a40",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    },
+    "s_3bc6e06f6c34c7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a736-8b01-7eb1-91dc-45c367ff317d",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    },
+    "s_871eb9d8da9645": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23669-5eac-7400-9c69-73f24db70cf2",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    },
     "s_a276502efc0a02": {
       "agent_id": {
         "tool": "codex",
         "id": "01a23b81-94ae-74e0-8aa4-4bddca1aefad",
         "model": "gpt-6.2-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    },
+    "s_a80e5890292089": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a739-3a15-7902-8383-000bef9edd54",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    },
+    "s_bf671b4bf007a4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a722-f1fe-7b61-a1ad-739e05905b02",
+        "model": "gpt-6.1-sol"
       },
       "human_author": "Alex Hall <alex.mojaki@gmail.com>"
     }

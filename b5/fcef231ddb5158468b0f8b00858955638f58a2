@@ -1,5 +1,7 @@
 dev-docs/integration-guidelines.md
   s_10b6e86104e820::t_86aaab1e37ea5a 151-152
+logfire-sdk/logfire/_internal/main.py
+  s_24475900226bf0::t_ad9455ae0e475a 2546
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -11,6 +13,14 @@ dev-docs/integration-guidelines.md
       "agent_id": {
         "tool": "codex",
         "id": "01a23b81-dfa2-75c0-b10b-e2311877d0e9",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    },
+    "s_24475900226bf0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a738-ba7e-7d13-9243-3f06f3635be2",
         "model": "unknown"
       },
       "human_author": "Alex Hall <alex.mojaki@gmail.com>"
