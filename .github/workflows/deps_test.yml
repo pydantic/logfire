@@ -28,55 +28,73 @@ env:
 jobs:
   test:
     if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'test:all-deps') }}
-    name: test on Python 3.12, pydantic ${{ matrix.pydantic-version }}, otel ${{ matrix.otel-version }}
+    name: test on Python ${{ matrix.python-version }}, pydantic ${{ matrix.pydantic-version }}, otel ${{ matrix.otel-version }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        # Python-version coverage lives in main.yml. Use one compatible Python here.
+        # Python-version coverage lives in main.yml. Pydantic added Python 3.14 support in 2.12.
         # Pin each supported minor explicitly; tests/test_deps_test_matrix.py guards gaps.
         include:
           # Latest Pydantic and OTel form a single shared baseline.
           - pydantic-version: '2.14'
+            python-version: '3.14'
             otel-version: '1.46'
           # Every older supported Pydantic minor, with latest OTel.
           - pydantic-version: '2.4'
+            python-version: '3.12'
             otel-version: '1.46'
           - pydantic-version: '2.5'
+            python-version: '3.12'
             otel-version: '1.46'
           - pydantic-version: '2.6'
+            python-version: '3.12'
             otel-version: '1.46'
           - pydantic-version: '2.7'
+            python-version: '3.12'
             otel-version: '1.46'
           - pydantic-version: '2.8'
+            python-version: '3.12'
             otel-version: '1.46'
           - pydantic-version: '2.9'
+            python-version: '3.12'
             otel-version: '1.46'
           - pydantic-version: '2.10'
+            python-version: '3.12'
             otel-version: '1.46'
           - pydantic-version: '2.11'
+            python-version: '3.12'
             otel-version: '1.46'
           - pydantic-version: '2.12'
+            python-version: '3.14'
             otel-version: '1.46'
           - pydantic-version: '2.13'
+            python-version: '3.14'
             otel-version: '1.46'
           # Every older supported OTel minor, with latest Pydantic.
           - pydantic-version: '2.14'
+            python-version: '3.14'
             otel-version: '1.39'
           - pydantic-version: '2.14'
+            python-version: '3.14'
             otel-version: '1.40'
           - pydantic-version: '2.14'
+            python-version: '3.14'
             otel-version: '1.41'
           - pydantic-version: '2.14'
+            python-version: '3.14'
             otel-version: '1.42'
           - pydantic-version: '2.14'
+            python-version: '3.14'
             otel-version: '1.43'
           - pydantic-version: '2.14'
+            python-version: '3.14'
             otel-version: '1.44'
           - pydantic-version: '2.14'
+            python-version: '3.14'
             otel-version: '1.45'
     env:
-      PYTHON: '3.12'
+      PYTHON: ${{ matrix.python-version }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd  # v6.0.2
         with:
@@ -97,11 +115,11 @@ jobs:
 
       - name: Install the PR's locked dependencies
         if: github.event_name == 'pull_request'
-        run: uv sync --python ${{ env.PYTHON }} --locked
+        run: uv sync --python "$PYTHON" --locked
 
       - name: Upgrade dependencies for scheduled and manual checks
         if: github.event_name != 'pull_request'
-        run: uv sync --python ${{ env.PYTHON }} --upgrade
+        run: uv sync --python "$PYTHON" --upgrade
 
       - name: Install pydantic ${{ matrix.pydantic-version }}
         # Install the latest released patch within the selected minor.
