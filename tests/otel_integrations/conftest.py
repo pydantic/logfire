@@ -5,6 +5,11 @@ from types import SimpleNamespace
 import pytest
 from opentelemetry.semconv.schemas import Schemas
 
+from . import mysql_connector_incompatible
+
+if mysql_connector_incompatible:
+    collect_ignore = ['test_mysql.py']
+
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
