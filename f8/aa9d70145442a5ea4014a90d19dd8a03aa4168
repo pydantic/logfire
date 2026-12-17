@@ -1,0 +1,19 @@
+.github/workflows/check_changelog.yml
+  s_06f49eb3bd0faa::t_e963ce59643726 25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f8aa9d70145442a5ea4014a90d19dd8a03aa4168",
+  "prompts": {},
+  "sessions": {
+    "s_06f49eb3bd0faa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a284de-0550-7912-a5ed-30fb27b17757",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
