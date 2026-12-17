@@ -1,0 +1,63 @@
+logfire-sdk/logfire/_internal/scrubbing.py
+  s_c44be601a22f25::t_d897299881bffc 457-459
+  s_c44be601a22f25::t_c01bcb2848e82d 418,431,439,454
+  s_c0e10b978d818c::t_330e1a13c97dd4 474
+  s_c0e10b978d818c::t_1afd5e132a886f 243,259,301
+  s_c44be601a22f25::t_92b0528210fa16 164-165,177-179,181-189,192
+  s_7c2454978ac93a::t_dc0654c4b1d008 375
+tests/test_secret_scrubbing.py
+  s_c44be601a22f25::t_a6984a19973d89 891-893,895-897,898-911,994-1013
+  s_c0e10b978d818c::t_330e1a13c97dd4 1082,1084-1088,1245-1246,1248-1251,1253,1256,1257,1261-1262,1264-1265,1268,1273,1276,1279,1297
+  s_c0e10b978d818c::t_fa953bd52e682d 1299-1300
+  s_c44be601a22f25::t_6b107e12d90cad 986-991
+  s_c44be601a22f25::t_4eaa144cac6c29 992-993
+  s_c0e10b978d818c::t_47f60dfea1f82a 1248-1251,1252-1253,1256,1261-1262
+  s_c0e10b978d818c::t_14830b737c6cd5 1252-1253,1256,1261-1262
+logfire-sdk/logfire/_internal/exporters/processor_wrapper.py
+  s_c0e10b978d818c::t_1afd5e132a886f 102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8c6f41e86645395ca6f3259effde11ab9cfe79f4",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_686806f10bd30f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1ee0d-ead8-75a1-a790-31728d4aa8f5",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    },
+    "s_7c2454978ac93a": {
+      "agent_id": {
+        "tool": "github-copilot-jetbrains",
+        "id": "1794833796487",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    },
+    "s_c0e10b978d818c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1d095-ee37-77e2-ab95-a5d577077ae0",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    },
+    "s_c44be601a22f25": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e4ea-bc71-79f0-a005-d604d1bd8d83",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}

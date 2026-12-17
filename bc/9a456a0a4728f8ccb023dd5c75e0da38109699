@@ -1,0 +1,31 @@
+logfire-sdk/logfire/_internal/scrubbing.py
+  s_c44be601a22f25::t_4d7aebc50c7d4f 293,327,453,459,465-467
+tests/test_secret_scrubbing.py
+  s_c44be601a22f25::t_45427ff1ca8ad1 795,822
+  s_c44be601a22f25::t_d3f2dd66bec86e 794,821
+  s_c44be601a22f25::t_cc0391b2ebbe64 839-845
+  s_c44be601a22f25::t_f5d69e213d2f71 8,19,33,783-787,790-793,796-810,813-820,823-838
+  s_c44be601a22f25::t_b6d61137e02cee 20
+  s_c44be601a22f25::t_57156a42c9e851 846-847
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bc9a456a0a4728f8ccb023dd5c75e0da38109699",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_c44be601a22f25": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e4ea-bc71-79f0-a005-d604d1bd8d83",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
