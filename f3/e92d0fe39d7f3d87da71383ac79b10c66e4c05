@@ -1,0 +1,19 @@
+logfire-sdk/hatch_build.py
+  s_5b282b888f8ae9::t_a7faa392fe5a4d 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f3e92d0fe39d7f3d87da71383ac79b10c66e4c05",
+  "prompts": {},
+  "sessions": {
+    "s_5b282b888f8ae9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2847c-c43c-74e2-b68f-7babb0fa1155",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
