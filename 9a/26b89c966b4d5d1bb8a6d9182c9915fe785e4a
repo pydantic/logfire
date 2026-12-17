@@ -28,6 +28,8 @@ logfire-sdk/pyproject.toml
   s_d4a691b07897c1::t_7e25d65f51c27b 7
 uv.lock
   s_d4a691b07897c1::t_72e545f26441bd 3583,3690,3729,3739,3742-3758,4059
+logfire-sdk/logfire/integrations/logging.py
+  s_53f198184bb2e6::t_18e06e474d7f2f 186
 ---
 {
   "schema_version": "authorship/3.0.0",
