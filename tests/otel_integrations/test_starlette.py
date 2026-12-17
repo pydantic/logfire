@@ -232,6 +232,7 @@ def test_scrubbing(client: TestClient, exporter: TestExporter) -> None:
                     'http.route': '/secret/{path_param}',
                     'logfire.level_num': 17,
                     'logfire.exception.fingerprint': '0000000000000000000000000000000000000000000000000000000000000000',
+                    'error.type': 'ValueError',
                     'logfire.metrics': {
                         'http.server.duration': {
                             'details': [
@@ -254,6 +255,7 @@ def test_scrubbing(client: TestClient, exporter: TestExporter) -> None:
                             'details': [
                                 {
                                     'attributes': {
+                                        'error.type': 'ValueError',
                                         'http.request.method': 'GET',
                                         'http.route': '/secret/{path_param}',
                                         'network.protocol.version': '1.1',
