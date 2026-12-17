@@ -1,9 +1,10 @@
+import pytest
 from inline_snapshot import snapshot
 from opentelemetry.trace import get_current_span
 
 import logfire
-from logfire._internal.exporters.test import TestExporter
-from logfire.experimental.annotations import get_traceparent, raw_annotate_span, record_feedback
+from logfire._internal.exporters.test import TestExporter, TestLogExporter
+from logfire.experimental.annotations import get_traceparent, raw_annotate_span, record_feedback, record_score
 
 
 def test_get_traceparent(exporter: TestExporter):
@@ -123,4 +124,166 @@ def test_get_traceparent(exporter: TestExporter):
                 },
             },
         ]
+    )
+
+
+def test_record_score(logs_exporter: TestLogExporter):
+    with logfire.span('agent run') as span:
+        traceparent = get_traceparent(span)
+
+    record_score(
+        traceparent,
+        name='human_review',
+        value=1,
+        label='approved',
+        explanation='Sent as drafted',
+        target='support_agent',
+        evaluator_version='v2',
+        extra={'reviewer.role': 'senior', 'gen_ai.evaluation.target': 'should_not_override'},
+    )
+    record_score(traceparent, 'accuracy', True, target='support_agent', agent_name='custom_agent')
+    record_score(traceparent, 'concise', False, target='support_agent', agent_name='')
+    record_score(traceparent, 'tone', 'helpful', target='support_agent')
+    record_score(traceparent, 'clarity', label='clear', target='support_agent')
+    record_score(traceparent, 'confidence', 0.85, target='support_agent')
+
+    assert [log.log_record.event_name for log in logs_exporter.get_finished_logs()] == [
+        'gen_ai.evaluation.result',
+    ] * 6
+    assert logs_exporter.exported_logs_as_dicts(include_instrumentation_scope=True) == snapshot(
+        [
+            {
+                'body': 'evaluation: human_review=1 (approved)',
+                'severity_number': 9,
+                'severity_text': None,
+                'attributes': {
+                    'reviewer.role': 'senior',
+                    'gen_ai.evaluation.target': 'support_agent',
+                    'gen_ai.evaluation.name': 'human_review',
+                    'gen_ai.evaluation.score.value': 1.0,
+                    'gen_ai.evaluation.score.label': 'approved',
+                    'gen_ai.evaluation.explanation': 'Sent as drafted',
+                    'gen_ai.agent.name': 'support_agent',
+                    'gen_ai.evaluation.evaluator.version': 'v2',
+                },
+                'timestamp': 3000000000,
+                'observed_timestamp': 4000000000,
+                'trace_id': 1,
+                'span_id': 1,
+                'trace_flags': 1,
+                'instrumentation_scope': 'logfire.feedback',
+            },
+            {
+                'body': 'evaluation: accuracy=True',
+                'severity_number': 9,
+                'severity_text': None,
+                'attributes': {
+                    'gen_ai.evaluation.name': 'accuracy',
+                    'gen_ai.evaluation.target': 'support_agent',
+                    'gen_ai.evaluation.score.value': 1.0,
+                    'gen_ai.evaluation.score.label': 'pass',
+                    'gen_ai.agent.name': 'custom_agent',
+                },
+                'timestamp': 5000000000,
+                'observed_timestamp': 6000000000,
+                'trace_id': 1,
+                'span_id': 1,
+                'trace_flags': 1,
+                'instrumentation_scope': 'logfire.feedback',
+            },
+            {
+                'body': 'evaluation: concise=False',
+                'severity_number': 9,
+                'severity_text': None,
+                'attributes': {
+                    'gen_ai.evaluation.name': 'concise',
+                    'gen_ai.evaluation.target': 'support_agent',
+                    'gen_ai.evaluation.score.value': 0.0,
+                    'gen_ai.evaluation.score.label': 'fail',
+                },
+                'timestamp': 7000000000,
+                'observed_timestamp': 8000000000,
+                'trace_id': 1,
+                'span_id': 1,
+                'trace_flags': 1,
+                'instrumentation_scope': 'logfire.feedback',
+            },
+            {
+                'body': "evaluation: tone='helpful'",
+                'severity_number': 9,
+                'severity_text': None,
+                'attributes': {
+                    'gen_ai.evaluation.name': 'tone',
+                    'gen_ai.evaluation.target': 'support_agent',
+                    'gen_ai.evaluation.score.label': 'helpful',
+                    'gen_ai.agent.name': 'support_agent',
+                },
+                'timestamp': 9000000000,
+                'observed_timestamp': 10000000000,
+                'trace_id': 1,
+                'span_id': 1,
+                'trace_flags': 1,
+                'instrumentation_scope': 'logfire.feedback',
+            },
+            {
+                'body': "evaluation: clarity='clear'",
+                'severity_number': 9,
+                'severity_text': None,
+                'attributes': {
+                    'gen_ai.evaluation.name': 'clarity',
+                    'gen_ai.evaluation.target': 'support_agent',
+                    'gen_ai.evaluation.score.label': 'clear',
+                    'gen_ai.agent.name': 'support_agent',
+                },
+                'timestamp': 11000000000,
+                'observed_timestamp': 12000000000,
+                'trace_id': 1,
+                'span_id': 1,
+                'trace_flags': 1,
+                'instrumentation_scope': 'logfire.feedback',
+            },
+            {
+                'body': 'evaluation: confidence=0.85',
+                'severity_number': 9,
+                'severity_text': None,
+                'attributes': {
+                    'gen_ai.evaluation.name': 'confidence',
+                    'gen_ai.evaluation.target': 'support_agent',
+                    'gen_ai.evaluation.score.value': 0.85,
+                    'gen_ai.agent.name': 'support_agent',
+                },
+                'timestamp': 13000000000,
+                'observed_timestamp': 14000000000,
+                'trace_id': 1,
+                'span_id': 1,
+                'trace_flags': 1,
+                'instrumentation_scope': 'logfire.feedback',
+            },
+        ]
+    )
+
+
+def test_record_score_validation() -> None:
+    with pytest.raises(ValueError, match='At least one of `value` or `label`'):
+        record_score('', 'human_review', target='support_agent')
+
+    with pytest.raises(ValueError, match='Cannot specify both a string `value` and `label`'):
+        record_score('', 'human_review', 'approved', label='also_set', target='support_agent')
+
+
+def test_record_score_bool_explicit_label(logs_exporter: TestLogExporter) -> None:
+    with logfire.span('agent run') as span:
+        traceparent = get_traceparent(span)
+
+    record_score(traceparent, 'decision', True, label='accepted', target='support_agent')
+    [record] = [log.log_record for log in logs_exporter.get_finished_logs()]
+    assert record.event_name == 'gen_ai.evaluation.result'
+    assert dict(record.attributes or {}) == snapshot(
+        {
+            'gen_ai.evaluation.name': 'decision',
+            'gen_ai.evaluation.target': 'support_agent',
+            'gen_ai.evaluation.score.value': 1.0,
+            'gen_ai.evaluation.score.label': 'accepted',
+            'gen_ai.agent.name': 'support_agent',
+        }
     )
