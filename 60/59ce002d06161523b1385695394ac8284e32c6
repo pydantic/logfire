@@ -1,0 +1,22 @@
+docs/how-to-guides/scrubbing.md
+  h_d9dd17644dded9 210,212,214,216
+logfire-sdk/logfire/_internal/tracer.py
+  h_d9dd17644dded9 5,52,60-76,180,240-251,269,346,357,388,500,526-527,530,563,570-571,573
+logfire-sdk/logfire/_internal/validation_errors.py
+  h_d9dd17644dded9 1-177
+tests/test_secret_scrubbing.py
+  h_d9dd17644dded9 5,27,42,2813-3021
+tests/test_validation_errors.py
+  h_d9dd17644dded9 1-411
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6059ce002d06161523b1385695394ac8284e32c6",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
