@@ -42,7 +42,7 @@ class ProxyLoggerProvider(LoggerProvider):
                 provider = NoOpLoggerProvider()
             else:
                 provider = self.provider
-            inner_logger = provider.get_logger(name, version, schema_url, attributes)
+            inner_logger = provider.get_logger(name, version=version, schema_url=schema_url, attributes=attributes)
             logger = ProxyLogger(inner_logger, self.min_level, name, version, schema_url, attributes)
             self.loggers.add(logger)
             return logger
@@ -125,7 +125,9 @@ class ProxyLogger(Logger):
         self.logger.emit(record)
 
     def set_logger(self, provider: LoggerProvider) -> None:
-        self.logger = provider.get_logger(self.name, self.version, self.schema_url, self.attributes)
+        self.logger = provider.get_logger(
+            self.name, version=self.version, schema_url=self.schema_url, attributes=self.attributes
+        )
 
     def enabled(
         self,
