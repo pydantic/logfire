@@ -1,0 +1,16 @@
+logfire-sdk/logfire/_internal/stack_info.py
+  h_d9dd17644dded9 48,63-74,140-146,148
+tests/test_stack_info.py
+  h_d9dd17644dded9 20,31-51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "779d6315c5b8e50985c2b031cf0ae9ceed5a2bcc",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
