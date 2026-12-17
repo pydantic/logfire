@@ -1,0 +1,18 @@
+docs/how-to-guides/scrubbing.md
+  h_d9dd17644dded9 98-99
+logfire-sdk/logfire/_internal/scrubbing.py
+  h_d9dd17644dded9 80,383,494-504
+tests/test_secret_scrubbing.py
+  h_d9dd17644dded9 1769-1802
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1ea249732070aefff57159eef75f0eb13797811c",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
