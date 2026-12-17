@@ -4,14 +4,14 @@ import dataclasses
 import functools
 from dataclasses import dataclass
 from threading import RLock
-from typing import TYPE_CHECKING, Any, overload
+from typing import TYPE_CHECKING, Any, Never, overload
 from weakref import WeakSet
 
 from opentelemetry import trace
-from opentelemetry._logs import Logger, LoggerProvider, LogRecord, NoOpLoggerProvider, SeverityNumber
 from opentelemetry.context import Context
 
 from logfire._internal.constants import LEVEL_NUMBERS
+from logfire._internal.otel_logs import Logger, LoggerProvider, LogRecord, NoOpLoggerProvider, SeverityNumber
 
 if TYPE_CHECKING:
     from opentelemetry.util.types import Attributes
@@ -35,6 +35,7 @@ class ProxyLoggerProvider(LoggerProvider):
         version: str | None = None,
         schema_url: str | None = None,
         attributes: Attributes | None = None,
+        **_kwargs: Never,
     ) -> Logger:
         with self.lock:
             if name in self.suppressed_scopes:
@@ -132,6 +133,7 @@ class ProxyLogger(Logger):
         context: Context | None = None,
         severity_number: SeverityNumber | None = None,
         event_name: str | None = None,
+        **_kwargs: Never,
     ) -> bool:
         if severity_number is not None and severity_number.value < self.min_level:
             return False

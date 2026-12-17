@@ -266,6 +266,7 @@ filterwarnings = [
     "ignore::DeprecationWarning:google*:",
     "ignore:.* google._upb._message.*:DeprecationWarning",
     # OTEL uses some deprecated APIs
+    "ignore:The opentelemetry._logs module is deprecated:DeprecationWarning:opentelemetry.instrumentation.botocore.extensions.registry",
     "ignore:pkg_resources:DeprecationWarning:opentelemetry.instrumentation.dependencies*:",
     # To be able to test numpy.matrix
     "ignore:the matrix subclass is not the recommended way.*:PendingDeprecationWarning",

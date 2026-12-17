@@ -928,7 +928,7 @@ def on_response(
             span.set_attribute(OUTPUT_MESSAGES, response_output_messages)
         if 1 in versions:
             try:
-                events = json.loads(span.attributes['events'])  # pyright: ignore[reportArgumentType, reportOptionalSubscript]
+                events = json.loads(span.attributes['events'])  # pyright: ignore[reportArgumentType]
             except Exception:
                 pass
             else:

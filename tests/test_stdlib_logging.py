@@ -507,7 +507,7 @@ def test_logging_with_bad_arguments_does_not_raise(exporter: TestExporter, capsy
     assert errors.count('--- Logging error ---') == 2
     assert 'TypeError: %d format' in errors
     assert 'RuntimeError: cannot be printed' in errors
-    assert [span.attributes['logfire.msg'] for span in exporter.exported_spans] == ['fine: ok']  # type: ignore
+    assert [span.attributes['logfire.msg'] for span in exporter.exported_spans] == ['fine: ok']
 
 
 def test_logging_error_scrubs_arguments(exporter: TestExporter, capsys: pytest.CaptureFixture[str]) -> None:

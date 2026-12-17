@@ -8,9 +8,7 @@ import anyio
 import pydantic_monty
 import pytest
 from inline_snapshot import snapshot
-from opentelemetry._logs import Logger, LogRecord, SeverityNumber
 from opentelemetry.metrics import Meter
-from opentelemetry.sdk._logs.export import SimpleLogRecordProcessor
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 from opentelemetry.sdk.metrics.view import View
 from opentelemetry.trace import NonRecordingSpan, Tracer, get_current_span
@@ -19,6 +17,7 @@ from pydantic_monty import AsyncMonty, CollectString, Monty, MontyRuntimeError
 import logfire
 from logfire._internal.integrations import monty as monty_integration
 from logfire._internal.integrations.monty import LogfireMontyLogger, LogfireMontyTracer
+from logfire._internal.otel_logs import Logger, LogRecord, SeverityNumber, SimpleLogRecordProcessor
 from logfire.testing import TestExporter, TestLogExporter, TimeGenerator, get_collected_metrics
 
 
