@@ -1,0 +1,23 @@
+tests/otel_integrations/__init__.py
+  s_5b282b888f8ae9::t_79554a4012e870 1-9
+tests/test_logfire_api.py
+  s_5b282b888f8ae9::t_79554a4012e870 22-23,386-387
+tests/otel_integrations/conftest.py
+  s_5b282b888f8ae9::t_79554a4012e870 8-12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2fd049863a6ab032008a974669205565a747643a",
+  "prompts": {},
+  "sessions": {
+    "s_5b282b888f8ae9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2847c-c43c-74e2-b68f-7babb0fa1155",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
