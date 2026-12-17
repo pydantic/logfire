@@ -15,6 +15,14 @@ logfire-sdk/logfire/integrations/logging.py
     }
   },
   "sessions": {
+    "s_2d7f4f7dfcdf37": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f4a9-be74-7220-9462-ee2a94e38e30",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    },
     "s_53f198184bb2e6": {
       "agent_id": {
         "tool": "codex",
