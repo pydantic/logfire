@@ -1,0 +1,19 @@
+tests/otel_integrations/conftest.py
+  s_a6cada62534b50::t_a378b99cbf4462 3-4,6,16-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e032e0e15fb15afabbc0e40a8d95a465cb5a197a",
+  "prompts": {},
+  "sessions": {
+    "s_a6cada62534b50": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28414-3e5a-7383-b500-02eb5e381379",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
