@@ -1,0 +1,33 @@
+logfire-sdk/logfire/_internal/scrubbing.py
+  h_d9dd17644dded9 81-83,646-649,654-656,662,665
+tests/otel_integrations/test_fastapi.py
+  h_d9dd17644dded9 2217-2230
+tests/test_secret_scrubbing.py
+  h_d9dd17644dded9 2878-2905
+tests/test_logfire.py
+  s_45dd4a29c2d3b1::t_4a49371ef6c0b7 1905
+  s_45dd4a29c2d3b1::t_b31395a947298d 1917-1919
+logfire-sdk/logfire/_internal/instrument.py
+  s_45dd4a29c2d3b1::t_7d98e8d9721c00 86,93,98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ca417496fa8f47996968e73dd05c82ab9a353816",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_45dd4a29c2d3b1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21c8f-8184-7730-95a7-289dff5f59d7",
+        "model": "gpt-6-sol"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
