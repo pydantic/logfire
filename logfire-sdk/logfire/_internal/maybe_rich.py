@@ -74,7 +74,7 @@ class ConsoleWriter:
 
             self._console.print(Text.assemble(*parts))
         else:
-            print(''.join(text for text, _style in parts), file=self._output)
+            self._print_plain(''.join(text for text, _style in parts))
 
     def print_arguments(self, arguments: dict[str, str], indent_str: str) -> None:
         """Print formatted logfire arguments, with Python syntax highlighting when using rich."""
@@ -119,7 +119,7 @@ class ConsoleWriter:
             prefix = f'{indent_str}│ {" " * len(k)} '
             for line in value_lines[1:]:
                 out += [f'{prefix}{line}']
-        print('\n'.join(out), file=self._output)
+        self._print_plain('\n'.join(out))
 
     def print_exception(self, exc_type: str, exc_msg: str, exc_tb: str, indent_str: str) -> None:
         """Print an exception's type, message and traceback, with the traceback highlighted when using rich."""
@@ -135,7 +135,17 @@ class ConsoleWriter:
             tb_syntax = Syntax(indented_tb, 'python', background_color='default')
             self._console.print(Group(barrier, exc_type_text, exc_msg_text), tb_syntax)
         else:
-            print(f'{indent_str}│ {exc_type}: {exc_msg}\n{indented_tb}', file=self._output)
+            self._print_plain(f'{indent_str}│ {exc_type}: {exc_msg}\n{indented_tb}')
+
+    def _print_plain(self, text: str) -> None:
+        output = self._output if self._output is not None else sys.stdout
+        try:
+            print(text, file=output)
+        except UnicodeEncodeError:
+            # The output's encoding can't represent some characters, e.g. stdout redirected to a file on Windows,
+            # which uses a legacy code page by default. Draw the bar in ASCII and escape the rest, like Python's stderr.
+            encoding = getattr(output, 'encoding', None) or 'ascii'
+            print(text.replace('│', '|').encode(encoding, 'backslashreplace').decode(encoding), file=output)
 
 
 def print_project_url(project_url: str) -> None:
