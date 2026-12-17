@@ -1,0 +1,19 @@
+tests/test_stdlib_logging.py
+  s_5b282b888f8ae9::t_8591dca021ac9b 508
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cdaf944be45c15aaf5e067e7f9c900232278446d",
+  "prompts": {},
+  "sessions": {
+    "s_5b282b888f8ae9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2847c-c43c-74e2-b68f-7babb0fa1155",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
