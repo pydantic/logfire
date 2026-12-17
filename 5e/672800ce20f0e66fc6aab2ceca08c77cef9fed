@@ -1,0 +1,25 @@
+tests/otel_integrations/test_mysql.py
+  s_a6cada62534b50::t_764ec83f60b7cc 8,62-63,85-86,127-128
+  s_a6cada62534b50::t_43abf56841038e 61,64,84,87,126,129
+tests/otel_integrations/test_sqlite3.py
+  s_a6cada62534b50::t_e3286ddf293409 6,53,69,85-86,102,138-139,155
+  s_a6cada62534b50::t_c713a72844efe6 52,54,68,70,84,87,101,103,137,140,154,156
+tests/otel_integrations/test_sqlalchemy.py
+  s_a6cada62534b50::t_e3286ddf293409 12,258,272,287,303,334,373,452
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5e672800ce20f0e66fc6aab2ceca08c77cef9fed",
+  "prompts": {},
+  "sessions": {
+    "s_a6cada62534b50": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28414-3e5a-7383-b500-02eb5e381379",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
