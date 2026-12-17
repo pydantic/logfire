@@ -1,0 +1,31 @@
+docs/how-to-guides/scrubbing.md
+  s_6b68abf9e42f1d::t_e1e0be3b8ccf82 197-199
+  s_6b68abf9e42f1d::t_cf27408f0ab078 200-203
+docs/integrations/logging.md
+  s_6b68abf9e42f1d::t_e1e0be3b8ccf82 120-122
+  s_6b68abf9e42f1d::t_02e518869e701c 128-129
+  s_6b68abf9e42f1d::t_2113fae7cb6ceb 118-119,123-127,130-132,134-143
+  s_6b68abf9e42f1d::t_d8c32f33dff9cc 133
+docs/integrations/structlog.md
+  s_6b68abf9e42f1d::t_58e65c69af3eb7 107-108
+  s_6b68abf9e42f1d::t_983c9932efe198 105-106,109-111
+  s_6b68abf9e42f1d::t_e1e0be3b8ccf82 103-104
+docs/integrations/loguru.md
+  s_6b68abf9e42f1d::t_cbda63ca7723e5 92-94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "33c77b6d8397cc9daefda032fc8c17c1cb5e06da",
+  "prompts": {},
+  "sessions": {
+    "s_6b68abf9e42f1d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4c89995b-2df9-42e5-ad61-0b44734d68cf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
