@@ -9,7 +9,7 @@ from unittest import mock
 
 import pytest
 import sqlalchemy
-from dirty_equals import IsStr
+from dirty_equals import IsFloat, IsPartialDict, IsStr
 from inline_snapshot import snapshot
 from opentelemetry.instrumentation._semconv import _OpenTelemetrySemanticConventionStability  # type: ignore
 from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
@@ -255,7 +255,7 @@ def test_sqlalchemy_instrumentation_commenter(parameter: str, exporter: TestExpo
 
         Base.metadata.create_all(engine)
 
-    assert exporter.exported_spans_as_dict(include_instrumentation_scope=True) == snapshot(
+    assert exporter.exported_spans_as_dict(include_instrumentation_scope=True, parse_json_attributes=True) == snapshot(
         [
             {
                 'name': 'PRAGMA',
@@ -269,6 +269,7 @@ def test_sqlalchemy_instrumentation_commenter(parameter: str, exporter: TestExpo
                     'logfire.msg': 'PRAGMA read_uncommitted',
                     'db.system': 'sqlite',
                     'db.statement': 'PRAGMA read_uncommitted',
+                    'logfire.metrics': {'db.client.operation.duration': IsPartialDict(total=IsFloat())},
                 },
             },
             {
@@ -283,6 +284,7 @@ def test_sqlalchemy_instrumentation_commenter(parameter: str, exporter: TestExpo
                     'logfire.msg': 'connect',
                     'db.name': 'example3.db',
                     'db.system': 'sqlite',
+                    'logfire.metrics': {'db.client.operation.duration': IsPartialDict(total=IsFloat())},
                     'logfire.level_num': 5,
                 },
             },
@@ -298,6 +300,7 @@ def test_sqlalchemy_instrumentation_commenter(parameter: str, exporter: TestExpo
                     'logfire.msg': 'PRAGMA main.table_info("auth_records") … 000000000000002-0000000000000005-01\'*/',
                     'db.system': 'sqlite',
                     'db.statement': "PRAGMA main.table_info(\"auth_records\") /*db_driver='pysqlite',traceparent='00-00000000000000000000000000000002-0000000000000005-01'*/",
+                    'logfire.metrics': {'db.client.operation.duration': IsPartialDict(total=IsFloat())},
                 },
             },
             {
@@ -328,6 +331,7 @@ def test_sqlalchemy_instrumentation_commenter(parameter: str, exporter: TestExpo
                     'logfire.msg': 'PRAGMA temp.table_info("auth_records") … 000000000000004-0000000000000009-01\'*/',
                     'db.system': 'sqlite',
                     'db.statement': "PRAGMA temp.table_info(\"auth_records\") /*db_driver='pysqlite',traceparent='00-00000000000000000000000000000004-0000000000000009-01'*/",
+                    'logfire.metrics': {'db.client.operation.duration': IsPartialDict(total=IsFloat())},
                 },
             },
             {
@@ -366,6 +370,7 @@ CREATE TABLE auth_records (
 	PRIMARY KEY (id)
 ) /*db_driver='pysqlite',traceparent='00-00000000000000000000000000000006-000000000000000d-01'*/\
 """,
+                    'logfire.metrics': {'db.client.operation.duration': IsPartialDict(total=IsFloat())},
                 },
             },
             {
@@ -443,8 +448,8 @@ async def test_sqlalchemy_async_instrumentation(parameter: str, exporter: TestEx
         assert isinstance(db_name, str)
         assert isinstance(span['name'], str)
         assert span['name'].endswith(f' {db_name}')
-        assert db_operation == span['name']
         span['name'] = span['name'][: -(len(db_name) + 1)]
+        assert db_operation == span['name']
 
     assert spans == snapshot(
         [
