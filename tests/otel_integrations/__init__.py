@@ -1,9 +1,13 @@
+import ssl
 import sys
-from importlib.metadata import version
+from importlib import import_module
 
-from packaging.version import Version
-
-# mysql.connector.network imports ssl.PROTOCOL_TLSv1, removed in Python 3.15.
-mysql_connector_incompatible = sys.version_info >= (3, 15) and Version(version('mysql-connector-python')) <= Version(
-    '26.10.0'
-)
+mysql_connector_incompatible = False
+if sys.version_info >= (3, 15):
+    try:
+        import_module('mysql.connector')
+    except AttributeError as exc:
+        # Some connector releases still reference ssl.PROTOCOL_TLSv1, removed in Python 3.15.
+        if exc.obj is not ssl or exc.name != 'PROTOCOL_TLSv1':
+            raise
+        mysql_connector_incompatible = True
