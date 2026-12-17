@@ -1,0 +1,19 @@
+tests/otel_integrations/test_celery.py
+  s_a6cada62534b50::t_a378b99cbf4462 104
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3aed152a52326538f7a13cac57472ebe37d59dee",
+  "prompts": {},
+  "sessions": {
+    "s_a6cada62534b50": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28414-3e5a-7383-b500-02eb5e381379",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
