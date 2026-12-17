@@ -3025,7 +3025,7 @@ def test_readable_span_signature():
     # i.e. if this test fails it means that the OTEL SDK has been updated
     # and places in our code constructing ReadableSpans needs to be updated to add the new arguments.
     signature = inspect.signature(ReadableSpan.__init__)
-    assert set(signature.parameters) - {'_type'} == {
+    expected = {
         'self',
         'name',
         'context',
@@ -3046,6 +3046,9 @@ def test_readable_span_signature():
         # it'll still make it in the final span.
         'instrumentation_info',
     }
+    if hasattr(ReadableSpan, '_type'):  # OpenTelemetry >= 1.46
+        expected.add('_type')
+    assert set(signature.parameters) == expected
 
 
 @pytest.mark.skipif('_type' not in inspect.signature(ReadableSpan).parameters, reason='OpenTelemetry < 1.46')
