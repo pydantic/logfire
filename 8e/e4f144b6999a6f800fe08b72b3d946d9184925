@@ -1,0 +1,20 @@
+.github/workflows/main.yml
+  s_06f49eb3bd0faa::t_60897ae484fa41 229
+  s_06f49eb3bd0faa::t_1d1293a2502e4b 34,98,238,248,278,362,378,445-446
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8ee4f144b6999a6f800fe08b72b3d946d9184925",
+  "prompts": {},
+  "sessions": {
+    "s_06f49eb3bd0faa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a284de-0550-7912-a5ed-30fb27b17757",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
