@@ -144,6 +144,8 @@ class ProfilingSupervisor:
             if proc is not None:
                 proc.terminate()  # a no-op if it has already exited
         thread = self._thread
+        if thread is threading.current_thread():
+            return False  # A response hook requested shutdown. The loop exits when it returns.
         if thread is not None:
             thread.join(timeout=timeout)
             if not thread.is_alive():

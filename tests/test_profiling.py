@@ -641,6 +641,21 @@ def test_profiler_available_survives_a_broken_import_system(monkeypatch: pytest.
     assert profiler_available() is False
 
 
+def test_shutdown_from_profiling_thread(monkeypatch: pytest.MonkeyPatch):
+    _enable_profiler(monkeypatch)
+    supervisor = _supervisor()
+    results: Queue[bool] = Queue()
+
+    def capture(pid: int, duration: int, rate: int) -> str:
+        results.put(supervisor.shutdown())
+        return ''
+
+    monkeypatch.setattr(supervisor, '_capture_chunk', capture)
+    assert supervisor.start()
+    assert results.get(timeout=5) is False
+    assert supervisor.shutdown()
+
+
 def test_shutdown_ignores_inherited_profiler(monkeypatch: pytest.MonkeyPatch):
     supervisor = _supervisor()
     child_pid = os.getpid() + 1
