@@ -6,7 +6,7 @@ import re
 import sys
 import types
 from _string import formatter_field_name_split  # pyright: ignore[reportMissingImports, reportUnknownVariableType]
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from functools import lru_cache
 from pathlib import Path
 from string import Formatter
@@ -60,7 +60,7 @@ class ChunksFormatter(Formatter):
         if not isinstance(format_string, str):
             from .t_strings import template_chunks
 
-            return self._convert_special_string_chunks(template_chunks(format_string), scrubber)
+            return self._convert_special_string_chunks(template_chunks(format_string), scrubber, explicit_keys=kwargs)
 
         # Returns
         # 1. A list of chunks
@@ -82,7 +82,7 @@ class ChunksFormatter(Formatter):
         return chunks, extra_attrs, format_string
 
     def _convert_special_string_chunks(
-        self, chunks: list[LiteralChunk | ValueChunk], scrubber: BaseScrubber
+        self, chunks: list[LiteralChunk | ValueChunk], scrubber: BaseScrubber, *, explicit_keys: Collection[str] = ()
     ) -> tuple[list[LiteralChunk | ArgChunk], dict[str, Any], str]:
         """Converts f/t-string chunks into literal and arg chunks."""
         result: list[LiteralChunk | ArgChunk] = []
@@ -101,7 +101,7 @@ class ChunksFormatter(Formatter):
                 text = placeholder if formatted is None else value_cleaner.clean_value(source, formatted)
                 result.append({'v': text, 't': 'arg'})
                 new_template += placeholder
-                if source:
+                if source and source not in explicit_keys:
                     extra_attrs[source] = value
         extra_attrs.update(value_cleaner.extra_attrs())
         return result, extra_attrs, new_template
@@ -340,7 +340,11 @@ def logfire_format_with_magic(
         from .t_strings import template_to_format_string
 
         template = template_to_format_string(format_string)
-        attrs = {name: item.value for item in format_string.interpolations if (name := item.expression.strip())}
+        attrs = {
+            name: item.value
+            for item in format_string.interpolations
+            if (name := item.expression.strip()) and name not in kwargs
+        }
         return template, attrs, template
     return format_string, {}, format_string
 

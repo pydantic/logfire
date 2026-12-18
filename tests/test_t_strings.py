@@ -1,4 +1,5 @@
 import logging
+from typing import TypedDict
 from unittest.mock import patch
 
 import pytest
@@ -144,3 +145,43 @@ def test_internal_exception_template_fallback(exporter: TestExporter, caplog: py
     [record] = exporter.exported_spans_as_dict()
     assert record['name'] == record['attributes']['logfire.msg'] == 'Hello {name}'
     assert record['attributes']['name'] == 'Alice'
+
+
+@pytest.mark.parametrize('use_span', [False, True])
+def test_explicit_attribute_precedence(exporter: TestExporter, use_span: bool):
+    name = 'Alice'
+    if use_span:
+        with logfire.span(t'Hello {name}', name='Bob'):
+            pass
+        with logfire.span(f'Hello {name}', name='Bob'):
+            pass
+    else:
+        logfire.info(t'Hello {name}', name='Bob')
+        logfire.info(f'Hello {name}', name='Bob')
+
+    template, fstring = exporter.exported_spans_as_dict()
+    assert template['attributes']['logfire.msg'] == 'Hello Alice'
+    assert fstring['attributes']['logfire.msg'] == 'Hello Bob'
+    assert template['attributes']['name'] == fstring['attributes']['name'] == 'Bob'
+
+
+StepAttributes = TypedDict('StepAttributes', {'next(steps)': list[int]}, total=False)
+
+
+@pytest.mark.parametrize('use_span', [False, True])
+@pytest.mark.parametrize('override', [False, True])
+def test_repeated_expression(exporter: TestExporter, use_span: bool, override: bool):
+    steps = iter([1, 2])
+    attributes: StepAttributes = {'next(steps)': [3, 4]} if override else {}
+    if use_span:
+        with logfire.span(t'From {next(steps)} to {next(steps)}', **attributes):
+            pass
+    else:
+        logfire.info(t'From {next(steps)} to {next(steps)}', **attributes)
+
+    [record] = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    attrs = record['attributes']
+    assert record['name'] == 'From {next(steps)} to {next(steps)}'
+    assert attrs['logfire.msg'] == 'From 1 to 2'
+    assert attrs['next(steps)'] == ([3, 4] if override else 2)
+    assert attrs['logfire.json_schema']['properties']['next(steps)'] == ({'type': 'array'} if override else {})
