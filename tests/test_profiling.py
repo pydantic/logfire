@@ -235,6 +235,7 @@ def test_supervisor_profiles_and_exports(monkeypatch: pytest.MonkeyPatch):
     session = _FakeSession(_FakeResponse(200))
     supervisor = ProfilingSupervisor(ProfilesExporter(session, ENDPOINT), sample_rate_hz=1000, chunk_duration_seconds=1)
 
+    exported = threading.Event()
     fixture_text = FIXTURE.read_text()
     calls: list[int] = []
 
@@ -242,13 +243,14 @@ def test_supervisor_profiles_and_exports(monkeypatch: pytest.MonkeyPatch):
         calls.append(pid)
         if len(calls) == 1:
             return fixture_text
-        supervisor._stop.set()  # pyright: ignore[reportPrivateUsage]  # the loop stops after finishing this chunk
-        return ''
+        exported.set()
+        return None
 
     monkeypatch.setattr(supervisor, '_capture_chunk', fake_capture)
     assert supervisor.start() is True
     assert supervisor.start() is True  # starting twice is a no-op
-    supervisor.shutdown(timeout=5.0)  # joins the background thread
+    assert exported.wait(timeout=5)
+    supervisor.shutdown()
 
     # The one chunk was converted and exported.
     [call] = session.calls
@@ -327,13 +329,17 @@ def test_supervisor_stops_on_unexpected_error(monkeypatch: pytest.MonkeyPatch):
     _enable_profiler(monkeypatch)
     supervisor = ProfilingSupervisor(ProfilesExporter(_FakeSession(_FakeResponse(200)), ENDPOINT))
 
+    entered = threading.Event()
+
     def boom(pid: int, duration: int, rate: int) -> str | None:
+        entered.set()
         raise RuntimeError('kaboom')
 
     monkeypatch.setattr(supervisor, '_capture_chunk', boom)
     with pytest.warns(UserWarning, match="unexpected error, disabling profiling: RuntimeError\\('kaboom'\\)"):
         assert supervisor.start() is True
-        supervisor.shutdown(timeout=5.0)
+        assert entered.wait(timeout=5)
+        supervisor.shutdown()
 
 
 def _run_fake_profiler(
@@ -623,15 +629,18 @@ def test_profiler_command_targets_this_process():
 def test_shutdown_keeps_the_thread_it_could_not_join(monkeypatch: pytest.MonkeyPatch):
     _enable_profiler(monkeypatch)
     supervisor = _supervisor()
+    entered = threading.Event()
     release = threading.Event()
 
     def blocking_capture(pid: int, duration: int, rate: int) -> str | None:
+        entered.set()
         release.wait(timeout=10)
         return None
 
     monkeypatch.setattr(supervisor, '_capture_chunk', blocking_capture)
     assert supervisor.start() is True
 
+    assert entered.wait(timeout=5)
     # The loop is stuck in a chunk, so this join times out.
     supervisor.shutdown(timeout=0.01)
     thread = supervisor._thread  # pyright: ignore[reportPrivateUsage]
