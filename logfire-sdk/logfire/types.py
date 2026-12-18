@@ -29,6 +29,19 @@ if sys.version_info >= (3, 14):
     Logfire records the expression values as attributes without inspecting the source code.
     All supported Python versions accept a string such as `'Hello {name}'` with `name` passed
     as a keyword argument.
+
+    If a keyword argument has the same name as an interpolated variable, a t-string uses
+    the value Python captured for both the message and the recorded attribute. When Logfire
+    successfully inspects an f-string, it uses the keyword argument during re-evaluation.
+
+    ```python skip-run="true" skip-reason="requires-python-3.14"
+    import logfire
+
+    logfire.configure()
+    name = 'Alice'
+    logfire.info(t'Hello {name}', name='Bob')  # Hello Alice, name='Alice'
+    logfire.info(f'Hello {name}', name='Bob')  # Hello Bob, name='Bob'
+    ```
     """
 else:
     MessageTemplate = str
