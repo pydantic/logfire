@@ -4,9 +4,8 @@ This drives the Python 3.15 `profiling.sampling` (Tachyon) profiler as a child
 process that attaches back to this one, in repeated fixed-duration chunks. Each
 chunk's collapsed-stack output is converted to OTLP profiles and exported.
 
-Everything degrades gracefully: if the profiler is unavailable (Python < 3.15)
-or the platform / permissions do not allow attaching, profiling is disabled
-with a warning and the rest of Logfire is unaffected. Nothing here raises.
+If the profiler is unavailable or the platform does not allow attaching,
+Logfire warns and stops sampling.
 
 Profiling does not follow `os.fork()`: the background thread doesn't survive a
 fork, so a forked worker isn't profiled unless it configures Logfire itself.
@@ -26,7 +25,10 @@ from pathlib import Path
 
 from opentelemetry.proto.resource.v1.resource_pb2 import Resource
 
+from logfire.exceptions import LogfireProfilingWarning
+
 from ..exporters.api_key_gate import ApiKeyWriteAccess
+from ..stack_info import warn_at_user_stacklevel
 from .collapsed import parse_collapsed
 from .exporter import ProfilesExporter
 from .otlp import MIN_PROTO_VERSION, build_export_request, profiles_proto_is_current
@@ -121,15 +123,17 @@ class ProfilingSupervisor:
     def start(self) -> bool:
         """Start background profiling. Returns False (with a warning) if unsupported."""
         if not profiler_available():
-            warnings.warn(
-                'Logfire profiling needs a standalone Python 3.15+ interpreter with profiling.sampling; disabled.'
+            warn_at_user_stacklevel(
+                'Logfire profiling needs a standalone Python 3.15+ interpreter with profiling.sampling. Profiling is disabled.',
+                category=LogfireProfilingWarning,
             )
             return False
         if not profiles_proto_is_current():
             # Serializing with older bindings would produce profiles that consumers silently misread.
-            warnings.warn(
-                f'Logfire profiling needs opentelemetry-proto >= {MIN_PROTO_VERSION} '
-                'for the current OTLP profiles schema; disabled.'
+            warn_at_user_stacklevel(
+                f'Logfire profiling needs opentelemetry-proto >= {MIN_PROTO_VERSION}. '
+                "Install 'logfire[profiling]' or 'logfire-sdk[profiling]'. Profiling is disabled.",
+                category=LogfireProfilingWarning,
             )
             return False
         if self._thread is not None:
@@ -165,7 +169,9 @@ class ProfilingSupervisor:
             try:
                 keep_going = self._run_once(pid)
             except Exception as exc:
-                warnings.warn(f'Logfire profiling: unexpected error, disabling profiling: {exc!r}')
+                warnings.warn(
+                    f'Logfire profiling: unexpected error, disabling profiling: {exc!r}', LogfireProfilingWarning
+                )
                 return
             if not keep_going:
                 # A failed chunk is almost always permanent (permissions, platform),
@@ -213,22 +219,24 @@ class ProfilingSupervisor:
                         return None  # shutting down: don't start a profiler nobody will terminate
                     cmd = _spawn_command(self._profiler_command(out, pid, duration, rate))
                     self._proc = proc = subprocess.Popen(
-                        cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+                        cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True
                     )
                     # Grant ptrace only to this profiler, only while it runs. Under the same lock as
                     # the spawn, so the pid can only ever be this child's, and the child is still
                     # waiting in the handshake, so the grant lands before it can attach.
                     _allow_ptrace_by(proc.pid)
             except OSError as exc:
-                warnings.warn(f'Logfire profiling: could not run the profiler: {exc!r}')
+                warnings.warn(
+                    f'Logfire could not run the profiler ({exc!r}). Profiling is disabled.', LogfireProfilingWarning
+                )
                 return None
 
             try:
-                _, stderr = proc.communicate(input=_GO_AHEAD, timeout=duration + _SUBPROCESS_TIMEOUT_GRACE_SECONDS)
+                proc.communicate(input=_GO_AHEAD, timeout=duration + _SUBPROCESS_TIMEOUT_GRACE_SECONDS)
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.communicate()
-                warnings.warn('Logfire profiling: profiler subprocess timed out.')
+                warnings.warn('Logfire profiler subprocess timed out. Profiling is disabled.', LogfireProfilingWarning)
                 return None
             finally:
                 _allow_ptrace_by(_PTRACER_NONE)
@@ -237,7 +245,13 @@ class ProfilingSupervisor:
 
             if proc.returncode != 0 or not out.exists():
                 if not self._stop.is_set():  # termination during shutdown is expected
-                    warnings.warn(f'Logfire profiling: profiler produced no data. {stderr.strip()[:300]}')
+                    # Tachyon's stderr can suggest running the application as root.
+                    warnings.warn(
+                        f'Logfire profiler produced no data (exit code {proc.returncode}). Profiling is disabled. '
+                        'Check that profiling.sampling is available and your environment permits a child process '
+                        'to read the application’s memory.',
+                        LogfireProfilingWarning,
+                    )
                 return None
             return out.read_text()
 

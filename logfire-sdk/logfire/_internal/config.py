@@ -77,7 +77,7 @@ from logfire._internal.otel_logs import (
     SynchronousMultiLogRecordProcessor,
     set_logger_provider,
 )
-from logfire.exceptions import LogfireConfigError
+from logfire.exceptions import LogfireConfigError, LogfireProfilingWarning
 from logfire.sampling import SamplingOptions
 from logfire.sampling._tail_sampling import TailSamplingProcessor
 from logfire.variables.abstract import NoOpVariableProvider, VariableProvider
@@ -1306,8 +1306,9 @@ class LogfireConfig(_LogfireConfigData):
             if self._profiling_supervisor.shutdown():
                 self._profiling_supervisor = None
             elif self.advanced.profiling:
-                warnings.warn(
-                    'The previous Logfire profiler is still stopping. Skipping profiling for this configuration.'
+                warn_at_user_stacklevel(
+                    'The previous Logfire profiler is still stopping. Skipping profiling for this configuration.',
+                    category=LogfireProfilingWarning,
                 )
 
         emscripten = platform_is_emscripten()
@@ -1763,7 +1764,12 @@ class LogfireConfig(_LogfireConfigData):
             )
             self._profiling_supervisor.start()
         elif self.advanced.profiling:
-            warnings.warn('Logfire profiling needs a Logfire token to send profiles to; disabled.')
+            warn_at_user_stacklevel(
+                'Logfire profiling needs a Logfire write token or API key with project:write_otlp. Profiling is disabled.'
+                if self.send_to_logfire
+                else 'Logfire profiling is disabled because send_to_logfire=False.',
+                category=LogfireProfilingWarning,
+            )
 
     def _build_span_processor(
         self,

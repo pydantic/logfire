@@ -20,6 +20,8 @@ from opentelemetry.proto.collector.profiles.v1development.profiles_service_pb2 i
     ExportProfilesServiceRequest,
 )
 
+from logfire.exceptions import LogfireProfilingWarning
+
 from ..utils import suppress_instrumentation
 
 # Profiles is still a development signal - note the path is NOT `/v1/profiles`.
@@ -77,12 +79,13 @@ class ProfilesExporter:
                     timeout=self._timeout,
                 )
         except Exception as exc:
-            warnings.warn(f'Logfire profiling: failed to export profile: {exc!r}')
+            warnings.warn(f'Logfire failed to export profile ({exc!r}). Sampling continues.', LogfireProfilingWarning)
             return False
 
         if not (200 <= response.status_code < 300):
             warnings.warn(
-                f'Logfire profiling: profile export rejected ({response.status_code}): {response.text[:200]!r}'
+                f'Logfire profile export rejected ({response.status_code}): {response.text[:200]!r}. Sampling continues.',
+                LogfireProfilingWarning,
             )
             return False
         return True

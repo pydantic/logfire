@@ -47,6 +47,7 @@ from logfire._internal.profiling.supervisor import (
     profiler_available,
 )
 from logfire._internal.utils import is_instrumentation_suppressed
+from logfire.exceptions import LogfireProfilingWarning
 
 FIXTURE = Path(__file__).parent / 'profiling_fixtures' / 'tachyon_demo.collapsed'
 PROFILE_ID = b'\x11' * 16
@@ -208,7 +209,7 @@ def test_exporter_fails_soft_on_rejection():
     exporter = ProfilesExporter(
         _FakeSession(_FakeResponse(503, 'overloaded')), 'https://logfire.example/v1development/profiles'
     )
-    with pytest.warns(UserWarning, match='profile export rejected'):
+    with pytest.warns(LogfireProfilingWarning, match='profile export rejected'):
         assert exporter.export(request) is False
 
 
@@ -229,7 +230,7 @@ def test_profiler_available_matches_python_version():
 def test_supervisor_disabled_without_profiler(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr('logfire._internal.profiling.supervisor.profiler_available', lambda: False)
     supervisor = ProfilingSupervisor(ProfilesExporter(_FakeSession(_FakeResponse(200)), ENDPOINT))
-    with pytest.warns(UserWarning, match='Python 3.15'):
+    with pytest.warns(LogfireProfilingWarning, match='Python 3.15'):
         assert supervisor.start() is False
     supervisor.shutdown()  # a no-op, but must be safe even when never started
 
@@ -305,7 +306,7 @@ def test_supervisor_skips_empty_chunks(monkeypatch: pytest.MonkeyPatch):
 def test_exporter_fails_soft_on_exception():
     request = build_export_request(parse_collapsed(FIXTURE.read_text()), profile_id=PROFILE_ID)
     exporter = ProfilesExporter(_FakeSession(ConnectionError('boom')), 'https://logfire.example/v1development/profiles')
-    with pytest.warns(UserWarning, match='failed to export profile'):
+    with pytest.warns(LogfireProfilingWarning, match='failed to export profile'):
         assert exporter.export(request) is False
 
 
@@ -343,7 +344,7 @@ def test_supervisor_disabled_with_outdated_proto(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr('logfire._internal.profiling.supervisor.profiles_proto_is_current', lambda: False)
     supervisor = ProfilingSupervisor(ProfilesExporter(_FakeSession(_FakeResponse(200)), ENDPOINT))
 
-    with pytest.warns(UserWarning, match=f'needs opentelemetry-proto >= {MIN_PROTO_VERSION}'):
+    with pytest.warns(LogfireProfilingWarning, match=f'needs opentelemetry-proto >= {MIN_PROTO_VERSION}'):
         assert supervisor.start() is False
 
 
@@ -358,7 +359,9 @@ def test_supervisor_stops_on_unexpected_error(monkeypatch: pytest.MonkeyPatch):
         raise RuntimeError('kaboom')
 
     monkeypatch.setattr(supervisor, '_capture_chunk', boom)
-    with pytest.warns(UserWarning, match="unexpected error, disabling profiling: RuntimeError\\('kaboom'\\)"):
+    with pytest.warns(
+        LogfireProfilingWarning, match="unexpected error, disabling profiling: RuntimeError\\('kaboom'\\)"
+    ):
         assert supervisor.start() is True
         assert entered.wait(timeout=5)
         supervisor.shutdown()
@@ -397,13 +400,16 @@ def test_capture_chunk_reads_the_profiler_output(monkeypatch: pytest.MonkeyPatch
     assert supervisor._capture_chunk(os.getpid(), 0, 1000) == 'tid:1;a.py:f:1 3\n'  # pyright: ignore[reportPrivateUsage]
 
 
-def test_capture_chunk_warns_when_the_profiler_writes_nothing(monkeypatch: pytest.MonkeyPatch):
+@pytest.mark.parametrize('exit_code', [0, 1])
+def test_capture_chunk_warns_when_the_profiler_writes_nothing(monkeypatch: pytest.MonkeyPatch, exit_code: int):
     supervisor = _supervisor()
-    script = 'import sys; sys.stderr.write("could not attach to process")'
+    script = f'import sys; sys.stderr.write("Try sudo -E !!"); sys.exit({exit_code})'
     _run_fake_profiler(supervisor, monkeypatch, [sys.executable, '-c', script])
 
-    with pytest.warns(UserWarning, match='profiler produced no data. could not attach to process'):
+    with pytest.warns(LogfireProfilingWarning, match=f'exit code {exit_code}.*Profiling is disabled') as caught:
         assert supervisor._capture_chunk(os.getpid(), 0, 1000) is None  # pyright: ignore[reportPrivateUsage]
+
+    assert 'sudo' not in str(caught[0].message)
 
 
 def test_capture_chunk_does_not_start_a_profiler_while_shutting_down(monkeypatch: pytest.MonkeyPatch):
@@ -422,7 +428,7 @@ def test_capture_chunk_warns_when_the_profiler_cannot_run(monkeypatch: pytest.Mo
     supervisor = _supervisor()
     _run_fake_profiler(supervisor, monkeypatch, [str(Path(__file__).parent / 'not-a-real-executable')])
 
-    with pytest.warns(UserWarning, match='could not run the profiler'):
+    with pytest.warns(LogfireProfilingWarning, match='could not run the profiler'):
         assert supervisor._capture_chunk(os.getpid(), 0, 1000) is None  # pyright: ignore[reportPrivateUsage]
 
 
@@ -431,7 +437,7 @@ def test_capture_chunk_kills_a_profiler_that_overruns(monkeypatch: pytest.Monkey
     supervisor = _supervisor()
     _run_fake_profiler(supervisor, monkeypatch, [sys.executable, '-c', 'import time; time.sleep(30)'])
 
-    with pytest.warns(UserWarning, match='profiler subprocess timed out'):
+    with pytest.warns(LogfireProfilingWarning, match='profiler subprocess timed out'):
         assert supervisor._capture_chunk(os.getpid(), 0, 1000) is None  # pyright: ignore[reportPrivateUsage]
 
 
@@ -586,7 +592,7 @@ def test_reconfigure_retries_timed_out_profiler_shutdown(monkeypatch: pytest.Mon
     )
     logfire.configure(**kwargs)
     [first] = started
-    with pytest.warns(UserWarning, match='previous Logfire profiler is still stopping'):
+    with pytest.warns(LogfireProfilingWarning, match='previous Logfire profiler is still stopping'):
         logfire.configure(**kwargs)
     wait_for_check_token_thread()
     assert started == [first]
@@ -598,11 +604,18 @@ def test_reconfigure_retries_timed_out_profiler_shutdown(monkeypatch: pytest.Mon
     assert GLOBAL_CONFIG._profiling_supervisor is None  # pyright: ignore[reportPrivateUsage]
 
 
-def test_configure_profiling_without_a_token_warns():
-    with pytest.warns(UserWarning, match='Logfire profiling needs a Logfire token'):
+def test_configure_profiling_without_a_token_warns(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv('LOGFIRE_TOKEN', raising=False)
+    monkeypatch.delenv('LOGFIRE_API_KEY', raising=False)
+    with pytest.warns(LogfireProfilingWarning, match='needs a Logfire write token') as caught:
         logfire_instance = logfire.configure(
-            local=True, send_to_logfire=False, console=False, advanced=logfire.AdvancedOptions(profiling=True)
+            local=True,
+            send_to_logfire='if-token-present',
+            data_dir=tmp_path,
+            console=False,
+            advanced=logfire.AdvancedOptions(profiling=True),
         )
+    assert caught[0].filename == __file__
     assert logfire_instance.config._profiling_supervisor is None  # pyright: ignore[reportPrivateUsage]
 
 
@@ -804,7 +817,7 @@ def test_capture_chunk_holds_the_profiler_back_until_ptrace_is_granted(monkeypat
 
 
 def test_profiling_is_not_inherited_by_process_pool_workers():
-    with pytest.warns(UserWarning, match='needs a Logfire token'):
+    with pytest.warns(LogfireProfilingWarning, match='send_to_logfire=False'):
         logfire.configure(send_to_logfire=False, console=False, advanced=logfire.AdvancedOptions(profiling=True))
     assert GLOBAL_CONFIG.advanced.profiling is True
 
