@@ -113,6 +113,13 @@ def get_endpoint_config(
 
     if url in ('/v1/messages', '/v1/messages?beta=true'):
         span_data: dict[str, Any] = {**common_attrs, OPERATION_NAME: 'chat'}
+        # Like `messages` below, the SDK accepts `tools` as any iterable, e.g. a generator or `dict.values()`.
+        # Materialize it so it can be recorded, and write the list back so the SDK still sends every tool.
+        tools = json_data.get('tools')
+        if tools is not None and not isinstance(tools, list):
+            tools = list(cast('Iterable[Any]', tools))
+            cast('dict[str, Any]', raw_json_data)['tools'] = tools
+            json_data['tools'] = tools
         _extract_request_parameters(json_data, span_data)
 
         if 2 in versions:
