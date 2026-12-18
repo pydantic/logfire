@@ -73,8 +73,11 @@ Test under representative load. Many distinct or deep call stacks can increase C
 disk usage, and the server can reject a large profile.
 
 If the profiler can't attach, Logfire warns and stops sampling. Check your environment's permissions before
-retrying. Fleet-managed configurations disable profiling because Fleet can't apply its policies to profiles.
-If Fleet fails to start, Logfire can send profiles without those policies.
+retrying.
+
+When [Logfire Fleet](../guides/web-ui/fleet/index.md) manages your application's settings remotely,
+Logfire disables profiling because Fleet can't apply its policies to profiles. If Fleet fails to start,
+Logfire can send profiles without those policies.
 
 `logfire.force_flush()` leaves a capture in progress. Calling `shutdown()` on the instance asks the profiler
 to stop and discard any incomplete capture. If `shutdown()` times out, it returns `False` and the profiler
