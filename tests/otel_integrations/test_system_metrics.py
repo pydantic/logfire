@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import threading
+import time
+from typing import Any
+
 import psutil
 import pytest
 from inline_snapshot import snapshot
@@ -7,7 +11,7 @@ from opentelemetry.instrumentation.system_metrics import SystemMetricsInstrument
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 
 import logfire
-from logfire._internal.integrations.system_metrics import get_base_config
+from logfire._internal.integrations.system_metrics import cpu_busy_fraction, get_base_config
 from tests.test_metrics import get_collected_metrics
 
 
@@ -94,6 +98,35 @@ def test_measure_process_runtime_cpu_utilization(metrics_reader: InMemoryMetricR
     # This metric is now deprecated by OTEL, but there isn't a strong reason to stop allowing it when requested
     logfire.instrument_system_metrics({'process.runtime.cpu.utilization': None}, base=None)  # type: ignore
     assert get_collected_metric_names(metrics_reader) == ['process.runtime.cpython.cpu.utilization']
+
+
+def test_simple_cpu_utilization_first_collection_in_another_thread(metrics_reader: InMemoryMetricReader) -> None:
+    # Periodic metric readers collect in their own thread, where `psutil.cpu_percent()` has never been called before.
+    logfire.instrument_system_metrics({'system.cpu.simple_utilization': None}, base=None)
+    try:
+        end = time.perf_counter() + 0.2
+        while time.perf_counter() < end:  # Keep a CPU busy so that the utilization can't be 0
+            pass
+
+        collected: list[Any] = []
+        thread = threading.Thread(target=lambda: collected.extend(get_collected_metrics(metrics_reader)))
+        thread.start()
+        thread.join()
+    finally:
+        SystemMetricsInstrumentor().uninstrument()
+
+    [metric] = collected
+    assert metric['name'] == 'system.cpu.simple_utilization'
+    [data_point] = metric['data']['data_points']
+    assert 0 < data_point['value'] <= 1
+
+
+def test_cpu_busy_fraction() -> None:
+    before = {'user': 10.0, 'nice': 0.0, 'system': 5.0, 'idle': 80.0, 'iowait': 5.0, 'guest': 1.0, 'guest_nice': 0.0}
+    after = {'user': 14.0, 'nice': 1.0, 'system': 6.0, 'idle': 87.0, 'iowait': 7.0, 'guest': 3.0, 'guest_nice': 1.0}
+    # Busy: 4 user + 1 nice + 1 system. Idle: 7 idle + 2 iowait. Guest time is already in user and nice.
+    assert cpu_busy_fraction(before, after) == 6 / 15
+    assert cpu_busy_fraction(after, after) == 0
 
 
 def test_system_cpu_load_average_1m(metrics_reader: InMemoryMetricReader) -> None:
