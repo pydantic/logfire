@@ -9,6 +9,9 @@ description: "Need to send alerts to Slack from Logfire? This guide shows how to
 !!! tip "The Slack App is usually simpler"
     This guide uses an incoming webhook, which means creating a Slack app of your own and storing its webhook URL in Logfire. The [Slack App](slack-app.md) instead connects your workspace once, then lets you pick a channel from a list, with no secret to manage. Stay on this guide when your workspace will not approve installing a third-party app but does let you build one of your own; if neither is allowed, ask a workspace admin to approve the Logfire app.
 
+!!! note "Requires the Team plan or above"
+    On Logfire Cloud, the Personal plan cannot add this channel type. See [Notification channels for each plan](../guides/web-ui/alerts.md#notification-channels-for-each-plan).
+
 ## Creating a Slack Incoming Webhook
 
 **Logfire** uses **Slack's** Incoming Webhooks feature to send alerts.

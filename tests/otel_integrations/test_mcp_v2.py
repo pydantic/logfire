@@ -1,8 +1,7 @@
 """Tests for `logfire.instrument_mcp()` with mcp 2, which fastmcp 4 depends on.
 
 mcp 2 emits OpenTelemetry spans and propagates trace context by itself, so `instrument_mcp()`
-only warns that it's unnecessary. These tests run in CI in a separate step that installs
-`fastmcp>=4` on top of the locked environment (see `.github/workflows/main.yml`).
+only warns that it's unnecessary. MCP 1 is exercised in a separate compatibility step.
 """
 
 import pytest
@@ -42,7 +41,7 @@ async def test_instrument_mcp_v2_builtin_otel(exporter: TestExporter):
             {
                 'name': 'server/discover',
                 'context': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 3, 'is_remote': True},
                 'start_time': 3000000000,
                 'end_time': 4000000000,
                 'attributes': {
@@ -50,6 +49,7 @@ async def test_instrument_mcp_v2_builtin_otel(exporter: TestExporter):
                     'mcp.method.name': 'server/discover',
                     'fastmcp.server.name': 'demo',
                     'mcp.protocol.version': '2026-07-28',
+                    'jsonrpc.request.id': '1',
                     'logfire.span_type': 'span',
                     'logfire.msg': 'server/discover',
                 },
@@ -85,7 +85,7 @@ async def test_instrument_mcp_v2_builtin_otel(exporter: TestExporter):
             {
                 'name': 'tools/call add',
                 'context': {'trace_id': 1, 'span_id': 11, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 9, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 9, 'is_remote': True},
                 'start_time': 8000000000,
                 'end_time': 11000000000,
                 'attributes': {
@@ -95,8 +95,10 @@ async def test_instrument_mcp_v2_builtin_otel(exporter: TestExporter):
                     'mcp.method.name': 'tools/call',
                     'fastmcp.server.name': 'demo',
                     'mcp.protocol.version': '2026-07-28',
+                    'jsonrpc.request.id': '2',
                     'mcp.session.id': "[Scrubbed due to 'session']",
                     'gen_ai.tool.name': 'add',
+                    'gen_ai.operation.name': 'execute_tool',
                     'fastmcp.component.key': 'tool:add@',
                     'fastmcp.component.type': 'tool',
                     'fastmcp.provider.type': 'LocalProvider',
@@ -119,7 +121,7 @@ async def test_instrument_mcp_v2_builtin_otel(exporter: TestExporter):
             {
                 'name': 'tools/list',
                 'context': {'trace_id': 1, 'span_id': 17, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 15, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 15, 'is_remote': True},
                 'start_time': 14000000000,
                 'end_time': 15000000000,
                 'attributes': {
@@ -131,6 +133,7 @@ async def test_instrument_mcp_v2_builtin_otel(exporter: TestExporter):
                     'fastmcp.component.type': 'tool',
                     'fastmcp.component.key': '',
                     'mcp.protocol.version': '2026-07-28',
+                    'jsonrpc.request.id': '3',
                     'mcp.session.id': "[Scrubbed due to 'session']",
                     'logfire.scrubbed': [{'path': ['attributes', 'mcp.session.id'], 'matched_substring': 'session'}],
                 },
@@ -158,6 +161,7 @@ async def test_instrument_mcp_v2_builtin_otel(exporter: TestExporter):
                     'mcp.method.name': 'tools/call',
                     'fastmcp.component.key': 'add',
                     'gen_ai.tool.name': 'add',
+                    'gen_ai.operation.name': 'execute_tool',
                     'logfire.span_type': 'span',
                     'logfire.msg': 'tools/call add',
                 },

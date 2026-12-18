@@ -5,9 +5,11 @@ import os
 import re
 from collections.abc import Iterator
 from pathlib import Path
+from tomllib import loads
 
 import pydantic
 import pytest
+from packaging.utils import canonicalize_name
 from pytest_examples import CodeExample, EvalExample, find_examples
 
 from logfire._internal.utils import get_version
@@ -47,6 +49,10 @@ SENSITIVE_FROM_LITERAL_PATTERN = re.compile(
     r"""--from-literal(?:=|[ \t]+)["']?(?:[A-Z0-9_.-]*(?:TOKEN|PASSWORD|SECRET|[_.-]KEY)|KEY)=""",
     re.IGNORECASE,
 )
+LOGFIRE_EXTRAS_PATTERN = re.compile(
+    r'(?<![\w.-])logfire\[\s*([a-z0-9][a-z0-9._-]*(?:\s*,\s*[a-z0-9][a-z0-9._-]*)*)\s*\]',
+    re.IGNORECASE,
+)
 
 
 def set_eval_config(eval_example: EvalExample):
@@ -56,13 +62,57 @@ def set_eval_config(eval_example: EvalExample):
         quotes='single',
         isort=True,
         ruff_ignore=ruff_ignore,
-        target_version='py310',
+        target_version='py311',  # pyright: ignore[reportArgumentType]  # pytest-examples types stop at py310
     )
 
 
 def _iter_documentation_sources() -> Iterator[tuple[Path, str]]:
     for path in Path('docs').rglob('*.md'):
         yield path, path.read_text()
+
+
+def _unsupported_logfire_extras(source: str, supported: set[str]) -> Iterator[tuple[int, list[str]]]:
+    for match in LOGFIRE_EXTRAS_PATTERN.finditer(source):
+        extras: set[str] = {canonicalize_name(extra.strip()) for extra in match.group(1).split(',')}
+        if unsupported := sorted(extras - supported):
+            yield source.count('\n', 0, match.start()) + 1, unsupported
+
+
+def test_documented_logfire_extras_exist():
+    """Prevent the unsupported install extras fixed in #2197 from returning."""
+    project = loads(Path('logfire/pyproject.toml').read_text())['project']
+    supported: set[str] = {canonicalize_name(extra) for extra in project['optional-dependencies']}
+    paths = [
+        Path('README.md'),
+        *Path('docs').rglob('*.md'),
+        *Path('logfire-sdk/logfire/.agents').rglob('*.md'),
+    ]
+    errors = [
+        f'{path}:{line}: unsupported Logfire extras: {", ".join(extras)}'
+        for path in sorted(paths)
+        for line, extras in _unsupported_logfire_extras(path.read_text(), supported)
+    ]
+    assert not errors, '\n'.join(errors)
+
+
+@pytest.mark.parametrize(
+    ('source', 'expected'),
+    [
+        ('pip install "logfire[pydantic-ai]"', [(1, ['pydantic-ai'])]),
+        ('pip install "logfire[pydantic-ai,psycopg]"', [(1, ['pydantic-ai'])]),
+        ("uv add 'logfire[openai]' 'logfire[anthropic]'", [(1, ['openai']), (1, ['anthropic'])]),
+        ('Example:\n\n    pip install logfire[missing]>=6', [(3, ['missing'])]),
+        ('pip install "logfire[httpx, missing, unknown]"', [(1, ['missing', 'unknown'])]),
+        ("uv add 'logfire[httpx,psycopg]'", []),
+        ('Install `logfire[httpx]` for HTTPX.', []),
+        ('pip install "Logfire[HTTPX,system_metrics,system.metrics]"', []),
+        ('pip install logfire openai pydantic-ai', []),
+        ('pip install "other-logfire[unknown]" "logfire-api[unknown]"', []),
+        ("'logfire[._ -]?token',", []),
+    ],
+)
+def test_unsupported_logfire_extras(source: str, expected: list[tuple[int, list[str]]]):
+    assert list(_unsupported_logfire_extras(source, {'httpx', 'psycopg', 'system-metrics'})) == expected
 
 
 def test_formatting(eval_example: EvalExample, monkeypatch: pytest.MonkeyPatch):
@@ -165,7 +215,7 @@ def test_skill_examples_formatting(eval_example: EvalExample):
         quotes='either',
         isort=False,
         ruff_ignore=[*ruff_ignore, 'F821', 'I001', 'Q'],
-        target_version='py310',
+        target_version='py311',  # pyright: ignore[reportArgumentType]  # pytest-examples types stop at py310
     )
 
     for example in examples:
@@ -175,8 +225,23 @@ def test_skill_examples_formatting(eval_example: EvalExample):
             eval_example.lint_ruff(example)
 
 
+@pytest.fixture
+def restore_aws_instrumentation() -> Iterator[None]:
+    # Runnable Boto3 examples install process-wide wrappers that must not affect later tests.
+    from opentelemetry.instrumentation.botocore import BotocoreInstrumentor
+    from opentelemetry.instrumentation.threading import ThreadingInstrumentor
+
+    instrumentors = [BotocoreInstrumentor(), ThreadingInstrumentor()]
+    initially_active = [instrumentor.is_instrumented_by_opentelemetry for instrumentor in instrumentors]
+    yield
+    for instrumentor, was_active in zip(instrumentors, initially_active):
+        if not was_active and instrumentor.is_instrumented_by_opentelemetry:
+            instrumentor.uninstrument()
+
+
 @pytest.mark.parametrize('example', _get_runnable_examples(), ids=str)
 @pytest.mark.timeout(10)
+@pytest.mark.usefixtures('restore_aws_instrumentation')
 def test_runnable(example: CodeExample, eval_example: EvalExample):
     """Ensure examples in documentation are runnable."""
     if 'from fastapi' in example.source and get_version(pydantic.__version__) < get_version('2.7.0'):

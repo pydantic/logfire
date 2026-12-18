@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 from typing import Any
 
 import pytest
@@ -7,6 +8,7 @@ import requests
 from dirty_equals import IsInt
 from inline_snapshot import Is, snapshot
 from opentelemetry import metrics
+from opentelemetry.context import Context
 from opentelemetry.metrics import CallbackOptions, Observation
 from opentelemetry.sdk.metrics import Counter, Histogram
 from opentelemetry.sdk.metrics.export import (
@@ -17,6 +19,7 @@ from opentelemetry.sdk.metrics.export import (
     MetricsData,
 )
 from opentelemetry.sdk.metrics.view import ExplicitBucketHistogramAggregation, View
+from opentelemetry.trace import get_tracer, set_span_in_context
 
 import logfire
 from logfire._internal.config import METRICS_PREFERRED_TEMPORALITY
@@ -440,6 +443,88 @@ def test_metrics_in_spans(exporter: TestExporter):
     )
 
 
+@pytest.mark.parametrize('instrument_type', ['counter', 'histogram'])
+@pytest.mark.parametrize('positional_context', [False, True])
+def test_metrics_in_explicit_span_context(
+    exporter: TestExporter,
+    metrics_reader: InMemoryMetricReader,
+    instrument_type: str,
+    positional_context: bool,
+) -> None:
+    record = (
+        logfire.metric_counter('measurement').add
+        if instrument_type == 'counter'
+        else logfire.metric_histogram('measurement').record
+    )
+    with get_tracer(__name__).start_span('target') as target:
+        context = set_span_in_context(target)
+        with logfire.span('current'):
+            if positional_context:
+                record(10, {}, context)
+                record(30, {}, Context())
+            else:
+                record(10, context=context)
+                record(30, context=Context())
+            record(20)
+
+    assert {
+        span['name']: span['attributes'].get('logfire.metrics')
+        for span in exporter.exported_spans_as_dict(parse_json_attributes=True)
+    } == snapshot(
+        {
+            'current': {'measurement': {'details': [{'attributes': {}, 'total': 20}], 'total': 20}},
+            'target': {'measurement': {'details': [{'attributes': {}, 'total': 10}], 'total': 10}},
+        }
+    )
+    [metric] = get_collected_metrics(metrics_reader)
+    [point] = metric['data']['data_points']
+    assert point['value' if instrument_type == 'counter' else 'sum'] == 60
+
+
+@pytest.mark.parametrize('instrument_type', ['counter', 'histogram'])
+def test_metrics_in_closed_span_context(
+    exporter: TestExporter,
+    metrics_reader: InMemoryMetricReader,
+    instrument_type: str,
+) -> None:
+    record = (
+        logfire.metric_counter('measurement').add
+        if instrument_type == 'counter'
+        else logfire.metric_histogram('measurement').record
+    )
+    filtered = logfire.metric_counter('otel.sdk.test')
+    with logfire.span('parent'):
+        with get_tracer(__name__).start_span('target') as target:
+            context = set_span_in_context(target)
+        with logfire.span('current'):
+            record(10, {'key': 'value'}, context=context)
+            filtered.add(20, context=context)
+            record(20)
+            record(30, context=Context())
+
+    assert {
+        span['name']: span['attributes'].get('logfire.metrics')
+        for span in exporter.exported_spans_as_dict(parse_json_attributes=True)
+    } == snapshot(
+        {
+            'target': None,
+            'current': {'measurement': {'details': [{'attributes': {}, 'total': 20}], 'total': 20}},
+            'parent': {
+                'measurement': {
+                    'details': [
+                        {'attributes': {'key': 'value'}, 'total': 10},
+                        {'attributes': {}, 'total': 20},
+                    ],
+                    'total': 30,
+                }
+            },
+        }
+    )
+    [metric] = [metric for metric in get_collected_metrics(metrics_reader) if metric['name'] == 'measurement']
+    value_key = 'value' if instrument_type == 'counter' else 'sum'
+    assert sum(point[value_key] for point in metric['data']['data_points']) == 60
+
+
 def test_metrics_in_spans_disabled(exporter: TestExporter):
     # This method of setting collect_in_spans is a hack because using logfire.configure for this is annoying,
     # this way of doing it isn't guaranteed to work forever.
@@ -520,6 +605,23 @@ def test_metrics_in_non_recording_spans(exporter: TestExporter, config_kwargs: d
             }
         ]
     )
+
+
+@pytest.mark.skipif(
+    '_attributes_advisory' not in inspect.signature(metrics.Meter.create_counter).parameters,
+    reason='OpenTelemetry < 1.46',
+)
+def test_metric_attribute_advisory(metrics_reader: InMemoryMetricReader) -> None:
+    attributes = {'keep': 'yes', 'drop': 'no'}
+    counter = meter.create_counter('advisory_counter', _attributes_advisory=['keep'])
+    counter.add(1, attributes)
+    meter.create_observable_gauge(
+        'advisory_gauge', callbacks=[lambda _: [Observation(2, attributes)]], _attributes_advisory=['keep']
+    )
+    assert {
+        metric['name']: [point['attributes'] for point in metric['data']['data_points']]
+        for metric in get_collected_metrics(metrics_reader)
+    } == {'advisory_counter': [{'keep': 'yes'}], 'advisory_gauge': [{'keep': 'yes'}]}
 
 
 def test_reconfigure(caplog: pytest.LogCaptureFixture):

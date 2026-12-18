@@ -1,35 +1,11 @@
 from _typeshed import Incomplete
-from typing import Any, Literal, TypeVar, TypedDict
-from typing_extensions import NotRequired
+from typing import Any, Literal, NotRequired, TypeVar, TypedDict
 
 T = TypeVar('T')
 DataType: Incomplete
 DateFormat: Incomplete
 IPFormat: Incomplete
 Format: Incomplete
-_EnumBase = TypedDict('_EnumBase', {'x-python-datatype': Literal['Enum']})
-
-class _EnumAny(_EnumBase):
-    type: Literal['object']
-    enum: list[Any]
-
-class _EnumString(_EnumBase):
-    type: Literal['string']
-    enum: list[str]
-
-class _EnumInt(_EnumBase):
-    type: Literal['integer']
-    enum: list[int]
-
-class _EnumFloat(_EnumBase):
-    type: Literal['number']
-    enum: list[float]
-
-class _EnumBool(_EnumBase):
-    type: Literal['boolean']
-    enum: list[bool]
-
-EnumSchema: Incomplete
 
 class _Items(TypedDict):
     items: JSONSchema

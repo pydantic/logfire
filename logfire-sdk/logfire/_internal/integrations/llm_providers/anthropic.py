@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import contextlib
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from inspect import signature
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import anthropic
 from anthropic._utils import is_given
@@ -31,6 +31,7 @@ from .semconv import (
     TOOL_DEFINITIONS,
     BlobPart,
     ChatMessage,
+    FilePart,
     InputMessages,
     MessagePart,
     NormalizedSemconvVersion,
@@ -47,7 +48,6 @@ from .usage import get_usage_attributes
 
 if TYPE_CHECKING:
     from anthropic._models import FinalRequestOptions
-    from anthropic._types import ResponseT
 
     from ...main import LogfireSpan
 
@@ -117,9 +117,21 @@ def get_endpoint_config(
 
         if 2 in versions:
             # Convert messages to semantic convention format
-            messages: list[dict[str, Any]] = json_data.get('messages', [])
+            messages: Iterable[dict[str, Any]] = json_data.get('messages', [])
             system: str | list[dict[str, Any]] | None = json_data.get('system')
             if messages or system:
+                # The Anthropic SDK accepts `messages` as any iterable. Materialize a
+                # generator (or any non-list iterable) into a list and store it back on
+                # the request options, so recording the input here doesn't consume the
+                # generator before the SDK serializes the request body (which would
+                # otherwise send an empty request).
+                if not isinstance(messages, list):
+                    messages = list(messages)
+                    # Write back to `options.json_data` (not the filtered copy above),
+                    # so the SDK serializes the materialized list instead of the now
+                    # consumed generator.
+                    cast('dict[str, Any]', raw_json_data)['messages'] = messages
+                    json_data['messages'] = messages
                 input_messages, system_instructions = convert_messages_to_semconv(messages, system)
                 span_data[INPUT_MESSAGES] = input_messages
                 if system_instructions:
@@ -149,6 +161,9 @@ def _convert_content_part_or_parts(content: object) -> list[MessagePart]:
 
 def _convert_content_part(part: object) -> MessagePart:  # pragma: no cover
     """Convert a single Anthropic content part to semconv format."""
+    if isinstance(part, anthropic.BaseModel):
+        # Content blocks of an earlier response sent back as-is, e.g. `{'role': 'assistant', 'content': message.content}`.
+        part = part.model_dump()
     if not isinstance(part, dict):
         return TextPart(type='text', content=str(part))
 
@@ -156,21 +171,25 @@ def _convert_content_part(part: object) -> MessagePart:  # pragma: no cover
     part_type = part.get('type', 'text')
     if part_type == 'text':
         return TextPart(type='text', content=part.get('text', ''))
-    elif part_type == 'image':  # pragma: no cover
+    elif part_type in ('image', 'document'):
+        modality: Literal['image', 'document'] = 'image' if part_type == 'image' else 'document'
         source = part.get('source', {})
-        if source.get('type') == 'base64':
+        source_type = source.get('type')
+        if source_type == 'base64':
             blob_part = BlobPart(
                 type='blob',
-                modality='image',
+                modality=modality,
                 content=source.get('data', ''),
             )
             if (media_type := source.get('media_type')) is not None:
-                blob_part['media_type'] = media_type
+                blob_part['mime_type'] = media_type
             return blob_part
-        elif source.get('type') == 'url':
-            return UriPart(type='uri', uri=source.get('url', ''), modality='image')
+        elif source_type == 'url':
+            return UriPart(type='uri', uri=source.get('url', ''), modality=modality)
+        elif source_type == 'file':
+            return FilePart(type='file', file_id=source.get('file_id', ''), modality=modality)
         else:
-            return {'type': 'image', **part}
+            return {'type': part_type, **part}
     elif part_type == 'tool_use':
         return make_tool_call_part(
             tool_call_id=part.get('id', ''),
@@ -180,20 +199,13 @@ def _convert_content_part(part: object) -> MessagePart:  # pragma: no cover
     elif part_type == 'tool_result':  # pragma: no cover
         result_content = part.get('content')
         if isinstance(result_content, list):
-            # Extract text from tool result content
-            text_parts: list[str] = []
-            for p in cast('list[dict[str, Any] | str]', result_content):
-                if isinstance(p, dict) and p.get('type') == 'text':
-                    text_parts.append(str(p.get('text', '')))
-                elif isinstance(p, str):
-                    text_parts.append(p)
-            result_text = ' '.join(text_parts)
+            response: str | list[MessagePart] = _convert_content_part_or_parts(cast(list[Any], result_content))
         else:
-            result_text = str(result_content) if result_content else ''
+            response = str(result_content) if result_content else ''
         return ToolCallResponsePart(
             type='tool_call_response',
             id=part.get('tool_use_id', ''),
-            response=result_text,
+            response=response,
         )
     else:  # pragma: no cover
         # Return as generic dict for unknown types
@@ -259,6 +271,10 @@ def convert_response_to_semconv(message: Message | BetaMessage) -> OutputMessage
             block_dict = block.model_dump() if hasattr(block, 'model_dump') else dict(block)
             parts.append(block_dict)
 
+    # A refused response has no content blocks; the reason is in `stop_details`.
+    if refusal_explanation := _refusal_explanation(message):
+        parts.append(TextPart(type='text', content=refusal_explanation))
+
     result = OutputMessage(
         role=message.role,
         parts=parts,
@@ -267,6 +283,13 @@ def convert_response_to_semconv(message: Message | BetaMessage) -> OutputMessage
         result['finish_reason'] = message.stop_reason
 
     return result
+
+
+def _refusal_explanation(message: Any) -> str | None:
+    if getattr(message, 'stop_reason', None) != 'refusal':
+        return None
+    explanation = getattr(getattr(message, 'stop_details', None), 'explanation', None)
+    return explanation if isinstance(explanation, str) and explanation else None
 
 
 class AnthropicMessageStreamState(StreamState):
@@ -292,6 +315,9 @@ class AnthropicMessageStreamState(StreamState):
             if 'json_bufs' in signature(accumulate_event).parameters:
                 self._accumulate_kwargs['json_bufs'] = {}
         self._message = self._accumulate_event(event=chunk, current_snapshot=self._message, **self._accumulate_kwargs)
+        # The AI Gateway writes its cost on `message_delta`, but the SDK only accumulates the known usage fields.
+        if (gateway_usage := getattr(getattr(chunk, 'usage', None), 'logfire_ai_gateway', None)) is not None:
+            self._message.usage.logfire_ai_gateway = gateway_usage
         if isinstance(getattr(chunk, 'delta', None), (TextDelta, BetaTextDelta)):
             self._chunk_count += 1
 
@@ -310,9 +336,13 @@ class AnthropicMessageStreamState(StreamState):
         result = dict(**span_data)
         if 1 in versions:
             result['response_data'] = self.get_response_data()
-        if 2 in versions and self._message and self._message.content:
+        if 2 in versions and self._message and (self._message.content or _refusal_explanation(self._message)):
             result[OUTPUT_MESSAGES] = [convert_response_to_semconv(self._message)]
         if self._message is not None:
+            result[RESPONSE_ID] = self._message.id
+            result[RESPONSE_MODEL] = self._message.model
+            if self._message.stop_reason:
+                result[RESPONSE_FINISH_REASONS] = [self._message.stop_reason]
             result.update(get_anthropic_usage_attributes(self._message, self.base_url))
         return result
 
@@ -339,6 +369,8 @@ def get_anthropic_usage_attributes(response: Any, base_url: str | None = None) -
     cache_write_tokens = usage.cache_creation_input_tokens or 0
     input_tokens = usage.input_tokens + cache_read_tokens + cache_write_tokens
     output_tokens = usage.output_tokens
+    # `output_tokens` already includes the thinking tokens, this is only a breakdown.
+    reasoning_tokens = getattr(getattr(usage, 'output_tokens_details', None), 'thinking_tokens', None)
 
     return get_usage_attributes(
         response,
@@ -347,17 +379,20 @@ def get_anthropic_usage_attributes(response: Any, base_url: str | None = None) -
         output_tokens,
         provider_id='anthropic',
         provider_url=base_url,
+        cache_read_tokens=cache_read_tokens,
+        cache_write_tokens=cache_write_tokens,
+        reasoning_tokens=reasoning_tokens,
     )
 
 
 @handle_internal_errors
 def on_response(
-    response: ResponseT,
+    response: Any,
     span: LogfireSpan,
     *,
     version: NormalizedSemconvVersion | frozenset[NormalizedSemconvVersion] = 2,
     base_url: str | None = None,
-) -> ResponseT:
+) -> None:
     """Updates the span based on the type of response."""
     versions: frozenset[NormalizedSemconvVersion] = version if isinstance(version, frozenset) else frozenset({version})
 
@@ -391,8 +426,6 @@ def on_response(
 
         if response.stop_reason:
             span.set_attribute(RESPONSE_FINISH_REASONS, [response.stop_reason])
-
-    return response
 
 
 def is_async_client(

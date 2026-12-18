@@ -100,3 +100,20 @@ When you click on a span in the Traces Scroll, it will open the details panel, w
 6. **Arguments panel:** If a span was created with one of the logfire span/logging APIs, and some arguments were present, those arguments will be shown here, displayed as a Python dictionary.
 
 7. **Attributes:** Full span attributes panel - when any attributes are present, this panel will show the full list of OpenTelemetry attributes on the span.
+
+## Check the health of a span's service
+
+When a span looks slow or failed, find out whether only this request had the problem or the whole service has it. Click the span. The details panel shows the health of the span's service under the pinned span attributes.
+
+![Service health in the Live View details panel](../../images/guide/live-view-service-health.png)
+
+The panel covers the time range of the Live View and shows:
+
+- **Requests, Error rate, Latency p50, and Latency p95** for the service, each with a trend line. p50 is the median latency. p95 is the latency that 95% of requests stay under. A dashed line on each trend marks when this span ran.
+- **Error traces** and **Slow traces (≥ p95)**. These links filter Live View to the failed spans or the slowest spans of the service.
+- **Top operations**: the operations of the service, sorted by **Most calls**, **Failing**, or **Slowest**. The operation of this span has a highlight. Each row has links to an example span and to the slowest span or the latest error.
+- **Open service**. This link opens the service on the [Services](services.md) page.
+
+Click the service name to collapse the panel to one line with its request count, error rate, and p95 latency. Logfire remembers your choice in this browser.
+
+The panel shows only for spans that name a service. A span names its service in the `service.name` resource attribute. Logfire does not show the panel for the OpenTelemetry default `unknown_service`, or on [public trace links](public-traces.md).

@@ -10,6 +10,7 @@ from inline_snapshot import snapshot
 from opentelemetry.context import Context
 from opentelemetry.instrumentation.aws_lambda import _HANDLER  # type: ignore[import]
 from opentelemetry.propagate import extract
+from opentelemetry.semconv._incubating.attributes.faas_attributes import FAAS_INVOCATION_ID
 
 import logfire
 import logfire._internal.integrations.aws_lambda
@@ -78,8 +79,8 @@ def test_instrument_aws_lambda(exporter: TestExporter) -> None:
                 'attributes': {
                     'logfire.span_type': 'span',
                     'logfire.msg': 'myfunction',
+                    FAAS_INVOCATION_ID: 'mock_aws_request_id',
                     'cloud.resource_id': 'arn:aws:lambda:us-east-1:123456:function:myfunction',
-                    'faas.invocation_id': 'mock_aws_request_id',
                     'cloud.account.id': '123456',
                 },
             },

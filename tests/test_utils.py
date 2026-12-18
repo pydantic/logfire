@@ -6,8 +6,13 @@ import requests_mock
 from inline_snapshot import snapshot
 
 import logfire
-from logfire._internal.utils import UnexpectedResponse, handle_internal_errors
+from logfire._internal.utils import UnexpectedResponse, handle_internal_errors, truncate_string
 from tests.import_used_for_tests.internal_error_handling import internal_logfire_code_example, user_code_example
+
+
+def test_truncate_string_small_max_length() -> None:
+    assert truncate_string('abcdefgh', max_length=3) == '...'
+    assert truncate_string('x' * 100, max_length=20, middle='[...truncated by logfire...]') == '[...truncated by log'
 
 
 def test_raise_for_status() -> None:

@@ -4,8 +4,6 @@ There are custom keywords in the generated JSON Schema. They are prefixed with `
 conflicts with the official keywords. The custom keywords are:
 
 - `x-python-datatype`: The Python data type of the value. It is used to generate the Python type hints.
-- `x-columns`: The column names of the data frame. It is used to generate the Python type.
-- `x-indices`: The index names of the data frame. It is used to generate the Python type.
 - `x-column-count`: The number of columns in the data frame. It is used to generate the Python type.
 - `x-row-count`: The number of rows in the data frame. It is used to generate the Python type.
 - `x-shape`: The shape of the numpy array. It is used to generate the Python type.
@@ -26,14 +24,20 @@ from decimal import Decimal
 from enum import Enum
 from functools import lru_cache
 from ipaddress import IPv4Address, IPv4Interface, IPv4Network, IPv6Address, IPv6Interface, IPv6Network
-from pathlib import PosixPath
+from pathlib import PurePath
 from types import GeneratorType
 from typing import Any, NewType, cast
 
 from .constants import ATTRIBUTES_SCRUBBED_KEY
-from .json_encoder import is_attrs, is_sqlalchemy, to_json_value
+from .json_encoder import (
+    is_attrs,
+    is_sqlalchemy,
+    json_key,
+    numpy_scalar_to_python,
+    to_json_value,
+)
 from .stack_info import STACK_INFO_KEYS
-from .utils import JsonDict, dump_json, log_internal_error, safe_repr
+from .utils import JsonDict, dump_json, log_internal_error
 
 __all__ = 'create_json_schema', 'attributes_json_schema_properties', 'attributes_json_schema', 'JsonSchemaProperties'
 
@@ -43,7 +47,6 @@ def type_to_schema() -> dict[type[Any], JsonDict | Callable[[Any, set[int]], Jso
     lookup: dict[type[Any], JsonDict | Callable[[Any, set[int]], JsonDict]] = {
         bytes: _bytes_schema,
         bytearray: _bytearray_schema,
-        Enum: _enum_schema,
         Decimal: {'type': 'string', 'format': 'decimal', 'x-python-datatype': 'Decimal'},
         datetime.datetime: {'type': 'string', 'format': 'date-time', 'x-python-datatype': 'datetime'},
         datetime.date: {'type': 'string', 'format': 'date', 'x-python-datatype': 'date'},
@@ -59,7 +62,7 @@ def type_to_schema() -> dict[type[Any], JsonDict | Callable[[Any, set[int]], Jso
         re.Pattern: {'type': 'string', 'format': 'regex'},
         uuid.UUID: {'type': 'string', 'format': 'uuid'},
         range: {'type': 'array', 'x-python-datatype': 'range'},
-        PosixPath: {'type': 'string', 'format': 'path', 'x-python-datatype': 'PosixPath'},
+        PurePath: {'type': 'string', 'format': 'path', 'x-python-datatype': 'Path'},
         Exception: _exception_schema,
     }
     with contextlib.suppress(ModuleNotFoundError):
@@ -84,7 +87,17 @@ def type_to_schema() -> dict[type[Any], JsonDict | Callable[[Any, set[int]], Jso
     with contextlib.suppress(ModuleNotFoundError):
         import numpy
 
-        lookup.update({numpy.ndarray: _numpy_schema})
+        # NumPy scalars are encoded as plain Python values, see `numpy_scalar_to_python`.
+        lookup.update(
+            {
+                numpy.ndarray: _numpy_schema,
+                numpy.bool_: {},
+                numpy.integer: {},
+                numpy.floating: {},
+                # `timedelta64` subclasses `numpy.integer` but is encoded as its repr.
+                numpy.timedelta64: {'type': 'object', 'x-python-datatype': 'unknown'},
+            }
+        )
 
     with contextlib.suppress(ModuleNotFoundError):
         import pandas
@@ -134,6 +147,8 @@ def create_json_schema(obj: Any, seen: set[int]) -> JsonDict:
             return _dataclass_schema(obj, seen)
         elif is_attrs(obj_type):
             return _attrs_schema(obj, seen)
+        elif isinstance(obj, Enum):
+            return _enum_schema(obj, seen)
 
         global _type_to_schema
         _type_to_schema = _type_to_schema or type_to_schema()
@@ -145,7 +160,7 @@ def create_json_schema(obj: Any, seen: set[int]) -> JsonDict:
             else:
                 return schema(obj, seen) if callable(schema) else schema
 
-        # cover subclasses of common types, can't come earlier due to conflicts with IntEnum and StrEnum
+        # cover subclasses of common types
         if isinstance(obj, (str, int, float)):
             return {}
         elif isinstance(obj, Sequence):
@@ -202,21 +217,22 @@ def _bytearray_schema(obj: bytearray, _seen: set[int]) -> JsonDict:
     return schema
 
 
-# NOTE: We don't handle enums where members are not basic types (str, int, bool, float) very well.
-# The "type" will always be "object".
 def _enum_schema(obj: Enum, seen: set[int]) -> JsonDict:
-    enum_values = [e.value for e in obj.__class__]
-    enum_types = set(type(value).__name__ for value in enum_values)
-    if all(t in {'str', 'int', 'bool', 'float'} for t in enum_types):
-        type_ = {'str': 'string', 'int': 'integer', 'bool': 'boolean', 'float': 'number'}[enum_types.pop()]
-    else:
-        type_ = 'object'
-
+    enum_value = numpy_scalar_to_python(obj.value)
+    scalar_type: str | None = None
+    if isinstance(enum_value, str):
+        scalar_type = 'string'
+    elif isinstance(enum_value, bool):
+        scalar_type = 'boolean'
+    elif isinstance(enum_value, int):
+        scalar_type = 'integer'
+    elif isinstance(enum_value, float):
+        scalar_type = 'number'
     return {
-        'type': type_,
+        **({'type': scalar_type} if scalar_type else {}),
+        **create_json_schema(enum_value, seen),
         'title': obj.__class__.__name__,
         'x-python-datatype': 'Enum',
-        'enum': to_json_value(enum_values, seen),
     }
 
 
@@ -248,18 +264,32 @@ def _mapping_schema(obj: Any, seen: set[int]) -> JsonDict:
     has_long_key = any(len(str(k)) > 100 for k in obj.keys())
     is_large = n > 100 or has_long_key
 
-    if n <= 10 and not has_long_key:
-        # Small dict: always use per-key properties
-        schema.update(_properties({(k if isinstance(k, str) else safe_repr(k)): v for k, v in obj.items()}, seen))
-    else:
-        # Medium or large dict: check homogeneity
+    if is_large:
+        # Large dict: check homogeneity
         common_schema, is_homogeneous = _check_homogeneous(obj, seen)
         if is_homogeneous and common_schema is not None and common_schema not in PLAIN_SCHEMAS:
             schema['additionalProperties'] = common_schema
-        elif not is_large:
-            # Medium heterogeneous: per-key properties
-            schema.update(_properties({(k if isinstance(k, str) else safe_repr(k)): v for k, v in obj.items()}, seen))
         # else: large heterogeneous → just {'type': 'object'} (drop schema)
+    else:
+        # Reuse each value's schema for both homogeneity and properties.
+        value_schemas: JsonDict = {}
+        common_schema: JsonDict | None = None
+        is_homogeneous = True
+        for key, value in obj.items():
+            value_schema = create_json_schema(value, seen)
+            if common_schema is None:
+                common_schema = value_schema
+            elif is_homogeneous and value_schema == common_schema:
+                value_schema = common_schema
+            else:
+                is_homogeneous = False
+            if value_schema not in PLAIN_SCHEMAS:
+                value_schemas[json_key(key)] = value_schema
+
+        if is_homogeneous and common_schema is not None and common_schema not in PLAIN_SCHEMAS:
+            schema['additionalProperties'] = common_schema
+        elif value_schemas:
+            schema['properties'] = value_schemas
 
     if obj.__class__.__name__ != 'dict':
         schema['x-python-datatype'] = 'Mapping'
@@ -289,10 +319,14 @@ def _array_schema(
     found_non_empty_schema = False
     for item in obj:
         item_schema = create_json_schema(item, seen)
+        if previous_schema is not None:
+            if item_schema == previous_schema:
+                # Share consecutive equal schemas instead of retaining duplicate dictionaries.
+                item_schema = previous_schema
+            else:
+                use_items_key = False
         prefix_items.append(item_schema)
 
-        if previous_schema is not None and item_schema != previous_schema:
-            use_items_key = False
         if item_schema not in PLAIN_SCHEMAS:
             found_non_empty_schema = True
 
@@ -358,7 +392,7 @@ def _pydantic_model_schema(obj: Any, seen: set[int]) -> JsonDict:
     assert isinstance(obj, pydantic.BaseModel)
 
     try:
-        fields = type(obj).model_fields
+        fields = [name for name, field in type(obj).model_fields.items() if field.repr]
         extra = obj.model_extra or {}
     except AttributeError:  # pragma: no cover
         # pydantic v1
@@ -374,20 +408,10 @@ def _pandas_schema(obj: Any, _seen: set[int]) -> JsonDict:
 
     row_count, column_count = obj.shape
 
-    max_columns = pandas.get_option('display.max_columns')
-    col_middle = min(max_columns, column_count) // 2
-    columns = list(obj.columns[:col_middle]) + list(obj.columns[-col_middle:])  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
-
-    max_rows = pandas.get_option('display.max_rows')
-    row_middle = min(max_rows, row_count) // 2
-    indices = list(obj.index[:row_middle]) + list(obj.index[-row_middle:])  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
-
     return {
-        'type': 'array',
+        'type': 'object',
         'x-python-datatype': 'DataFrame',
-        'x-columns': columns,
         'x-column-count': column_count,
-        'x-indices': indices,
         'x-row-count': row_count,
     }
 
@@ -409,7 +433,7 @@ def _attrs_schema(obj: Any, seen: set[int]) -> JsonDict:
     import attrs
 
     obj = cast(attrs.AttrsInstance, obj)
-    return _custom_object_schema(obj, 'attrs', (key.name for key in obj.__attrs_attrs__), seen)
+    return _custom_object_schema(obj, 'attrs', (key.name for key in obj.__attrs_attrs__ if key.repr is not False), seen)
 
 
 def _sqlalchemy_schema(obj: Any, seen: set[int]) -> JsonDict | None:

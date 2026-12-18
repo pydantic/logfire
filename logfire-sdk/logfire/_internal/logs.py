@@ -4,16 +4,17 @@ import dataclasses
 import functools
 from dataclasses import dataclass
 from threading import RLock
-from typing import TYPE_CHECKING, Any, overload
+from typing import TYPE_CHECKING, Any, Never, overload
 from weakref import WeakSet
 
 from opentelemetry import trace
-from opentelemetry._logs import Logger, LoggerProvider, LogRecord, NoOpLoggerProvider, SeverityNumber
+from opentelemetry.context import Context
 
 from logfire._internal.constants import LEVEL_NUMBERS
+from logfire._internal.otel_logs import Logger, LoggerProvider, LogRecord, NoOpLoggerProvider, SeverityNumber
 
 if TYPE_CHECKING:
-    from opentelemetry.util.types import _ExtendedAttributes  # pyright: ignore[reportPrivateUsage]
+    from opentelemetry.util.types import Attributes
 
 
 @dataclass
@@ -33,14 +34,15 @@ class ProxyLoggerProvider(LoggerProvider):
         name: str,
         version: str | None = None,
         schema_url: str | None = None,
-        attributes: _ExtendedAttributes | None = None,
+        attributes: Attributes | None = None,
+        **_kwargs: Never,
     ) -> Logger:
         with self.lock:
             if name in self.suppressed_scopes:
                 provider = NoOpLoggerProvider()
             else:
                 provider = self.provider
-            inner_logger = provider.get_logger(name, version, schema_url, attributes)
+            inner_logger = provider.get_logger(name, version=version, schema_url=schema_url, attributes=attributes)
             logger = ProxyLogger(inner_logger, self.min_level, name, version, schema_url, attributes)
             self.loggers.add(logger)
             return logger
@@ -92,7 +94,7 @@ class ProxyLogger(Logger):
     name: str
     version: str | None = None
     schema_url: str | None = None
-    attributes: _ExtendedAttributes | None = None
+    attributes: Attributes | None = None
 
     @overload
     def emit(self, record: LogRecord) -> None: ...
@@ -123,7 +125,22 @@ class ProxyLogger(Logger):
         self.logger.emit(record)
 
     def set_logger(self, provider: LoggerProvider) -> None:
-        self.logger = provider.get_logger(self.name, self.version, self.schema_url, self.attributes)
+        self.logger = provider.get_logger(
+            self.name, version=self.version, schema_url=self.schema_url, attributes=self.attributes
+        )
+
+    def enabled(
+        self,
+        *,
+        context: Context | None = None,
+        severity_number: SeverityNumber | None = None,
+        event_name: str | None = None,
+        **_kwargs: Never,
+    ) -> bool:
+        if severity_number is not None and severity_number.value < self.min_level:
+            return False
+        enabled = getattr(self.logger, 'enabled', None)
+        return enabled(context=context, severity_number=severity_number, event_name=event_name) if enabled else True
 
     def __getattr__(self, item: str):
         return getattr(self.logger, item)

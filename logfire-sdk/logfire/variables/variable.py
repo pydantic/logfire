@@ -32,6 +32,7 @@ else:
     from asyncio import to_thread  # pragma: no cover
 
 import logfire
+from logfire._internal.integrations.executors import THREAD_CONTEXTVARS
 from logfire.variables.abstract import ResolutionReason, ResolvedVariable
 
 __all__ = (
@@ -84,6 +85,9 @@ class _TargetingContextData:
 
 
 _TARGETING_CONTEXT: ContextVar[_TargetingContextData | None] = ContextVar('_TARGETING_CONTEXT', default=None)
+
+# Thread pool tasks see the overrides and targeting context of the code that submitted them.
+THREAD_CONTEXTVARS.extend([_VARIABLE_OVERRIDES, _TARGETING_CONTEXT])
 
 
 class ResolveFunction(Protocol[T_co]):
@@ -520,7 +524,9 @@ class Variable(Generic[T_co]):
         # 2. Provider (label-specific first, falling back to default targeting)
         if label is not None:
             provider_result = provider.get_serialized_value_for_label(name, label)
-            if provider_result.value is None:
+            # Only an unknown label falls back to default targeting. A known label with no value
+            # (a `code_default` ref, or `latest` with no version) means the code default.
+            if provider_result.value is None and provider_result.label is None:
                 provider_result = provider.get_serialized_value(name, targeting_key, attributes)
         else:
             provider_result = provider.get_serialized_value(name, targeting_key, attributes)

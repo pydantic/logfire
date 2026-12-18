@@ -7,9 +7,9 @@ See: https://opentelemetry.io/docs/specs/semconv/gen-ai/gen-ai-events/
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any, Literal, TypeAlias
+from typing import Any, Literal, NotRequired, TypeAlias
 
-from typing_extensions import NotRequired, TypedDict
+from typing_extensions import TypedDict
 
 # Version types for controlling span attribute format
 SemconvVersion = Literal[1, 2, 'latest']
@@ -56,6 +56,7 @@ REQUEST_MODEL = 'gen_ai.request.model'
 RESPONSE_MODEL = 'gen_ai.response.model'
 
 # Request parameters
+REQUEST_CHOICE_COUNT = 'gen_ai.request.choice.count'
 REQUEST_MAX_TOKENS = 'gen_ai.request.max_tokens'
 REQUEST_TEMPERATURE = 'gen_ai.request.temperature'
 REQUEST_TOP_P = 'gen_ai.request.top_p'
@@ -74,6 +75,7 @@ INPUT_TOKENS = 'gen_ai.usage.input_tokens'
 OUTPUT_TOKENS = 'gen_ai.usage.output_tokens'
 CACHE_READ_INPUT_TOKENS = 'gen_ai.usage.cache_read.input_tokens'
 CACHE_CREATION_INPUT_TOKENS = 'gen_ai.usage.cache_creation.input_tokens'
+REASONING_OUTPUT_TOKENS = 'gen_ai.usage.reasoning.output_tokens'
 USAGE_RAW = 'gen_ai.usage.raw'
 
 # Message content
@@ -119,7 +121,7 @@ class ToolCallResponsePart(TypedDict):
     type: Literal['tool_call_response']
     id: str
     name: NotRequired[str]
-    response: NotRequired[str | dict[str, Any] | None]
+    response: NotRequired[str | dict[str, Any] | list[Any] | None]
 
 
 class UriPart(TypedDict):
@@ -135,7 +137,7 @@ class BlobPart(TypedDict):
 
     type: Literal['blob']
     content: str
-    media_type: NotRequired[str]
+    mime_type: NotRequired[str]
     modality: NotRequired[Literal['image', 'audio', 'video', 'document']]
 
 
@@ -144,7 +146,7 @@ class FilePart(TypedDict):
 
     type: Literal['file']
     file_id: str
-    media_type: NotRequired[str]
+    mime_type: NotRequired[str]
     modality: NotRequired[Literal['image', 'audio', 'video', 'document']]
 
 

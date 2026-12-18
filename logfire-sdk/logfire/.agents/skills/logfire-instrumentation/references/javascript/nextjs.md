@@ -66,62 +66,26 @@ export async function POST(request: Request) {
 
 ## Client-Side Browser Tracing
 
-Browser tracing uses a frontend application, which supplies a restricted public token and pins the browser service identity at ingest. This is separate from the ordinary write token used by Next.js server-side tracing.
+Use the [frontend specialist](https://pydantic.dev/.well-known/agent-skills/logfire-frontend/SKILL.md) for browser
+RUM, errors, Web Vitals, and replay. Its
+[browser setup](https://pydantic.dev/.well-known/agent-skills/logfire-frontend/references/setup.md) keeps initialization
+outside server execution, while its
+[capture profiles](https://pydantic.dev/.well-known/agent-skills/logfire-frontend/references/capture-profiles.md) and
+[verification guide](https://pydantic.dev/.well-known/agent-skills/logfire-frontend/references/verification.md) cover
+recording privacy, volume, and matching errors to playable sessions.
 
-Open **Frontend → Applications**, create or select the browser application, and copy its generated configuration. If that page is unavailable, explain that browser setup cannot continue with an ordinary write token and direct the user to [Logfire support](https://pydantic.dev/docs/logfire/get-started/help/).
+Follow the frontend specialist for router instrumentation and route-template grouping.
 
-Install:
+Use the restricted frontend application token **and its generated regional trace URL**
+in public client config. Never substitute a placeholder or the server's ordinary
+write token. No rewrite is required. If the app already proxies browser telemetry,
+retain it only if it checks the request's `Origin` against an explicitly configured
+frontend origin and rejects requests when either is absent or they differ.
 
-```bash
-npm install @pydantic/logfire-browser
-```
+If using a Client Component fallback, import it normally from an App Router
+Server Component. Put `next/dynamic` with `ssr: false` in another Client
+Component; Next.js rejects that option directly in a Server Component.
 
-Use `@pydantic/logfire-browser` 0.21.0 or later for `configureFrontend()`.
-It enables auto-instrumentation and Web Vitals metrics by default. Set
-`autoInstrumentations: false` to disable automatic instrumentation. Set
-`rum: { webVitals: false }` to disable Web Vitals spans and metrics, or
-`rum: { webVitals: { metrics: false } }` to keep Web Vitals spans without metrics. Nested capture options preserve unrelated defaults. Session
-replay remains opt-in through the optional replay integration.
-
-Create a client-only component using the exact regional base URL and restricted token from the generated setup. The restricted token is designed to be public and may be embedded in the client bundle or supplied through the app's public build/runtime configuration. Replace both placeholders before deploying:
-
-```tsx
-'use client'
-
-import * as logfire from '@pydantic/logfire-browser'
-import { useEffect, useRef } from 'react'
-
-export function ClientInstrumentation() {
-  const configured = useRef(false)
-
-  useEffect(() => {
-    if (!configured.current) {
-      logfire.configureFrontend({
-        baseUrl: '<generated-regional-base-url>',
-        token: '<frontend-application-token>',
-      })
-      configured.current = true
-    }
-  }, [])
-
-  return null
-}
-```
-
-Mount this component once at the app root and do not return the asynchronous SDK cleanup from its effect. The ref prevents React Strict Mode's development-only second effect setup from configuring Logfire twice. Tests, previews, or app shells that intentionally replace the whole telemetry setup should await the cleanup returned by `configureFrontend()` before configuring a replacement.
-
-Import this Client Component normally from an App Router Server Component. If the app needs `next/dynamic` with `ssr: false`, put that dynamic import in another Client Component; Next.js rejects `ssr: false` directly in a Server Component.
-
-Do not set `serviceName`, `serviceNamespace`, or the environment in browser configuration; the frontend application pins those values. Never substitute the server's `LOGFIRE_TOKEN` or another ordinary write token for the frontend application token.
-
-If the repository already routes browser telemetry through a backend, preserve that architecture using the lower-level `configure()` and follow the browser SDK guide's [optional-proxy contract](https://pydantic.dev/docs/logfire/instrument/typescript/packages/browser/#optional-backend-proxy). Do not add a new Next.js rewrite merely to hide the restricted frontend token.
-
-When maintaining a proxy, compare each request's `Origin` against an explicitly
-configured allowed origin, such as `LOGFIRE_PROXY_ALLOWED_ORIGIN` (or the
-application's existing equivalent). Reject requests when that configuration is
-absent, the `Origin` header is missing, or it does not match. Do not derive the
-allowed origin from the incoming request. Preserve the proxy's authentication
-and rate limits as well; an origin check alone is not authentication.
 
 ## Vercel Deployment Notes
 

@@ -2,21 +2,13 @@ from __future__ import annotations
 
 import math
 import platform
-import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from types import TracebackType
-from typing import TYPE_CHECKING, Any, Generic, Literal, TypedDict, TypeVar, cast
-
-from typing_extensions import Self
+from typing import TYPE_CHECKING, Any, Generic, Literal, Self, TypedDict, TypeVar, cast
 
 from logfire import VERSION
 from logfire._internal.config import get_base_url_from_token
-
-if sys.version_info >= (3, 11):
-    from datetime import UTC
-else:
-    UTC = timezone.utc
 
 try:
     from httpx import AsyncClient, Client, Response, Timeout
@@ -173,7 +165,7 @@ class _BaseLogfireQueryClient(Generic[T]):
         self.base_url = base_url
         self.read_token = read_token
         self.timeout = timeout
-        headers = client_kwargs.pop('headers', {})
+        headers = dict(client_kwargs.pop('headers', {}))
         headers['authorization'] = read_token
         headers.setdefault('user-agent', _USER_AGENT)
         self.client: T = client(timeout=timeout, base_url=base_url, headers=headers, **client_kwargs)
@@ -231,7 +223,10 @@ class _BaseLogfireQueryClient(Generic[T]):
                 # A problem detail body that is not a JSON object is passed as text.
                 data = problem if problem is not None else response.text
             elif media_type == 'application/json':
-                data = response.json()
+                try:
+                    data = response.json()
+                except ValueError:
+                    data = response.text
             else:
                 data = response.text
             error_cls = QueryExecutionError if response.status_code == 400 else QueryRequestError
@@ -284,8 +279,8 @@ def _parse_retry_after_header(value: str | None) -> float | None:
     except (TypeError, ValueError, IndexError, OverflowError):
         return None
     if retry_at.tzinfo is None:
-        retry_at = retry_at.replace(tzinfo=timezone.utc)
-    return max(0.0, (retry_at - datetime.now(timezone.utc)).total_seconds())
+        retry_at = retry_at.replace(tzinfo=UTC)
+    return max(0.0, (retry_at - datetime.now(UTC)).total_seconds())
 
 
 def _parse_retry_after_member(value: Any) -> float | None:

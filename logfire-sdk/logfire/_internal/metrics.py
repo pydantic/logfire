@@ -4,9 +4,10 @@ import dataclasses
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from threading import Lock
-from typing import Any, Generic, TypeVar
+from typing import Any, Generic, Never, TypeVar
 from weakref import WeakSet
 
+from opentelemetry.context import Context
 from opentelemetry.metrics import (
     CallbackT,
     Counter,
@@ -43,6 +44,7 @@ class ProxyMeterProvider(MeterProvider):
         version: str | None = None,
         schema_url: str | None = None,
         attributes: Attributes | None = None,
+        **_kwargs: Never,
     ) -> Meter:
         with self.lock:
             if name in self.suppressed_scopes:
@@ -117,16 +119,18 @@ class _ProxyMeter(Meter):
         name: str,
         unit: str = '',
         description: str = '',
+        **kwargs: Any,
     ) -> Counter:
-        return self._add_proxy_instrument(_ProxyCounter, name=name, unit=unit, description=description)
+        return self._add_proxy_instrument(_ProxyCounter, name=name, unit=unit, description=description, **kwargs)
 
     def create_up_down_counter(
         self,
         name: str,
         unit: str = '',
         description: str = '',
+        **kwargs: Any,
     ) -> UpDownCounter:
-        return self._add_proxy_instrument(_ProxyUpDownCounter, name=name, unit=unit, description=description)
+        return self._add_proxy_instrument(_ProxyUpDownCounter, name=name, unit=unit, description=description, **kwargs)
 
     def create_observable_counter(
         self,
@@ -134,9 +138,10 @@ class _ProxyMeter(Meter):
         callbacks: Sequence[CallbackT] | None = None,
         unit: str = '',
         description: str = '',
+        **kwargs: Any,
     ) -> ObservableCounter:
         return self._add_proxy_instrument(
-            _ProxyObservableCounter, name=name, unit=unit, description=description, callbacks=callbacks
+            _ProxyObservableCounter, name=name, unit=unit, description=description, callbacks=callbacks, **kwargs
         )
 
     def create_histogram(
@@ -153,8 +158,9 @@ class _ProxyMeter(Meter):
         name: str,
         unit: str = '',
         description: str = '',
+        **kwargs: Any,
     ) -> Gauge:
-        return self._add_proxy_instrument(_ProxyGauge, name=name, unit=unit, description=description)
+        return self._add_proxy_instrument(_ProxyGauge, name=name, unit=unit, description=description, **kwargs)
 
     def create_observable_gauge(
         self,
@@ -162,9 +168,10 @@ class _ProxyMeter(Meter):
         callbacks: Sequence[CallbackT] | None = None,
         unit: str = '',
         description: str = '',
+        **kwargs: Any,
     ) -> ObservableGauge:
         return self._add_proxy_instrument(
-            _ProxyObservableGauge, name=name, unit=unit, description=description, callbacks=callbacks
+            _ProxyObservableGauge, name=name, unit=unit, description=description, callbacks=callbacks, **kwargs
         )
 
     def create_observable_up_down_counter(
@@ -173,9 +180,10 @@ class _ProxyMeter(Meter):
         callbacks: Sequence[CallbackT] | None = None,
         unit: str = '',
         description: str = '',
+        **kwargs: Any,
     ) -> ObservableUpDownCounter:
         return self._add_proxy_instrument(
-            _ProxyObservableUpDownCounter, name=name, unit=unit, description=description, callbacks=callbacks
+            _ProxyObservableUpDownCounter, name=name, unit=unit, description=description, callbacks=callbacks, **kwargs
         )
 
 
@@ -199,8 +207,10 @@ class _ProxyInstrument(ABC, Generic[InstrumentT]):
         """Create an instance of the real instrument. Implement this."""
 
     @handle_internal_errors
-    def _increment_span_metric(self, amount: float, attributes: Attributes | None = None):
-        span = get_current_span()
+    def _increment_span_metric(
+        self, amount: float, attributes: Attributes | None = None, context: Context | None = None
+    ) -> None:
+        span = get_current_span(context)
         if isinstance(span, _LogfireWrappedSpan):
             span.increment_metric(self._kwargs['name'], attributes or {}, amount)
 
@@ -210,13 +220,12 @@ class _ProxyCounter(_ProxyInstrument[Counter], Counter):
         self,
         amount: int | float,
         attributes: Attributes | None = None,
-        # Starting with opentelemetry-sdk 1.28.0, these methods accept an additional optional `context` argument.
-        # This is passed to the underlying instrument using `*args, **kwargs` for compatibility with older versions.
+        context: Context | None = None,
         *args: Any,
         **kwargs: Any,
     ) -> None:
-        self._increment_span_metric(amount, attributes)
-        self._instrument.add(amount, attributes, *args, **kwargs)
+        self._increment_span_metric(amount, attributes, context)
+        self._instrument.add(amount, attributes, context, *args, **kwargs)
 
     def _create_real_instrument(self, meter: Meter) -> Counter:
         return meter.create_counter(**self._kwargs)
@@ -227,11 +236,12 @@ class _ProxyHistogram(_ProxyInstrument[Histogram], Histogram):
         self,
         amount: int | float,
         attributes: Attributes | None = None,
+        context: Context | None = None,
         *args: Any,
         **kwargs: Any,
     ) -> None:
-        self._increment_span_metric(amount, attributes)
-        self._instrument.record(amount, attributes, *args, **kwargs)
+        self._increment_span_metric(amount, attributes, context)
+        self._instrument.record(amount, attributes, context, *args, **kwargs)
 
     def _create_real_instrument(self, meter: Meter) -> Histogram:
         return meter.create_histogram(**self._kwargs)

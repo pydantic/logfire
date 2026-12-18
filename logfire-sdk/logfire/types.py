@@ -24,6 +24,17 @@ if TYPE_CHECKING:
 
 
 @dataclass
+class StringValue:
+    """A string value and its path passed to a scrubbing string transformer."""
+
+    path: tuple[str | int, ...]
+    """The path to the value, such as `('attributes', 'message')`."""
+
+    value: str
+    """The string to transform."""
+
+
+@dataclass
 class SpanLevel:
     """A convenience class for comparing span/log levels.
 
@@ -31,6 +42,9 @@ class SpanLevel:
     `<`, `>`, `<=`, or `>=`, so e.g. `level >= 'error'` is valid.
 
     Will raise an exception if compared to a non-string or an invalid level name.
+
+    Hashing a level warns and uses its name, so `level in {'warn', 'error'}` works,
+    but `level in {13}` does not. Prefer `level.name in {...}`.
     """
 
     number: int
@@ -59,13 +73,20 @@ class SpanLevel:
         if isinstance(other, int):
             return self.number == other
         if isinstance(other, str):
-            return self.name == other
+            # Compare numbers, since 'warning' and 'warn' name the same level.
+            return other in LEVEL_NUMBERS and self.number == LEVEL_NUMBERS[other]
         if isinstance(other, SpanLevel):
             return self.number == other.number
         return NotImplemented
 
     def __hash__(self):
-        return hash(self.number)
+        warn_at_user_stacklevel(
+            'Hashing a SpanLevel is discouraged: it equals a level name, a level number and, for `warn`, `warning`,'
+            ' and no single hash fits all of them. Use `level.name` as the set member or dict key instead.',
+            UserWarning,
+        )
+        # Hash the name, so that `level in {'warn', 'error'}` agrees with `level == 'warn'`.
+        return hash(self.name)
 
     def __lt__(self, other: LevelName):
         return self.number < LEVEL_NUMBERS[other]
@@ -230,11 +251,16 @@ This is experimental and may change significantly in future releases.
 
 Usage:
 
-    def my_callback(helper: logfire.types.ExceptionCallbackHelper):
-        # Use `helper` here to customize how an exception is recorded on a span.
-        ...
+```python
+import logfire
 
-    logfire.configure(advanced=logfire.AdvancedOptions(exception_callback=my_callback))
+
+def my_callback(helper: logfire.types.ExceptionCallbackHelper):
+    # Use `helper` here to customize how an exception is recorded on a span.
+    ...
+
+logfire.configure(advanced=logfire.AdvancedOptions(exception_callback=my_callback))
+```
 
 Note: When using `ProcessPoolExecutor`, the exception callback must be defined at the module level
 (not as a local function) to be picklable. Local functions will be excluded from the serialized
@@ -244,25 +270,35 @@ Examples:
 
 Set the level:
 
-    helper.level = 'warning'
+```python skip-run="true" skip-reason="requires callback context"
+helper.level = 'warning'
+```
 
 Make the issue fingerprint less granular:
 
-    if isinstance(helper.exception, MyCustomError):
-        helper.issue_fingerprint_source = "MyCustomError"
+```python skip-run="true" skip-reason="requires callback context"
+if isinstance(helper.exception, MyCustomError):
+    helper.issue_fingerprint_source = "MyCustomError"
+```
 
 Make the issue fingerprint more granular:
 
-    if helper.create_issue:
-        helper.issue_fingerprint_source += str(helper.exception)
+```python skip-run="true" skip-reason="requires callback context"
+if helper.create_issue:
+    helper.issue_fingerprint_source += str(helper.exception)
+```
 
 Create issues for all exceptions, even warnings:
 
-    helper.create_issue = True
+```python skip-run="true" skip-reason="requires callback context"
+helper.create_issue = True
+```
 
 Don't record the exception on the span:
 
-    helper.no_record_exception()
+```python skip-run="true" skip-reason="requires callback context"
+helper.no_record_exception()
+```
 """
 
 

@@ -6,13 +6,13 @@ import sys
 import unittest.mock
 import warnings
 from pathlib import Path
-from typing import Any
+from typing import Any, Never
 
 import anyio._backends._asyncio  # noqa  # type: ignore
+import pydantic
 import pytest
 from inline_snapshot.plugin import Builder, Import, customize
 from opentelemetry import trace
-from opentelemetry.sdk._logs.export import SimpleLogRecordProcessor
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.id_generator import IdGenerator
@@ -21,6 +21,9 @@ import logfire
 from logfire import configure
 from logfire._internal.config import METRICS_PREFERRED_TEMPORALITY
 from logfire._internal.exporters.test import TestLogExporter
+from logfire._internal.otel_logs import SimpleLogRecordProcessor
+from logfire._internal.tracer import OPEN_SPANS
+from logfire._internal.utils import get_version
 from logfire.integrations.pydantic import set_pydantic_plugin_config
 from logfire.testing import IncrementalIdGenerator, TestExporter, TimeGenerator
 
@@ -40,6 +43,10 @@ os.environ.setdefault('ANTHROPIC_API_KEY', os.environ.get('TEST_ANTHROPIC_API_KE
 os.environ.pop('OPENAI_BASE_URL', None)
 os.environ.pop('ANTHROPIC_BASE_URL', None)
 os.environ.pop('LOGFIRE_EMIT_CONFIGURATION_SPAN', None)
+os.environ.pop('LOGFIRE_COMPRESSION', None)
+# AnthropicBedrock reads this when no api_key is passed, and then rejects the aws_* arguments
+# that tests/otel_integrations/test_anthropic_bedrock.py passes.
+os.environ.pop('AWS_BEARER_TOKEN_BEDROCK', None)
 
 # https://github.com/openai/openai-python/issues/2644
 sys.modules['openai.resources.evals'] = unittest.mock.MagicMock()
@@ -70,6 +77,10 @@ try:
         logfire.instrument_mcp()
 except ImportError:
     pass
+except (UserWarning, DeprecationWarning):
+    # Only tolerate import warnings in deliberately incompatible Pydantic jobs.
+    if get_version(pydantic.__version__) >= get_version('2.12'):
+        raise
 
 
 @pytest.fixture(scope='session', autouse=True)
@@ -107,6 +118,18 @@ def logs_exporter(time_generator: TimeGenerator) -> TestLogExporter:
     return TestLogExporter(time_generator)
 
 
+class ReusableSimpleSpanProcessor(SimpleSpanProcessor):
+    def shutdown(self) -> None:
+        # Tests reconfigure Logfire with the same exporter, so keep it available.
+        pass
+
+
+class ReusableSimpleLogRecordProcessor(SimpleLogRecordProcessor):
+    def shutdown(self, timeout_millis: float = 30_000, **_kwargs: Never) -> None:
+        # Tests reconfigure Logfire with the same exporter, so keep it available.
+        pass
+
+
 @pytest.fixture
 def config_kwargs(
     exporter: TestExporter,
@@ -125,9 +148,9 @@ def config_kwargs(
         advanced=logfire.AdvancedOptions(
             id_generator=id_generator,
             ns_timestamp_generator=time_generator,
-            log_record_processors=[SimpleLogRecordProcessor(logs_exporter)],
+            log_record_processors=[ReusableSimpleLogRecordProcessor(logs_exporter)],
         ),
-        additional_span_processors=[SimpleSpanProcessor(exporter)],
+        additional_span_processors=[ReusableSimpleSpanProcessor(exporter)],
         # Ensure that inspect_arguments doesn't break things even in versions where it's off by default
         inspect_arguments=True,
         distributed_tracing=True,
@@ -137,6 +160,8 @@ def config_kwargs(
 
 @pytest.fixture(autouse=True)
 def config(config_kwargs: dict[str, Any], metrics_reader: InMemoryMetricReader) -> None:
+    # Tests reuse trace/span IDs; retained spans from earlier tests must not collide.
+    OPEN_SPANS.clear()
     logfire.DEFAULT_LOGFIRE_INSTANCE.variables_clear()
     configure(
         **config_kwargs,
@@ -170,48 +195,6 @@ def tmp_dir_cwd(tmp_path: Path):
         yield tmp_path
     finally:
         os.chdir(cwd)
-
-
-@pytest.fixture
-def default_credentials(tmp_path: Path) -> Path:
-    auth_file = tmp_path / 'default.toml'
-    auth_file.write_text(
-        """
-        [tokens."https://logfire-us.pydantic.dev"]
-        token = "pylf_v1_us_0kYhc414Ys2FNDRdt5vFB05xFx5NjVcbcBMy4Kp6PH0W"
-        expiration = "2099-12-31T23:59:59"
-        """
-    )
-    return auth_file
-
-
-@pytest.fixture
-def expired_credentials(tmp_path: Path) -> Path:
-    auth_file = tmp_path / 'default.toml'
-    auth_file.write_text(
-        """
-        [tokens."https://logfire-us.pydantic.dev"]
-        token = "pylf_v1_us_0kYhc414Ys2FNDRdt5vFB05xFx5NjVcbcBMy4Kp6PH0W"
-        expiration = "1970-01-01T00:00:00"
-        """
-    )
-    return auth_file
-
-
-@pytest.fixture
-def multiple_credentials(tmp_path: Path) -> Path:
-    auth_file = tmp_path / 'default.toml'
-    auth_file.write_text(
-        """
-        [tokens."https://logfire-us.pydantic.dev"]
-        token = "pylf_v1_us_0kYhc414Ys2FNDRdt5vFB05xFx5NjVcbcBMy4Kp6PH0W"
-        expiration = "2099-12-31T23:59:59"
-        [tokens."https://logfire-eu.pydantic.dev"]
-        token = "pylf_v1_eu_0kYhc414Ys2FNDRdt5vFB05xFx5NjVcbcBMy4Kp6PH0W"
-        expiration = "2099-12-31T23:59:59"
-        """
-    )
-    return auth_file
 
 
 SENSITIVE_HEADERS = [
