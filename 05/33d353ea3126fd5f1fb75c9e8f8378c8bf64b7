@@ -1,0 +1,22 @@
+tests/test_profiling.py
+  s_8e20950852dcfe::t_e433484f8a27cb 232,237,265,318,341,357,366,372,378,386,395,568,587,589,598-599,601,616,653
+logfire-sdk/logfire/_internal/profiling/supervisor.py
+  s_8e20950852dcfe::t_e433484f8a27cb 100,184,226,230
+  s_8e20950852dcfe::t_c1ec90763bc99f 179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0533d353ea3126fd5f1fb75c9e8f8378c8bf64b7",
+  "prompts": {},
+  "sessions": {
+    "s_8e20950852dcfe": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2888f-9f1c-7510-b032-94bdfd9fd791",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
