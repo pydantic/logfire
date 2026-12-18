@@ -486,7 +486,7 @@ def test_configure_wires_profiling(monkeypatch: pytest.MonkeyPatch):
         send_to_logfire=True,
         console=False,
         metrics=False,
-        profiling=True,
+        advanced=logfire.AdvancedOptions(profiling=True),
     )
     wait_for_check_token_thread()
 
@@ -516,7 +516,11 @@ def test_reconfiguring_replaces_the_profiling_supervisor(monkeypatch: pytest.Mon
     monkeypatch.setattr(ProfilingSupervisor, 'shutdown', shutdown)
 
     kwargs: dict[str, Any] = dict(
-        token='pylf_v1_us_token', send_to_logfire=True, console=False, metrics=False, profiling=True
+        token='pylf_v1_us_token',
+        send_to_logfire=True,
+        console=False,
+        metrics=False,
+        advanced=logfire.AdvancedOptions(profiling=True),
     )
     logfire.configure(**kwargs)
     first = logfire.DEFAULT_LOGFIRE_INSTANCE.config._profiling_supervisor  # pyright: ignore[reportPrivateUsage]
@@ -543,7 +547,11 @@ def test_reconfigure_retries_timed_out_profiler_shutdown(monkeypatch: pytest.Mon
     monkeypatch.setattr(ProfilingSupervisor, 'start', start)
     monkeypatch.setattr(ProfilingSupervisor, 'shutdown', shutdown)
     kwargs: dict[str, Any] = dict(
-        token='pylf_v1_us_token', send_to_logfire=True, console=False, metrics=False, profiling=True
+        token='pylf_v1_us_token',
+        send_to_logfire=True,
+        console=False,
+        metrics=False,
+        advanced=logfire.AdvancedOptions(profiling=True),
     )
     logfire.configure(**kwargs)
     [first] = started
@@ -561,7 +569,9 @@ def test_reconfigure_retries_timed_out_profiler_shutdown(monkeypatch: pytest.Mon
 
 def test_configure_profiling_without_a_token_warns():
     with pytest.warns(UserWarning, match='Logfire profiling needs a Logfire token'):
-        logfire_instance = logfire.configure(local=True, send_to_logfire=False, console=False, profiling=True)
+        logfire_instance = logfire.configure(
+            local=True, send_to_logfire=False, console=False, advanced=logfire.AdvancedOptions(profiling=True)
+        )
     assert logfire_instance.config._profiling_supervisor is None  # pyright: ignore[reportPrivateUsage]
 
 
@@ -729,14 +739,16 @@ def test_capture_chunk_holds_the_profiler_back_until_ptrace_is_granted(monkeypat
 
 def test_profiling_is_not_inherited_by_process_pool_workers():
     with pytest.warns(UserWarning, match='needs a Logfire token'):
-        logfire.configure(send_to_logfire=False, console=False, profiling=True)
-    assert GLOBAL_CONFIG.profiling is True
+        logfire.configure(send_to_logfire=False, console=False, advanced=logfire.AdvancedOptions(profiling=True))
+    assert GLOBAL_CONFIG.advanced.profiling is True
 
     serialized = serialize_config()
 
     # Otherwise every worker in a pool would start its own profiler subprocess.
     assert serialized is not None
-    assert 'profiling' not in serialized
+    assert 'profiling' not in serialized['advanced']
+    logfire.configure(**serialized)
+    assert GLOBAL_CONFIG.advanced.profiling is False
 
 
 @pytest.mark.skipif(
@@ -779,11 +791,10 @@ def test_profiling_end_to_end(monkeypatch: pytest.MonkeyPatch, compression: Lite
                 send_to_logfire=True,
                 token='pylf_v1_us_token',
                 service_name='profile-test',
-                profiling=True,
                 console=False,
                 metrics=False,
                 advanced=logfire.AdvancedOptions(
-                    base_url=f'http://127.0.0.1:{server.server_port}', compression=compression
+                    base_url=f'http://127.0.0.1:{server.server_port}', compression=compression, profiling=True
                 ),
             )
             try:

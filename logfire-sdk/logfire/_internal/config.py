@@ -345,6 +345,12 @@ class AdvancedOptions:
     Defaults to the `LOGFIRE_PENDING_SPANS` environment variable, or `True`.
     """
 
+    profiling: bool = False
+    """**Experimental.** Set to `True` to continuously profile this process with the Python 3.15+
+    sampling profiler and send CPU profiles to Logfire. On older Python versions or unsupported
+    platforms, Logfire warns and disables profiling.
+    """
+
     def generate_base_url(self, token: str, warn_unknown_region: bool = True) -> str:
         """Resolve the base API URL for `token`, honouring an explicitly configured `base_url`.
 
@@ -594,7 +600,6 @@ def configure(
     distributed_tracing: bool | None = None,
     fleet: bool | FleetOptions | None = None,
     advanced: AdvancedOptions | None = None,
-    profiling: bool = False,
 ) -> Logfire:
     """Configure the logfire SDK.
 
@@ -692,9 +697,6 @@ def configure(
 
             Defaults to the `LOGFIRE_FLEET` environment variable, otherwise `False`.
         advanced: Advanced options primarily used for testing by Logfire developers.
-        profiling: **Experimental.** Set to `True` to continuously profile this process with the
-            Python 3.15+ sampling profiler and send CPU profiles to Logfire. A no-op with a
-            warning on older Pythons or unsupported platforms.
     """
     from .. import DEFAULT_LOGFIRE_INSTANCE, Logfire
 
@@ -726,7 +728,6 @@ def configure(
             distributed_tracing=distributed_tracing,
             fleet=fleet,
             advanced=advanced,
-            profiling=profiling,
         )
     except LogfireConfigError as e:
         raise e.with_traceback(None)
@@ -820,9 +821,6 @@ class _LogfireConfigData:
     advanced: AdvancedOptions
     """Advanced options primarily used for testing by Logfire developers."""
 
-    profiling: bool
-    """Whether to continuously profile this process (experimental)."""
-
     def _load_configuration(
         self,
         # note that there are no defaults here so that the only place
@@ -850,7 +848,6 @@ class _LogfireConfigData:
         distributed_tracing: bool | None,
         fleet: bool | FleetOptions | None,
         advanced: AdvancedOptions | None,
-        profiling: bool,
     ) -> None:
         """Merge the given parameters with the environment variables file configurations."""
         self.param_manager = param_manager = ParamManager.create(config_dir)
@@ -983,8 +980,6 @@ class _LogfireConfigData:
             metrics = MetricsOptions()
         self.metrics = metrics
 
-        self.profiling = profiling
-
 
 def _register_at_fork_resource_updates(
     proxy_tracer_provider: ProxyTracerProvider,
@@ -1106,7 +1101,6 @@ class LogfireConfig(_LogfireConfigData):
         code_source: CodeSource | None = None,
         distributed_tracing: bool | None = None,
         advanced: AdvancedOptions | None = None,
-        profiling: bool = False,
         fleet: bool | FleetOptions | None = None,
     ) -> None:
         """Create a new LogfireConfig.
@@ -1140,7 +1134,6 @@ class LogfireConfig(_LogfireConfigData):
             distributed_tracing=distributed_tracing,
             fleet=fleet,
             advanced=advanced,
-            profiling=profiling,
         )
         # initialize with no-ops so that we don't impact OTEL's global config just because logfire is installed
         # that is, we defer setting logfire as the otel global config until `configure` is called
@@ -1183,7 +1176,6 @@ class LogfireConfig(_LogfireConfigData):
         distributed_tracing: bool | None,
         fleet: bool | FleetOptions | None,
         advanced: AdvancedOptions | None,
-        profiling: bool,
     ) -> None:
         with self._lock:
             self._initialized = False
@@ -1210,7 +1202,6 @@ class LogfireConfig(_LogfireConfigData):
                 distributed_tracing,
                 fleet,
                 advanced,
-                profiling,
             )
             self.initialize()
 
@@ -1313,7 +1304,7 @@ class LogfireConfig(_LogfireConfigData):
         if self._profiling_supervisor is not None:
             if self._profiling_supervisor.shutdown():
                 self._profiling_supervisor = None
-            elif self.profiling:
+            elif self.advanced.profiling:
                 warnings.warn(
                     'The previous Logfire profiler is still stopping. Skipping profiling for this configuration.'
                 )
@@ -1512,7 +1503,7 @@ class LogfireConfig(_LogfireConfigData):
                         headers = {'User-Agent': f'logfire/{VERSION}', 'Authorization': token}
                         session = OTLPExporterHttpSession(_use_zstd=use_zstd)
                         install_logfire_response_hook(session, self.advanced.server_response_hook)
-                        if self.profiling and profiles_exporter is None:
+                        if self.advanced.profiling and profiles_exporter is None:
                             # Imported lazily: the profiles protobuf bindings are only needed here.
                             # Only the first token gets profiles - the signal has no multi-destination support yet.
                             from .profiling.exporter import PROFILES_PATH, ProfilesExporter
@@ -1763,7 +1754,7 @@ class LogfireConfig(_LogfireConfigData):
                 scope_version=VERSION,
             )
             self._profiling_supervisor.start()
-        elif self.profiling:
+        elif self.advanced.profiling:
             warnings.warn('Logfire profiling needs a Logfire token to send profiles to; disabled.')
 
     def _build_span_processor(
