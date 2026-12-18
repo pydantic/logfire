@@ -72,7 +72,10 @@ def parse_collapsed(text: str) -> Iterator[FoldedStack]:
                 thread_id = 0
             tokens = tokens[1:]
 
-        frames = [_parse_frame(token) for token in tokens if token]
+        try:
+            frames = [_parse_frame(token) for token in tokens if token]
+        except ValueError:
+            continue  # A malformed frame invalidates only this stack.
         if not frames:
             continue
         frames.reverse()  # outermost-first on the wire -> leaf-first model
