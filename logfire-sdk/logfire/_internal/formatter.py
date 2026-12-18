@@ -11,7 +11,7 @@ from functools import lru_cache
 from pathlib import Path
 from string import Formatter
 from types import CodeType
-from typing import TYPE_CHECKING, Any, Literal, NotRequired, cast
+from typing import Any, Literal, NotRequired, cast
 
 import executing
 from typing_extensions import TypedDict
@@ -23,8 +23,12 @@ from .scrubbing import NOOP_SCRUBBER, BaseScrubber, MessageValueCleaner
 from .stack_info import warn_at_user_stacklevel
 from .utils import log_internal_error
 
-if TYPE_CHECKING or sys.version_info >= (3, 14):
+if sys.version_info >= (3, 14):
     from string.templatelib import Template
+
+    MessageTemplate = str | Template
+else:
+    MessageTemplate = str
 
 
 class LiteralChunk(TypedDict):
@@ -48,7 +52,7 @@ class ValueChunk(TypedDict):
 class ChunksFormatter(Formatter):
     def chunks(
         self,
-        format_string: str | Template,
+        format_string: MessageTemplate,
         kwargs: dict[str, Any],
         *,
         scrubber: BaseScrubber,
@@ -279,7 +283,7 @@ class ChunksFormatter(Formatter):
 chunks_formatter = ChunksFormatter()
 
 
-def logfire_format(format_string: str | Template, kwargs: dict[str, Any], scrubber: BaseScrubber) -> str:
+def logfire_format(format_string: MessageTemplate, kwargs: dict[str, Any], scrubber: BaseScrubber) -> str:
     result, _extra_attrs, _new_template = logfire_format_with_magic(
         format_string,
         kwargs,

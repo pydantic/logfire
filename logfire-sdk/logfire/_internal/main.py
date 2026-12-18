@@ -51,7 +51,7 @@ from .constants import (
     LevelName,
     log_level_attributes,
 )
-from .formatter import logfire_format, logfire_format_with_magic
+from .formatter import MessageTemplate, logfire_format, logfire_format_with_magic
 from .instrument import instrument
 from .json_encoder import logfire_json_dumps, numpy_scalar_to_python
 from .json_schema import (
@@ -232,7 +232,7 @@ class Logfire:
     # If any changes are made to this method, they may need to be reflected in `_fast_span` as well.
     def _span(
         self,
-        msg_template: str,
+        msg_template: MessageTemplate,
         attributes: dict[str, Any],
         *,
         _tags: Sequence[str] | None = None,
@@ -335,7 +335,7 @@ class Logfire:
 
     def trace(
         self,
-        msg_template: str,
+        msg_template: MessageTemplate,
         /,
         *,
         _tags: Sequence[str] | None = None,
@@ -369,7 +369,7 @@ class Logfire:
 
     def debug(
         self,
-        msg_template: str,
+        msg_template: MessageTemplate,
         /,
         *,
         _tags: Sequence[str] | None = None,
@@ -403,7 +403,7 @@ class Logfire:
 
     def info(
         self,
-        msg_template: str,
+        msg_template: MessageTemplate,
         /,
         *,
         _tags: Sequence[str] | None = None,
@@ -437,7 +437,7 @@ class Logfire:
 
     def notice(
         self,
-        msg_template: str,
+        msg_template: MessageTemplate,
         /,
         *,
         _tags: Sequence[str] | None = None,
@@ -471,7 +471,7 @@ class Logfire:
 
     def warning(
         self,
-        msg_template: str,
+        msg_template: MessageTemplate,
         /,
         *,
         _tags: Sequence[str] | None = None,
@@ -509,7 +509,7 @@ class Logfire:
 
     def error(
         self,
-        msg_template: str,
+        msg_template: MessageTemplate,
         /,
         *,
         _tags: Sequence[str] | None = None,
@@ -543,7 +543,7 @@ class Logfire:
 
     def fatal(
         self,
-        msg_template: str,
+        msg_template: MessageTemplate,
         /,
         *,
         _tags: Sequence[str] | None = None,
@@ -577,7 +577,7 @@ class Logfire:
 
     def exception(
         self,
-        msg_template: str,
+        msg_template: MessageTemplate,
         /,
         *,
         _tags: Sequence[str] | None = None,
@@ -603,7 +603,7 @@ class Logfire:
 
     def span(
         self,
-        msg_template: str,
+        msg_template: MessageTemplate,
         /,
         *,
         _tags: Sequence[str] | None = None,
@@ -625,7 +625,7 @@ class Logfire:
         ```
 
         Args:
-            msg_template: A string template for the span message. Passing another type emits a formatting
+            msg_template: A string or a t-string (Python 3.14+). Passing another type emits a formatting
                 warning and uses its `str()` representation without interpolating it.
             _span_name: The span name. If not provided, the `msg_template` will be used.
             _tags: An optional sequence of tags to include in the span.
@@ -761,7 +761,7 @@ class Logfire:
     def log(
         self,
         level: LevelName | int,
-        msg_template: str,
+        msg_template: MessageTemplate,
         attributes: dict[str, Any] | None = None,
         tags: Sequence[str] | None = None,
         exc_info: ExcInfo = False,
@@ -780,8 +780,8 @@ class Logfire:
 
         Args:
             level: The level of the log.
-            msg_template: A string message or template. Passing another type emits a formatting warning
-                and uses its `str()` representation without interpolating it.
+            msg_template: A string or a t-string (Python 3.14+). Passing another type emits a formatting
+                warning and uses its `str()` representation without interpolating it.
             attributes: The attributes to bind to the log.
             tags: An optional sequence of tags to include in the log.
             exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
