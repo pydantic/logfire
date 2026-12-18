@@ -70,7 +70,7 @@ def _spawn_command(cmd: list[str]) -> list[str]:
     """Wrap `cmd` in the handshake that holds the child back until it may be ptraced."""
     if not _ptrace_grant_needed():
         return cmd
-    return [sys.executable, '-c', _WAIT_THEN_EXEC, *cmd]
+    return [sys.executable, '-I', '-c', _WAIT_THEN_EXEC, *cmd]
 
 
 def _allow_ptrace_by(pid: int) -> None:
@@ -226,7 +226,7 @@ class ProfilingSupervisor:
     def _profiler_command(self, out: Path, pid: int, duration: int, rate: int) -> list[str]:
         """The command line running the profiler against `pid`, writing collapsed stacks to `out`."""
         return [
-            sys.executable, '-m', 'profiling.sampling', 'attach',
+            sys.executable, '-I', '-m', 'profiling.sampling', 'attach',
             '--collapsed', '--all-threads', '--mode', 'cpu',
             '-d', str(duration), '-r', str(rate),
             '-o', str(out), str(pid),
