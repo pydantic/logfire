@@ -1,0 +1,26 @@
+logfire-sdk/logfire/_internal/formatter.py
+  s_d096442b12b0ce::t_6780e9bf1cb80e 477-480
+tests/test_logfire.py
+  s_d096442b12b0ce::t_6780e9bf1cb80e 65-68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f25a385af22349eb4da6ee7205fcf36afb487608",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_d096442b12b0ce": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a288d5-b15e-7233-bc52-76e340c28255",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
