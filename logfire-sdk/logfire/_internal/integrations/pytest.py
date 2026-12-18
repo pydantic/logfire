@@ -437,7 +437,9 @@ def pytest_runtest_makereport(
     outcome = yield
     report: pytest.TestReport = outcome.get_result()
 
-    if report.when != 'call':
+    # A test can also fail or be skipped before its call phase, e.g. by a fixture error or a skip mark,
+    # and a passed test still fails if its teardown fails.
+    if report.when != 'call' and not (report.failed or (report.when == 'setup' and report.skipped)):
         return
 
     span = item.stash.get(_SPAN_KEY, None)
@@ -445,7 +447,8 @@ def pytest_runtest_makereport(
         return
 
     span.set_attribute('test.outcome', report.outcome)
-    span.set_attribute('test.duration_ms', report.duration * 1000)
+    if report.when == 'call':
+        span.set_attribute('test.duration_ms', report.duration * 1000)
 
     if report.failed:
         span.set_status(
