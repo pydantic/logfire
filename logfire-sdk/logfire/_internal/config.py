@@ -1881,10 +1881,17 @@ class LogfireConfig(_LogfireConfigData):
         self._variable_provider.shutdown(timeout_millis=remaining_ms())
         remaining = remaining_ms()
 
-        if self._profiling_supervisor is not None:
-            complete = self._profiling_supervisor.shutdown(timeout=remaining / 1000)
-            if complete:
-                self._profiling_supervisor = None
+        supervisor = self._profiling_supervisor
+        if supervisor is not None:
+            complete = supervisor.shutdown(timeout=remaining / 1000)
+            # A concurrent configure() may have installed a new supervisor while we waited.
+            # Never wait for its lock on shutdown (it may even be inherited after fork).
+            if complete and self._lock.acquire(blocking=False):
+                try:
+                    if self._profiling_supervisor is supervisor:
+                        self._profiling_supervisor = None
+                finally:
+                    self._lock.release()
             remaining = remaining_ms()
 
         forwarding_shutdown_result = self._otlp_forwarding.shutdown(remaining, drain_queued=flush)

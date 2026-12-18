@@ -604,6 +604,21 @@ def test_reconfigure_retries_timed_out_profiler_shutdown(monkeypatch: pytest.Mon
     assert GLOBAL_CONFIG._profiling_supervisor is None  # pyright: ignore[reportPrivateUsage]
 
 
+def test_shutdown_preserves_a_replacement_supervisor() -> None:
+    instance = logfire.configure(local=True, send_to_logfire=False, console=False, metrics=False)
+    original = _supervisor()
+    replacement = _supervisor()
+    instance.config._profiling_supervisor = original  # pyright: ignore[reportPrivateUsage]
+
+    def replace_while_stopping(timeout: float) -> bool:
+        instance.config._profiling_supervisor = replacement  # pyright: ignore[reportPrivateUsage]
+        return True
+
+    with patch.object(original, 'shutdown', side_effect=replace_while_stopping):
+        assert instance.shutdown()
+    assert instance.config._profiling_supervisor is replacement  # pyright: ignore[reportPrivateUsage]
+
+
 def test_configure_profiling_without_a_token_warns(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.delenv('LOGFIRE_TOKEN', raising=False)
     monkeypatch.delenv('LOGFIRE_API_KEY', raising=False)
