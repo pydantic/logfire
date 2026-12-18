@@ -1759,6 +1759,7 @@ class LogfireConfig(_LogfireConfigData):
             self._profiling_supervisor = ProfilingSupervisor(
                 profiles_exporter,
                 resource=resource_from_attributes(resource.attributes),
+                resource_schema_url=resource.schema_url,
                 scope_version=VERSION,
             )
             self._profiling_supervisor.start()

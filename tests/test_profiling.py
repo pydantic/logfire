@@ -233,7 +233,12 @@ def test_supervisor_disabled_without_profiler(monkeypatch: pytest.MonkeyPatch):
 def test_supervisor_profiles_and_exports(monkeypatch: pytest.MonkeyPatch):
     _enable_profiler(monkeypatch)
     session = _FakeSession(_FakeResponse(200))
-    supervisor = ProfilingSupervisor(ProfilesExporter(session, ENDPOINT), sample_rate_hz=1000, chunk_duration_seconds=1)
+    supervisor = ProfilingSupervisor(
+        ProfilesExporter(session, ENDPOINT),
+        resource_schema_url='https://example.org/schema',
+        sample_rate_hz=1000,
+        chunk_duration_seconds=1,
+    )
 
     exported = threading.Event()
     fixture_text = FIXTURE.read_text()
@@ -256,6 +261,7 @@ def test_supervisor_profiles_and_exports(monkeypatch: pytest.MonkeyPatch):
     [call] = session.calls
     reparsed = ExportProfilesServiceRequest()
     reparsed.ParseFromString(gzip.decompress(call['data']))
+    assert reparsed.resource_profiles[0].schema_url == 'https://example.org/schema'
     profile = reparsed.resource_profiles[0].scope_profiles[0].profiles[0]
     assert len(profile.samples) == 21
     assert profile.period == 1_000_000  # 1e9 ns / 1000 Hz

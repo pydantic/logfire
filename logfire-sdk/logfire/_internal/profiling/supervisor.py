@@ -96,12 +96,14 @@ class ProfilingSupervisor:
         exporter: ProfilesExporter,
         *,
         resource: Resource | None = None,
+        resource_schema_url: str = '',
         sample_rate_hz: int = 1000,
         chunk_duration_seconds: int = 60,
         scope_version: str = '',
     ) -> None:
         self._exporter = exporter
         self._resource = resource
+        self._resource_schema_url = resource_schema_url
         self._sample_rate_hz = sample_rate_hz
         self._chunk_duration = chunk_duration_seconds
         self._scope_version = scope_version
@@ -172,6 +174,7 @@ class ProfilingSupervisor:
         request = build_export_request(
             parse_collapsed(collapsed),
             resource=self._resource,
+            resource_schema_url=self._resource_schema_url,
             scope_version=self._scope_version,
             period_type='cpu',
             period_unit='nanoseconds',

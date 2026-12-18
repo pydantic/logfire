@@ -127,6 +127,7 @@ def build_export_request(
     stacks: Iterable[FoldedStack],
     *,
     resource: Resource | None = None,
+    resource_schema_url: str = '',
     scope_name: str = 'logfire.profiling',
     scope_version: str = '',
     sample_type: str = 'samples',
@@ -179,6 +180,7 @@ def build_export_request(
         resource_profiles=[
             pb.ResourceProfiles(
                 resource=resource or Resource(),
+                schema_url=resource_schema_url,
                 scope_profiles=[
                     pb.ScopeProfiles(
                         scope=InstrumentationScope(name=scope_name, version=scope_version),
