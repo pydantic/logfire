@@ -1,0 +1,24 @@
+docs/guides/onboarding-checklist/add-manual-tracing.md
+  s_e6a7edcf089295::t_c41fbb304ecdf4 134,136,138-139,142,145-149,153-156,161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "526223d92bc9ea2503fe58e5cd78748917510569",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_e6a7edcf089295": {
+      "agent_id": {
+        "tool": "github-copilot-jetbrains",
+        "id": "1797337825570",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
