@@ -1,0 +1,26 @@
+tests/test_fleet.py
+  s_8e20950852dcfe::t_db90ec17e042ce 112-131
+logfire-sdk/logfire/_internal/config.py
+  s_8e20950852dcfe::t_db90ec17e042ce 1697-1698
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c9bf206006360a4d8ff1f741638d1724cf942c36",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_8e20950852dcfe": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2888f-9f1c-7510-b032-94bdfd9fd791",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
