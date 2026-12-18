@@ -338,7 +338,9 @@ def logfire_format_with_magic(
     if type(format_string) is Template:
         from .t_strings import template_to_format_string
 
-        format_string = template_to_format_string(format_string)
+        template = template_to_format_string(format_string)
+        attrs = {name: item.value for item in format_string.interpolations if (name := item.expression.strip())}
+        return template, attrs, template
     return format_string, {}, format_string
 
 

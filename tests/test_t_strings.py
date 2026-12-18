@@ -5,6 +5,7 @@ from inline_snapshot import snapshot
 from opentelemetry.exporter.otlp.proto.common.trace_encoder import encode_spans
 
 import logfire
+from logfire._internal.formatter import FormattingFailedWarning
 from logfire.integrations.logging import LogfireLoggingHandler
 from logfire.testing import TestExporter
 from logfire.types import MessageTemplate
@@ -87,3 +88,22 @@ def test_template_with_supplied_message(exporter: TestExporter, use_handler: boo
         assert attributes['logfire.msg'] == "Payload [Scrubbed due to 'password']"
     else:
         assert attributes['logfire.msg'] == 'override'
+
+
+@pytest.mark.parametrize('use_span', [False, True])
+def test_template_format_failure_preserves_attributes(exporter: TestExporter, use_span: bool):
+    name = 'Alice'
+    total = None
+    message = t'{name} paid {total:.2f}'
+    with pytest.warns(FormattingFailedWarning, match='Error formatting field {total}'):
+        if use_span:
+            with logfire.span(message):
+                pass
+        else:
+            logfire.info(message)
+
+    [record] = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    attributes = record['attributes']
+    assert record['name'] == attributes['logfire.msg_template'] == attributes['logfire.msg'] == '{name} paid {total}'
+    assert attributes['name'] == 'Alice'
+    assert attributes['total'] == 'null'

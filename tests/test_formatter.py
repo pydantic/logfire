@@ -156,8 +156,14 @@ def test_template_string():
 def test_template_string_conversion_error():
     from string.templatelib import Interpolation, Template
 
+    value = BadRepr()
+    template = Template(Interpolation(value, ' a ', 'r'), Interpolation(2, 'b'))
     with warns_failed('Error converting field {a}: bad repr'):
-        assert logfire_format(Template(Interpolation(BadRepr(), ' a ', 'r')), {}, NOOP_SCRUBBER) == '{a}'
+        assert formatter.logfire_format_with_magic(template, {}, NOOP_SCRUBBER) == (
+            '{a}{b}',
+            {'a': value, 'b': 2},
+            '{a}{b}',
+        )
 
 
 @pytest.mark.skipif(sys.version_info < (3, 14), reason='template strings require Python 3.14')
