@@ -1534,6 +1534,115 @@ def test_instrument_other_callable(exporter: TestExporter):
 
 
 @pytest.mark.anyio
+async def test_instrument_callable_object_async(exporter: TestExporter):
+    class Handler:
+        async def __call__(self, a: int) -> int:
+            logfire.info('inside')
+            return a * 2
+
+    handler = logfire.instrument(record_return=True)(Handler())
+    assert await handler(3) == 6
+
+    inside, span = exporter.exported_spans_as_dict()
+    assert inside['attributes']['logfire.msg'] == 'inside'
+    assert inside['parent']['span_id'] == span['context']['span_id']
+    assert span['attributes']['return'] == 6
+
+
+@pytest.mark.anyio
+async def test_instrument_callable_object_async_exception(exporter: TestExporter):
+    class Handler:
+        async def __call__(self) -> None:
+            raise ValueError('bad')
+
+    handler = logfire.instrument()(Handler())
+    with pytest.raises(ValueError, match='bad'):
+        await handler()
+
+    [span] = exporter.exported_spans_as_dict()
+    assert span['attributes']['logfire.level_num'] == 17
+    [event] = span['events']
+    assert event['attributes']['exception.type'] == 'ValueError'
+
+
+def test_instrument_callable_object_generator(exporter: TestExporter):
+    class Gen:
+        def __call__(self, n: int) -> Generator[int, None, None]:
+            logfire.info('inside gen')
+            yield n
+            yield n + 1
+
+    gen = logfire.instrument(allow_generator=True)(Gen())
+    assert list(gen(1)) == [1, 2]
+
+    inside, span = exporter.exported_spans_as_dict()
+    assert inside['attributes']['logfire.msg'] == 'inside gen'
+    assert inside['parent']['span_id'] == span['context']['span_id']
+
+
+@pytest.mark.anyio
+async def test_instrument_callable_object_async_generator(exporter: TestExporter):
+    class AsyncGen:
+        async def __call__(self, n: int) -> AsyncGenerator[int, None]:
+            logfire.info('inside async gen')
+            yield n
+
+    agen = logfire.instrument(allow_generator=True)(AsyncGen())
+    assert [value async for value in agen(5)] == [5]
+
+    inside, span = exporter.exported_spans_as_dict()
+    assert inside['attributes']['logfire.msg'] == 'inside async gen'
+    assert inside['parent']['span_id'] == span['context']['span_id']
+
+
+@pytest.mark.anyio
+async def test_instrument_partial_callable_object_async(exporter: TestExporter):
+    class Handler:
+        async def __call__(self, a: int, b: int) -> int:
+            logfire.info('inside partial')
+            return a + b
+
+    handler = logfire.instrument(record_return=True)(partial(Handler(), 3))
+    assert await handler(4) == 7
+
+    inside, span = exporter.exported_spans_as_dict()
+    assert inside['attributes']['logfire.msg'] == 'inside partial'
+    assert inside['parent']['span_id'] == span['context']['span_id']
+    assert span['attributes']['return'] == 7
+
+
+def test_instrument_partial_sync_function(exporter: TestExporter):
+    def add(a: int, b: int) -> int:
+        logfire.info('inside sync partial')
+        return a + b
+
+    fn = logfire.instrument(record_return=True)(partial(add, 3))
+    assert fn(4) == 7
+
+    inside, span = exporter.exported_spans_as_dict()
+    assert inside['attributes']['logfire.msg'] == 'inside sync partial'
+    assert inside['parent']['span_id'] == span['context']['span_id']
+    assert span['attributes']['return'] == 7
+
+
+@pytest.mark.anyio
+async def test_instrument_callable_object_staticmethod_async(exporter: TestExporter):
+    class Handler:
+        @staticmethod
+        async def __call__(a: int) -> int:
+            logfire.info('inside staticmethod')
+            return a * 3
+
+    handler = logfire.instrument(record_return=True)(Handler())
+    assert await handler(4) == 12
+
+    inside, span = exporter.exported_spans_as_dict()
+    assert inside['attributes']['logfire.msg'] == 'inside staticmethod'
+    assert inside['parent']['span_id'] == span['context']['span_id']
+    assert span['attributes']['return'] == 12
+
+
+@pytest.mark.anyio
 async def test_instrument_async_generator_warning(exporter: TestExporter):
     async def foo():
         yield 1
