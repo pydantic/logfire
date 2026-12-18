@@ -47,6 +47,7 @@ class ProfilesExporter:
         *,
         headers: Mapping[str, str] | None = None,
         timeout: float = 10.0,
+        use_gzip: bool = True,
     ) -> None:
         self._session = session
         self._endpoint = endpoint
@@ -54,15 +55,18 @@ class ProfilesExporter:
         # send them with each request so this exporter works with any session.
         self._headers = {
             'Content-Type': 'application/x-protobuf',
-            'Content-Encoding': 'gzip',
+            **({'Content-Encoding': 'gzip'} if use_gzip else {}),
             **(headers or {}),
         }
         self._timeout = timeout
+        self._use_gzip = use_gzip
 
     def export(self, request: ExportProfilesServiceRequest) -> bool:
-        """Serialize, gzip and POST the request. Returns True on a 2xx response."""
+        """Serialize and POST the request. Returns True on a 2xx response."""
         try:
-            payload = gzip.compress(request.SerializeToString())
+            payload = request.SerializeToString()
+            if self._use_gzip:
+                payload = gzip.compress(payload)
             response = self._session.post(
                 self._endpoint,
                 data=payload,

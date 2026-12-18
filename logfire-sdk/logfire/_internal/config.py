@@ -1514,7 +1514,7 @@ class LogfireConfig(_LogfireConfigData):
                             from .profiling.exporter import PROFILES_PATH, ProfilesExporter
 
                             profiles_exporter = ProfilesExporter(
-                                session, urljoin(base_url, PROFILES_PATH), headers=headers
+                                session, urljoin(base_url, PROFILES_PATH), headers=headers, use_gzip=not use_zstd
                             )
                         span_exporter = BodySizeCheckingOTLPSpanExporter(
                             endpoint=urljoin(base_url, '/v1/traces'),
