@@ -1754,6 +1754,7 @@ class LogfireConfig(_LogfireConfigData):
                 session, base_url, headers, use_zstd = profile_destination
                 supervisor = ProfilingSupervisor(
                     ProfilesExporter(session, urljoin(base_url, PROFILES_PATH), headers=headers, use_gzip=not use_zstd),
+                    config_ref=weakref.ref(self),
                     api_key_write_access=self._api_key_write_access,
                     resource=resource_from_attributes(resource.attributes),
                     resource_schema_url=resource.schema_url,

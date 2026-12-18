@@ -7,11 +7,13 @@ Fixture `tachyon_demo.collapsed` is real output from the Python 3.15
 from __future__ import annotations
 
 import ctypes
+import gc
 import gzip
 import os
 import sys
 import threading
 import time
+import weakref
 from email.message import Message
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -516,6 +518,36 @@ def test_configure_wires_profiling(monkeypatch: pytest.MonkeyPatch):
 
     logfire_instance.shutdown(flush=False)
     assert logfire_instance.config._profiling_supervisor is None  # pyright: ignore[reportPrivateUsage]
+
+
+def test_profiler_discards_capture_when_local_config_is_collected() -> None:
+    with (
+        patch.object(LogfireConfig, '_initialize_credentials_from_token', return_value=None),
+        patch.object(ProfilingSupervisor, 'start', return_value=True),
+        # The test environment loads a Lambda client whose flush hooks retain the config.
+        patch.object(LogfireConfig, '_ensure_flush_after_aws_lambda'),
+    ):
+        instance = logfire.configure(
+            local=True,
+            token='pylf_v1_us_token',
+            send_to_logfire=True,
+            console=False,
+            metrics=False,
+            advanced=logfire.AdvancedOptions(profiling=True, emit_configuration_span=False),
+        )
+        wait_for_check_token_thread()
+    supervisor = instance.config._profiling_supervisor  # pyright: ignore[reportPrivateUsage]
+    assert supervisor is not None
+    config_ref = weakref.ref(instance.config)
+    del instance
+    gc.collect()
+    assert config_ref() is None
+    with (
+        patch.object(supervisor, '_capture_chunk', return_value=FIXTURE.read_text()),
+        patch.object(ProfilesExporter, 'export') as export,
+    ):
+        assert not supervisor._run_once(os.getpid())  # pyright: ignore[reportPrivateUsage]
+        export.assert_not_called()
 
 
 def test_rejected_api_key_stops_profiling(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

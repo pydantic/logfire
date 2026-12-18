@@ -21,7 +21,9 @@ import tempfile
 import threading
 import time
 import warnings
+import weakref
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from opentelemetry.proto.resource.v1.resource_pb2 import Resource
 
@@ -32,6 +34,9 @@ from ..stack_info import warn_at_user_stacklevel
 from .collapsed import parse_collapsed
 from .exporter import ProfilesExporter
 from .otlp import MIN_PROTO_VERSION, build_export_request, profiles_proto_is_current
+
+if TYPE_CHECKING:
+    from ..config import LogfireConfig
 
 # prctl(PR_SET_PTRACER, <pid>) lets that one process ptrace us without root -
 # which is what the profiler child needs on Linux under the common Yama
@@ -98,6 +103,7 @@ class ProfilingSupervisor:
         self,
         exporter: ProfilesExporter,
         *,
+        config_ref: weakref.ReferenceType[LogfireConfig] | None = None,
         api_key_write_access: ApiKeyWriteAccess | None = None,
         resource: Resource | None = None,
         resource_schema_url: str = '',
@@ -107,6 +113,7 @@ class ProfilingSupervisor:
     ) -> None:
         self._owner_pid = os.getpid()
         self._exporter = exporter
+        self._config_ref = config_ref
         self._api_key_write_access = api_key_write_access
         self._resource = resource
         self._resource_schema_url = resource_schema_url
@@ -190,6 +197,10 @@ class ProfilingSupervisor:
         start_time = time.time_ns()
         collapsed = self._capture_chunk(pid, self._chunk_duration, self._sample_rate_hz)
         if collapsed is None:
+            return False
+        # The worker keeps this supervisor alive even after the last local Logfire
+        # instance goes away. Drop its capture and stop before exporting anything.
+        if self._config_ref is not None and self._config_ref() is None:
             return False
         # The SDK checks a fallback API key in parallel with the first capture.
         # It already warned on rejection. Discard the chunk and stop sampling.
