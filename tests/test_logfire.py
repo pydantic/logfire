@@ -62,9 +62,10 @@ def test_log_methods_without_kwargs(method: str):
     assert warning.filename.endswith('test_logfire.py')
     assert str(warning.message) == snapshot("""\
 
-    Ensure you are either:
-      (1) passing an f-string directly, with inspect_arguments enabled and working, or
-      (2) passing a literal `str.format`-style template, not a preformatted string.
+    Pass a supported message template:
+      (1) a t-string on Python 3.14 or later,
+      (2) an f-string passed directly with inspect_arguments enabled and working, or
+      (3) a literal `str.format`-style template, not a preformatted string.
     See https://pydantic.dev/docs/logfire/instrument/python/add-manual-tracing/#messages-and-span-names.
     The problem was: The field {foo} is not defined.\
 """)

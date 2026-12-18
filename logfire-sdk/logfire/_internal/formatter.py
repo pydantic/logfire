@@ -474,9 +474,10 @@ class FormattingFailedWarning(UserWarning):
 def warn_formatting(msg: str):
     warn_at_user_stacklevel(
         f'\n'
-        f'    Ensure you are either:\n'
-        '      (1) passing an f-string directly, with inspect_arguments enabled and working, or\n'
-        '      (2) passing a literal `str.format`-style template, not a preformatted string.\n'
+        f'    Pass a supported message template:\n'
+        '      (1) a t-string on Python 3.14 or later,\n'
+        '      (2) an f-string passed directly with inspect_arguments enabled and working, or\n'
+        '      (3) a literal `str.format`-style template, not a preformatted string.\n'
         '    See https://pydantic.dev/docs/logfire/instrument/python/add-manual-tracing/#messages-and-span-names.\n'
         f'    The problem was: {msg}',
         category=FormattingFailedWarning,
