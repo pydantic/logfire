@@ -158,9 +158,9 @@ Contrary to the previous section, this _will_ work well in Python 3.11+ because 
 
 ## Keep attributes with t-strings (Python 3.14+)
 
-Use a template string (t-string) to build a message now and log it later.
+On Python 3.14 and later, prefer template strings (t-strings) for log and span messages.
 Python evaluates each expression once and keeps its value with the template.
-Logfire can read those values even when you disable argument inspection.
+Logfire can read those values even if you store the message for later or disable argument inspection.
 
 ```python skip="true" skip-reason="requires-python-3.14"
 import logfire
