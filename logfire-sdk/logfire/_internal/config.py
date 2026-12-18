@@ -345,10 +345,20 @@ class AdvancedOptions:
     """
 
     profiling: bool = False
-    """**Experimental.** Set to `True` to continuously profile this process with the Python 3.15+
-    sampling profiler and send CPU profiles to Logfire. On older Python versions or unsupported
-    platforms, Logfire warns and disables profiling. Profiling is also disabled when Fleet
-    manages the SDK because Fleet cannot yet apply policies to profiles.
+    """**Experimental, off by default.** Set to `True` to send CPU profiles to the first configured
+    Logfire project. Use Python 3.15+ and install the `profiling` extra for compatible OpenTelemetry
+    bindings. This option may change or be removed.
+
+    A child process samples all threads at 1,000 Hz in 60-second intervals, even with `local=True`.
+    On Linux with Yama, the profiler replaces the application's ptrace exception. This can break
+    crash reporting. Stopping the profiler does not restore the previous exception.
+
+    Profiles include file and function names, line numbers, thread IDs, and resource attributes.
+    Logfire's scrubbing and trace sampling settings do not apply. Enable profiling on only one
+    instance per process and call its `shutdown()` to stop. Workers must opt in separately.
+
+    Logfire warns and disables profiling if it cannot attach or if Fleet manages this configuration.
+    If Fleet fails to start, the SDK runs unmanaged and can send profiles.
     """
 
     def generate_base_url(self, token: str, warn_unknown_region: bool = True) -> str:
@@ -612,7 +622,8 @@ def configure(
             If `if-token-present` is provided, logs will only be sent if a token is present.
 
         token: The project write token(s). Can be a single token string or a list of tokens to send data
-            to multiple projects simultaneously (useful for project migration).
+            to multiple projects simultaneously (useful for project migration). Experimental CPU profiles
+            go only to the first token.
 
             Defaults to the `LOGFIRE_TOKEN` environment variable (supports comma-separated tokens).
 
@@ -696,7 +707,8 @@ def configure(
             settings, and where Fleet can't be joined it warns and the SDK runs unmanaged.
 
             Defaults to the `LOGFIRE_FLEET` environment variable, otherwise `False`.
-        advanced: Advanced options primarily used for testing by Logfire developers.
+        advanced: Advanced options including experimental CPU profiling. Review the process-wide
+            effects in [`AdvancedOptions`][logfire.AdvancedOptions] before enabling profiling.
     """
     from .. import DEFAULT_LOGFIRE_INSTANCE, Logfire
 
@@ -1861,7 +1873,7 @@ class LogfireConfig(_LogfireConfigData):
         return CheckSuppressInstrumentationProcessorWrapper(MainSpanProcessorWrapper(completed, self.scrubber))
 
     def force_flush(self, timeout_millis: int = 30_000) -> bool:
-        """Force flush all telemetry and forwarding pipelines.
+        """Flush traces, logs, metrics, and forwarding pipelines without interrupting CPU profiling.
 
         Args:
             timeout_millis: The timeout in milliseconds.
@@ -1878,7 +1890,7 @@ class LogfireConfig(_LogfireConfigData):
         return all(result is not False for result in results)
 
     def shutdown(self, timeout_millis: int = 30_000, flush: bool = True) -> bool:
-        """Shut down variables, forwarding, traces, logs, and metrics."""
+        """Shut down variables, profiling, forwarding, traces, logs, and metrics."""
         start = time.monotonic()
 
         def remaining_ms() -> int:
