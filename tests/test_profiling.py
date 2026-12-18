@@ -641,6 +641,14 @@ def test_profiler_available_survives_a_broken_import_system(monkeypatch: pytest.
     assert profiler_available() is False
 
 
+def test_shutdown_ignores_inherited_profiler(monkeypatch: pytest.MonkeyPatch):
+    supervisor = _supervisor()
+    child_pid = os.getpid() + 1
+    monkeypatch.setattr(os, 'getpid', lambda: child_pid)
+    assert supervisor.shutdown()
+    assert not supervisor._stop.is_set()  # pyright: ignore[reportPrivateUsage]
+
+
 def test_shutdown_terminates_a_running_profiler(monkeypatch: pytest.MonkeyPatch):
     _enable_profiler(monkeypatch)
     supervisor = _supervisor()

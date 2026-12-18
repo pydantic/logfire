@@ -101,6 +101,7 @@ class ProfilingSupervisor:
         chunk_duration_seconds: int = 60,
         scope_version: str = '',
     ) -> None:
+        self._owner_pid = os.getpid()
         self._exporter = exporter
         self._resource = resource
         self._resource_schema_url = resource_schema_url
@@ -135,6 +136,8 @@ class ProfilingSupervisor:
 
     def shutdown(self, timeout: float = 5.0) -> bool:
         """Stop profiling and return whether the background thread has exited."""
+        if os.getpid() != self._owner_pid:
+            return True  # Inherited locks may be held by threads that only exist in the parent.
         self._stop.set()
         with self._lock:
             proc = self._proc
