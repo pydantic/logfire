@@ -33,6 +33,7 @@ from opentelemetry.trace import SpanContext, SpanKind
 from opentelemetry.util import types as otel_types
 from typing_extensions import ParamSpec
 
+from ..types import MessageTemplate
 from ..version import VERSION
 from . import async_
 from .auto_trace import AutoTraceModule, install_auto_tracing
@@ -51,7 +52,7 @@ from .constants import (
     LevelName,
     log_level_attributes,
 )
-from .formatter import MessageTemplate, logfire_format, logfire_format_with_magic
+from .formatter import logfire_format, logfire_format_with_magic
 from .instrument import instrument
 from .json_encoder import logfire_json_dumps, numpy_scalar_to_python
 from .json_schema import (

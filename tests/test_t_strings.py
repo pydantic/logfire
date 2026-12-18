@@ -2,11 +2,12 @@ from inline_snapshot import snapshot
 
 import logfire
 from logfire.testing import TestExporter
+from logfire.types import MessageTemplate
 
 
 def test_stored_template(exporter: TestExporter):
     total = 12.345
-    message = t'Order total: {total:.2f}'
+    message: MessageTemplate = t'Order total: {total:.2f}'
     total = 99
     logfire.info(message)
 

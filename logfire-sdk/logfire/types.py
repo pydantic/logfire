@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -17,6 +18,20 @@ from logfire._internal.stack_info import warn_at_user_stacklevel
 from logfire._internal.tracer import get_parent_span
 from logfire._internal.utils import canonicalize_exception_traceback
 from logfire.exceptions import LogfireServerWarning
+
+if sys.version_info >= (3, 14):
+    from string.templatelib import Template
+
+    MessageTemplate = str | Template
+    """A message passed to a logging method or `logfire.span()`.
+
+    On Python 3.14 and later, prefer a template string (t-string) such as `t'Hello {name}'`.
+    Logfire records the expression values as attributes without inspecting the source code.
+    All supported Python versions accept a string such as `'Hello {name}'` with `name` passed
+    as a keyword argument.
+    """
+else:
+    MessageTemplate = str
 
 if TYPE_CHECKING:
     from opentelemetry.sdk.trace import ReadableSpan, Span

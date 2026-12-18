@@ -18,6 +18,7 @@ from typing_extensions import TypedDict
 
 import logfire
 
+from ..types import MessageTemplate
 from .ast_utils import CallNodeFinder, get_node_source_text
 from .scrubbing import NOOP_SCRUBBER, BaseScrubber, MessageValueCleaner
 from .stack_info import warn_at_user_stacklevel
@@ -25,11 +26,8 @@ from .utils import log_internal_error
 
 if sys.version_info >= (3, 14):
     from string.templatelib import Template
-
-    MessageTemplate = str | Template
 else:
     Template = None
-    MessageTemplate = str
 
 
 class LiteralChunk(TypedDict):
