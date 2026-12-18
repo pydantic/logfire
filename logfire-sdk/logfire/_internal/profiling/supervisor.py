@@ -193,8 +193,8 @@ class ProfilingSupervisor:
     def _capture_chunk(self, pid: int, duration: int, rate: int) -> str | None:
         """Run one profiler subprocess; return collapsed-stack text, or None on failure.
 
-        The profiler exits 0 even when it cannot read the target's memory, so
-        success is judged by whether non-empty output was actually written.
+        An idle interval can produce an empty file. A missing file indicates
+        failure even when the profiler exits successfully.
         """
         with tempfile.TemporaryDirectory(prefix='logfire-profiling-') as tmp:
             out = Path(tmp) / 'chunk.collapsed'
@@ -226,8 +226,8 @@ class ProfilingSupervisor:
                 with self._lock:
                     self._proc = None
 
-            if not out.exists() or out.stat().st_size == 0:
-                if not self._stop.is_set():  # an empty file during shutdown is expected
+            if proc.returncode != 0 or not out.exists():
+                if not self._stop.is_set():  # termination during shutdown is expected
                     warnings.warn(f'Logfire profiling: profiler produced no data. {stderr.strip()[:300]}')
                 return None
             return out.read_text()

@@ -277,10 +277,13 @@ def test_supervisor_skips_empty_chunks(monkeypatch: pytest.MonkeyPatch):
     def fake_capture(pid: int, duration: int, rate: int) -> str | None:
         calls.append(pid)
         if len(calls) == 1:
-            return ''
+            return capture(pid, duration, rate)
         resumed.set()
         return None
 
+    script = 'import pathlib, sys; pathlib.Path(sys.argv[1]).touch()'
+    _run_fake_profiler(supervisor, monkeypatch, [sys.executable, '-c', script, '{out}'])
+    capture = supervisor._capture_chunk  # pyright: ignore[reportPrivateUsage]
     monkeypatch.setattr(supervisor, '_capture_chunk', fake_capture)
     resumed = threading.Event()
     assert supervisor.start()
