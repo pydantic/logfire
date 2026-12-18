@@ -93,6 +93,22 @@ def _chain(exporter: Any) -> list[str]:
     return names
 
 
+def test_fleet_disables_profiling(
+    fleet_client: tuple[list[Any], list[dict[str, Any]]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(LogfireConfig, '_initialize_credentials_from_token', lambda *args: None)  # type: ignore
+    with pytest.warns(LogfireFleetWarning, match='Profiling is disabled'):
+        logfire.configure(
+            send_to_logfire=True,
+            token='pylf_v1_us_token',
+            console=False,
+            fleet=FleetOptions(endpoint='https://fleet.example.com/v1/opamp'),
+            advanced=logfire.AdvancedOptions(profiling=True),
+        )
+    wait_for_check_token_thread()
+    assert GLOBAL_CONFIG._profiling_supervisor is None  # pyright: ignore[reportPrivateUsage]
+
+
 def test_fleet_puts_the_policy_where_it_acts(
     fleet_client: tuple[list[Any], list[dict[str, Any]]], monkeypatch: pytest.MonkeyPatch
 ) -> None:

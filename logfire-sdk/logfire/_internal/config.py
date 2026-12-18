@@ -348,7 +348,8 @@ class AdvancedOptions:
     profiling: bool = False
     """**Experimental.** Set to `True` to continuously profile this process with the Python 3.15+
     sampling profiler and send CPU profiles to Logfire. On older Python versions or unsupported
-    platforms, Logfire warns and disables profiling.
+    platforms, Logfire warns and disables profiling. Profiling is also disabled when Fleet
+    manages the SDK because Fleet cannot yet apply policies to profiles.
     """
 
     def generate_base_url(self, token: str, warn_unknown_region: bool = True) -> str:
@@ -1743,7 +1744,12 @@ class LogfireConfig(_LogfireConfigData):
         if self._profiling_supervisor is not None:
             return  # A timed-out supervisor still owns the profiler subprocess.
 
-        if profiles_exporter is not None:
+        if self.advanced.profiling and fleet is not None:
+            warn_at_user_stacklevel(
+                'Logfire Fleet does not yet support profile policies. Profiling is disabled.',
+                category=LogfireFleetWarning,
+            )
+        elif profiles_exporter is not None:
             from .profiling.otlp import resource_from_attributes
             from .profiling.supervisor import ProfilingSupervisor
 
