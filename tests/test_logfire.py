@@ -1596,6 +1596,53 @@ async def test_instrument_callable_object_async_generator(exporter: TestExporter
 
 
 @pytest.mark.anyio
+async def test_instrument_partial_callable_object_async(exporter: TestExporter):
+    class Handler:
+        async def __call__(self, a: int, b: int) -> int:
+            logfire.info('inside partial')
+            return a + b
+
+    handler = logfire.instrument(record_return=True)(partial(Handler(), 3))
+    assert await handler(4) == 7
+
+    inside, span = exporter.exported_spans_as_dict()
+    assert inside['attributes']['logfire.msg'] == 'inside partial'
+    assert inside['parent']['span_id'] == span['context']['span_id']
+    assert span['attributes']['return'] == 7
+
+
+def test_instrument_partial_sync_function(exporter: TestExporter):
+    def add(a: int, b: int) -> int:
+        logfire.info('inside sync partial')
+        return a + b
+
+    fn = logfire.instrument(record_return=True)(partial(add, 3))
+    assert fn(4) == 7
+
+    inside, span = exporter.exported_spans_as_dict()
+    assert inside['attributes']['logfire.msg'] == 'inside sync partial'
+    assert inside['parent']['span_id'] == span['context']['span_id']
+    assert span['attributes']['return'] == 7
+
+
+@pytest.mark.anyio
+async def test_instrument_callable_object_staticmethod_async(exporter: TestExporter):
+    class Handler:
+        @staticmethod
+        async def __call__(a: int) -> int:
+            logfire.info('inside staticmethod')
+            return a * 3
+
+    handler = logfire.instrument(record_return=True)(Handler())
+    assert await handler(4) == 12
+
+    inside, span = exporter.exported_spans_as_dict()
+    assert inside['attributes']['logfire.msg'] == 'inside staticmethod'
+    assert inside['parent']['span_id'] == span['context']['span_id']
+    assert span['attributes']['return'] == 12
+
+
+@pytest.mark.anyio
 async def test_instrument_async_generator_warning(exporter: TestExporter):
     async def foo():
         yield 1
