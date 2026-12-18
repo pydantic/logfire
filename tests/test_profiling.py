@@ -12,8 +12,12 @@ import os
 import sys
 import threading
 import time
+from email.message import Message
+from functools import partial
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, TypedDict
+from queue import Queue
+from typing import Any, Literal, TypedDict
 
 import pytest
 from dirty_equals import IsStr
@@ -667,3 +671,96 @@ def test_profiling_is_not_inherited_by_process_pool_workers():
     # Otherwise every worker in a pool would start its own profiler subprocess.
     assert serialized is not None
     assert 'profiling' not in serialized
+
+
+@pytest.mark.skipif(
+    sys.version_info < (3, 15) or sys.platform != 'linux', reason='unprivileged Tachyon attach on Linux'
+)
+@requires_current_proto
+@pytest.mark.parametrize('compression', ['gzip', 'zstd'])
+def test_profiling_end_to_end(monkeypatch: pytest.MonkeyPatch, compression: Literal['gzip', 'zstd']) -> None:
+    posts: Queue[tuple[str, Message, bytes]] = Queue()
+
+    class Collector(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b'{"project_name":"local","project_url":""}')
+
+        def do_POST(self) -> None:
+            body = self.rfile.read(int(self.headers['Content-Length']))
+            self.send_response(200)
+            self.end_headers()
+            posts.put((self.path, self.headers, body))
+
+    # Keep the real attach, capture and export loop, shortening only the usual minute-long chunk.
+    monkeypatch.setattr(
+        'logfire._internal.profiling.supervisor.ProfilingSupervisor',
+        partial(ProfilingSupervisor, chunk_duration_seconds=1),
+    )
+
+    def profiled_workload() -> None:
+        deadline = time.monotonic() + 15
+        while posts.qsize() < 2 and time.monotonic() < deadline:
+            sum(i * i for i in range(1000))
+
+    with ThreadingHTTPServer(('127.0.0.1', 0), Collector) as server:
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            instance = logfire.configure(
+                local=True,
+                send_to_logfire=True,
+                token='pylf_v1_us_token',
+                service_name='profile-test',
+                profiling=True,
+                console=False,
+                metrics=False,
+                advanced=logfire.AdvancedOptions(
+                    base_url=f'http://127.0.0.1:{server.server_port}', compression=compression
+                ),
+            )
+            try:
+                profiled_workload()
+            finally:
+                instance.shutdown()
+        finally:
+            server.shutdown()
+            thread.join()
+
+    assert posts.qsize() >= 2
+    profiles: list[profiles_pb2.Profile] = []
+    for _ in range(2):
+        path, headers, body = posts.get_nowait()
+        assert path == '/v1development/profiles'
+        assert headers['Authorization'] == 'pylf_v1_us_token'
+        assert headers['Content-Type'] == 'application/x-protobuf'
+        assert headers['Content-Encoding'] == compression
+        if sys.version_info >= (3, 14) and compression == 'zstd':
+            from compression.zstd import decompress
+
+            payload = decompress(body)
+        else:
+            payload = gzip.decompress(body)
+        request = ExportProfilesServiceRequest.FromString(payload)
+        [resource] = request.resource_profiles
+        assert any(
+            a.key == 'service.name' and a.value.string_value == 'profile-test' for a in resource.resource.attributes
+        )
+        [scope] = resource.scope_profiles
+        assert scope.scope.name == 'logfire.profiling'
+        [profile] = scope.profiles
+        assert profile.duration_nano == 1_000_000_000
+        assert profile.period == 1_000_000
+        assert any(
+            sample.values[0] > 0
+            and any(
+                f'test_profiling.py:{profiled_workload.__qualname__}:' in frame
+                for frame in _resolve_sample(request, sample)
+            )
+            for sample in profile.samples
+        )
+        profiles.append(profile)
+
+    assert profiles[0].profile_id != profiles[1].profile_id
+    assert profiles[0].time_unix_nano < profiles[1].time_unix_nano
