@@ -17,8 +17,10 @@ Each link says why it's here.
 
 3. **Tie changes back to usage**: every managed-variable resolution is recorded in your traces. That means you can correlate a flag or prompt change directly with what happened next (the basis for A/B tests and online experiments) using the same data your app already sends. See [Explore](../guides/web-ui/explore.md) to query that data in SQL and [Dashboards](../guides/web-ui/dashboards.md) to watch it over time.
 
-!!! note "Product analytics, session replay, and real-user monitoring"
-    Deeper product analytics, real-user monitoring (RUM, seeing performance and behavior from the actual browser) and session replay are on the roadmap and currently available to design partners. If that's what you need, [get in touch](../help.md).
+4. **[Monitor your frontend](../guides/web-ui/frontend.md)**: see page loads, Core Web Vitals (loading, responsiveness, and visual stability), slow API calls, heavy resources, and browser errors across real user traffic.
+
+!!! note "Session replay"
+    [Session replay](../guides/web-ui/session-replays.md) is in early access. [Contact Pydantic](https://pydantic.dev/contact) if you are interested in session replay.
 
 ## No code required
 

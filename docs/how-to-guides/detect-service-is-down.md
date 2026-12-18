@@ -54,11 +54,13 @@ WHERE
 
 This query will return `backend is down` if the `/health` endpoint on the `'backend'` service is not called.
 
-On the "Alert Parameters", we want to be notified as soon as possible, so we should execute the query `"every minute"`,
-include rows from `"the last minute"`, and notify us if `"the query's results change"`.
+Under **When this alert fires**, we want to be notified as soon as possible. So set **Check every** to the shortest interval
+that your plan allows, set **Look at rows from** to the same length of time, and set **Fire when** to **the query's results change**.
+The shortest interval is 10 minutes on the Personal plan, 5 minutes on Team and Growth, and 1 minute on Enterprise.
 
-Then you need to set up a channel to send this notification, which can be a Slack channel or a webhook.
-See more about it on the [alerts documentation](../guides/web-ui/alerts.md).
+Then you need to set up a channel to send this notification. On the Personal plan, this is an email to the members of your
+organization. On the Team plan and above, it can also be a Slack channel or a webhook.
+See [Plan limits](../guides/web-ui/alerts.md#plan-limits) in the alerts documentation.
 
 [FastAPI application]: ../integrations/web-frameworks/fastapi.md
 [let us know]: ../help.md

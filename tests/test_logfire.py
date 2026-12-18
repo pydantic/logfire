@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import asyncio
 import inspect
 import os
 import re
 import sys
 import warnings
-from collections.abc import Callable
+from collections.abc import AsyncGenerator, Callable, Generator
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
@@ -18,7 +19,9 @@ import cloudpickle
 import pytest
 from dirty_equals import IsInt, IsJson, IsStr
 from inline_snapshot import Is, snapshot
+from opentelemetry.exporter.otlp.proto.common.trace_encoder import encode_spans
 from opentelemetry.metrics import get_meter
+from opentelemetry.propagate import inject
 from opentelemetry.proto.common.v1.common_pb2 import AnyValue
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 from opentelemetry.sdk.trace import ReadableSpan
@@ -26,6 +29,7 @@ from opentelemetry.sdk.trace.export import BatchSpanProcessor, SimpleSpanProcess
 from opentelemetry.trace import INVALID_SPAN, SpanKind, StatusCode, get_current_span, get_tracer
 from pydantic import BaseModel, __version__ as pydantic_version
 from pydantic_core import ValidationError
+from wrapt import ObjectProxy
 
 import logfire
 from logfire import Logfire, suppress_instrumentation
@@ -486,6 +490,22 @@ def test_span_missing_template_field() -> None:
     assert warning.filename.endswith('test_logfire.py')
 
 
+def test_non_string_message_is_literal_and_otlp_encodable(exporter: TestExporter) -> None:
+    message: Any = ObjectProxy('literal {value}')
+    with pytest.warns(FormattingFailedWarning):
+        logfire.info(message, value='must not interpolate')
+
+    encoded = encode_spans(exporter.exported_spans)
+    encoded.SerializeToString()
+    [resource] = encoded.resource_spans
+    [scope] = resource.scope_spans
+    [span] = scope.spans
+    assert span.name == 'literal {value}'
+    attributes = {attribute.key: attribute.value for attribute in span.attributes}
+    assert attributes[ATTRIBUTES_MESSAGE_KEY].string_value == 'literal {value}'
+    assert attributes[ATTRIBUTES_MESSAGE_TEMPLATE_KEY].string_value == 'literal {value}'
+
+
 def test_span_with_kwargs(exporter: TestExporter) -> None:
     with logfire.span('test {name=} {number}', _span_name='test span', name='foo', number=3, extra='extra') as s:
         pass
@@ -825,6 +845,30 @@ def test_log_equals(exporter: TestExporter) -> None:
     )
 
 
+@pytest.mark.parametrize(('span_name', 'expected_name'), [('custom name', 'custom name'), ('', 'message {value}')])
+def test_log_span_name(exporter: TestExporter, span_name: str, expected_name: str) -> None:
+    logfire.log('info', 'message {value}', {'value': 42}, _span_name=span_name)
+
+    span = exporter.exported_spans[0]
+    assert span.name == expected_name
+    assert span.attributes is not None
+    assert span.attributes[ATTRIBUTES_MESSAGE_TEMPLATE_KEY] == 'message {value}'
+    assert span.attributes[ATTRIBUTES_MESSAGE_KEY] == 'message 42'
+
+
+@pytest.mark.parametrize(
+    'method_name', ['trace', 'debug', 'info', 'notice', 'warning', 'warn', 'error', 'fatal', 'exception']
+)
+def test_logging_method_span_name(exporter: TestExporter, method_name: str) -> None:
+    getattr(logfire, method_name)('message {value}', value=42, _span_name='custom name')
+
+    span = exporter.exported_spans[0]
+    assert span.name == 'custom name'
+    assert span.attributes is not None
+    assert span.attributes[ATTRIBUTES_MESSAGE_TEMPLATE_KEY] == 'message {value}'
+    assert span.attributes[ATTRIBUTES_MESSAGE_KEY] == 'message 42'
+
+
 def test_log_with_tags(exporter: TestExporter):
     logfire.with_tags('tag1', 'tag2').info('test {name} {number}', name='foo', number=2)
 
@@ -877,6 +921,61 @@ def test_log_with_multiple_tags(exporter: TestExporter):
     s = exporter.exported_spans[1]
     assert s.attributes is not None
     assert s.attributes[ATTRIBUTES_TAGS_KEY] == ('tag1', 'tag2', 'tag3', 'tag4')
+
+
+def test_single_string_tag(exporter: TestExporter):
+    logfire.info('a log', _tags='abc')
+    with logfire.span('a span', _tags='abc'):
+        pass
+    logfire.log('info', 'another log', tags='abc')
+    logfire.with_settings(tags='abc').info('a settings log', _tags='def')
+
+    tags = {
+        span.name: span.attributes[ATTRIBUTES_TAGS_KEY]
+        for span in exporter.exported_spans
+        if span.attributes and span.attributes.get('logfire.span_type') != 'pending_span'
+    }
+    assert tags == {
+        'a log': ('abc',),
+        'a span': ('abc',),
+        'another log': ('abc',),
+        'a settings log': ('abc', 'def'),
+    }
+
+
+def test_single_string_tag_constructor(exporter: TestExporter):
+    tagged = Logfire(tags='abc')
+    assert tagged._tags == ('abc',)  # pyright: ignore[reportPrivateUsage]
+    tagged.info('a constructor log', _tags='def')
+
+    exported = [
+        span
+        for span in exporter.exported_spans
+        if span.attributes and span.attributes.get('logfire.span_type') != 'pending_span'
+    ]
+    assert [span.attributes[ATTRIBUTES_TAGS_KEY] for span in exported if span.attributes] == [('abc', 'def')]
+
+
+def test_empty_string_means_no_tags(exporter: TestExporter):
+    assert Logfire(tags='')._tags == ()  # pyright: ignore[reportPrivateUsage]
+    assert logfire.with_settings(tags='')._tags == ()  # pyright: ignore[reportPrivateUsage]
+
+    logfire.info('a log', _tags='')
+    with logfire.span('a span', _tags='') as span:
+        span.tags = ''
+        assert span.tags == ()
+    logfire.log('info', 'another log', tags='')
+    logfire.with_settings(tags='abc').info('a settings log', _tags='')
+
+    exported = {
+        span.name: span.attributes
+        for span in exporter.exported_spans
+        if span.attributes and span.attributes.get('logfire.span_type') != 'pending_span'
+    }
+    assert ATTRIBUTES_TAGS_KEY not in exported['a log']
+    assert exported['a span'][ATTRIBUTES_TAGS_KEY] == ()
+    assert ATTRIBUTES_TAGS_KEY not in exported['another log']
+    assert exported['a settings log'][ATTRIBUTES_TAGS_KEY] == ('abc',)
 
 
 def test_instrument(exporter: TestExporter):
@@ -1515,6 +1614,22 @@ def test_instrument_generator_warning(exporter: TestExporter):
     )
 
 
+def test_instrument_generator_preserves_return_value():
+    @logfire.instrument(allow_generator=True)
+    def generator() -> Generator[str, int, int]:
+        received = yield 'ready'
+        return received + 7
+
+    with logfire.span('parent'):
+        parent = get_current_span()
+        items = generator()
+        assert next(items) == 'ready'
+        with pytest.raises(StopIteration) as result:
+            items.send(5)
+        assert result.value.value == 12
+        assert get_current_span() is parent
+
+
 def test_instrument_contextmanager_warning(exporter: TestExporter):
     @contextmanager
     def foo():
@@ -1725,6 +1840,191 @@ async def test_instrument_asynccontextmanager_prevent_warning(exporter: TestExpo
             },
         ]
     )
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('exception_type', [ValueError, BaseException, asyncio.CancelledError, GeneratorExit])
+@pytest.mark.parametrize('handling', ['propagate', 'suppress', 'replace'])
+async def test_instrument_asynccontextmanager_exception(
+    exporter: TestExporter, exception_type: type[BaseException], handling: str
+):
+    error = exception_type('body failed')
+    replacement = RuntimeError('replacement')
+    events: list[str] = []
+
+    @asynccontextmanager
+    @logfire.instrument('manager', allow_generator=True)
+    async def manager():
+        try:
+            yield
+        except BaseException as caught:
+            assert caught is error
+            events.append('handled')
+            if handling == 'propagate':
+                raise
+            if handling == 'replace':
+                raise replacement from caught
+        finally:
+            await asyncio.sleep(0)
+            assert get_current_span() is not INVALID_SPAN
+            events.append('released')
+
+    if handling == 'suppress':
+        async with manager():
+            raise error
+    else:
+        expected = replacement if handling == 'replace' else error
+        with pytest.raises(type(expected)) as exc_info:
+            async with manager():
+                raise error
+        assert exc_info.value is expected
+
+    assert events == ['handled', 'released']
+    assert get_current_span() is INVALID_SPAN
+    [span] = exporter.exported_spans_as_dict()
+    assert span['name'] == 'manager'
+    raw_span = exporter.exported_spans[-1]
+    # GeneratorExit escaping the span means the generator was closed, which isn't recorded as an error.
+    is_error = handling == 'replace' or (handling == 'propagate' and exception_type is not GeneratorExit)
+    assert raw_span.status.status_code == (StatusCode.ERROR if is_error else StatusCode.UNSET)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('exception_type', [StopIteration, StopAsyncIteration])
+async def test_instrument_asynccontextmanager_stop_exception(exception_type: type[Exception]):
+    error = exception_type('body failed')
+
+    @asynccontextmanager
+    @logfire.instrument(allow_generator=True)
+    async def manager():
+        yield
+
+    with pytest.raises(exception_type) as exc_info:
+        async with manager():
+            raise error
+    assert exc_info.value is error
+    assert get_current_span() is INVALID_SPAN
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('replace', [False, True])
+async def test_instrument_async_generator_close(exporter: TestExporter, replace: bool):
+    events: list[str] = []
+    error = RuntimeError('cleanup failed')
+
+    @logfire.instrument('generator', allow_generator=True)
+    async def generator():
+        try:
+            yield 1
+            yield 2
+        finally:
+            await asyncio.sleep(0)
+            assert get_current_span() is not INVALID_SPAN
+            events.append('released')
+            if replace:
+                raise error
+
+    items = generator()
+    assert await items.__anext__() == 1
+    if replace:
+        with pytest.raises(RuntimeError) as exc_info:
+            await items.aclose()
+        assert exc_info.value is error
+    else:
+        await items.aclose()
+    assert events == ['released']
+    assert get_current_span() is INVALID_SPAN
+    assert len(exporter.exported_spans_as_dict()) == 1
+
+
+def test_generator_closed_early_is_not_an_error(exporter: TestExporter):
+    @logfire.instrument('instrumented', allow_generator=True)
+    def instrumented():
+        yield 1
+        yield 2
+
+    def manual():
+        with logfire.span('manual'):
+            yield 1
+            yield 2
+
+    for make in (instrumented, manual):
+        items = make()
+        assert next(items) == 1
+        items.close()
+
+    spans = [span for span in exporter.exported_spans if (span.attributes or {}).get('logfire.span_type') == 'span']
+    assert [span.name for span in spans] == ['instrumented', 'manual']
+    for span in spans:
+        assert span.status.status_code == StatusCode.UNSET
+        assert span.events == ()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('count', [0, 3])
+async def test_instrument_async_generator_iteration(count: int):
+    @logfire.instrument(allow_generator=True)
+    async def generator():
+        for i in range(count):
+            yield i
+
+    with logfire.span('parent'):
+        parent = get_current_span()
+        assert [value async for value in generator()] == list(range(count))
+        assert get_current_span() is parent
+    assert get_current_span() is INVALID_SPAN
+
+
+@pytest.mark.anyio
+async def test_instrument_async_generator_throw():
+    error = ValueError('resume after handling')
+
+    @logfire.instrument(allow_generator=True)
+    async def generator():
+        try:
+            yield 1
+        except ValueError as caught:
+            assert caught is error
+            yield 2
+        yield 3
+
+    items = generator()
+    assert await items.__anext__() == 1
+    assert await items.athrow(error) == 2
+    assert await items.__anext__() == 3
+    with pytest.raises(StopAsyncIteration):
+        await items.__anext__()
+    assert get_current_span() is INVALID_SPAN
+
+
+@pytest.mark.anyio
+async def test_instrument_async_generator_protocol():
+    handled = ValueError('handled')
+    closed: list[str] = []
+
+    async def echo() -> AsyncGenerator[int | None, int | None]:
+        received = yield 0
+        try:
+            while True:
+                try:
+                    received = yield received
+                except ValueError as exc:
+                    assert exc is handled
+                    received = yield 4
+        finally:
+            closed.append('closed')
+
+    instrumented = logfire.instrument(allow_generator=True)(echo)
+    for make_generator in (echo, instrumented):
+        items = make_generator()
+        assert await anext(items) == 0
+        assert await items.asend(1) == 1
+        assert await items.athrow(handled) == 4
+        assert await items.asend(2) == 2
+        await items.aclose()
+
+    assert closed == ['closed', 'closed']
+    assert get_current_span() is INVALID_SPAN
 
 
 @pytest.mark.anyio
@@ -2575,7 +2875,7 @@ def test_log_with_leading_underscore_on_attributes(exporter: TestExporter) -> No
 
 
 def test_large_int(exporter: TestExporter) -> None:
-    with pytest.warns(UserWarning, match='larger than the maximum OTLP integer size'):
+    with pytest.warns(UserWarning, match='outside the range of OTLP integers'):
         with logfire.span('test {value=}', value=2**63 + 1):
             pass
 
@@ -2620,7 +2920,7 @@ def test_large_int(exporter: TestExporter) -> None:
     )
     exporter.exported_spans.clear()
 
-    with pytest.warns(UserWarning, match='larger than the maximum OTLP integer size'):
+    with pytest.warns(UserWarning, match='outside the range of OTLP integers'):
         with logfire.span('test {value=}', value=2**63):
             pass
 
@@ -2709,13 +3009,23 @@ def test_large_int(exporter: TestExporter) -> None:
     )
 
 
+def test_large_negative_int(exporter: TestExporter) -> None:
+    with pytest.warns(UserWarning, match='outside the range of OTLP integers'):
+        logfire.info('test {value=}', value=-(2**63) - 1)
+    logfire.info('test {value=}', value=-(2**63))
+
+    assert [span['attributes']['value'] for span in exporter.exported_spans_as_dict()] == snapshot(
+        ['-9223372036854775809', -9223372036854775808]
+    )
+
+
 def test_readable_span_signature():
     # This is to test that we are providing all the arguments we can when
     # constructing ReadableSpans (e.g. in PendingSpanProcessor and SpanProcessorWrapper)
     # i.e. if this test fails it means that the OTEL SDK has been updated
     # and places in our code constructing ReadableSpans needs to be updated to add the new arguments.
     signature = inspect.signature(ReadableSpan.__init__)
-    assert set(signature.parameters.keys()) == {
+    expected = {
         'self',
         'name',
         'context',
@@ -2736,6 +3046,15 @@ def test_readable_span_signature():
         # it'll still make it in the final span.
         'instrumentation_info',
     }
+    if hasattr(ReadableSpan, '_type'):  # OpenTelemetry >= 1.46
+        expected.add('_type')
+    assert set(signature.parameters) == expected
+
+
+@pytest.mark.skipif('_type' not in inspect.signature(ReadableSpan).parameters, reason='OpenTelemetry < 1.46')
+def test_preserve_otel_span_type(exporter: TestExporter) -> None:
+    get_tracer(__name__).start_span('request', _type='http.server').end()
+    assert [getattr(span, '_type') for span in exporter.exported_spans] == ['http.server', 'http.server']
 
 
 def test_tags(exporter: TestExporter) -> None:
@@ -3328,7 +3647,6 @@ def test_inspect_arguments(exporter: TestExporter):
     )
 
 
-@pytest.mark.skipif(sys.version_info < (3, 11), reason='Testing behaviour in Python 3.11+')
 def test_executing_failure(exporter: TestExporter, monkeypatch: pytest.MonkeyPatch):
     # We're about to 'disable' `executing` which `snapshot` also uses, so make the snapshot first.
     expected_spans = snapshot(
@@ -3663,6 +3981,46 @@ Couldn't identify the `msg_template` argument in the call.\
     )
 
 
+@pytest.mark.usefixtures('tmp_dir_cwd')
+def test_fstring_relative_filename(exporter: TestExporter):
+    with open('app.py', 'w') as f:
+        f.write("logfire.info(\n    f'fake {other}'\n)")
+    code = compile("logfire.info(f'real {value}')", 'app.py', 'exec')
+
+    with pytest.warns(InspectArgumentsFailedWarning, match='filename is relative') as warnings:
+        exec(code, {'logfire': logfire, 'value': 1, 'other': 2})
+    assert len(warnings) == 1
+
+    attributes = exporter.exported_spans_as_dict()[-1]['attributes']
+    assert attributes['logfire.msg_template'] == attributes['logfire.msg'] == 'real 1'
+    assert 'other' not in attributes
+
+
+@pytest.mark.usefixtures('tmp_dir_cwd')
+def test_template_relative_filename(exporter: TestExporter):
+    code = compile("logfire.info('Hello {name}', name='Alice')", 'app.py', 'exec')
+    with pytest.warns(InspectArgumentsFailedWarning, match='Falling back to normal message formatting') as warnings:
+        exec(code, {'logfire': logfire})
+    assert len(warnings) == 1
+
+    attributes = exporter.exported_spans_as_dict()[-1]['attributes']
+    assert attributes['logfire.msg_template'] == 'Hello {name}'
+    assert attributes['logfire.msg'] == 'Hello Alice'
+
+
+@pytest.mark.usefixtures('tmp_dir_cwd')
+def test_fstring_relative_filename_with_source(exporter: TestExporter):
+    source = "logfire.info(f'Hello {name}')"
+    with open('app.py', 'w') as f:
+        f.write(source)
+    code = compile(source, 'app.py', 'exec')
+    exec(code, {'logfire': logfire, 'name': 'Alice'})
+
+    attributes = exporter.exported_spans_as_dict()[-1]['attributes']
+    assert attributes['logfire.msg_template'] == 'Hello {name}'
+    assert attributes['logfire.msg'] == 'Hello Alice'
+
+
 def test_wrong_fstring_source_segment(exporter: TestExporter):
     name = 'me'
     # This is a case where `ast.get_source_segment` returns an incorrect string for `{name}`
@@ -3738,7 +4096,7 @@ def test_suppress_instrumentation(exporter: TestExporter):
             },
             {
                 'name': 'log3',
-                'context': {'trace_id': 3, 'span_id': 3, 'is_remote': False},
+                'context': {'trace_id': 2, 'span_id': 2, 'is_remote': False},
                 'parent': None,
                 'start_time': 3000000000,
                 'end_time': 3000000000,
@@ -3754,6 +4112,45 @@ def test_suppress_instrumentation(exporter: TestExporter):
             },
         ]
     )
+
+
+def test_span_started_while_suppressed_propagates_outer_span(exporter: TestExporter):
+    # Like an SDK that traces its own requests, called by a Logfire integration inside `suppress_instrumentation()`:
+    # the `traceparent` it sends must point at the exported outer span, not at its own span that's never exported.
+    headers: dict[str, str] = {}
+    with logfire.span('outer') as outer:
+        with suppress_instrumentation():
+            with get_tracer('sdk').start_as_current_span('sdk request') as sdk_span:
+                inject(headers)
+                assert not sdk_span.is_recording()
+            # Like a streamed response, which ends after the integration's suppressed call returns.
+            stream_span = get_tracer('sdk').start_span('sdk stream')
+        stream_span.end()
+        # The outer span still collects metrics from its children.
+        with logfire.span('child'):
+            logfire.metric_counter('operation.cost').add(1)
+
+    outer_context = outer.get_span_context()
+    assert outer_context is not None
+    assert headers == {'traceparent': f'00-{outer_context.trace_id:032x}-{outer_context.span_id:016x}-01'}
+    assert [
+        (span['name'], span['attributes'].get('logfire.metrics'))
+        for span in exporter.exported_spans_as_dict(parse_json_attributes=True)
+    ] == snapshot(
+        [
+            ('child', {'operation.cost': {'details': [{'attributes': {}, 'total': 1}], 'total': 1}}),
+            ('outer', {'operation.cost': {'details': [{'attributes': {}, 'total': 1}], 'total': 1}}),
+        ]
+    )
+
+
+def test_suppressed_span_from_underlying_provider_is_not_exported(exporter: TestExporter):
+    # A tracer taken from the SDK provider behind Logfire's proxy bypasses the proxy's suppression check.
+    tracer = GLOBAL_CONFIG.get_tracer_provider().provider.get_tracer('sdk')
+    with suppress_instrumentation():
+        tracer.start_span('suppressed').end()
+
+    assert exporter.exported_spans_as_dict() == []
 
 
 def test_internal_exception_span(caplog: pytest.LogCaptureFixture, exporter: TestExporter):
@@ -4050,6 +4447,155 @@ def test_exit_ended_span(exporter: TestExporter):
             }
         ]
     )
+
+
+def test_update_name_updates_message(exporter: TestExporter):
+    tracer = get_tracer(__name__)
+
+    # e.g. FastAPI's built-in telemetry starts the span before the route is known, then renames it.
+    span = tracer.start_span(
+        'GET',
+        kind=SpanKind.SERVER,
+        attributes={'http.method': 'GET', 'http.route': '/items/{item_id}', 'http.target': '/items/1'},
+    )
+    span.update_name('GET /items/{item_id}')
+    span.end()
+
+    span = tracer.start_span('old name')
+    span.update_name('new name')
+    span.end()
+
+    # An explicitly set message is kept.
+    span = tracer.start_span('old name', attributes={'logfire.msg': 'custom message'})
+    span.update_name('new name')
+    span.end()
+
+    # So is a message from a template.
+    with logfire.span('old {x}', x=1):
+        get_current_span().update_name('new name')
+
+    assert [(s['name'], s['attributes']['logfire.msg']) for s in exporter.exported_spans_as_dict()] == snapshot(
+        [
+            ('GET /items/{item_id}', 'GET /items/1'),
+            ('new name', 'new name'),
+            ('new name', 'custom message'),
+            ('new name', 'old 1'),
+        ]
+    )
+
+
+def test_http_spans_stable_semconv(exporter: TestExporter):
+    """Spans using the stable HTTP semantic conventions get the same name/message treatment as the old ones."""
+    tracer = get_tracer(__name__)
+
+    # e.g. FastAPI's built-in telemetry: the span starts as just the method with the stable attributes,
+    # then gets renamed and given a route once routing has matched.
+    span = tracer.start_span(
+        'GET',
+        kind=SpanKind.SERVER,
+        attributes={'http.request.method': 'GET', 'url.path': '/items/1', 'url.query': 'x=1&y=2%203'},
+    )
+    span.set_attribute('http.route', '/items/{item_id}')
+    span.update_name('GET /items/{item_id}')
+    span.end()
+
+    # No query string.
+    with tracer.start_span(
+        'GET /items/{item_id}',
+        kind=SpanKind.SERVER,
+        attributes={'http.request.method': 'GET', 'url.path': '/items/1', 'http.route': '/items/{item_id}'},
+    ):
+        pass
+
+    # A client span with the full URL and the server address.
+    with tracer.start_span(
+        'GET',
+        kind=SpanKind.CLIENT,
+        attributes={
+            'http.request.method': 'GET',
+            'url.full': 'https://example.com/path?a=1',
+            'server.address': 'example.com',
+        },
+    ):
+        pass
+
+    # A client span with only the full URL. The host is taken from it, and `http.target` isn't added.
+    with tracer.start_span(
+        'GET',
+        kind=SpanKind.CLIENT,
+        attributes={'http.request.method': 'GET', 'url.full': 'https://example.org/other'},
+    ):
+        pass
+
+    # A root URL has an empty path, which is shown as '/'.
+    with tracer.start_span(
+        'GET',
+        kind=SpanKind.CLIENT,
+        attributes={'http.request.method': 'GET', 'url.full': 'https://example.org?x=1'},
+    ):
+        pass
+
+    # Same with the old conventions, where `http.target` is also added.
+    with tracer.start_span(
+        'GET',
+        kind=SpanKind.CLIENT,
+        attributes={'http.method': 'GET', 'http.url': 'https://example.org'},
+    ):
+        pass
+
+    # The query string isn't added again if the target already includes it.
+    with tracer.start_span(
+        'GET',
+        kind=SpanKind.SERVER,
+        attributes={'http.method': 'GET', 'http.target': '/items?x=1', 'http.url': 'https://example.org/items?x=1'},
+    ):
+        pass
+
+    with tracer.start_span(
+        'GET',
+        kind=SpanKind.SERVER,
+        attributes={
+            'http.method': 'GET',
+            'http.request.method': 'POST',
+            'http.target': '/old',
+            'url.path': '/new',
+            'http.url': 'https://example.org/old?a=1',
+            'url.full': 'https://example.org/new?b=2',
+            'url.query': 'b=2',
+        },
+    ):
+        pass
+
+    assert [
+        (s['name'], s['attributes']['logfire.msg'], 'http.target' in s['attributes'])
+        for s in exporter.exported_spans_as_dict()
+    ] == snapshot(
+        [
+            ('GET /items/{item_id}', "GET /items/1 ? x='1' & y='2 3'", False),
+            ('GET /items/{item_id}', 'GET /items/1', False),
+            ('GET', "GET example.com/path ? a='1'", False),
+            ('GET', 'GET example.org/other', False),
+            ('GET', "GET example.org/ ? x='1'", False),
+            ('GET', 'GET example.org/', True),
+            ('GET', 'GET /items?x=1', True),
+            ('GET', "GET /old ? b='2'", True),
+        ]
+    )
+
+
+def test_http_span_blank_query_params(exporter: TestExporter):
+    """Query params with blank values should still be shown in the span message."""
+    tracer = get_tracer(__name__)
+    span = tracer.start_span(
+        'GET',
+        kind=SpanKind.SERVER,
+        attributes={'http.request.method': 'GET', 'url.path': '/items/1', 'url.query': 'flag&foo='},
+    )
+    span.set_attribute('http.route', '/items/{item_id}')
+    span.update_name('GET /items/{item_id}')
+    span.end()
+
+    assert exporter.exported_spans_as_dict()[0]['attributes']['logfire.msg'] == "GET /items/1 ? foo='' & flag=''"
 
 
 _ns_currnet_ts = 0

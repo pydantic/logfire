@@ -54,7 +54,15 @@ Click an LLM span to open the details panel.
 | [LiteLLM](../../integrations/llms/litellm.md)                                         | ✅            | ✅     | ✅                 |
 | [Anthropic](../../integrations/llms/anthropic.md)                                     | ✅            | ✅     | ✅                 |
 | [Claude Agent SDK](../../integrations/llms/claude-agent-sdk.md)                       | ✅            | ✅     | ✅                 |
+| [LangGraph](../../integrations/llms/langgraph.md)                                   | ✅            |       | ✅                 |
+| [CrewAI](../../integrations/llms/crewai.md)                                         | ✅[^crewai]   |       | ✅[^crewai]        |
+| [smolagents](../../integrations/llms/smolagents.md)                                 | ✅            |       | ✅                 |
+| [Agno](../../integrations/llms/agno.md)                                             | ✅            |       | ✅                 |
+| [AutoGen](../../integrations/llms/autogen.md)                                       | ✅            | ✅     | ✅                 |
 | [Google ADK](https://github.com/pydantic/logfire/issues/1201#issuecomment-3012423974) | ✅            |       |                   |
+
+[^crewai]: CrewAI's default setup records agent and task operations. To capture token counts and conversations,
+    also configure model instrumentation as described in the [CrewAI guide](../../integrations/llms/crewai.md).
 
 Tokens and costs are more generally supported by any instrumentation that follows the standard [OpenTelemetry semantic conventions for GenAI spans](https://opentelemetry.io/docs/specs/semconv/gen-ai/gen-ai-spans/). The following snippet shows the attributes required if you want to log the data manually:
 
@@ -82,6 +90,8 @@ We are actively engaged with the OpenTelemetry community to improve the GenAI sp
 Costs are calculated from [`genai-prices`](https://github.com/pydantic/genai-prices), an open dataset of provider and model pricing.
 
 For the Pydantic AI, OpenAI, and Anthropic instrumentations, if `genai-prices` is installed locally, it will try to use it to calculate a cost. If it succeeds, it will be attached to the span as the attribute `operation.cost`. This attribute is always used in the Logfire UI when present. This is typically more accurate because it takes into account details like cached tokens. If you're using one of these instrumentations, make sure that `genai-prices` is installed (it's only installed automatically by Pydantic AI) and either update it regularly or use [`UpdatePrices`](https://github.com/pydantic/genai-prices/tree/main/packages/python#updateprices) to ensure you have prices for the latest models.
+
+If you send model requests through the [AI Gateway](../../reference/advanced/gateway/index.md), the gateway calculates each request's cost, including any [custom prices](../../reference/advanced/gateway/model-access.md#set-custom-prices-on-a-byok-provider) you set. Logfire saves that cost in `operation.cost`. You don't need `genai-prices` for this. If the response doesn't report a cost, the OpenAI and Anthropic instrumentations calculate it with `genai-prices` as described above.
 
 If `operation.cost` isn't present on the span, then the Logfire UI will use `genai-prices` to calculate a cost based on the other span attributes, particularly the input and output tokens. This may be less accurate because it doesn't have access to details like cached tokens, but it will still give you a rough estimate of the cost. The UI automatically uses the latest data in `genai-prices`, even if it hasn't been released, but there might be some delay due to browser caching. The calculated cost will only be visible in the UI and can't be queried with SQL.
 

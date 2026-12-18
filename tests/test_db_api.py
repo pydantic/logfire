@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import warnings
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlparse
 
@@ -63,11 +63,11 @@ def make_connection(
     rows: list[dict[str, Any]] | None = None,
     capture: dict[str, Any] | None = None,
     limit: int = logfire.db_api.DEFAULT_LIMIT,
-    min_timestamp: datetime | timedelta | None = timedelta(days=1),
+    min_timestamp: datetime | timedelta = timedelta(days=1),
     max_timestamp: datetime | None = None,
 ) -> Connection:
     """Create a Connection backed by a mock transport."""
-    from logfire.experimental.query_client import LogfireQueryClient
+    from logfire.query_client import LogfireQueryClient
 
     transport = make_mock_transport(fields=fields, rows=rows, capture=capture)
     client = LogfireQueryClient(
@@ -187,6 +187,7 @@ def test_execute_sends_limit():
     capture: dict[str, Any] = {}
     conn = make_connection(capture=capture, limit=500)
     cur = conn.cursor()
+    assert cur.limit == 500
     cur.execute('SELECT 1')
     assert capture['body']['limit'] == 500
     conn.close()
@@ -196,7 +197,9 @@ def test_execute_cursor_limit_override():
     capture: dict[str, Any] = {}
     conn = make_connection(capture=capture, limit=500)
     cur = conn.cursor()
+    assert cur.limit == 500
     cur.limit = 100
+    assert cur.limit == 100
     cur.execute('SELECT 1')
     assert capture['body']['limit'] == 100
     conn.close()
@@ -383,7 +386,7 @@ def test_params_non_string_fallback():
     capture: dict[str, Any] = {}
     conn = make_connection(capture=capture)
     cur = conn.cursor()
-    ts = datetime(2024, 1, 15, 12, 30, 0, tzinfo=timezone.utc)
+    ts = datetime(2024, 1, 15, 12, 30, 0, tzinfo=UTC)
     cur.execute(
         'SELECT * FROM records WHERE start_timestamp > %(ts)s',
         {'ts': ts},
@@ -444,9 +447,11 @@ def test_params_empty_dict():
 
 def test_connection_timestamps():
     capture: dict[str, Any] = {}
-    ts = datetime(2024, 1, 1, tzinfo=timezone.utc)
+    ts = datetime(2024, 1, 1, tzinfo=UTC)
     conn = make_connection(capture=capture, min_timestamp=ts, max_timestamp=ts)
     cur = conn.cursor()
+    assert cur.min_timestamp == ts
+    assert cur.max_timestamp == ts
     cur.execute('SELECT 1')
     assert capture['body']['min_timestamp'] == ts.isoformat()
     assert capture['body']['max_timestamp'] == ts.isoformat()
@@ -455,23 +460,30 @@ def test_connection_timestamps():
 
 def test_cursor_timestamp_override():
     capture: dict[str, Any] = {}
-    conn_ts = datetime(2024, 1, 1, tzinfo=timezone.utc)
-    cur_ts = datetime(2024, 6, 1, tzinfo=timezone.utc)
-    conn = make_connection(capture=capture, min_timestamp=conn_ts)
+    conn_ts = datetime(2024, 1, 1, tzinfo=UTC)
+    cur_ts = datetime(2024, 6, 1, tzinfo=UTC)
+    conn = make_connection(capture=capture, min_timestamp=conn_ts, max_timestamp=conn_ts)
     cur = conn.cursor()
+    assert cur.min_timestamp == conn_ts
+    assert cur.max_timestamp == conn_ts
     cur.min_timestamp = cur_ts
+    cur.max_timestamp = cur_ts
+    assert cur.min_timestamp == cur_ts
+    assert cur.max_timestamp == cur_ts
     cur.execute('SELECT 1')
     assert capture['body']['min_timestamp'] == cur_ts.isoformat()
+    assert capture['body']['max_timestamp'] == cur_ts.isoformat()
     conn.close()
 
 
-def test_cursor_min_timestamp_setter_none_warns():
-    """Setting a cursor's min_timestamp to None is deprecated."""
-    conn = make_connection()
+def test_cursor_max_timestamp_none_override():
+    capture: dict[str, Any] = {}
+    conn = make_connection(capture=capture, max_timestamp=datetime(2024, 1, 1, tzinfo=UTC))
     cur = conn.cursor()
-    with pytest.warns(DeprecationWarning, match='Setting min_timestamp to None is deprecated'):
-        cur.min_timestamp = None
-    assert cur.min_timestamp is None
+    cur.max_timestamp = None
+    assert cur.max_timestamp is None
+    cur.execute('SELECT 1')
+    assert 'max_timestamp' not in capture['body']
     conn.close()
 
 
@@ -629,52 +641,9 @@ def test_connect_default_min_timestamp():
     assert 'min_timestamp' in capture['body']
     # The default should be approximately 1 day ago
     assert conn.min_timestamp is not None
-    age = datetime.now(timezone.utc) - conn.min_timestamp
+    age = datetime.now(UTC) - conn.min_timestamp
     assert timedelta(hours=23) < age < timedelta(hours=25)
     conn.close()
-
-
-def test_connect_min_timestamp_none_disables_filter():
-    """Passing min_timestamp=None disables the timestamp filter."""
-    capture: dict[str, Any] = {}
-    transport = make_mock_transport(capture=capture)
-    with pytest.warns(DeprecationWarning, match=r'Setting min_timestamp=None in connect\(\) is deprecated'):
-        conn = connect(  # type: ignore[reportDeprecated]
-            read_token='pylf_v1_us_fake',
-            base_url='https://logfire-us.pydantic.dev',
-            min_timestamp=None,
-            transport=transport,
-        )
-    cur = conn.cursor()
-    # The warning is surfaced when min_timestamp is set, not when the query runs.
-    with warnings.catch_warnings():
-        warnings.simplefilter('error', DeprecationWarning)
-        cur.execute('SELECT 1')
-    # v2 /query requires a min_timestamp, so the SDK substitutes a far-past default:
-    assert capture['body']['min_timestamp'] == '2020-01-01T00:00:00+00:00'
-    assert conn.min_timestamp is None
-    conn.close()
-
-
-def test_connect_min_timestamp_none_warns():
-    """connect() with min_timestamp=None emits a deprecation warning, but a real bound does not."""
-    transport = make_mock_transport()
-
-    with pytest.warns(DeprecationWarning, match=r'Setting min_timestamp=None in connect\(\) is deprecated'):
-        connect(  # type: ignore[reportDeprecated]
-            read_token='pylf_v1_us_fake',
-            base_url='https://logfire-us.pydantic.dev',
-            min_timestamp=None,
-            transport=transport,
-        ).close()
-
-    with warnings.catch_warnings():
-        warnings.simplefilter('error', DeprecationWarning)
-        connect(
-            read_token='pylf_v1_us_fake',
-            base_url='https://logfire-us.pydantic.dev',
-            transport=transport,
-        ).close()
 
 
 def test_connect_min_timestamp_timedelta():
@@ -691,8 +660,32 @@ def test_connect_min_timestamp_timedelta():
     cur.execute('SELECT 1')
     assert 'min_timestamp' in capture['body']
     assert conn.min_timestamp is not None
-    age = datetime.now(timezone.utc) - conn.min_timestamp
+    age = datetime.now(UTC) - conn.min_timestamp
     assert timedelta(days=6) < age < timedelta(days=8)
+    conn.close()
+
+
+def test_min_timestamp_timedelta_is_relative_to_each_query(monkeypatch: pytest.MonkeyPatch):
+    """A timedelta keeps a long-lived connection querying a window ending at the time of each query."""
+    capture: dict[str, Any] = {}
+    conn = make_connection(capture=capture, min_timestamp=timedelta(hours=1))
+    cur = conn.cursor()
+
+    now = [datetime(2025, 1, 1, tzinfo=UTC)]
+
+    class FakeDatetime(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> datetime:
+            return now[0]
+
+    monkeypatch.setattr(logfire.db_api, 'datetime', FakeDatetime)
+
+    cur.execute('SELECT 1')
+    assert capture['body']['min_timestamp'] == '2024-12-31T23:00:00+00:00'
+
+    now[0] += timedelta(days=2)
+    cur.execute('SELECT 1')
+    assert capture['body']['min_timestamp'] == '2025-01-02T23:00:00+00:00'
     conn.close()
 
 

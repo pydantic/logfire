@@ -92,11 +92,12 @@ This uses Microsoft Agent Framework's real `ChatClientAgent` and `AIFunction`; n
 You'll see `invoke_agent`, `chat`, and `execute_tool` spans in **Logfire**. To also
 collect `gen_ai.client.*` metrics, configure a `MeterProvider` with `AddMeter(SourceName)` and an OpenTelemetry
 Protocol metrics exporter. Microsoft Agent Framework runs also appear in the specialized **Agents** view; the
-[support matrix](support-matrix.md) shows which columns each view populates.
+[framework coverage guide](support-matrix.md) shows which details each view adds.
 
 !!! warning "Common pitfalls"
-    - **Default OTLP protocol is gRPC.** Set `OtlpExportProtocol.HttpProtobuf` and supply the full `/v1/traces`
-      path with per-signal `AddOtlpExporter` (it isn't appended automatically).
+    - **Default OTLP protocol is gRPC.** Logfire accepts both, but the endpoint has to match: gRPC takes the
+      bare base URL. This setup uses `OtlpExportProtocol.HttpProtobuf`, which needs the full `/v1/traces` path
+      with per-signal `AddOtlpExporter` (it isn't appended automatically).
     - **`sourceName` must match `AddSource`.** If you omit `sourceName`, register the defaults instead:
       `AddSource("Experimental.Microsoft.Agents.AI")` (agent) and
       `AddSource("Experimental.Microsoft.Extensions.AI")` (chat client).

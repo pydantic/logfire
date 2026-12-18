@@ -6,17 +6,16 @@ import enum
 import io
 import json
 import re
-import sys
 from datetime import datetime
-from enum import Enum
-from typing import Any
+from enum import IntEnum, StrEnum
+from pathlib import Path
+from typing import Any, Literal
 from unittest import mock
 
 import pytest
 from dirty_equals import IsStr
 from inline_snapshot import snapshot
 from opentelemetry import trace
-from opentelemetry._logs import LogRecord, SeverityNumber, get_logger
 from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.trace import get_tracer
 
@@ -29,21 +28,230 @@ from logfire._internal.exporters.console import (
     ShowParentsConsoleSpanExporter,
     SimpleConsoleSpanExporter,
 )
+from logfire._internal.otel_logs import LogRecord, SeverityNumber, get_logger
 from logfire.testing import TestExporter
 from tests.utils import ReadableSpanModel, SpanContextModel, exported_spans_as_models
-
-if sys.version_info >= (3, 11):  # pragma: no branch
-    from enum import IntEnum, StrEnum
-else:  # pragma: no cover
-
-    class StrEnum(str, Enum): ...
-
-    class IntEnum(int, Enum): ...
-
 
 tracer = trace.get_tracer('test')
 
 NANOSECONDS_PER_SECOND = int(1e9)
+
+
+@pytest.mark.parametrize('span_style', ['simple', 'indented', 'show-parents'])
+@pytest.mark.parametrize('colors', ['never', 'always'])
+@pytest.mark.parametrize(
+    'verbose,include_attributes,expect_attributes',
+    [
+        (False, None, False),
+        (True, None, True),
+        (False, True, True),
+        (True, True, True),
+        (False, False, False),
+        (True, False, False),
+    ],
+)
+def test_console_include_attributes(
+    config_kwargs: dict[str, Any],
+    span_style: Literal['simple', 'indented', 'show-parents'],
+    colors: Literal['never', 'always'],
+    verbose: bool,
+    include_attributes: bool | None,
+    expect_attributes: bool,
+) -> None:
+    output = io.StringIO()
+    config_kwargs['console'] = ConsoleOptions(
+        output=output,
+        colors=colors,
+        span_style=span_style,
+        include_timestamps=False,
+        verbose=verbose,
+        include_attributes=include_attributes,
+    )
+    logfire.configure(**config_kwargs)
+    with logfire.span('loading_users', num_users=13070):
+        logfire.info('loaded', result={'count': 13070})
+
+    text = re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]', '', output.getvalue())
+    assert 'loading_users' in text
+    assert 'loaded' in text
+    assert ('num_users=13070' in text) is expect_attributes
+    assert ('result={' in text) is expect_attributes
+    assert ("'count': 13070" in text) is expect_attributes
+    assert ('test_console_exporter.py:' in text) is verbose
+    assert (' info' in text) is verbose
+
+
+@pytest.mark.parametrize('colors', ['never', 'always'])
+@pytest.mark.parametrize(
+    'value,formatted',
+    [
+        (range(4), 'range(0, 4)'),
+        (range(0), 'range(0, 0)'),
+        (range(3, 4), 'range(3, 4)'),
+        (range(1, 8, 3), 'range(1, 10, 3)'),
+        (range(5, -1, -2), 'range(5, -1, -2)'),
+    ],
+)
+def test_console_range_attributes(
+    config_kwargs: dict[str, Any],
+    colors: Literal['never', 'always'],
+    value: range,
+    formatted: str,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Exercise the schema emitted by the public API and keep later attributes visible.
+    output = io.StringIO()
+    config_kwargs['console'] = ConsoleOptions(
+        output=output, colors=colors, include_timestamps=False, include_attributes=True
+    )
+    logfire.configure(**config_kwargs)
+    logfire.info('loaded', values=value, count=len(value))
+
+    text = re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]', '', output.getvalue())
+    assert text == f'loaded\n│ values={formatted}\n│ count={len(value)}\n'
+    assert not caplog.records
+
+
+def test_console_generator_attribute(config_kwargs: dict[str, Any], caplog: pytest.LogCaptureFixture) -> None:
+    # A generator is encoded as its repr() without being consumed, so the console prints that repr as is.
+    output = io.StringIO()
+    config_kwargs['console'] = ConsoleOptions(
+        output=output, colors='never', include_timestamps=False, include_attributes=True
+    )
+    logfire.configure(**config_kwargs)
+    gen = (x for x in [1, 2])
+    logfire.info('loaded', values=gen, count=2)
+
+    assert output.getvalue() == f'loaded\n│ values={gen!r}\n│ count=2\n'
+    assert list(gen) == [1, 2]
+    assert not caplog.records
+
+
+def test_console_bytearray_attribute(config_kwargs: dict[str, Any], caplog: pytest.LogCaptureFixture) -> None:
+    output = io.StringIO()
+    config_kwargs['console'] = ConsoleOptions(
+        output=output, colors='never', include_timestamps=False, include_attributes=True
+    )
+    logfire.configure(**config_kwargs)
+    logfire.info('loaded', data=bytearray(b'a\nb'), count=3)
+
+    assert output.getvalue() == 'loaded\n│ data=bytearray(a\\nb)\n│ count=3\n'
+    assert not caplog.records
+
+
+@pytest.mark.parametrize(
+    'index,formatted',
+    [
+        (None, ['  | a', '--+--', '0 | 3', '1 | 4']),
+        ([1.5, 2.5], ['    | a', '----+--', '1.5 | 3', '2.5 | 4']),
+        ([True, False], ['      | a', '------+--', 'true  | 3', 'false | 4']),
+        ([('x', 1), ('y', 2)], ['         | a', '---------+--', "('x', 1) | 3", "('y', 2) | 4"]),
+    ],
+)
+def test_console_dataframe_non_string_index(
+    config_kwargs: dict[str, Any], caplog: pytest.LogCaptureFixture, index: list[Any] | None, formatted: list[str]
+) -> None:
+    import pandas
+
+    output = io.StringIO()
+    config_kwargs['console'] = ConsoleOptions(
+        output=output, colors='never', include_timestamps=False, include_attributes=True
+    )
+    logfire.configure(**config_kwargs)
+    logfire.info('loaded', df=pandas.DataFrame({'a': [3, 4]}, index=index), count=2)
+
+    header, separator, *rows = formatted
+    assert output.getvalue() == '\n'.join(
+        [
+            'loaded',
+            f'│ df={header}',
+            *(f'│    {line}' for line in [separator, *rows, '', '[2 rows x 1 columns]']),
+            '│ count=2',
+            '',
+        ]
+    )
+    assert not caplog.records
+
+
+@pytest.mark.parametrize('value', [b'', re.compile('')])
+def test_console_empty_formatted_attribute(
+    config_kwargs: dict[str, Any], caplog: pytest.LogCaptureFixture, value: object
+) -> None:
+    output = io.StringIO()
+    config_kwargs['console'] = ConsoleOptions(
+        output=output, colors='never', include_timestamps=False, include_attributes=True
+    )
+    logfire.configure(**config_kwargs)
+    logfire.info('loaded', data=value, count=0)
+
+    assert output.getvalue() == 'loaded\n│ data=\n│ count=0\n'
+    assert not caplog.records
+
+
+@pytest.mark.parametrize('source', ['file', 'environment', 'options'])
+@pytest.mark.parametrize('include_attributes', [True, False])
+def test_console_include_attributes_config_sources(
+    config_kwargs: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    source: str,
+    include_attributes: bool,
+) -> None:
+    monkeypatch.delenv('LOGFIRE_CONSOLE_INCLUDE_ATTRIBUTES', raising=False)
+    file_value = include_attributes if source == 'file' else not include_attributes
+    (tmp_path / 'pyproject.toml').write_text(
+        f'[tool.logfire]\nconsole_include_attributes = {str(file_value).lower()}\n'
+    )
+    config_kwargs.update(console=None, config_dir=tmp_path)
+    if source != 'file':
+        env_value = include_attributes if source == 'environment' else not include_attributes
+        monkeypatch.setenv('LOGFIRE_CONSOLE_INCLUDE_ATTRIBUTES', str(env_value).lower())
+    if source == 'options':
+        config_kwargs['console'] = ConsoleOptions(include_attributes=include_attributes)
+
+    logfire.configure(**config_kwargs)
+    logfire.info('loaded', num_users=13070)
+    assert ('num_users=13070' in capsys.readouterr().out) is include_attributes
+
+
+@pytest.mark.parametrize('include_attributes', [True, False])
+def test_console_include_attributes_otel_logs(
+    config_kwargs: dict[str, Any], capsys: pytest.CaptureFixture[str], include_attributes: bool
+) -> None:
+    config_kwargs['console'] = ConsoleOptions(
+        include_attributes=include_attributes, include_timestamps=False, colors='never'
+    )
+    logfire.configure(**config_kwargs)
+    get_logger('logs').emit(
+        LogRecord(
+            body='loaded',
+            severity_number=SeverityNumber.INFO,
+            attributes={
+                'num_users': 13070,
+                'code.filepath': 'example.py',
+                'code.lineno': 42,
+                'logfire.json_schema': '{"type":"object","properties":{"num_users":{}}}',
+            },
+        )
+    )
+    assert capsys.readouterr().out == ('loaded\n│ num_users=13070\n' if include_attributes else 'loaded\n')
+
+
+@pytest.mark.parametrize('include_attributes', [None, True, False])
+@pytest.mark.parametrize('body', ['loaded', None])
+def test_console_include_attributes_preserves_otel_log_messages(
+    config_kwargs: dict[str, Any],
+    capsys: pytest.CaptureFixture[str],
+    include_attributes: bool | None,
+    body: str | None,
+) -> None:
+    config_kwargs['console'] = ConsoleOptions(
+        include_attributes=include_attributes, include_timestamps=False, colors='never'
+    )
+    logfire.configure(**config_kwargs)
+    get_logger('logs').emit(LogRecord(body=body, attributes={'num_users': 13070}))
+    assert capsys.readouterr().out == ("{'num_users': 13070}\n" if body is None else 'loaded\n')
 
 
 @pytest.fixture
@@ -770,40 +978,23 @@ def test_exception(exporter: TestExporter) -> None:
 
     out = io.StringIO()
     SimpleConsoleSpanExporter(output=out, colors='never').export(exporter.exported_spans)
-    if sys.version_info >= (3, 11):
-        assert out.getvalue().splitlines() == snapshot(
-            [
-                '00:00:01.000 error!!! test',
-                '             │ ZeroDivisionError: division by zero',
-                '             │ Traceback (most recent call last):',
-                IsStr(regex=rf'             │   File "{__file__}", line \d+, in test_exception'),
-                '             │     1 / 0  # type: ignore',
-                '             │     ~~^~~',
-                '             │ ZeroDivisionError: division by zero',
-                '',
-            ]
-        )
-    else:
-        assert out.getvalue().splitlines() == snapshot(
-            [
-                '00:00:01.000 error!!! test',
-                '             │ ZeroDivisionError: division by zero',
-                '             │ Traceback (most recent call last):',
-                IsStr(regex=rf'             │   File "{__file__}", line \d+, in test_exception'),
-                '             │     1 / 0  # type: ignore',
-                '             │ ZeroDivisionError: division by zero',
-                '',
-            ]
-        )
-
-    issue_lines = (
+    assert out.getvalue().splitlines() == snapshot(
         [
-            '\x1b[97;49m             \x1b[0m\x1b[35;49m│\x1b[0m\x1b[97;49m     '
-            '\x1b[0m\x1b[91;49m~\x1b[0m\x1b[91;49m~\x1b[0m\x1b[91;49m^\x1b[0m\x1b[91;49m~\x1b[0m\x1b[91;49m~\x1b[0m',
+            '00:00:01.000 error!!! test',
+            '             │ ZeroDivisionError: division by zero',
+            '             │ Traceback (most recent call last):',
+            IsStr(regex=rf'             │   File "{__file__}", line \d+, in test_exception'),
+            '             │     1 / 0  # type: ignore',
+            '             │     ~~^~~',
+            '             │ ZeroDivisionError: division by zero',
+            '',
         ]
-        if sys.version_info >= (3, 11)
-        else []
     )
+
+    issue_lines = [
+        '\x1b[97;49m             \x1b[0m\x1b[35;49m│\x1b[0m\x1b[97;49m     '
+        '\x1b[0m\x1b[91;49m~\x1b[0m\x1b[91;49m~\x1b[0m\x1b[91;49m^\x1b[0m\x1b[91;49m~\x1b[0m\x1b[91;49m~\x1b[0m',
+    ]
 
     out = io.StringIO()
     SimpleConsoleSpanExporter(output=out, colors='always').export(exporter.exported_spans)
@@ -829,6 +1020,34 @@ def test_exception(exporter: TestExporter) -> None:
         '\x1b[0m\x1b[97;49mby\x1b[0m\x1b[97;49m \x1b[0m\x1b[97;49mzero\x1b[0m',
         '',
     ]
+
+
+def test_output_encoding_cannot_represent_text(exporter: TestExporter) -> None:
+    try:
+        1 / 0  # type: ignore
+    except ZeroDivisionError:
+        logfire.exception('error ✓ {a}', a='test')
+
+    # Like stdout redirected to a file on Windows, which uses a legacy code page by default.
+    buffer = io.BytesIO()
+    out = io.TextIOWrapper(buffer, encoding='cp1252')
+    SimpleConsoleSpanExporter(output=out, colors='never', include_timestamp=False, include_attributes=True).export(
+        exporter.exported_spans
+    )
+    out.flush()
+    assert buffer.getvalue().decode('cp1252').splitlines() == snapshot(
+        [
+            'error \\u2713 test',
+            "| a='test'",
+            '| ZeroDivisionError: division by zero',
+            '| Traceback (most recent call last):',
+            IsStr(regex=r'\|   File ".+", line \d+, in test_output_encoding_cannot_represent_text'),
+            '|     1 / 0  # type: ignore',
+            '|     ~~^~~',
+            '| ZeroDivisionError: division by zero',
+            '',
+        ]
+    )
 
 
 def test_console_exporter_invalid_text(capsys: pytest.CaptureFixture[str]) -> None:
@@ -999,13 +1218,15 @@ def test_console_exporter_rich_argument_preserves_expanded_tab() -> None:
     out = io.StringIO()
     exporter = SimpleConsoleSpanExporter(output=out, verbose=True, colors='always', include_timestamp=False)
 
-    exporter._print_arguments_rich({'x': '\t'}, '')
+    exporter._writer.print_arguments({'x': '\t'}, '')
 
     plain_output = re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]', '', out.getvalue())
     assert plain_output == '│ x=    \n'
 
 
 def test_other_json_schema_types(capsys: pytest.CaptureFixture[str]) -> None:
+    import numpy
+
     logfire.configure(
         send_to_logfire=False,
         console=ConsoleOptions(verbose=True, colors='never', include_timestamps=False),
@@ -1016,7 +1237,7 @@ def test_other_json_schema_types(capsys: pytest.CaptureFixture[str]) -> None:
 
         ABC = 'abc'
 
-    class MyStrEnum(str, enum.Enum):
+    class MyStrEnum(enum.StrEnum):
         """String-based Enum."""
 
         STR = 'str_val'
@@ -1026,6 +1247,9 @@ def test_other_json_schema_types(capsys: pytest.CaptureFixture[str]) -> None:
 
         INT = 1
 
+    class MyNumpyEnum(enum.Enum):
+        INT = numpy.int64(1)
+
     logfire.info(
         'hi',
         d=datetime(2020, 12, 31, 12, 34, 56),
@@ -1034,6 +1258,7 @@ def test_other_json_schema_types(capsys: pytest.CaptureFixture[str]) -> None:
         e=MyEnum.ABC,
         se=MyStrEnum.STR,
         ie=MyIntEnum.INT,
+        ne=MyNumpyEnum.INT,
         rp=re.compile(r'^[\w\.-]+@[\w\.-]+\.\w+$'),
     )
 
@@ -1047,6 +1272,7 @@ def test_other_json_schema_types(capsys: pytest.CaptureFixture[str]) -> None:
             "│ e=MyEnum('abc')",
             "│ se=MyStrEnum('str_val')",
             '│ ie=MyIntEnum(1)',
+            '│ ne=MyNumpyEnum(1)',
             '│ rp=^[\\w\\.-]+@[\\w\\.-]+\\.\\w+$',
         ]
     )
@@ -1083,6 +1309,46 @@ def test_console_exporter_list_data_with_object_schema_mismatch(capsys: pytest.C
             "│ bar={'name': 'Alice', 'age': 30}",
         ]
     )
+
+
+@pytest.mark.parametrize(
+    'serialized,expected',
+    [('Ada', "│ user='Ada'"), (['Ada', 'Grace'], "│ user=['Ada', 'Grace']")],
+    ids=['string', 'list'],
+)
+def test_console_exporter_log_pydantic_model_serializer(
+    capsys: pytest.CaptureFixture[str], serialized: str | list[str], expected: str
+) -> None:
+    from pydantic import BaseModel, model_serializer
+
+    logfire.configure(
+        send_to_logfire=False,
+        console=ConsoleOptions(verbose=True, colors='never', include_timestamps=False),
+    )
+
+    class User(BaseModel):
+        name: str
+
+        @model_serializer
+        def serialize(self) -> str | list[str]:
+            return serialized
+
+    logfire.info('hello {user}', user=User(name='Ada'), count=1)
+
+    assert capsys.readouterr().out.splitlines()[2:] == [expected, '│ count=1']
+
+
+def test_console_exporter_log_pandas_nat(capsys: pytest.CaptureFixture[str]) -> None:
+    import pandas
+
+    logfire.configure(
+        send_to_logfire=False,
+        console=ConsoleOptions(verbose=True, colors='never', include_timestamps=False),
+    )
+
+    logfire.info('hello', when=pandas.NaT, count=1)
+
+    assert capsys.readouterr().out.splitlines()[2:] == snapshot(["│ when='NaT'", '│ count=1'])
 
 
 def test_console_exporter_log_pydantic_root_model(capsys: pytest.CaptureFixture[str]) -> None:
@@ -1164,3 +1430,16 @@ def test_console_exporter_log_pydantic_root_model(capsys: pytest.CaptureFixture[
             '│ with_order_inner=Order(1)',
         ]
     )
+
+
+@pytest.mark.parametrize('value,formatted', [(42, 'array(42)'), ('hello', "array('hello')")])
+def test_console_zero_dimensional_numpy_array(config_kwargs: dict[str, Any], value: Any, formatted: str) -> None:
+    import numpy
+
+    output = io.StringIO()
+    config_kwargs['console'] = ConsoleOptions(
+        output=output, colors='never', include_timestamps=False, include_attributes=True
+    )
+    logfire.configure(**config_kwargs)
+    logfire.info('scalar array', value=numpy.array(value))
+    assert output.getvalue() == f'scalar array\n│ value={formatted}\n'

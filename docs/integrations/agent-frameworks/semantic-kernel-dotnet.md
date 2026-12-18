@@ -114,12 +114,13 @@ The example fails unless `ChatCompletionAgent` invokes its native `lookup_incide
 the model and function spans with model and token data and, because the sensitive switch is on, the prompt and
 completion in **Logfire**. Semantic Kernel does not currently emit every attribute required for all specialized
 Agents-view features, so use Live or Explore to inspect the complete trace. Semantic Kernel runs also appear in
-the specialized **Agents** view; the [support matrix](support-matrix.md) shows which columns each view populates.
+the specialized **Agents** view; the [framework coverage guide](support-matrix.md) shows which details each view adds.
 
 !!! warning "Common pitfalls"
-    - **Default OTLP protocol is gRPC.** **Logfire** ingests OTLP/HTTP, so you must set
-      `OtlpExportProtocol.HttpProtobuf`, and with per-signal `AddOtlpExporter` supply the **full** path
-      (`/v1/traces`, `/v1/metrics`) yourself — it isn't appended automatically.
+    - **Default OTLP protocol is gRPC.** **Logfire** accepts both, but the endpoint has to match: gRPC takes
+      the bare base URL, while this setup uses `OtlpExportProtocol.HttpProtobuf`. With per-signal
+      `AddOtlpExporter` on HTTP, supply the **full** path (`/v1/traces`, `/v1/metrics`) yourself: it isn't
+      appended automatically.
     - **No diagnostics, no spans.** Without `EnableOTelDiagnostics` (metadata) or
       `EnableOTelDiagnosticsSensitive` (also prompts/completions), SK's AI connectors emit nothing. Set the
       switch (or env var `SEMANTICKERNEL_EXPERIMENTAL_GENAI_ENABLE_OTEL_DIAGNOSTICS[_SENSITIVE]=true`) before

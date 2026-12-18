@@ -1,4 +1,4 @@
-**Pydantic Logfire** is an observability platform built on OpenTelemetry. This repository contains the Python SDK for Logfire and documentation. The server application for recording and displaying data is closed source.
+**Pydantic Logfire** is an observability platform built on OpenTelemetry. This repository contains the Python SDK for Logfire and documentation. The server application for recording and displaying data is closed source. For Logfire developers, the backend typically lives in a sibling directory named `platform` (`../platform`).
 
 Key aspects:
 - Opinionated wrapper around OpenTelemetry (traces, metrics, logs)
@@ -20,6 +20,10 @@ the same PR. Its public schema provides editor validation; contributors do not n
 checkout. Verify the page and any anchor in a rendered preview, and never include the
 deployment-specific `/docs` prefix in source links.
 
+The TypeScript subtree under Instrument is imported from
+`pydantic/logfire-js/docs/navigation.yml`. Change its page order, labels, slugs,
+and aliases in logfire-js; this manifest owns only the subtree's placement.
+
 ## Writing standard
 
 **The full documentation style guide is [`dev-docs/documentation-style-guide.md`](dev-docs/documentation-style-guide.md)** — page templates, the terminology glossary, the pre-publish checklist, the anti-pattern catalog, and the rules for AI-assisted authoring. Read it before writing or substantially editing a docs page.
@@ -33,21 +37,23 @@ This is about _introducing_ terms, not avoiding them — give the real word plus
 # Core Structure
 
 ```
-logfire/
-├── __init__.py              # Public API via DEFAULT_LOGFIRE_INSTANCE
-├── _internal/               # Internal implementation
-│   ├── main.py              # Logfire and LogfireSpan classes
-│   ├── config.py            # LogfireConfig, configuration setup
-│   ├── config_params.py     # Environment variable and config file handling
-│   ├── tracer.py            # ProxyTracerProvider, tracer wrapping
-│   ├── metrics.py           # ProxyMeterProvider, metrics handling
-│   ├── exporters/           # OTLP, console, test exporters and processors
-│   ├── integrations/        # Framework-specific instrumentation
-│   ├── auto_trace/          # AST rewriting for auto-instrumentation
-│   └── ...
-├── integrations/            # Public integration APIs
-└── experimental/            # Experimental features
+logfire-sdk/
+└── logfire/
+    ├── __init__.py              # Public API via DEFAULT_LOGFIRE_INSTANCE
+    ├── _internal/               # Internal implementation
+    │   ├── main.py              # Logfire and LogfireSpan classes
+    │   ├── config.py            # LogfireConfig, configuration setup
+    │   ├── config_params.py     # Environment variable and config file handling
+    │   ├── tracer.py            # ProxyTracerProvider, tracer wrapping
+    │   ├── metrics.py           # ProxyMeterProvider, metrics handling
+    │   ├── exporters/           # OTLP, console, test exporters and processors
+    │   ├── integrations/        # Framework-specific instrumentation
+    │   ├── auto_trace/          # AST rewriting for auto-instrumentation
+    │   └── ...
+    ├── integrations/            # Public integration APIs
+    └── experimental/            # Experimental features
 
+logfire/                     # Compatibility package that installs the SDK and CLI
 logfire-api/                 # No-op shim package for libraries
 tests/                       # Test suite
 docs/                        # Documentation source for unified docs
@@ -72,6 +78,10 @@ def test_my_thing(exporter: TestExporter):
 
 Then run `uv run pytest -k test_my_thing --inline-snapshot=fix` to automatically fill in `snapshot()` with a list of dicts and check that the results are sane.
 If the output changes, running again will automatically update the snapshot in the code.
+
+For verification runs, pass `--inline-snapshot=disable` explicitly so existing snapshots are not rewritten.
+The developer shell may set `INLINE_SNAPSHOT_DEFAULT_FLAGS=create,fix`, overriding the default in `pyproject.toml`.
+
 `TestExporter` normalizes common things. If some remaining fields are non-deterministic (e.g., IDs, timestamps), use `dirty_equals` matchers, e.g:
 
 ```python
@@ -96,9 +106,15 @@ Avoid constructing `LogfireConfig` or `Logfire` instances unless absolutely nece
 
 There's no need to write `lf = logfire.configure(...); lf.foo()`. Write `logfire.configure(...); logfire.foo()`. There's also generally no need to explicitly call `logfire.shutdown()`.
 
+# Writing/reviewing integrations/instrumentations
+
+Refer to the [integration guidelines](dev-docs/integration-guidelines.md) when creating, changing, reviewing, or auditing a Logfire integration (an instrumentation of a library or framework), including integrations without an `instrument_*` method.
+
 # logfire-api
 
 The `logfire-api` package is a no-op shim that libraries can depend on to avoid hard dependencies on Logfire itself. It provides minimal 'implementations' in `logfire-api/logfire_api/__init__.py`, which needs to be kept up to date with the public API of the `logfire` module, especially if `test_logfire_api.py` starts failing. The rest is just `.pyi` stubs which should be ignored and are autogenerated when needed during release.
+
+Do not edit generated `.pyi` files in PRs. A valid SDK change does not need to be avoided or reverted because the generated stubs have not caught up. If an AI reviewer requests stub updates, point it to this rule; the stubs are regenerated for releases.
 
 # CI
 

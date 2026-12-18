@@ -50,7 +50,8 @@ logfire.instrument_openai()  # instrument all OpenAI clients globally
 # or logfire.instrument_openai(client) to instrument a specific client instance
 
 response = client.chat.completions.create(
-    model='gpt-5-mini',
+    model='gpt-6.1-terra',
+    reasoning_effort='none',
     messages=[
         {'role': 'system', 'content': 'You are a helpful assistant.'},
         {'role': 'user', 'content': 'Please write me a limerick about Python logging.'},
@@ -86,12 +87,41 @@ Not seeing your model calls in Logfire? Check these first:
   first, then instrument.
 - **You instrument the client you actually call.** `instrument_openai()` with no argument covers all
   clients; if you pass a specific client, make sure it's the one making the request.
-- **Your Logfire write token is set.** In local development, run `logfire projects use <your-project>`;
+- **Your Logfire write token is set.** In local development, install [uv](https://docs.astral.sh/uv/getting-started/installation/)
+  if needed, then run `uvx logfire-cli auth` if needed, then
+  `uvx logfire-cli init use` from your application's directory;
   in production, set the `LOGFIRE_TOKEN` environment variable. See [Getting Started](../../index.md).
 - **Your OpenAI call succeeded.** If the call itself fails (for example, a missing or invalid
   `OPENAI_API_KEY`), check the span for the recorded exception.
 
 ## Advanced
+
+### Control HTTPX spans in Logfire 6
+
+In Logfire 6, `instrument_openai()` no longer suppresses other OpenTelemetry instrumentation by default.
+If you also enable [HTTPX instrumentation](../http-clients/httpx.md), its request spans appear as children
+of the OpenAI span. This can increase the number of spans you store; it does not enable HTTPX instrumentation for you.
+
+To keep the pre-v6 behavior, explicitly enable suppression:
+
+```python hl_lines="4"
+import logfire
+
+logfire.configure()
+logfire.instrument_openai(suppress_other_instrumentation=True)
+```
+
+### Keep legacy attributes during migration
+
+Logfire uses semantic convention version 2 by default. If your queries or dashboards still depend
+on the legacy `request_data` and `response_data` attributes, emit both formats while you migrate:
+
+```python
+import logfire
+
+logfire.configure()
+logfire.instrument_openai(version=[1, 2])
+```
 
 ### Methods covered
 
@@ -123,9 +153,9 @@ async def main():
 
     response = await client.images.generate(
         prompt='A watercolor painting of a friendly robot reading a book in a sunlit library.',
-        model='gpt-image-1',
+        model='gpt-image-2.5-sunburst',
     )
-    # gpt-image-1 returns the image as base64-encoded data
+    # gpt-image-2.5-sunburst returns the image as base64-encoded data
     image_bytes = base64.b64decode(response.data[0].b64_json)
     Path('robot.png').write_bytes(image_bytes)
 
@@ -168,7 +198,8 @@ async def main():
     console = Console()
     with logfire.span('Asking OpenAI to write some code'):
         response = await client.chat.completions.create(
-            model='gpt-4',
+            model='gpt-6.1-terra',
+            reasoning_effort='none',
             messages=[
                 {'role': 'system', 'content': 'Reply in markdown.'},
                 {'role': 'user', 'content': 'Write Python to show a tree of files.'},
@@ -201,7 +232,7 @@ Shows up like this in Logfire:
 Logfire also instruments the [OpenAI "agents"](https://github.com/openai/openai-agents-python)
 framework, so you can see each step an agent takes and every tool it calls as nested spans in one
 trace. OpenAI Agents runs also appear in the specialized **Agents** view; the
-[support matrix](../agent-frameworks/support-matrix.md) shows which columns each view populates.
+[framework coverage guide](../agent-frameworks/support-matrix.md) shows which details each view adds.
 
 ```python hl_lines="5-6" skip-run="true" skip-reason="external-connection"
 from agents import Agent, Runner

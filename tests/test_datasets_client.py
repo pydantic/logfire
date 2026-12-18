@@ -4,12 +4,13 @@
 
 from __future__ import annotations
 
+import builtins
 import json
+import sys
 import warnings
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
-from unittest.mock import patch
 from uuid import UUID
 
 import httpx
@@ -18,6 +19,7 @@ from pydantic import BaseModel
 
 try:
     from pydantic_evals import Case, Dataset
+    from pydantic_evals.evaluators import Evaluator, EvaluatorContext, MaxDuration
 except Exception:
     pytest.skip('pydantic_evals not compatible with this environment', allow_module_level=True)
 
@@ -31,7 +33,6 @@ from logfire.experimental.api_client import (
     _from_dict_compat,
     _from_dict_supports_report_evaluators,
     _get_dataset_type_args,
-    _import_pydantic_evals,
     _serialize_case,
     _serialize_evaluators,
     _serialize_value,
@@ -251,6 +252,21 @@ class TestSerializeEvaluators:
         result = _serialize_evaluators([FallbackEval()])
         assert result == [{'name': 'FallbackEval', 'arguments': {'score': 1.0}}]
 
+    def test_dataclass_evaluator_with_non_json_fields(self):
+        result = _serialize_evaluators([MaxDuration(seconds=timedelta(seconds=5))])
+        assert result == [{'name': 'MaxDuration', 'arguments': {'seconds': 'PT5S'}}]
+        assert json.loads(json.dumps(result)) == result
+
+    def test_pydantic_model_evaluator_with_non_json_fields(self):
+        class TimedEvaluator(BaseModel):
+            max_wait: timedelta
+            ref_id: UUID
+
+        ref_id = UUID('12345678-1234-5678-1234-567812345678')
+        result = _serialize_evaluators([TimedEvaluator(max_wait=timedelta(seconds=3), ref_id=ref_id)])
+        assert result == [{'name': 'TimedEvaluator', 'arguments': {'max_wait': 'PT3S', 'ref_id': str(ref_id)}}]
+        assert json.loads(json.dumps(result)) == result
+
 
 class TestSerializeCase:
     def test_minimal_case(self):
@@ -266,8 +282,9 @@ class TestSerializeCase:
 
     def test_full_case(self):
         @dataclass
-        class MyEval:
-            pass
+        class MyEval(Evaluator[Any, Any, Any]):
+            def evaluate(self, ctx: EvaluatorContext[Any, Any, Any]) -> float:
+                return 1.0
 
         case: Case[MyInput, MyOutput, MyMetadata] = Case(
             name='test',
@@ -305,20 +322,6 @@ class TestSerializeCase:
         )
         result = _serialize_case(case)
         assert result == {'inputs': {'q': 'hi'}, 'metadata': {'source': 'test'}, 'evaluators': []}
-
-
-class TestImportPydanticEvals:
-    def test_success(self):
-        Dataset, Case_ = _import_pydantic_evals()
-        from pydantic_evals import Case as RealCase, Dataset as RealDataset
-
-        assert Dataset is RealDataset
-        assert Case_ is RealCase
-
-    def test_import_error(self):
-        with patch.dict('sys.modules', {'pydantic_evals': None}):
-            with pytest.raises(ImportError, match='pydantic-evals is required'):
-                _import_pydantic_evals()
 
 
 class TestFromDictCompat:
@@ -426,6 +429,10 @@ class TestValidateDatasetName:
             _validate_dataset_name('has spaces')
         with pytest.raises(ValueError, match='Invalid dataset name'):
             _validate_dataset_name('special/chars')
+
+    def test_invalid_name_with_trailing_newline(self):
+        with pytest.raises(ValueError, match='Invalid dataset name'):
+            _validate_dataset_name('my-dataset\n')
 
 
 class TestPushDatasetHelpers:
@@ -668,6 +675,24 @@ class TestLogfireAPIClient:
         assert 'input_schema' in body
         assert 'output_schema' in body
         assert 'metadata_schema' in body
+
+    def test_create_dataset_with_timedelta_evaluator(self):
+        requests_seen: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            requests_seen.append(request)
+            return httpx.Response(200, json=FAKE_DATASET)
+
+        client = LogfireAPIClient(
+            client=httpx.Client(transport=httpx.MockTransport(handler), base_url='https://test.logfire.dev')
+        )
+        result = client.create_dataset(
+            name='test-dataset',
+            evaluators=[MaxDuration(seconds=timedelta(seconds=5))],
+        )
+        assert result == EXPECTED_DATASET
+        body = json.loads(requests_seen[0].content)
+        assert body['evaluators'] == [{'name': 'MaxDuration', 'arguments': {'seconds': 'PT5S'}}]
 
     def test_update_dataset_minimal(self):
         """When no params change, only empty data is sent."""
@@ -1028,6 +1053,75 @@ class TestLogfireAPIClient:
         from pydantic_evals import Dataset
 
         assert isinstance(result, Dataset)
+
+    def test_get_dataset_typed_type_form_with_defaults(self):
+        export = {
+            'name': 'test-dataset',
+            'cases': [{'name': 'test-case', 'inputs': [1, 2]}],
+        }
+        responses = {('GET', '/v1/datasets/test-dataset/export/'): httpx.Response(200, json=export)}
+        client = make_client(responses)
+
+        result = client.get_dataset('test-dataset', input_type=list[int])
+
+        assert _get_dataset_type_args(result) == (list[int], Any, Any)
+        assert result.cases[0].inputs == [1, 2]
+
+    def test_push_dataset_fetched_with_only_input_type_sends_no_other_schemas(self):
+        requests_seen: list[httpx.Request] = []
+        export = {'name': 'test-dataset', 'cases': [{'name': 'test-case', 'inputs': [1, 2]}]}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            requests_seen.append(request)
+            if request.method == 'GET' and request.url.path == '/v1/datasets/test-dataset/export/':
+                return httpx.Response(200, json=export)
+            if request.method == 'POST' and request.url.path == '/v1/datasets/':
+                return httpx.Response(409, json={'detail': 'Dataset already exists'})
+            if request.method == 'POST' and request.url.path == '/v1/datasets/test-dataset/import/':
+                return httpx.Response(200, json=[FAKE_CASE])
+            if request.url.path == '/v1/datasets/test-dataset/':
+                return httpx.Response(200, json=FAKE_DATASET)
+            return httpx.Response(404, json={'detail': 'Not found'})
+
+        client = LogfireAPIClient(
+            client=httpx.Client(transport=httpx.MockTransport(handler), base_url='https://test.logfire.dev')
+        )
+
+        client.push_dataset(client.get_dataset('test-dataset', input_type=list[int]))
+
+        create_request = next(r for r in requests_seen if r.method == 'POST' and r.url.path == '/v1/datasets/')
+        update_request = next(r for r in requests_seen if r.method == 'PATCH')
+        for body in (json.loads(create_request.content), json.loads(update_request.content)):
+            assert body['input_schema'] == {'type': 'array', 'items': {'type': 'integer'}}
+            assert 'output_schema' not in body
+            assert 'metadata_schema' not in body
+
+    def test_get_dataset_typed_without_pydantic_evals(self, monkeypatch: pytest.MonkeyPatch):
+        client = make_client()
+        monkeypatch.setitem(sys.modules, 'pydantic_evals', None)
+
+        with pytest.raises(ImportError, match='pydantic-evals is required for this operation'):
+            client.get_dataset('test-dataset', input_type=MyInput)
+
+    def test_get_dataset_typed_with_broken_pydantic_evals_dependency(self, monkeypatch: pytest.MonkeyPatch):
+        client = make_client()
+        import_ = builtins.__import__
+
+        def mock_import(
+            name: str,
+            globals: dict[str, Any] | None = None,
+            locals: dict[str, Any] | None = None,
+            fromlist: tuple[str, ...] = (),
+            level: int = 0,
+        ) -> Any:
+            if name == 'pydantic_evals':
+                raise ModuleNotFoundError("No module named 'broken_dependency'", name='broken_dependency')
+            return import_(name, globals, locals, fromlist, level)
+
+        monkeypatch.setattr(builtins, '__import__', mock_import)
+
+        with pytest.raises(ModuleNotFoundError, match='broken_dependency'):
+            client.get_dataset('test-dataset', input_type=MyInput)
 
     def test_add_cases_with_dicts(self):
         client = make_client()
@@ -1446,6 +1540,50 @@ class TestAsyncLogfireAPIClient:
         assert isinstance(result, Dataset)
 
     @pytest.mark.anyio
+    async def test_get_dataset_typed_type_form_with_defaults(self):
+        export = {
+            'name': 'test-dataset',
+            'cases': [{'name': 'test-case', 'inputs': [1, 2]}],
+        }
+        responses = {('GET', '/v1/datasets/test-dataset/export/'): httpx.Response(200, json=export)}
+        client = make_async_client(responses)
+
+        result = await client.get_dataset('test-dataset', input_type=list[int])
+
+        assert _get_dataset_type_args(result) == (list[int], Any, Any)
+        assert result.cases[0].inputs == [1, 2]
+
+    @pytest.mark.anyio
+    async def test_push_dataset_fetched_with_only_input_type_sends_no_other_schemas(self):
+        requests_seen: list[httpx.Request] = []
+        export = {'name': 'test-dataset', 'cases': [{'name': 'test-case', 'inputs': [1, 2]}]}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            requests_seen.append(request)
+            if request.method == 'GET' and request.url.path == '/v1/datasets/test-dataset/export/':
+                return httpx.Response(200, json=export)
+            if request.method == 'POST' and request.url.path == '/v1/datasets/':
+                return httpx.Response(409, json={'detail': 'Dataset already exists'})
+            if request.method == 'POST' and request.url.path == '/v1/datasets/test-dataset/import/':
+                return httpx.Response(200, json=[FAKE_CASE])
+            if request.url.path == '/v1/datasets/test-dataset/':
+                return httpx.Response(200, json=FAKE_DATASET)
+            return httpx.Response(404, json={'detail': 'Not found'})
+
+        client = AsyncLogfireAPIClient(
+            client=httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url='https://test.logfire.dev')
+        )
+
+        await client.push_dataset(await client.get_dataset('test-dataset', input_type=list[int]))
+
+        create_request = next(r for r in requests_seen if r.method == 'POST' and r.url.path == '/v1/datasets/')
+        update_request = next(r for r in requests_seen if r.method == 'PATCH')
+        for body in (json.loads(create_request.content), json.loads(update_request.content)):
+            assert body['input_schema'] == {'type': 'array', 'items': {'type': 'integer'}}
+            assert 'output_schema' not in body
+            assert 'metadata_schema' not in body
+
+    @pytest.mark.anyio
     async def test_add_cases_with_dicts(self):
         client = make_async_client()
         cases: list[dict[str, Any]] = [{'inputs': {'question': 'q1'}}]
@@ -1516,3 +1654,49 @@ class TestResponseValidation:
         with pytest.warns(UserWarning, match='did not match the expected schema'):
             result = await client.get_dataset('test-dataset', include_cases=False)
         assert result == bad_response
+
+
+class CustomDict(dict[str, Any]):
+    pass
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('mapping_type', [dict, CustomDict])
+@pytest.mark.parametrize('field_name', ['inputs', 'expected_output', 'metadata'])
+@pytest.mark.parametrize('use_async', [False, True], ids=['sync', 'async'])
+async def test_add_cases_serializes_nested_dictionary_values(
+    field_name: str, use_async: bool, mapping_type: type[dict[str, Any]]
+) -> None:
+    value = mapping_type(
+        {'nested': [{'timestamp': datetime(2026, 1, 2, 3, 4, tzinfo=UTC), 'id': UUID(FAKE_CASE['id'])}]}
+    )
+    fields: dict[str, Any] = {'inputs': {'question': 'hello'}, field_name: value}
+    case = Case(**fields)
+    requests: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == 'POST'
+        assert request.url.path == '/v1/datasets/test-dataset/import/'
+        requests.append(json.loads(request.content))
+        return httpx.Response(200, json=[FAKE_CASE])
+
+    transport = httpx.MockTransport(handler)
+    if use_async:
+        async with AsyncLogfireAPIClient(
+            client=httpx.AsyncClient(transport=transport, base_url='https://test.logfire.dev')
+        ) as async_client:
+            results = await async_client.add_cases('test-dataset', [case])
+    else:
+        with LogfireAPIClient(
+            client=httpx.Client(transport=transport, base_url='https://test.logfire.dev')
+        ) as sync_client:
+            results = sync_client.add_cases('test-dataset', [case])
+
+    assert results == [EXPECTED_CASE]
+    assert len(requests) == 1
+    assert requests[0]['cases'][0][field_name] == {
+        'nested': [{'timestamp': '2026-01-02T03:04:00Z', 'id': FAKE_CASE['id']}]
+    }
+    assert getattr(case, field_name) == value
+    assert isinstance(value['nested'][0]['timestamp'], datetime)
+    assert isinstance(value['nested'][0]['id'], UUID)

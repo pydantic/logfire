@@ -21,6 +21,9 @@ pip install logfire agno openai openinference-instrumentation-agno
 
 ## Usage
 
+Before running your agent, [connect your project](../../first-trace.md) or set `LOGFIRE_TOKEN`
+to a [write token](../../how-to-guides/create-write-tokens.md) from **Project → Settings → Write tokens**.
+
 Call [`logfire.configure()`][logfire.configure] and then `AgnoInstrumentor().instrument()` **before** creating
 and running your agent:
 
@@ -47,12 +50,12 @@ agent.print_response('What is Pydantic Logfire, in one sentence?')
 
 You'll see a trace in **Logfire** with the agent run at the top and the underlying tool calls and model
 requests nested beneath it. Agno agents also appear in the specialized **Agents** view with per-run token
-counts; the [support matrix](../agent-frameworks/support-matrix.md) shows which columns each view populates.
+counts; the [framework coverage guide](../agent-frameworks/support-matrix.md) shows which details each view adds.
 
 !!! note
     Agno's own docs show configuring a raw OTLP exporter. With **Logfire** you don't need to — just call
-    [`logfire.configure()`][logfire.configure], which reads your `LOGFIRE_TOKEN` (or `logfire auth`
-    credentials) and sets up export and region handling for you.
+    [`logfire.configure()`][logfire.configure], which reads `LOGFIRE_TOKEN` or your project's
+    saved write token and sets up export and region handling for you.
 
 ## Managed prompts
 

@@ -3,19 +3,21 @@
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import os
 import time
 import unittest.mock
 import warnings
 from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from typing import Any
 
 import pytest
 import requests_mock as requests_mock_module
 from inline_snapshot import snapshot
-from pydantic import BaseModel, ValidationError, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator
 from requests import Session
 
 import logfire
@@ -40,7 +42,7 @@ from logfire.variables.config import (
 )
 from logfire.variables.local import LocalVariableProvider
 from logfire.variables.remote import _CONSECUTIVE_FAILURES_BEFORE_ERROR, LogfireRemoteVariableProvider
-from logfire.variables.variable import is_resolve_function
+from logfire.variables.variable import is_resolve_function, targeting_context
 
 # =============================================================================
 # Test Condition Classes
@@ -222,6 +224,12 @@ class TestRollout:
         results = {rollout.select_label(f'user{i}') for i in range(100)}
         # With 50/50 split, we should see both labels
         assert results == {'v1', 'v2'}
+
+    def test_select_label_ignores_label_order(self):
+        rollout = Rollout(labels={'prod': 0.5, 'canary': 0.5})
+        reordered = Rollout(labels={'canary': 0.5, 'prod': 0.5})
+        seeds = [f'user{i}' for i in range(100)]
+        assert [rollout.select_label(seed) for seed in seeds] == [reordered.select_label(seed) for seed in seeds]
 
     def test_select_label_can_return_none(self):
         rollout = Rollout(labels={'v1': 0.3})  # 70% chance of None
@@ -2018,6 +2026,24 @@ class TestVariable:
         assert result.value == 'my_default'
         assert result.reason == 'code_default'
 
+    def test_invalid_code_default_reports_validation_error_on_every_resolve(self, config_kwargs: dict[str, Any]):
+        """Invalid sentinel defaults must report validation failures so upgrade guidance matches repeated resolves."""
+        config_kwargs['variables'] = LocalVariablesOptions(config=VariablesConfig(variables={}))
+        lf = logfire.configure(**config_kwargs)
+
+        class Settings(BaseModel):
+            retries: int = Field(gt=0)
+
+        default = Settings.model_construct(retries=0)
+        var = lf.var(name='invalid_code_default', default=default, type=Settings)
+
+        for _attempt in range(2):
+            with pytest.warns(RuntimeWarning, match='value failed validation'):
+                result = var.get()
+            assert result.value is default
+            assert result.reason == 'validation_error'
+            assert isinstance(result.exception, ValidationError)
+
     def test_get_calls_function_default_once_when_no_config(self, config_kwargs: dict[str, Any]):
         config_kwargs['variables'] = LocalVariablesOptions(config=VariablesConfig(variables={}))
         lf = logfire.configure(**config_kwargs)
@@ -2990,6 +3016,49 @@ class TestLocalVariableProviderWriteOperations:
         with pytest.raises(VariableNotFoundError, match="Variable 'nonexistent' not found"):
             provider.update_variable('nonexistent', new_config)
 
+    def test_update_variable_rename(self, config_with_var: VariablesConfig):
+        provider = LocalVariableProvider(config_with_var)
+        renamed_config = VariableConfig(
+            name='renamed_var',
+            aliases=['existing_var'],
+            labels={'v1': LabeledValue(version=1, serialized_value='"renamed_value"')},
+            rollout=Rollout(labels={'v1': 1.0}),
+            overrides=[],
+        )
+        result = provider.update_variable('existing_var', renamed_config)
+        assert result.name == 'renamed_var'
+        assert 'existing_var' not in provider._config.variables
+        assert provider.get_variable_config('renamed_var') == renamed_config
+        assert provider.get_variable_config('existing_var') == renamed_config
+        assert provider.get_serialized_value('renamed_var').value == '"renamed_value"'
+        # Snapshot must remain a valid VariablesConfig (lookup keys match config.name).
+        VariablesConfig.model_validate(provider.get_all_variables_config().model_dump())
+
+    def test_update_variable_rename_conflict(self, config_with_var: VariablesConfig):
+        from logfire.variables.abstract import VariableAlreadyExistsError
+
+        provider = LocalVariableProvider(config_with_var)
+        original_existing = provider.get_variable_config('existing_var')
+        other_config = VariableConfig(
+            name='other_var',
+            labels={'v1': LabeledValue(version=1, serialized_value='"other"')},
+            rollout=Rollout(labels={'v1': 1.0}),
+            overrides=[],
+        )
+        provider.create_variable(other_config)
+
+        conflicting_config = VariableConfig(
+            name='other_var',
+            labels={'v1': LabeledValue(version=1, serialized_value='"conflict"')},
+            rollout=Rollout(labels={'v1': 1.0}),
+            overrides=[],
+        )
+        with pytest.raises(VariableAlreadyExistsError, match="Variable 'other_var' already exists"):
+            provider.update_variable('existing_var', conflicting_config)
+        # Neither variable should have been mutated or removed.
+        assert provider.get_variable_config('existing_var') == original_existing
+        assert provider.get_variable_config('other_var') == other_config
+
     def test_delete_variable_success(self, config_with_var: VariablesConfig):
         provider = LocalVariableProvider(config_with_var)
         provider.delete_variable('existing_var')
@@ -3898,7 +3967,7 @@ class TestPushVariables:
         lf = logfire.configure(**config_kwargs)
         # Now we want it to be a string
         var = lf.var(name='my_var', default='default', type=str)
-        result = provider.push_variables([var], yes=True)
+        result = provider.push_variables([var], yes=True, strict=False)
         assert result is True
         captured = capsys.readouterr()
         assert 'Variables to UPDATE' in captured.out
@@ -3922,15 +3991,15 @@ class TestPushVariables:
         lf = logfire.configure(**config_kwargs)
         # Changing from string to int - existing label is incompatible
         var = lf.var(name='my_var', default=0, type=int)
-        result = provider.push_variables([var], yes=True)
+        result = provider.push_variables([var], yes=True, strict=False)
         assert result is True
         captured = capsys.readouterr()
         assert 'Warning' in captured.out or 'Incompatible' in captured.out
 
-    def test_push_variables_strict_mode_fails_with_incompatible(
+    def test_push_variables_fails_with_incompatible_by_default(
         self, capsys: pytest.CaptureFixture[str], config_kwargs: dict[str, Any]
     ):
-        """Test push_variables in strict mode fails with incompatible labels."""
+        """Test push_variables fails with incompatible labels by default."""
         server_config = VariablesConfig(
             variables={
                 'my_var': VariableConfig(
@@ -3945,7 +4014,7 @@ class TestPushVariables:
         provider = LocalVariableProvider(server_config)
         lf = logfire.configure(**config_kwargs)
         var = lf.var(name='my_var', default=0, type=int)
-        result = provider.push_variables([var], strict=True)
+        result = provider.push_variables([var])
         assert result is False
         captured = capsys.readouterr()
         # Error message may go to stdout or stderr depending on implementation
@@ -3980,7 +4049,7 @@ class TestPushVariables:
         var1 = lf.var(name='schema_change_var', default=0, type=int)
         # unchanged_var: same schema (int) but label value is incompatible
         var2 = lf.var(name='unchanged_var', default=0, type=int)
-        result = provider.push_variables([var1, var2], yes=True)
+        result = provider.push_variables([var1, var2], yes=True, strict=False)
         assert result is True
         captured = capsys.readouterr()
         assert 'incompatible with the variable types' in captured.out
@@ -4006,7 +4075,7 @@ class TestPushVariables:
         # Create a new var to ensure there are changes (so push proceeds)
         var_new = lf.var(name='new_var', default='hello', type=str)
         var_unchanged = lf.var(name='unchanged_var', default=0, type=int)
-        result = provider.push_variables([var_new, var_unchanged], yes=True)
+        result = provider.push_variables([var_new, var_unchanged], yes=True, strict=False)
         assert result is True
         captured = capsys.readouterr()
         assert 'incompatible with the variable types (schema unchanged)' in captured.out
@@ -5323,15 +5392,15 @@ class TestPushVariableTypesWithIncompatibleLabels:
                 ),
             },
         )
-        result = provider.push_variable_types([FeatureConfig], yes=True)
+        result = provider.push_variable_types([FeatureConfig], yes=True, strict=False)
         assert result is True
         captured = capsys.readouterr()
         assert 'Label compatibility warnings' in captured.out
         assert 'my_feature' in captured.out
         assert 'incompatible with the new type schema' in captured.out
 
-    def test_push_types_with_incompatible_labels_strict(self, capsys: pytest.CaptureFixture[str]):
-        """Test push_variable_types in strict mode fails with incompatible labels (line 1356-1357)."""
+    def test_push_types_with_incompatible_labels_fails_by_default(self, capsys: pytest.CaptureFixture[str]):
+        """Test push_variable_types fails with incompatible labels by default."""
         from pydantic import BaseModel
 
         class FeatureConfig(BaseModel):
@@ -5349,7 +5418,7 @@ class TestPushVariableTypesWithIncompatibleLabels:
                 ),
             },
         )
-        result = provider.push_variable_types([FeatureConfig], strict=True)
+        result = provider.push_variable_types([FeatureConfig])
         assert result is False
         captured = capsys.readouterr()
         assert 'Error' in captured.out
@@ -5849,6 +5918,56 @@ class TestVariableGetWithExplicitLabel:
         result = var.get(label='missing')
         assert result.value == 'control_value'
         assert result.label == 'control'
+
+    @staticmethod
+    def _ref_config() -> VariablesConfig:
+        return VariablesConfig(
+            variables={
+                'label_ref_test': VariableConfig(
+                    name='label_ref_test',
+                    labels={
+                        'production': LabeledValue(version=1, serialized_value='"from production"'),
+                        'canary': LabelRef(ref='code_default'),
+                        'next': LabelRef(ref='latest'),
+                    },
+                    rollout=Rollout(labels={'production': 1.0}),
+                    overrides=[],
+                ),
+            }
+        )
+
+    def test_explicit_label_code_default_ref_uses_code_default(self, config_kwargs: dict[str, Any]):
+        config_kwargs['variables'] = LocalVariablesOptions(config=self._ref_config())
+        lf = logfire.configure(**config_kwargs)
+
+        var = lf.var(name='label_ref_test', default='code default', type=str)
+        result = var.get(label='canary')
+        assert result.value == 'code default'
+        assert result.reason == 'code_default'
+        assert result.label is None
+        assert result.version is None
+
+    def test_explicit_label_latest_ref_without_version_uses_code_default(self, config_kwargs: dict[str, Any]):
+        config_kwargs['variables'] = LocalVariablesOptions(config=self._ref_config())
+        lf = logfire.configure(**config_kwargs)
+
+        var = lf.var(name='label_ref_test', default='code default', type=str)
+        result = var.get(label='next')
+        assert result.value == 'code default'
+        assert result.reason == 'code_default'
+        assert result.label is None
+        assert result.version is None
+
+    def test_explicit_label_with_version_and_no_label_are_unchanged(self, config_kwargs: dict[str, Any]):
+        config_kwargs['variables'] = LocalVariablesOptions(config=self._ref_config())
+        lf = logfire.configure(**config_kwargs)
+
+        var = lf.var(name='label_ref_test', default='code default', type=str)
+        for result in (var.get(label='production'), var.get(label='missing'), var.get()):
+            assert result.value == 'from production'
+            assert result.label == 'production'
+            assert result.version == 1
+            assert result.reason == 'resolved'
 
 
 # =============================================================================
@@ -6611,3 +6730,48 @@ class TestSSEHardening:
         # The worker must break out of the loop (due to shutdown) BEFORE executing the follow-up,
         # so only the single normal refresh at the top of the loop should have been called.
         assert call_count == 1
+
+
+def test_thread_pools_inherit_variable_overrides_and_targeting_context(config_kwargs: dict[str, Any]):
+    config = VariablesConfig(
+        variables={
+            'pooled': VariableConfig(
+                name='pooled',
+                labels={'a': LabeledValue(version=1, serialized_value='"a"')},
+                rollout=Rollout(labels={'a': 1.0}),
+                overrides=[],
+            )
+        }
+    )
+    config_kwargs['variables'] = LocalVariablesOptions(config=config)
+    logfire.configure(**config_kwargs)
+    pooled = logfire.var('pooled', type=str, default='code')
+    key_echo = logfire.var('key_echo', type=str, default=lambda targeting_key, attributes: targeting_key or 'no key')
+
+    def value() -> str:
+        return pooled.get().value
+
+    async def evaluate() -> None:
+        loop = asyncio.get_running_loop()
+        with pooled.override('overridden'):
+            assert await loop.run_in_executor(None, value) == 'overridden'
+            with ThreadPoolExecutor() as executor:
+                assert executor.submit(value).result() == 'overridden'
+        with targeting_context('account-123'):
+            assert await loop.run_in_executor(None, lambda: key_echo.get().value) == 'account-123'
+        # A worker thread reuses its context, so the values must not leak into later tasks.
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            with pooled.override('overridden'):
+                executor.submit(value).result()
+            assert executor.submit(value).result() == 'a'
+
+            def failing_task() -> None:
+                assert value() == 'overridden'
+                raise ValueError('worker failed')
+
+            with pooled.override('overridden'):
+                with pytest.raises(ValueError, match='worker failed'):
+                    executor.submit(failing_task).result()
+            assert executor.submit(value).result() == 'a'
+
+    asyncio.run(evaluate())

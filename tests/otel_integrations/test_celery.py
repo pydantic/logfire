@@ -35,7 +35,7 @@ def celery_app() -> Iterator[Celery]:
         app = Celery('tasks', broker=redis_uri, backend=redis_uri)
 
         @app.task(name='tasks.say_hello')  # type: ignore
-        def say_hello():  # type: ignore
+        def say_hello():
             return 'hello'
 
         logfire.instrument_celery()
@@ -101,6 +101,7 @@ def test_instrument_celery(celery_app: Celery, exporter: TestExporter) -> None:
                             'messaging.conversation_id': IsStr(),
                             'messaging.destination': 'celery',
                             'celery.delivery_info': "{'exchange': '', 'routing_key': 'celery', 'priority': 0, 'redelivered': False}",
+                            'celery.origin': IsStr(),
                             'messaging.message.id': IsStr(),
                             'celery.reply_to': IsStr(),
                             'celery.hostname': IsStr(),

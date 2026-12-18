@@ -109,7 +109,9 @@ Not seeing your requests in Logfire? Check these first:
   then instrument.
 - **You instrument the client you actually call.** `instrument_httpx()` with no argument covers every
   installed client library; if you pass a specific client, make sure it's the one making the request.
-- **Your write token is set.** In local development, run `logfire projects use <your-project>`; in
+- **Your write token is set.** In local development, install [uv](https://docs.astral.sh/uv/getting-started/installation/)
+  if needed, then run `uvx logfire-cli auth` if needed, then
+  `uvx logfire-cli init use` from your application's directory; in
   production, set the `LOGFIRE_TOKEN` environment variable. See [Getting Started](../../index.md).
 - **You actually made a request.** Spans appear only after a request completes.
 
@@ -227,6 +229,41 @@ logfire.instrument_httpx(
 client = httpx.Client()
 client.post('https://httpbin.org/post', data='Hello, World!')
 ```
+
+### Pass trace context without an HTTPX span
+
+If you already have a span for an operation like placing an order, you may want the receiving
+service's span to appear directly under it. Pass OpenTelemetry's `NoOpTracerProvider` to
+`instrument_httpx` for that client. HTTPX still sends the current span's trace ID and span ID
+in the `traceparent` header and continues to record request duration metrics.
+
+This example uses `MockTransport` to simulate an inventory service that reads the incoming
+[trace context](../../how-to-guides/distributed-tracing.md).
+
+```py hl_lines="15"
+import httpx
+from opentelemetry.trace import NoOpTracerProvider
+
+import logfire
+
+logfire.configure()
+
+
+def inventory(request):
+    with logfire.attach_context(request.headers), logfire.span('Check stock'):
+        return httpx.Response(200)
+
+
+with httpx.Client(transport=httpx.MockTransport(inventory)) as client:
+    logfire.instrument_httpx(client, tracer_provider=NoOpTracerProvider())
+    with logfire.span('Place order'):
+        response = client.get('https://inventory.example/stock')
+        assert response.request.headers['traceparent'] == logfire.get_context()['traceparent']
+```
+
+In the **Live** view, you'll see `Check stock` directly under `Place order`, with no `GET` span
+in between. Avoid wrapping the request in `logfire.suppress_instrumentation()` because that also
+stops HTTPX from adding the header.
 
 ## Reference
 

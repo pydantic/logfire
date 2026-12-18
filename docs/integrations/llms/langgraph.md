@@ -19,6 +19,7 @@ with no exporter, endpoint, or API key configuration.
     LangSmith records prompts, model responses, and tool inputs as span attributes. They can include personal or
     proprietary data and are sent to Logfire when OpenTelemetry export is enabled. Use
     [scrubbing](../../how-to-guides/scrubbing.md) to redact sensitive values before they leave your machine.
+    To send no prompt or response content at all, see [Keep prompts and responses out of Logfire](../../how-to-guides/llm-content-capture.md).
 
 ## Installation
 
@@ -99,7 +100,7 @@ print(result['messages'][-1].content)
 The example fails unless the graph executes its native `ToolNode`. You'll see a trace in **Logfire** with a span
 for the graph run, a span per node, and the underlying LLM and `lookup_incident` tool calls nested beneath them.
 LangGraph agents also appear in the specialized **Agents** view with per-run token counts; the
-[support matrix](../agent-frameworks/support-matrix.md) shows which columns each view populates.
+[framework coverage guide](../agent-frameworks/support-matrix.md) shows which details each view adds.
 
 !!! tip
     `LANGSMITH_OTEL_ONLY=true` stops LangSmith from also sending traces to its own backend, so you get
