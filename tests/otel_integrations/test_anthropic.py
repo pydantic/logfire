@@ -3,7 +3,7 @@ from __future__ import annotations as _annotations
 import gc
 import json
 import logging
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterable, Iterator
 from inspect import signature
 from typing import Any, cast
 
@@ -3033,3 +3033,52 @@ def test_message_stream_gateway_cost_spans(exporter: TestExporter) -> None:
             },
         ]
     )
+
+
+def _tools_generator(tool: dict[str, Any]) -> Iterator[dict[str, Any]]:
+    yield tool
+
+
+def _tools_dict_values(tool: dict[str, Any]) -> Iterable[dict[str, Any]]:
+    return {'get_weather': tool}.values()
+
+
+@pytest.mark.parametrize('as_iterable', [_tools_generator, _tools_dict_values], ids=['generator', 'dict_values'])
+def test_messages_with_tools_iterable(
+    as_iterable: Callable[[dict[str, Any]], Iterable[dict[str, Any]]], exporter: TestExporter
+) -> None:
+    """The SDK accepts any iterable of tools, which must still be sent and recorded."""
+    tool = {
+        'name': 'get_weather',
+        'description': 'Get the current weather',
+        'input_schema': {'type': 'object', 'properties': {'location': {'type': 'string'}}},
+    }
+    body = {
+        'id': 'msg_1',
+        'type': 'message',
+        'role': 'assistant',
+        'model': 'claude-haiku-4-5',
+        'content': [{'type': 'text', 'text': 'Sunny'}],
+        'stop_reason': 'end_turn',
+        'stop_sequence': None,
+        'usage': {'input_tokens': 10, 'output_tokens': 3},
+    }
+    sent_tools: list[Any] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent_tools.append(json.loads(request.content)['tools'])
+        return httpx.Response(200, json=body)
+
+    client = anthropic.Anthropic(api_key='test', http_client=httpx.Client(transport=MockTransport(handler)))
+    with logfire.instrument_anthropic(client, suppress_other_instrumentation=True):
+        client.messages.create(
+            max_tokens=1000,
+            model='claude-haiku-4-5',
+            messages=[{'role': 'user', 'content': 'What is the weather?'}],
+            tools=cast(Any, as_iterable(tool)),
+        )
+
+    assert sent_tools == [[tool]]
+    [span] = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    assert span['attributes']['gen_ai.tool.definitions'] == [tool]
+    assert span['attributes']['gen_ai.usage.output_tokens'] == 3
