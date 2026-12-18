@@ -138,7 +138,7 @@ def test_template_string():
 
     template = Template(
         'foo ',
-        Interpolation(123.456, 'bar', None, '0.2f'),
+        Interpolation(123.456, ' bar ', None, '0.2f'),
         ' ',
         Interpolation('spam', 'name', 'r'),
     )
@@ -157,7 +157,7 @@ def test_template_string_conversion_error():
     from string.templatelib import Interpolation, Template
 
     with warns_failed('Error converting field {a}: bad repr'):
-        logfire_format(Template(Interpolation(BadRepr(), 'a', 'r')), {}, NOOP_SCRUBBER)
+        assert logfire_format(Template(Interpolation(BadRepr(), ' a ', 'r')), {}, NOOP_SCRUBBER) == '{a}'
 
 
 @pytest.mark.skipif(sys.version_info < (3, 14), reason='template strings require Python 3.14')

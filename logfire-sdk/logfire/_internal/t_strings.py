@@ -13,7 +13,7 @@ def template_chunks(format_string: Template) -> list[LiteralChunk | ValueChunk]:
         if index == len(format_string.interpolations):
             continue
         interpolation = format_string.interpolations[index]
-        field_name = interpolation.expression
+        field_name = interpolation.expression.strip()
         try:
             formatted = convert(interpolation.value, interpolation.conversion)
         except Exception as exc:
@@ -31,5 +31,5 @@ def template_to_format_string(format_string: Template) -> str:
     for index, literal_text in enumerate(format_string.strings):
         result += literal_text
         if index < len(format_string.interpolations):
-            result += '{' + format_string.interpolations[index].expression + '}'
+            result += '{' + format_string.interpolations[index].expression.strip() + '}'
     return result
