@@ -1,0 +1,26 @@
+docs/how-to-guides/scrubbing.md
+  s_d096442b12b0ce::t_d1c8d60f97d664 191
+logfire-sdk/logfire/_internal/config.py
+  s_d096442b12b0ce::t_51bdc4f308111a 657
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1874ffcd08f5edd7eb4b2c34da1fd1a220a55559",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_d096442b12b0ce": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a288d5-b15e-7233-bc52-76e340c28255",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
