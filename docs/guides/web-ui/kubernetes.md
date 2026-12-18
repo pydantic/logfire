@@ -74,6 +74,58 @@ An Event is a Kubernetes lifecycle record, such as a scheduling failure or a con
 
 You can also read the records in [Live View](live.md) or query `records` in [SQL Workbench](explore.md).
 
+## Alert on Kubernetes problems
+
+Logfire has 24 alert templates for Kubernetes. Each template is a ready-made SQL query that reads the metrics your Collector sends. To start one, open **Alerts**, click **New alert**, and go to the **Kubernetes** category. Click a template to open the create form with its query, name, and schedule filled in. Then pick a notification channel and click **Create alert**.
+
+The templates are in five groups:
+
+| Group | Templates |
+|-------|-----------|
+| Pods & containers | Pod crash looping, Pod stuck pending, Pod failed, Container not ready, Image pull or config error, Pods evicted, Container out of memory |
+| Workloads | Deployment has no available pods, Deployment below desired replicas, Deployment rollout stuck, StatefulSet below desired replicas, StatefulSet update not rolled out, DaemonSet pods missing, DaemonSet pods not scheduled, DaemonSet pods on wrong nodes, Job failed |
+| Nodes | Node under pressure, Node near pod capacity |
+| Capacity & scaling | Autoscaler at maximum, Autoscaler not reaching target, Namespace quota almost full, Cluster overcommitted, Quotas exceed cluster capacity |
+| Storage | Persistent volume errors |
+
+Each template checks every 10 minutes. A condition must last for the time that the template states, such as 10 minutes for **Pod stuck pending**. So a pod that starts slowly or a short rollout does not fire the alert. Each row in the alert result names one resource, such as a cluster, namespace, and pod.
+
+### Settings that some templates need
+
+Most templates work with the [standard setup](../../how-to-guides/otel-collector/kubernetes-monitoring.md). Some read data that the `k8s_cluster` receiver (the Collector component that reads cluster state from the Kubernetes API) does not send by default:
+
+| Template | `k8s_cluster` receiver setting |
+|----------|--------------------------------|
+| Image pull or config error | Enable the `k8s.container.status.reason` metric. |
+| Pods evicted | Enable the `k8s.pod.status_reason` metric. |
+| Container out of memory | Enable the `k8s.container.status.last_terminated_reason` resource attribute. |
+| Persistent volume errors | Enable the `k8s.persistentvolume.status.phase` metric. |
+| Node under pressure | List `MemoryPressure`, `DiskPressure`, and `PIDPressure` in `node_conditions_to_report`. |
+| Node near pod capacity | List `pods` in `allocatable_types_to_report`. |
+| Cluster overcommitted, Quotas exceed cluster capacity | List `cpu` and `memory` in `allocatable_types_to_report`. |
+
+For example, this receiver configuration turns on every setting in the table:
+
+```yaml
+k8s_cluster:
+  node_conditions_to_report: [Ready, MemoryPressure, DiskPressure, PIDPressure]
+  allocatable_types_to_report: [cpu, memory, pods]
+  metrics:
+    k8s.container.status.reason: {enabled: true}
+    k8s.pod.status_reason: {enabled: true}
+    k8s.persistentvolume.status.phase: {enabled: true}
+  resource_attributes:
+    k8s.container.status.last_terminated_reason: {enabled: true}
+```
+
+See [Collect more data from Kubernetes](../../how-to-guides/otel-collector/kubernetes-collect-more.md#enable-optional-diagnostic-metrics) for where receiver settings go in the Helm chart values.
+
+The templates page checks the data your project sent in the last hour. A template whose data Logfire has not seen shows **No data yet**. Point at the label to see which metric or setting is missing. A metric can also be missing because the cluster has nothing that reports it. For example, a cluster with no HorizontalPodAutoscaler sends no autoscaler metrics.
+
+### Limits
+
+A template fires only on data that arrives. If a node leaves the cluster, or the Collector stops sending metrics, the rows for that node or cluster stop arriving. The alert then resolves, even if the problem continues.
+
 ## Setting up
 
 Follow [Kubernetes monitoring with the OTel Collector](../../how-to-guides/otel-collector/kubernetes-monitoring.md) to install the upstream `opentelemetry-kube-stack` Helm chart and connect it to your Logfire project. The balanced setup collects the full data set this view uses: cluster state, node, pod, and container metrics, pod logs, Kubernetes Events, and Kubernetes identity on telemetry.
