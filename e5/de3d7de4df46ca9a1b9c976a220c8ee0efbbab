@@ -1,0 +1,19 @@
+tests/test_profiling.py
+  s_8e20950852dcfe::t_512014ed64f04f 271-274,277-284
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e5de3d7de4df46ca9a1b9c976a220c8ee0efbbab",
+  "prompts": {},
+  "sessions": {
+    "s_8e20950852dcfe": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2888f-9f1c-7510-b032-94bdfd9fd791",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
