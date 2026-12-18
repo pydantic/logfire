@@ -150,18 +150,23 @@ logfire.info(t'Hello {name}')
 logfire.info(f'Hello {name}')
 ```
 
-Contrary to the previous section, the f-string _will_ work well because Logfire will use special magic to both set the `span_name` to `'Hello {name}'` and set the `name` attribute to the value of the `name` variable, so it's equivalent to the previous snippet. However, this magic has some caveats and will
-eventually be deprecated, which is why the t-string is preferred. The results will normally be the same.
+Both calls normally set `span_name` to `'Hello {name}'` and record the value of `name` as an attribute.
 
-Here's what you need to know about using f-strings:
+Prefer t-strings on Python 3.14 and later. A t-string gives Logfire the template and the values directly,
+so Logfire skips argument inspection and never evaluates the expressions a second time.
+This works even with `inspect_arguments=False`.
+
+With an f-string, Python passes Logfire a formatted string such as `'Hello Alice'`.
+Logfire inspects your source code to recover the template and attribute names.
+This feature has some limitations and will eventually be deprecated.
 
 - The feature is enabled by default. You can disable it with [`logfire.configure(inspect_arguments=False)`][logfire.configure(inspect_arguments)].
 - Inspecting arguments is expected to always work under normal circumstances. The main caveat is that the source code must be available, so e.g. deploying only `.pyc` files will cause it to fail.
 - If inspecting arguments fails, you will get a warning, and the f-string argument will be used as a formatting template. This means you will get high-cardinality span names such as `'Hello Alice'` and no `name` attribute, but the information won't be completely lost.
-- If inspecting arguments is enabled, then arguments will be inspected regardless of whether f-strings are being used. So if you write `logfire.info('Hello {name}', name=name)` and inspecting arguments fails, then you will still get a warning.
+- When argument inspection is enabled, Logfire also checks ordinary strings to see whether they came from an f-string. Even `logfire.info('Hello {name}', name=name)` can produce a warning if inspection fails.
 - The values inside f-strings are evaluated and formatted by Logfire a second time. This means you should avoid code like `logfire.info(f'Hello {get_username()}')` if `get_username()` (or the string conversion of whatever it returns) is expensive or has side effects.
 - The first argument must be an actual f-string. `logfire.info(f'Hello {name}')` will work, but `message = f'Hello {name}'; logfire.info(message)` will not, nor will `logfire.info('Hello ' + name)`.
-- Inspecting arguments is cached so that the performance overhead of repeatedly inspecting the same f-string is minimal. However, there is a non-negligible overhead of parsing a large source file the first time arguments need to be inspected inside it. Either way, avoiding this overhead requires disabling inspecting arguments entirely, not merely avoiding f-strings.
+- Logfire caches the results of argument inspection, but parsing a large source file for the first time can be expensive. Using a t-string avoids this cost for that call.
 - If inspecting arguments is enabled, this is also used to extract attribute names from the arguments to `print()` when [`logfire.instrument_print()`][logfire.Logfire.instrument_print] is used.
 
 ## Exceptions
