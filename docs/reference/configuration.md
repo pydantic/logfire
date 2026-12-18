@@ -76,8 +76,9 @@ If the profiler can't attach, Logfire warns and stops sampling. Check your envir
 retrying. Fleet-managed configurations disable profiling because Fleet can't apply its policies to profiles.
 If Fleet fails to start, Logfire can send profiles without those policies.
 
-`logfire.force_flush()` leaves a capture in progress. Calling `shutdown()` on the instance stops profiling
-and discards the incomplete capture.
+`logfire.force_flush()` leaves a capture in progress. Calling `shutdown()` on the instance asks the profiler
+to stop and discard any incomplete capture. If `shutdown()` times out, it returns `False` and the profiler
+may still be running. Call `shutdown()` again to wait for it to finish.
 
 ## Using environment variables
 
