@@ -159,16 +159,16 @@ Contrary to the previous section, this _will_ work well in Python 3.11+ because 
 ## Keep attributes with t-strings (Python 3.14+)
 
 On Python 3.14 and later, prefer template strings (t-strings) for log and span messages.
-Python evaluates each expression once and keeps its value with the template.
-Logfire can read those values even if you store the message for later or disable argument inspection.
+You write expressions in braces just as you would in an f-string. Python evaluates each
+expression once and gives Logfire both the expression and its value. Logfire can then
+record attributes without reading your source code or evaluating the expressions again.
 
 ```python skip="true" skip-reason="requires-python-3.14"
 import logfire
 
 logfire.configure(send_to_logfire=False, inspect_arguments=False)
 total = 12.345
-message = t'Order total: {total:.2f}'
-logfire.info(message)
+logfire.info(t'Order total: {total:.2f}')
 ```
 
 The console shows `Order total: 12.35`. Logfire keeps the original number `12.345`
