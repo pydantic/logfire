@@ -205,8 +205,12 @@ class ProfilingSupervisor:
             return False
         # The worker keeps this supervisor alive even after the last local Logfire
         # instance goes away. Drop its capture and stop before exporting anything.
-        if self._config_ref is not None and self._config_ref() is None:
-            return False
+        if self._config_ref is not None:
+            # Hold the config through conversion and export, but release it before
+            # the next capture so a local instance can still be collected.
+            config = self._config_ref()
+            if config is None:
+                return False
         # The SDK checks a fallback API key in parallel with the first capture.
         # It already warned on rejection. Discard the chunk and stop sampling.
         if self._api_key_write_access is not None and not self._api_key_write_access.allows_export():

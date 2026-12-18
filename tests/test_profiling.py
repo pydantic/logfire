@@ -550,6 +550,29 @@ def test_profiler_discards_capture_when_local_config_is_collected() -> None:
         export.assert_not_called()
 
 
+@requires_current_proto
+def test_profiler_holds_local_config_only_until_export_finishes() -> None:
+    with patch.object(LogfireConfig, '_ensure_flush_after_aws_lambda'):
+        instances = [logfire.configure(local=True, send_to_logfire=False, console=False, metrics=False)]
+    config_ref = weakref.ref(instances[0].config)
+    supervisor = ProfilingSupervisor(
+        ProfilesExporter(_FakeSession(_FakeResponse(200)), ENDPOINT), config_ref=config_ref
+    )
+
+    def export(request: ExportProfilesServiceRequest) -> None:
+        instances.clear()
+        gc.collect()
+        assert config_ref() is not None
+
+    with (
+        patch.object(supervisor, '_capture_chunk', return_value=FIXTURE.read_text()),
+        patch.object(ProfilesExporter, 'export', side_effect=export),
+    ):
+        assert supervisor._run_once(os.getpid())  # pyright: ignore[reportPrivateUsage]
+    gc.collect()
+    assert config_ref() is None
+
+
 def test_rejected_api_key_stops_profiling(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv('LOGFIRE_TOKEN', raising=False)
     with requests_mock.Mocker() as requests, patch.object(ProfilingSupervisor, 'start', return_value=True):
