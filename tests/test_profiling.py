@@ -258,8 +258,11 @@ def test_supervisor_profiles_and_exports(monkeypatch: pytest.MonkeyPatch):
         return None
 
     monkeypatch.setattr(supervisor, '_capture_chunk', fake_capture)
-    assert supervisor.start() is True
-    assert supervisor.start() is True  # starting twice is a no-op
+    with pytest.warns(LogfireProfilingWarning, match='experimental.*all threads') as caught:
+        assert supervisor.start() is True
+        assert supervisor.start() is True  # starting twice is a no-op
+    assert len(caught) == 1
+    assert ('ptrace' in str(caught[0].message)) == sys.platform.startswith('linux')
     assert exported.wait(timeout=5)
     supervisor.shutdown()
 
@@ -292,7 +295,8 @@ def test_supervisor_skips_empty_chunks(monkeypatch: pytest.MonkeyPatch):
     capture = supervisor._capture_chunk  # pyright: ignore[reportPrivateUsage]
     monkeypatch.setattr(supervisor, '_capture_chunk', fake_capture)
     resumed = threading.Event()
-    assert supervisor.start()
+    with pytest.warns(LogfireProfilingWarning, match='experimental'):
+        assert supervisor.start()
     try:
         assert resumed.wait(timeout=5)
     finally:
@@ -359,12 +363,11 @@ def test_supervisor_stops_on_unexpected_error(monkeypatch: pytest.MonkeyPatch):
         raise RuntimeError('kaboom')
 
     monkeypatch.setattr(supervisor, '_capture_chunk', boom)
-    with pytest.warns(
-        LogfireProfilingWarning, match="unexpected error, disabling profiling: RuntimeError\\('kaboom'\\)"
-    ):
+    with pytest.warns(LogfireProfilingWarning) as caught:
         assert supervisor.start() is True
         assert entered.wait(timeout=5)
         supervisor.shutdown()
+    assert "unexpected error, disabling profiling: RuntimeError('kaboom')" in str(caught[1].message)
 
 
 def _run_fake_profiler(
@@ -568,9 +571,10 @@ def test_profiler_thread_failure_does_not_break_reconfiguration(monkeypatch: pyt
 
     monkeypatch.setattr(threading.Thread, 'start', start)
     with patch.object(LogfireConfig, '_initialize_credentials_from_token', return_value=None):
-        with pytest.warns(LogfireProfilingWarning, match='could not start the profiler .*RuntimeError'):
+        with pytest.warns(LogfireProfilingWarning) as caught:
             _configure_profiling()
         wait_for_check_token_thread()
+    assert 'could not start the profiler (RuntimeError)' in str(caught[1].message)
     assert GLOBAL_CONFIG._profiling_supervisor is None  # pyright: ignore[reportPrivateUsage]
     assert logfire.shutdown()
     logfire.configure(send_to_logfire=False, console=False)
@@ -779,7 +783,8 @@ def test_shutdown_from_profiling_thread(monkeypatch: pytest.MonkeyPatch):
         return ''
 
     monkeypatch.setattr(supervisor, '_capture_chunk', capture)
-    assert supervisor.start()
+    with pytest.warns(LogfireProfilingWarning, match='experimental'):
+        assert supervisor.start()
     assert results.get(timeout=5) is False
     assert supervisor.shutdown()
 
@@ -804,7 +809,8 @@ def test_shutdown_terminates_a_running_profiler(monkeypatch: pytest.MonkeyPatch)
         return capture_chunk(pid, duration, rate)
 
     monkeypatch.setattr(supervisor, '_capture_chunk', capture)
-    assert supervisor.start() is True
+    with pytest.warns(LogfireProfilingWarning, match='experimental'):
+        assert supervisor.start() is True
     assert running.wait(timeout=10)
     deadline = time.monotonic() + 10
     while supervisor._proc is None:  # pragma: no cover  # pyright: ignore[reportPrivateUsage]
@@ -854,7 +860,8 @@ def test_shutdown_keeps_the_thread_it_could_not_join(monkeypatch: pytest.MonkeyP
         return None
 
     monkeypatch.setattr(supervisor, '_capture_chunk', blocking_capture)
-    assert supervisor.start() is True
+    with pytest.warns(LogfireProfilingWarning, match='experimental'):
+        assert supervisor.start() is True
 
     assert entered.wait(timeout=5)
     # The loop is stuck in a chunk, so this join times out.
@@ -943,17 +950,18 @@ def test_profiling_end_to_end(monkeypatch: pytest.MonkeyPatch, compression: Lite
         thread = threading.Thread(target=server.serve_forever)
         thread.start()
         try:
-            instance = logfire.configure(
-                local=True,
-                send_to_logfire=True,
-                token='pylf_v1_us_token',
-                service_name='profile-test',
-                console=False,
-                metrics=False,
-                advanced=logfire.AdvancedOptions(
-                    base_url=f'http://127.0.0.1:{server.server_port}', compression=compression, profiling=True
-                ),
-            )
+            with pytest.warns(LogfireProfilingWarning, match='experimental.*ptrace'):
+                instance = logfire.configure(
+                    local=True,
+                    send_to_logfire=True,
+                    token='pylf_v1_us_token',
+                    service_name='profile-test',
+                    console=False,
+                    metrics=False,
+                    advanced=logfire.AdvancedOptions(
+                        base_url=f'http://127.0.0.1:{server.server_port}', compression=compression, profiling=True
+                    ),
+                )
             try:
                 profiled_workload()
             finally:

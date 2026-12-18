@@ -138,6 +138,13 @@ class ProfilingSupervisor:
             return False
         if self._thread is not None:
             return True  # already running
+        message = 'Logfire CPU profiling is experimental. A child process will sample all threads.'
+        if _ptrace_grant_needed():
+            message += (
+                ' On Linux with Yama, this replaces any existing ptrace exception and can break crash reporting.'
+                ' Stopping the profiler does not restore the previous exception.'
+            )
+        warn_at_user_stacklevel(message, category=LogfireProfilingWarning)
         self._stop.clear()
         self._thread = threading.Thread(target=self._run, name='logfire-profiling', daemon=True)
         self._thread.start()
