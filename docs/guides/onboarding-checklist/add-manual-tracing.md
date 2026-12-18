@@ -1,6 +1,6 @@
 ---
 title: "Logfire Onboarding: Adding Manual Tracing"
-description: "Intro to manual tracing with Logfire. Learn about recording attributes, tracking exceptions, and f-strings."
+description: "Intro to manual tracing with Logfire. Learn about recording attributes, tracking exceptions, and using f-strings and t-strings."
 ---
 ## Spans, logs, and traces
 
@@ -155,6 +155,25 @@ Contrary to the previous section, this _will_ work well in Python 3.11+ because 
 - The first argument must be an actual f-string. `logfire.info(f'Hello {name}')` will work, but `message = f'Hello {name}'; logfire.info(message)` will not, nor will `logfire.info('Hello ' + name)`.
 - Inspecting arguments is cached so that the performance overhead of repeatedly inspecting the same f-string is minimal. However, there is a non-negligible overhead of parsing a large source file the first time arguments need to be inspected inside it. Either way, avoiding this overhead requires disabling inspecting arguments entirely, not merely avoiding f-strings.
 - If inspecting arguments is enabled, this is also used to extract attribute names from the arguments to `print()` when [`logfire.instrument_print()`][logfire.Logfire.instrument_print] is used.
+
+## Keep attributes with t-strings (Python 3.14+)
+
+Use a template string (t-string) to build a message now and log it later.
+Python evaluates each expression once and keeps its value with the template.
+Logfire can read those values even when you disable argument inspection.
+
+```python skip="true" skip-reason="requires-python-3.14"
+import logfire
+
+logfire.configure(send_to_logfire=False, inspect_arguments=False)
+total = 12.345
+message = t'Order total: {total:.2f}'
+logfire.info(message)
+```
+
+The console shows `Order total: 12.35`. Logfire keeps the original number `12.345`
+in the `total` attribute and uses `Order total: {total}` as the span name.
+You can also pass a t-string directly to `logfire.span()`.
 
 ## Exceptions
 
