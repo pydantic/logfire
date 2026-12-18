@@ -3362,7 +3362,7 @@ dev = [
     { name = "redis", specifier = ">=5.1.1" },
     { name = "requests", specifier = ">=2.31.0" },
     { name = "requests-mock", specifier = ">=1.12.1" },
-    { name = "ruff", specifier = ">=0.8.3" },
+    { name = "ruff", specifier = ">=0.11.13" },
     { name = "setuptools", specifier = ">=75.3.0" },
     { name = "snowflake-connector-python", specifier = ">=3" },
     { name = "sqlalchemy", specifier = ">=1.4.54,<2.1" },
