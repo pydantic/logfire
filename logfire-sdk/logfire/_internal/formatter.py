@@ -305,7 +305,8 @@ def logfire_format_with_magic(
         fstring_frame = None
     # Lazy proxies can report __class__ as str without being real strings.
     elif not issubclass(type(format_string), str):  # pyright: ignore[reportUnnecessaryIsInstance]
-        warn_formatting(f'The message template must be a t-string or string, not {type(format_string).__name__}.')
+        expected = 't-string or string' if sys.version_info >= (3, 14) else 'string'
+        warn_formatting(f'The message template must be a {expected}, not {type(format_string).__name__}.')
         message = str(format_string)
         return message, {}, message
 

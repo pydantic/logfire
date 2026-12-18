@@ -492,7 +492,8 @@ def test_span_missing_template_field() -> None:
 
 def test_non_string_message_is_literal_and_otlp_encodable(exporter: TestExporter) -> None:
     message: Any = ObjectProxy('literal {value}')
-    with pytest.warns(FormattingFailedWarning):
+    expected = 't-string or string' if sys.version_info >= (3, 14) else 'string'
+    with pytest.warns(FormattingFailedWarning, match=f'The message template must be a {expected},'):
         logfire.info(message, value='must not interpolate')
 
     encoded = encode_spans(exporter.exported_spans)
