@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from string.templatelib import Template, convert
 
-from logfire._internal.formatter import KnownFormattingError, LiteralChunk, ValueChunk
+from logfire._internal.formatter import LiteralChunk, ValueChunk, warn_formatting
 
 
 def template_chunks(format_string: Template) -> list[LiteralChunk | ValueChunk]:
@@ -14,14 +14,16 @@ def template_chunks(format_string: Template) -> list[LiteralChunk | ValueChunk]:
             continue
         interpolation = format_string.interpolations[index]
         field_name = interpolation.expression.strip()
+        formatted = None
         try:
-            formatted = convert(interpolation.value, interpolation.conversion)
+            converted = convert(interpolation.value, interpolation.conversion)
         except Exception as exc:
-            raise KnownFormattingError(f'Error converting field {{{field_name}}}: {exc}') from exc
-        try:
-            formatted = format(formatted, interpolation.format_spec)
-        except Exception as exc:
-            raise KnownFormattingError(f'Error formatting field {{{field_name}}}: {exc}') from exc
+            warn_formatting(f'Error converting field {{{field_name}}}: {exc}')
+        else:
+            try:
+                formatted = format(converted, interpolation.format_spec)
+            except Exception as exc:
+                warn_formatting(f'Error formatting field {{{field_name}}}: {exc}')
         result.append({'t': 'value', 'source': field_name, 'value': interpolation.value, 'formatted': formatted})
     return result
 

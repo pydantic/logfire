@@ -45,7 +45,7 @@ class ValueChunk(TypedDict):
     t: Literal['value']
     source: str
     value: Any
-    formatted: str
+    formatted: str | None
 
 
 class ChunksFormatter(Formatter):
@@ -97,9 +97,10 @@ class ChunksFormatter(Formatter):
                 value = chunk['value']
                 formatted = chunk['formatted']
                 source = chunk['source']
-                formatted = value_cleaner.clean_value(source, formatted)
-                result.append({'v': formatted, 't': 'arg'})
-                new_template += '{' + source + '}'
+                placeholder = '{' + source + '}'
+                text = placeholder if formatted is None else value_cleaner.clean_value(source, formatted)
+                result.append({'v': text, 't': 'arg'})
+                new_template += placeholder
                 if source:
                     extra_attrs[source] = value
         extra_attrs.update(value_cleaner.extra_attrs())

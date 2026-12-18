@@ -1,4 +1,5 @@
 import logging
+from unittest.mock import patch
 
 import pytest
 from inline_snapshot import snapshot
@@ -90,12 +91,25 @@ def test_template_with_supplied_message(exporter: TestExporter, use_handler: boo
         assert attributes['logfire.msg'] == 'override'
 
 
+class BadRepr(int):
+    def __repr__(self) -> str:
+        raise ValueError('bad repr')
+
+
 @pytest.mark.parametrize('use_span', [False, True])
-def test_template_format_failure_preserves_attributes(exporter: TestExporter, use_span: bool):
-    name = 'Alice'
-    total = None
-    message = t'{name} paid {total:.2f}'
-    with pytest.warns(FormattingFailedWarning, match='Error formatting field {total}'):
+@pytest.mark.parametrize('conversion_error', [False, True])
+def test_template_field_failure(exporter: TestExporter, use_span: bool, conversion_error: bool):
+    name, currency = 'Alice', 'USD'
+    if conversion_error:
+        total = BadRepr(42)
+        message = t'{name} paid {total!r} {currency}'
+        operation = 'converting'
+    else:
+        total = None
+        message = t'{name} paid {total:.2f} {currency}'
+        operation = 'formatting'
+
+    with pytest.warns(FormattingFailedWarning, match=f'Error {operation} field {{total}}'):
         if use_span:
             with logfire.span(message):
                 pass
@@ -104,6 +118,29 @@ def test_template_format_failure_preserves_attributes(exporter: TestExporter, us
 
     [record] = exporter.exported_spans_as_dict(parse_json_attributes=True)
     attributes = record['attributes']
-    assert record['name'] == attributes['logfire.msg_template'] == attributes['logfire.msg'] == '{name} paid {total}'
+    assert record['name'] == attributes['logfire.msg_template'] == '{name} paid {total} {currency}'
+    assert attributes['logfire.msg'] == 'Alice paid {total} USD'
     assert attributes['name'] == 'Alice'
-    assert attributes['total'] == 'null'
+    assert attributes['total'] == (42 if conversion_error else 'null')
+    assert attributes['currency'] == 'USD'
+
+
+def test_template_scrubbing_after_field_failure(exporter: TestExporter):
+    total = None
+    payload = {'password': 'DEMO_VALUE'}
+    with pytest.warns(FormattingFailedWarning, match='Error formatting field {total}'):
+        logfire.info(t'{total:.2f} {payload}')
+    [record] = exporter.exported_spans_as_dict()
+    assert record['attributes']['logfire.msg'] == "{total} [Scrubbed due to 'password']"
+    assert b'DEMO_VALUE' not in encode_spans(exporter.exported_spans).SerializeToString()
+
+
+def test_internal_exception_template_fallback(exporter: TestExporter, caplog: pytest.LogCaptureFixture):
+    name = 'Alice'
+    with patch('logfire._internal.t_strings.template_chunks', side_effect=RuntimeError):
+        logfire.info(t'Hello {name}')
+
+    assert 'Caught an internal error in Logfire' in caplog.text
+    [record] = exporter.exported_spans_as_dict()
+    assert record['name'] == record['attributes']['logfire.msg'] == 'Hello {name}'
+    assert record['attributes']['name'] == 'Alice'
