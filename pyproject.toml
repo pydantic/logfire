@@ -73,7 +73,7 @@ dev = [
     "inline-snapshot >= 0.32.5",
     "structlog >= 24.4.0",
     "loguru >= 0.7.3",
-    "ruff >= 0.8.3",
+    "ruff >= 0.11.13",
     "pre-commit>=3.5.0",
     "coverage[toml]>=7.13.0",
     "psycopg[binary] >= 3.2.3",
@@ -191,6 +191,9 @@ members = ["logfire", "logfire-api", "logfire-sdk"]
 line-length = 120
 src = [".", "logfire-sdk"]
 extend-exclude = ["logfire-api/logfire_api/*", "tests/auto_trace_samples/param_spec.py"]
+
+[tool.ruff.per-file-target-version]
+"tests/test_t_strings.py" = "py314"
 
 [tool.ruff.lint]
 # Ruff 0.16 greatly expanded the default rule set (59 -> 413 rules).
