@@ -97,7 +97,7 @@ def test_fleet_disables_profiling(
     fleet_client: tuple[list[Any], list[dict[str, Any]]], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(LogfireConfig, '_initialize_credentials_from_token', lambda *args: None)  # type: ignore
-    with pytest.warns(LogfireFleetWarning, match='Profiling is disabled'):
+    with pytest.warns(LogfireFleetWarning, match='Profiling is disabled') as warnings:
         logfire.configure(
             send_to_logfire=True,
             token='pylf_v1_us_token',
@@ -106,6 +106,7 @@ def test_fleet_disables_profiling(
             advanced=logfire.AdvancedOptions(profiling=True),
         )
     wait_for_check_token_thread()
+    assert len(warnings) == 1
     assert GLOBAL_CONFIG._profiling_supervisor is None  # pyright: ignore[reportPrivateUsage]
 
 
@@ -116,7 +117,7 @@ def test_profiling_runs_unmanaged_when_fleet_start_fails(
     with (
         patch.object(FakeFleet, 'start', side_effect=RuntimeError('unavailable')),
         patch('logfire._internal.profiling.supervisor.ProfilingSupervisor.start') as start,
-        pytest.warns(LogfireFleetWarning, match='Fleet could not start'),
+        pytest.warns(LogfireFleetWarning, match='Fleet could not start') as warnings,
     ):
         logfire.configure(
             send_to_logfire=True,
@@ -126,6 +127,7 @@ def test_profiling_runs_unmanaged_when_fleet_start_fails(
             advanced=logfire.AdvancedOptions(profiling=True),
         )
     wait_for_check_token_thread()
+    assert len(warnings) == 1
     start.assert_called_once()
 
 
