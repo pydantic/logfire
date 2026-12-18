@@ -152,9 +152,14 @@ class ProfilingSupervisor:
                 ' Stopping the profiler does not restore the previous exception.'
             )
         warn_at_user_stacklevel(message, category=LogfireProfilingWarning)
-        self._stop.clear()
-        self._thread = threading.Thread(target=self._run, name='logfire-profiling', daemon=True)
-        self._thread.start()
+        # Each configuration gets a fresh supervisor. Once shutdown has requested
+        # a stop, never restart it or let shutdown try to join an unstarted thread.
+        with self._lock:
+            if self._stop.is_set():
+                return False
+            thread = threading.Thread(target=self._run, name='logfire-profiling', daemon=True)
+            thread.start()
+            self._thread = thread
         return True
 
     def shutdown(self, timeout: float = 5.0) -> bool:

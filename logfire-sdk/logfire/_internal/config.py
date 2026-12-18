@@ -1772,9 +1772,14 @@ class LogfireConfig(_LogfireConfigData):
                     resource_schema_url=resource.schema_url,
                     scope_version=VERSION,
                 )
-                # Never publish an unstarted thread. shutdown() cannot join one.
-                if supervisor.start():
-                    self._profiling_supervisor = supervisor
+                # Publish before starting so shutdown() can cancel a pending start.
+                self._profiling_supervisor = supervisor
+                started = False
+                try:
+                    started = supervisor.start()
+                finally:
+                    if not started and self._profiling_supervisor is supervisor:
+                        self._profiling_supervisor = None
             except LogfireProfilingWarning:
                 raise  # Respect warnings promoted to errors.
             except Exception as exc:

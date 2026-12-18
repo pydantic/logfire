@@ -592,6 +592,34 @@ def test_profiler_resource_encoding_failure() -> None:
     assert GLOBAL_CONFIG._profiling_supervisor is None  # pyright: ignore[reportPrivateUsage]
 
 
+@pytest.mark.parametrize('before_start', [True, False])
+def test_shutdown_during_profiler_startup(monkeypatch: pytest.MonkeyPatch, before_start: bool) -> None:
+    _enable_profiler(monkeypatch)
+    original_start = ProfilingSupervisor.start
+    started: list[bool] = []
+
+    def start(supervisor: ProfilingSupervisor) -> bool:
+        if before_start:
+            logfire.shutdown(flush=False)
+        started.append(original_start(supervisor))
+        if not before_start:
+            logfire.shutdown(flush=False)
+        return started[0]
+
+    monkeypatch.setattr(ProfilingSupervisor, 'start', start)
+    with (
+        patch.object(LogfireConfig, '_initialize_credentials_from_token', return_value=None),
+        patch.object(ProfilingSupervisor, '_capture_chunk', return_value=None) as capture,
+        pytest.warns(LogfireProfilingWarning, match='experimental'),
+    ):
+        _configure_profiling()
+        wait_for_check_token_thread()
+    assert started == [not before_start]
+    if before_start:
+        capture.assert_not_called()
+    assert GLOBAL_CONFIG._profiling_supervisor is None  # pyright: ignore[reportPrivateUsage]
+
+
 def test_profiler_thread_failure_does_not_break_reconfiguration(monkeypatch: pytest.MonkeyPatch) -> None:
     _enable_profiler(monkeypatch)
     original_start = threading.Thread.start
