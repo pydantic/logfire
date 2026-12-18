@@ -34,6 +34,48 @@ For more details, please refer to our [API documentation][logfire.configure].
     scope. Otherwise Logfire warns once and drops the telemetry for that key.
     With `send_to_logfire=False`, Logfire sends no telemetry.
 
+### Find where Python spends CPU time
+
+CPU profiling is **experimental and off by default**. It estimates which Python functions use the most CPU time
+across all threads in this process, including code outside the operations you trace.
+
+!!! warning "Check permissions and data exposure before enabling profiling"
+
+    A child process reads your application's memory. On Linux with Yama, a security module that restricts
+    debugger access, Logfire replaces the process's existing debugger permission (`PR_SET_PTRACER`).
+    This can prevent a crash reporter from attaching. Stopping profiling clears the permission without
+    restoring the previous one. Leave profiling off if another tool needs it.
+
+    Logfire sends file names, function names, line numbers, thread IDs, sample counts, and resource attributes
+    (details about your service and host) to **only the first configured project**. Profiles exclude local
+    variables and argument values. Logfire's filters for hiding sensitive values do not apply to profiles.
+
+Use Python 3.15 or later and set up your project as described above. Install the `profiling` extra to get
+compatible OpenTelemetry packages.
+
+{{ install_logfire(extras=['profiling']) }}
+
+Enable profiling in one Logfire instance per process. Each instance you enable starts its own profiler,
+even with `local=True`. Configure worker processes separately.
+
+```python hl_lines="3" skip-run="true" skip-reason="Requires Python 3.15, project credentials, and permission to attach"
+import logfire
+
+logfire.configure(advanced=logfire.AdvancedOptions(profiling=True))
+```
+
+Logfire samples 1,000 times per second and sends the first profile after about a minute of activity.
+It skips empty intervals and pauses sampling while it processes and sends each profile.
+Test under representative load. Many distinct or deep call stacks can increase CPU, memory, and temporary
+disk usage, and the server can reject a large profile.
+
+If the profiler can't attach, Logfire warns and stops sampling. Check your environment's permissions before
+retrying. Fleet-managed configurations disable profiling because Fleet can't apply its policies to profiles.
+If Fleet fails to start, Logfire can send profiles without those policies.
+
+`logfire.force_flush()` leaves a capture in progress. Calling `shutdown()` on the instance stops profiling
+and discards the incomplete capture.
+
 ## Using environment variables
 
 You can use the following environment variables to configure **Logfire**:
