@@ -336,7 +336,7 @@ def logfire_format_with_magic(
         log_internal_error()
 
     # Formatting failed, so just use the original format string as the message.
-    if not isinstance(format_string, str):
+    if type(format_string) is Template:
         from .t_strings import template_to_format_string
 
         format_string = template_to_format_string(format_string)
