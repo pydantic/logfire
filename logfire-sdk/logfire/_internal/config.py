@@ -1311,8 +1311,12 @@ class LogfireConfig(_LogfireConfigData):
             return
 
         if self._profiling_supervisor is not None:
-            self._profiling_supervisor.shutdown()
-            self._profiling_supervisor = None
+            if self._profiling_supervisor.shutdown():
+                self._profiling_supervisor = None
+            elif self.profiling:
+                warnings.warn(
+                    'The previous Logfire profiler is still stopping. Skipping profiling for this configuration.'
+                )
 
         emscripten = platform_is_emscripten()
         otlp_forwarding_destinations: list[tuple[str, str]] = []
@@ -1745,6 +1749,9 @@ class LogfireConfig(_LogfireConfigData):
 
             self._ensure_flush_after_aws_lambda()
 
+        if self._profiling_supervisor is not None:
+            return  # A timed-out supervisor still owns the profiler subprocess.
+
         if profiles_exporter is not None:
             from .profiling.otlp import resource_from_attributes
             from .profiling.supervisor import ProfilingSupervisor
@@ -1869,8 +1876,9 @@ class LogfireConfig(_LogfireConfigData):
         remaining = remaining_ms()
 
         if self._profiling_supervisor is not None:
-            self._profiling_supervisor.shutdown(timeout=remaining / 1000)
-            self._profiling_supervisor = None
+            complete = self._profiling_supervisor.shutdown(timeout=remaining / 1000)
+            if complete:
+                self._profiling_supervisor = None
             remaining = remaining_ms()
 
         forwarding_shutdown_result = self._otlp_forwarding.shutdown(remaining, drain_queued=flush)

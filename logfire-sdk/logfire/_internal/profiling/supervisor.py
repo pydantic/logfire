@@ -131,8 +131,8 @@ class ProfilingSupervisor:
         self._thread.start()
         return True
 
-    def shutdown(self, timeout: float = 5.0) -> None:
-        """Stop profiling, kill the profiler subprocess and join the background thread."""
+    def shutdown(self, timeout: float = 5.0) -> bool:
+        """Stop profiling and return whether the background thread has exited."""
         self._stop.set()
         with self._lock:
             proc = self._proc
@@ -145,6 +145,7 @@ class ProfilingSupervisor:
                 # Only forget a thread that has actually stopped, so that a restart can't leave
                 # two of them profiling (and exporting) at once.
                 self._thread = None
+        return self._thread is None
 
     def _run(self) -> None:
         pid = os.getpid()

@@ -502,8 +502,9 @@ def test_reconfiguring_replaces_the_profiling_supervisor(monkeypatch: pytest.Mon
     def start(self: ProfilingSupervisor) -> bool:
         return True
 
-    def shutdown(self: ProfilingSupervisor, timeout: float = 5.0) -> None:
+    def shutdown(self: ProfilingSupervisor, timeout: float = 5.0) -> bool:
         shutdowns.append(self)
+        return True
 
     monkeypatch.setattr(ProfilingSupervisor, 'start', start)
     monkeypatch.setattr(ProfilingSupervisor, 'shutdown', shutdown)
@@ -519,6 +520,37 @@ def test_reconfiguring_replaces_the_profiling_supervisor(monkeypatch: pytest.Mon
 
     assert first is not None and second is not None and first is not second
     assert shutdowns == [first]
+
+
+def test_reconfigure_retries_timed_out_profiler_shutdown(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(LogfireConfig, '_initialize_credentials_from_token', lambda *args: None)  # type: ignore
+    started: list[ProfilingSupervisor] = []
+    stopped = False
+
+    def start(self: ProfilingSupervisor) -> bool:
+        started.append(self)
+        return True
+
+    def shutdown(self: ProfilingSupervisor, timeout: float = 5.0) -> bool:
+        return stopped
+
+    monkeypatch.setattr(ProfilingSupervisor, 'start', start)
+    monkeypatch.setattr(ProfilingSupervisor, 'shutdown', shutdown)
+    kwargs: dict[str, Any] = dict(
+        token='pylf_v1_us_token', send_to_logfire=True, console=False, metrics=False, profiling=True
+    )
+    logfire.configure(**kwargs)
+    [first] = started
+    with pytest.warns(UserWarning, match='previous Logfire profiler is still stopping'):
+        logfire.configure(**kwargs)
+    wait_for_check_token_thread()
+    assert started == [first]
+    logfire.configure(send_to_logfire=False, console=False)
+    assert not logfire.shutdown(flush=False)
+    assert GLOBAL_CONFIG._profiling_supervisor is first  # pyright: ignore[reportPrivateUsage]
+    stopped = True
+    assert logfire.shutdown(flush=False)
+    assert GLOBAL_CONFIG._profiling_supervisor is None  # pyright: ignore[reportPrivateUsage]
 
 
 def test_configure_profiling_without_a_token_warns():
@@ -653,7 +685,7 @@ def test_shutdown_keeps_the_thread_it_could_not_join(monkeypatch: pytest.MonkeyP
 
     assert entered.wait(timeout=5)
     # The loop is stuck in a chunk, so this join times out.
-    supervisor.shutdown(timeout=0.01)
+    assert not supervisor.shutdown(timeout=0.01)
     thread = supervisor._thread  # pyright: ignore[reportPrivateUsage]
     # A restart must not add a second thread while this one is still going.
     assert thread is not None and thread.is_alive()
@@ -661,7 +693,7 @@ def test_shutdown_keeps_the_thread_it_could_not_join(monkeypatch: pytest.MonkeyP
     assert supervisor._thread is thread  # pyright: ignore[reportPrivateUsage]
 
     release.set()
-    supervisor.shutdown(timeout=10)
+    assert supervisor.shutdown(timeout=10)
     assert supervisor._thread is None  # pyright: ignore[reportPrivateUsage]
 
 
