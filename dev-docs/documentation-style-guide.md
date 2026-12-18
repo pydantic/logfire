@@ -170,6 +170,8 @@ undone**, say so, plainly, at the point of decision, in a callout. State what ch
 affected, and *when*. Never bury the critical warning below the configuration knobs.
 
 ### Code
+- **Use the default Logfire setup.** Only set `send_to_logfire=False` when keeping data local
+  is part of what the example teaches, such as exporting to a local backend.
 - **Complete and runnable**: full imports, nothing elided the reader has to guess.
 - **Highlight the change**: use highlight-lines or a diff so the one line that matters is obvious.
 - **One idiom per page**: SDK task → tabbed runnable code; UI task → numbered steps with exact
