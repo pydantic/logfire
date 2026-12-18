@@ -12,7 +12,6 @@ from string import Formatter
 from types import CodeType
 from typing import Any, Literal, NotRequired, cast
 
-import executing
 from typing_extensions import TypedDict
 
 import logfire
@@ -131,23 +130,29 @@ class ChunksFormatter(Formatter):
                 # These are the parts of the f-string enclosed by `{}`, e.g. 'bar' in f'foo {bar}'
                 assert isinstance(node_value, ast.FormattedValue)
 
-                # This is cached.
-                source, value_code, formatted_code = compile_formatted_value(node_value, node_finder.source)
+                # Never fall back to Python's rendered f-string here. It contains unsanitized values
+                # from every field, even those that Logfire can inspect and scrub normally.
+                source = '...'
+                try:
+                    source = get_node_source_text(node_value.value, node_finder.source)
+                    value_code, formatted_code = compile_formatted_value(node_value, source)
+                    value = eval(value_code, global_vars, local_vars)
+                    formatted = eval(formatted_code, global_vars, {**local_vars, '@fvalue': value})
+                    formatted = value_cleaner.clean_value(source, formatted)
+                except Exception as exc:
+                    formatted = '{' + source + '}'
+                    if isinstance(exc, FStringAwaitError):
+                        warn_fstring_await(source)
+                    elif isinstance(exc, KnownFormattingError):
+                        warn_formatting(str(exc))
+                    else:
+                        # Exception messages from user code can also contain sensitive values.
+                        warn_formatting(f'Cannot format f-string field {formatted} ({type(exc).__name__}).')
+                else:
+                    extra_attrs[source] = value
 
-                # Note that this doesn't include:
-                # - The format spec, e.g. `:0.2f`
-                # - The conversion, e.g. `!r`
-                # - The '=' sign within the braces, e.g. `{bar=}`.
-                #     The AST represents f'{bar = }' as f'bar = {bar}' which is how the template will look.
+                # Omit format specs and conversions. For {bar=}, the AST already includes 'bar=' as literal text.
                 new_template += '{' + source + '}'
-
-                # The actual value of the expression.
-                value = eval(value_code, global_vars, local_vars)
-                extra_attrs[source] = value
-
-                # Format the value according to the format spec, converting to a string.
-                formatted = eval(formatted_code, global_vars, {**local_vars, '@fvalue': value})
-                formatted = value_cleaner.clean_value(source, formatted)
                 result.append({'v': formatted, 't': 'arg'})
 
         extra_attrs.update(value_cleaner.extra_attrs())
@@ -300,8 +305,9 @@ def logfire_format_with_magic(
         return ''.join(chunk['v'] for chunk in chunks), extra_attrs, new_template
     except KnownFormattingError as e:
         warn_formatting(str(e) or str(e.__cause__))
-    except FStringAwaitError as e:
-        warn_fstring_await(str(e))
+    except FormattingFailedWarning:
+        # A warning promoted to an error must not trigger the raw f-string fallback.
+        raise
     except Exception:
         # This is an unexpected error that likely indicates a bug in our logic.
         # Handle it here so that the span/log still gets created, just without a nice message.
@@ -337,15 +343,8 @@ def _check_not_fstring(
 
 
 @lru_cache
-def compile_formatted_value(node: ast.FormattedValue, ex_source: executing.Source) -> tuple[str, CodeType, CodeType]:
-    """Returns three things that can be expensive to compute.
-
-    1. Source code corresponding to the node value (excluding the format spec).
-    2. A compiled code object which can be evaluated to calculate the value.
-    3. Another code object which formats the value.
-    """
-    source = get_node_source_text(node.value, ex_source)
-
+def compile_formatted_value(node: ast.FormattedValue, source: str) -> tuple[CodeType, CodeType]:
+    """Compile the expression and the code that formats its value."""
     # Check for unsupported expressions before attempting to compile.
     for sub_node in ast.walk(node):
         if isinstance(sub_node, ast.Await):
@@ -388,7 +387,7 @@ def compile_formatted_value(node: ast.FormattedValue, ex_source: executing.Sourc
     if class_name := enclosing_class_name(node).lstrip('_'):
         value_code = mangle_private_names(value_code, class_name)
         formatted_code = mangle_private_names(formatted_code, class_name)
-    return source, value_code, formatted_code
+    return value_code, formatted_code
 
 
 def enclosing_class_name(node: ast.AST) -> str:

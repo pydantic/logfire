@@ -7,6 +7,7 @@ from typing import Any
 import executing
 import pytest
 from inline_snapshot import snapshot
+from opentelemetry.exporter.otlp.proto.common.trace_encoder import encode_spans
 
 import logfire
 from logfire._internal import formatter
@@ -286,7 +287,7 @@ async def test_await_in_fstring(exporter: TestExporter):
     assert exporter.exported_spans_as_dict() == snapshot(
         [
             {
-                'name': f'{foo(await bar())}',
+                'name': '{foo(await bar())}',
                 'context': {'trace_id': 1, 'span_id': 1, 'is_remote': False},
                 'parent': None,
                 'start_time': 1000000000,
@@ -294,8 +295,8 @@ async def test_await_in_fstring(exporter: TestExporter):
                 'attributes': {
                     'logfire.span_type': 'log',
                     'logfire.level_num': 9,
-                    'logfire.msg_template': f'{foo(await bar())}',
-                    'logfire.msg': 'content data',
+                    'logfire.msg_template': '{foo(await bar())}',
+                    'logfire.msg': '{foo(await bar())}',
                     'code.filepath': 'test_formatter.py',
                     'code.lineno': 123,
                     'code.function': 'test_await_in_fstring',
@@ -303,6 +304,53 @@ async def test_await_in_fstring(exporter: TestExporter):
             }
         ]
     )
+
+
+@pytest.mark.anyio
+async def test_fstring_field_failure_preserves_scrubbing(exporter: TestExporter):
+    payload = {'password': 'sensitive-value'}
+    count = 7
+
+    async def fetch() -> str:
+        return 'uninspected-value'
+
+    with pytest.warns(FormattingFailedWarning, match='Cannot evaluate await'):
+        logfire.info(f'{payload} {await fetch()} {count:03}', extra=42)
+        with logfire.span(f'{payload} {await fetch()} {count:03}', extra=42):
+            pass
+
+    spans = exporter.exported_spans_as_dict(_include_pending_spans=True, parse_json_attributes=True)
+    assert len(spans) == 3
+    for span in spans:
+        attrs = span['attributes']
+        assert span['name'] == attrs['logfire.msg_template'] == '{payload} {await fetch()} {count}'
+        assert attrs['logfire.msg'] == "[Scrubbed due to 'password'] {await fetch()} 007"
+        assert attrs['payload'] == {'password': "[Scrubbed due to 'password']"}
+        assert attrs['count'] == 7
+        assert attrs['extra'] == 42
+        assert 'await fetch()' not in attrs
+
+    encoded = encode_spans(exporter.exported_spans).SerializeToString()
+    assert b'sensitive-value' not in encoded
+    assert b'uninspected-value' not in encoded
+
+
+def test_fstring_repeated_evaluation_fails(exporter: TestExporter):
+    values = iter(['first'])
+    count = 7
+    with pytest.warns(FormattingFailedWarning, match='StopIteration'):
+        logfire.info(f'{next(values)} {count=}')
+
+    [span] = exporter.exported_spans_as_dict()
+    assert span['name'] == '{next(values)} count={count}'
+    assert span['attributes']['logfire.msg'] == '{next(values)} count=7'
+    assert span['attributes']['count'] == 7
+    assert 'next(values)' not in span['attributes']
+
+
+def test_fstring_warning_as_error():
+    with pytest.raises(FormattingFailedWarning, match='lambda'):
+        logfire.info(f'{(lambda: 42)()}')
 
 
 def test_nested_scope_in_fstring(exporter: TestExporter):
@@ -334,11 +382,11 @@ def test_nested_scope_in_fstring(exporter: TestExporter):
         for span in exporter.exported_spans_as_dict()
     ] == snapshot(
         [
-            ('joined 1, 2, 3', 'joined 1, 2, 3'),
-            ('doubled [2, 4, 6]', 'doubled [2, 4, 6]'),
-            ('lambda 10', 'lambda 10'),
-            ('spec 10.00', 'spec 10.00'),
-            ('name local', 'name local'),
+            ('joined {", ".join(str(y) for y in items)}', 'joined {", ".join(str(y) for y in items)}'),
+            ('doubled {[y * 2 for y in items]}', 'doubled {[y * 2 for y in items]}'),
+            ('lambda {(lambda: n)()}', 'lambda {(lambda: n)()}'),
+            ('spec {n}', 'spec {n}'),
+            ('name {next(name for _ in items)}', 'name {next(name for _ in items)}'),
         ]
     )
 
@@ -545,7 +593,10 @@ def test_logfire_fstring_call_fails_in_tests(exporter: TestExporter, monkeypatch
             raise RuntimeError('called again')
         return x
 
-    with pytest.raises(RuntimeError, match='called again'):
+    with (
+        pytest.warns(FormattingFailedWarning, match='RuntimeError'),
+        pytest.raises(AssertionError, match='Logfire called itself with an f-string'),
+    ):
         logfire.info(f'internal {fails_when_called_again()}')
 
     logfire.info('internal {x}', x=x)
