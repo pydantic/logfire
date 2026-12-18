@@ -161,7 +161,6 @@ if TYPE_CHECKING:
     from logfire.variables.variable import TemplateVariable, Variable
 
     from .main import Logfire
-    from .profiling.exporter import ProfilesExporter
     from .profiling.supervisor import ProfilingSupervisor
 
 
@@ -1318,7 +1317,7 @@ class LogfireConfig(_LogfireConfigData):
             # The Fleet client, where `fleet` is set and it can run: it is called below where the policy acts.
             fleet = load_fleet(self.fleet) if self.fleet else None
             resource = self._build_resource()
-            profiles_exporter: ProfilesExporter | None = None
+            profile_destination: tuple[OTLPExporterHttpSession, str, dict[str, str], bool] | None = None
             if fleet is not None:
                 # The instance ID Fleet knows this process by.
                 resource = resource.merge(Resource(fleet.resource_attributes))
@@ -1505,14 +1504,9 @@ class LogfireConfig(_LogfireConfigData):
                         headers = {'User-Agent': f'logfire/{VERSION}', 'Authorization': token}
                         session = OTLPExporterHttpSession(_use_zstd=use_zstd)
                         install_logfire_response_hook(session, self.advanced.server_response_hook)
-                        if self.advanced.profiling and profiles_exporter is None:
-                            # Imported lazily: the profiles protobuf bindings are only needed here.
-                            # Only the first token gets profiles - the signal has no multi-destination support yet.
-                            from .profiling.exporter import PROFILES_PATH, ProfilesExporter
-
-                            profiles_exporter = ProfilesExporter(
-                                session, urljoin(base_url, PROFILES_PATH), headers=headers, use_gzip=not use_zstd
-                            )
+                        if self.advanced.profiling and profile_destination is None:
+                            # Only the first token gets profiles. Defer all profiler setup until the other signals are ready.
+                            profile_destination = session, base_url, headers, use_zstd
                         span_exporter = BodySizeCheckingOTLPSpanExporter(
                             endpoint=urljoin(base_url, '/v1/traces'),
                             session=session,
@@ -1751,18 +1745,30 @@ class LogfireConfig(_LogfireConfigData):
                 'Logfire Fleet does not yet support profile policies. Profiling is disabled.',
                 category=LogfireFleetWarning,
             )
-        elif profiles_exporter is not None:
-            from .profiling.otlp import resource_from_attributes
-            from .profiling.supervisor import ProfilingSupervisor
+        elif profile_destination is not None:
+            try:
+                from .profiling.exporter import PROFILES_PATH, ProfilesExporter
+                from .profiling.otlp import resource_from_attributes
+                from .profiling.supervisor import ProfilingSupervisor
 
-            self._profiling_supervisor = ProfilingSupervisor(
-                profiles_exporter,
-                api_key_write_access=self._api_key_write_access,
-                resource=resource_from_attributes(resource.attributes),
-                resource_schema_url=resource.schema_url,
-                scope_version=VERSION,
-            )
-            self._profiling_supervisor.start()
+                session, base_url, headers, use_zstd = profile_destination
+                supervisor = ProfilingSupervisor(
+                    ProfilesExporter(session, urljoin(base_url, PROFILES_PATH), headers=headers, use_gzip=not use_zstd),
+                    api_key_write_access=self._api_key_write_access,
+                    resource=resource_from_attributes(resource.attributes),
+                    resource_schema_url=resource.schema_url,
+                    scope_version=VERSION,
+                )
+                # Never publish an unstarted thread. shutdown() cannot join one.
+                if supervisor.start():
+                    self._profiling_supervisor = supervisor
+            except LogfireProfilingWarning:
+                raise  # Respect warnings promoted to errors.
+            except Exception as exc:
+                warn_at_user_stacklevel(
+                    f'Logfire could not start the profiler ({type(exc).__name__}). Profiling is disabled.',
+                    category=LogfireProfilingWarning,
+                )
         elif self.advanced.profiling:
             warn_at_user_stacklevel(
                 'Logfire profiling needs a Logfire write token or API key with project:write_otlp. Profiling is disabled.'

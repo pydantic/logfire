@@ -538,6 +538,69 @@ def test_rejected_api_key_stops_profiling(tmp_path: Path, monkeypatch: pytest.Mo
         assert [request.method for request in requests.request_history] == ['GET']
 
 
+def _configure_profiling(**resource_attributes: str) -> None:
+    logfire.configure(
+        token='pylf_v1_us_token',
+        send_to_logfire=True,
+        console=False,
+        metrics=False,
+        resource_attributes=resource_attributes,
+        advanced=logfire.AdvancedOptions(profiling=True, emit_configuration_span=False),
+    )
+
+
+def test_profiler_resource_encoding_failure() -> None:
+    with patch.object(LogfireConfig, '_initialize_credentials_from_token', return_value=None):
+        with pytest.warns(LogfireProfilingWarning, match='could not start the profiler .*UnicodeEncodeError'):
+            _configure_profiling(label='bad\udc80')
+        wait_for_check_token_thread()
+    assert GLOBAL_CONFIG._profiling_supervisor is None  # pyright: ignore[reportPrivateUsage]
+
+
+def test_profiler_thread_failure_does_not_break_reconfiguration(monkeypatch: pytest.MonkeyPatch) -> None:
+    _enable_profiler(monkeypatch)
+    original_start = threading.Thread.start
+
+    def start(thread: threading.Thread) -> None:
+        if thread.name == 'logfire-profiling':
+            raise RuntimeError("can't start new thread")
+        original_start(thread)
+
+    monkeypatch.setattr(threading.Thread, 'start', start)
+    with patch.object(LogfireConfig, '_initialize_credentials_from_token', return_value=None):
+        with pytest.warns(LogfireProfilingWarning, match='could not start the profiler .*RuntimeError'):
+            _configure_profiling()
+        wait_for_check_token_thread()
+    assert GLOBAL_CONFIG._profiling_supervisor is None  # pyright: ignore[reportPrivateUsage]
+    assert logfire.shutdown()
+    logfire.configure(send_to_logfire=False, console=False)
+
+
+def test_profiler_setup_error_leaves_other_signals_running(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, 'logfire._internal.profiling.exporter', None)
+    with requests_mock.Mocker() as requests:
+        requests.get('https://logfire-us.pydantic.dev/v1/info', json={'project_name': 'test', 'project_url': ''})
+        traces = requests.post('https://logfire-us.pydantic.dev/v1/traces')
+        with pytest.warns(LogfireProfilingWarning, match='could not start the profiler .*ModuleNotFoundError'):
+            _configure_profiling()
+        wait_for_check_token_thread()
+        logfire.info('still running')
+        logfire.force_flush()
+        assert traces.called
+
+
+@pytest.mark.filterwarnings('error::logfire.exceptions.LogfireProfilingWarning')
+@pytest.mark.parametrize('warnings_as_errors', [True, False])
+def test_configure_with_unsupported_profiler(monkeypatch: pytest.MonkeyPatch, warnings_as_errors: bool) -> None:
+    monkeypatch.setattr('logfire._internal.profiling.supervisor.profiler_available', lambda: False)
+    with patch.object(LogfireConfig, '_initialize_credentials_from_token', return_value=None):
+        check = pytest.raises if warnings_as_errors else pytest.warns
+        with check(LogfireProfilingWarning, match='Python 3.15'):
+            _configure_profiling()
+        wait_for_check_token_thread()
+    assert GLOBAL_CONFIG._profiling_supervisor is None  # pyright: ignore[reportPrivateUsage]
+
+
 def test_reconfiguring_replaces_the_profiling_supervisor(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(LogfireConfig, '_initialize_credentials_from_token', lambda *args: None)  # type: ignore
     shutdowns: list[ProfilingSupervisor] = []
