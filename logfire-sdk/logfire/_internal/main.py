@@ -2884,15 +2884,16 @@ class Logfire:
     def shutdown(self, timeout_millis: int = 30_000, flush: bool = True) -> bool:  # pragma: no cover
         """Shut down telemetry collection and export.
 
-        By default this flushes remaining spans, logs, and metrics. It stops the CPU profiler for this
-        instance and discards an incomplete capture even with `flush=True`.
+        By default this flushes remaining spans, logs, and metrics. It asks the CPU profiler for this
+        instance to stop and discard any incomplete capture even with `flush=True`. If shutdown times
+        out, the profiler may still be running.
 
         Args:
             timeout_millis: The timeout in milliseconds.
             flush: Whether to flush remaining spans, logs, and metrics before shutting down.
 
         Returns:
-            `False` if the timeout was reached before the shutdown was completed, `True` otherwise.
+            `True` if shutdown completed, `False` if it timed out or is still in progress.
         """
         return self._config.shutdown(timeout_millis=timeout_millis, flush=flush)
 
