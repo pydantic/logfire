@@ -141,7 +141,7 @@ record attributes without reading your source code or evaluating the expressions
 ```python skip="true" skip-reason="requires-python-3.14"
 import logfire
 
-logfire.configure(send_to_logfire=False, inspect_arguments=False)
+logfire.configure()
 total = 12.345
 logfire.info(t'Order total: {total:.2f}')
 ```
