@@ -1,0 +1,27 @@
+logfire-sdk/logfire/_internal/formatter.py
+  s_e6a7edcf089295::t_019548dde1b150 306
+  s_e6a7edcf089295::t_193b458eacab78 308
+  h_d9dd17644dded9 309-310
+  h_d9dd17644dded9 31,296
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8d7f37d86e239f46184c07a1f60d56ae83d9092c",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_e6a7edcf089295": {
+      "agent_id": {
+        "tool": "github-copilot-jetbrains",
+        "id": "1797337825570",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
