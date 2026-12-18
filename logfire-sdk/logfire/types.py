@@ -30,18 +30,24 @@ if sys.version_info >= (3, 14):
     All supported Python versions accept a string such as `'Hello {name}'` with `name` passed
     as a keyword argument.
 
-    If a keyword argument has the same name as an interpolated variable, a t-string uses
-    the value Python captured for both the message and the recorded attribute. When Logfire
-    successfully inspects an f-string, it uses the keyword argument during re-evaluation.
+    A t-string always displays the values Python captured. An explicit keyword argument
+    overrides the recorded attribute with the same name. When Logfire successfully inspects
+    an f-string, it uses the keyword argument for both the message and the attribute.
 
     ```python skip-run="true" skip-reason="requires-python-3.14"
     import logfire
 
     logfire.configure()
     name = 'Alice'
-    logfire.info(t'Hello {name}', name='Bob')  # Hello Alice, name='Alice'
+    logfire.info(t'Hello {name}', name='Bob')  # Hello Alice, name='Bob'
     logfire.info(f'Hello {name}', name='Bob')  # Hello Bob, name='Bob'
+
+    steps = iter([1, 2])
+    logfire.info(t'From {next(steps)} to {next(steps)}')  # From 1 to 2
     ```
+
+    Both occurrences of `next(steps)` share one attribute key. Logfire records the last
+    value (`2`) unless you explicitly supply an attribute with that key.
     """
 else:
     MessageTemplate = str
