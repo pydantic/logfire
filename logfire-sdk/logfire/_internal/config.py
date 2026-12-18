@@ -1694,7 +1694,8 @@ class LogfireConfig(_LogfireConfigData):
                         meter_provider=meter_provider,
                         logger_provider=logger_provider,
                     )
-                except Exception as e:  # pragma: no cover - the client promises not to raise
+                except Exception as e:
+                    fleet = None
                     warn_at_user_stacklevel(
                         f'Logfire Fleet could not start: {e!r}. The SDK runs unmanaged.', category=LogfireFleetWarning
                     )
