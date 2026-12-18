@@ -128,6 +128,7 @@ class ProfilingSupervisor:
         self._chunk_duration = chunk_duration_seconds
         self._scope_version = scope_version
         self._stop = threading.Event()
+        self._discard = threading.Event()
         self._thread: threading.Thread | None = None
         # `_proc` is shared with whoever calls `shutdown`, so `_lock` guards it. Holding the lock
         # across the spawn is what stops a profiler from starting after a shutdown terminated it.
@@ -175,6 +176,8 @@ class ProfilingSupervisor:
         if os.getpid() != self._owner_pid:
             return True  # Inherited locks may be held by threads that only exist in the parent.
         deadline = time.monotonic() + timeout
+        if not flush:
+            self._discard.set()
         with self._lock:
             proc = self._proc
             if not self._stop.is_set():
@@ -223,7 +226,7 @@ class ProfilingSupervisor:
         start_time = time.time_ns()
         started_ns = time.monotonic_ns()
         collapsed = self._capture_chunk(pid, self._chunk_duration, self._sample_rate_hz)
-        if collapsed is None:
+        if collapsed is None or self._discard.is_set():
             return False
         # The worker keeps this supervisor alive even after the last local Logfire
         # instance goes away. Drop its capture and stop before exporting anything.
@@ -254,6 +257,9 @@ class ProfilingSupervisor:
             start_time_unix_nano=start_time,
             duration_nano=duration_ns,
         )
+        # Shutdown may have cancelled this capture during credential checks or conversion.
+        if self._discard.is_set():
+            return False
         self._exporter.export(request)  # fails soft internally
         return True
 

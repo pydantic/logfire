@@ -981,6 +981,30 @@ def test_shutdown_keeps_the_thread_it_could_not_join(monkeypatch: pytest.MonkeyP
 
 
 @requires_current_proto
+@pytest.mark.parametrize('during_conversion', [False, True])
+def test_shutdown_discards_completed_capture(during_conversion: bool) -> None:
+    supervisor = _supervisor()
+
+    def capture(pid: int, duration: int, rate: int) -> str:
+        if not during_conversion:
+            supervisor.shutdown(flush=False)
+        return 'tid:1;a.py:f:1 3'
+
+    def convert(*args: Any, **kwargs: Any) -> ExportProfilesServiceRequest:
+        supervisor.shutdown(flush=False)
+        return build_export_request(*args, **kwargs)
+
+    with (
+        patch.object(supervisor, '_capture_chunk', side_effect=capture),
+        patch('logfire._internal.profiling.supervisor.build_export_request', side_effect=convert) as build,
+        patch.object(ProfilesExporter, 'export') as export,
+    ):
+        assert not supervisor._run_once(os.getpid())  # pyright: ignore[reportPrivateUsage]
+        assert build.called is during_conversion
+        export.assert_not_called()
+
+
+@requires_current_proto
 def test_shutdown_exports_partial_capture(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _enable_profiler(monkeypatch)
     session = _FakeSession(_FakeResponse(200))
