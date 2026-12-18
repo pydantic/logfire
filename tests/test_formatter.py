@@ -168,6 +168,14 @@ def test_template_string_formatting_error():
         logfire_format(Template(Interpolation(1, 'a', 'r', format_spec='foo')), {}, NOOP_SCRUBBER)
 
 
+@pytest.mark.skipif(sys.version_info < (3, 14), reason='template strings require Python 3.14')
+def test_template_string_large_format_spec():
+    from string.templatelib import Interpolation, Template
+
+    with warns_failed('Format specs may not contain numbers with five or more digits.'):
+        assert logfire_format(Template(Interpolation(1, 'a', format_spec='10000')), {}, NOOP_SCRUBBER) == '{a}'
+
+
 def test_conversion_error():
     with warns_failed('Error converting field {a}: bad repr'):
         logfire_format('{a!r}', {'a': BadRepr()}, NOOP_SCRUBBER)

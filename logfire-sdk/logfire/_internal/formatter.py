@@ -49,6 +49,11 @@ class ValueChunk(TypedDict):
     formatted: str
 
 
+def validate_format_spec(format_spec: str) -> None:
+    if re.search(r'\d{5}', format_spec):
+        raise KnownFormattingError('Format specs may not contain numbers with five or more digits.')
+
+
 class ChunksFormatter(Formatter):
     def chunks(
         self,
@@ -264,8 +269,7 @@ class ChunksFormatter(Formatter):
                 )
                 format_spec = ''.join(chunk['v'] for chunk in format_spec_chunks)
 
-                if re.search(r'\d{5}', format_spec):
-                    raise KnownFormattingError('Format specs may not contain numbers with five or more digits.')
+                validate_format_spec(format_spec)
 
                 try:
                     value = self.format_field(obj, format_spec)
