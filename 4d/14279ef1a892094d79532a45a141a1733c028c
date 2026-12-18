@@ -1,0 +1,21 @@
+logfire-sdk/logfire/_internal/profiling/collapsed.py
+  s_8e20950852dcfe::t_4599a994ab8401 76-77
+tests/test_profiling.py
+  s_8e20950852dcfe::t_4599a994ab8401 539
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4d14279ef1a892094d79532a45a141a1733c028c",
+  "prompts": {},
+  "sessions": {
+    "s_8e20950852dcfe": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2888f-9f1c-7510-b032-94bdfd9fd791",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
