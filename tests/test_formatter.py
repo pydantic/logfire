@@ -171,7 +171,7 @@ def test_template_string_formatting_error():
     from string.templatelib import Interpolation, Template
 
     with warns_failed("Error formatting field {a}: Invalid format specifier 'foo' for object of type 'str'"):
-        logfire_format(Template(Interpolation(1, 'a', 'r', format_spec='foo')), {}, NOOP_SCRUBBER)
+        logfire_format(Template(Interpolation(1, ' a ', 'r', format_spec='foo')), {}, NOOP_SCRUBBER)
 
 
 @pytest.mark.skipif(sys.version_info < (3, 14), reason='template strings require Python 3.14')
