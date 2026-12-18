@@ -18,8 +18,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from queue import Queue
 from typing import Any, Literal, TypedDict
+from unittest.mock import patch
 
 import pytest
+import requests_mock
 from dirty_equals import IsStr
 from inline_snapshot import snapshot
 from opentelemetry.proto.collector.profiles.v1development.profiles_service_pb2 import (
@@ -505,6 +507,29 @@ def test_configure_wires_profiling(monkeypatch: pytest.MonkeyPatch):
 
     logfire_instance.shutdown(flush=False)
     assert logfire_instance.config._profiling_supervisor is None  # pyright: ignore[reportPrivateUsage]
+
+
+def test_rejected_api_key_stops_profiling(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv('LOGFIRE_TOKEN', raising=False)
+    with requests_mock.Mocker() as requests, patch.object(ProfilingSupervisor, 'start', return_value=True):
+        requests.get('https://logfire-eu.pydantic.dev/v1/info', json={'detail': 'Unknown token'}, status_code=401)
+        with pytest.warns(UserWarning, match='project:write_otlp'):
+            instance = logfire.configure(
+                local=True,
+                api_key='pylf_v2_eu_00000000-0000-0000-0000-000000000000_project_api_key',
+                send_to_logfire=True,
+                data_dir=tmp_path,
+                console=False,
+                metrics=False,
+                advanced=logfire.AdvancedOptions(profiling=True),
+            )
+            wait_for_check_token_thread()
+        supervisor = instance.config._profiling_supervisor  # pyright: ignore[reportPrivateUsage]
+        assert supervisor is not None
+        with patch.object(supervisor, '_capture_chunk', return_value=FIXTURE.read_text()):
+            assert not supervisor._run_once(os.getpid())  # pyright: ignore[reportPrivateUsage]
+        instance.shutdown()
+        assert [request.method for request in requests.request_history] == ['GET']
 
 
 def test_reconfiguring_replaces_the_profiling_supervisor(monkeypatch: pytest.MonkeyPatch):

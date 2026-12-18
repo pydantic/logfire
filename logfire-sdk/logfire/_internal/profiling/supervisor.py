@@ -27,6 +27,7 @@ from pathlib import Path
 
 from opentelemetry.proto.resource.v1.resource_pb2 import Resource
 
+from ..exporters.api_key_gate import ApiKeyWriteAccess
 from .collapsed import parse_collapsed
 from .exporter import ProfilesExporter
 from .otlp import MIN_PROTO_VERSION, build_export_request, profiles_proto_is_current
@@ -97,6 +98,7 @@ class ProfilingSupervisor:
         self,
         exporter: ProfilesExporter,
         *,
+        api_key_write_access: ApiKeyWriteAccess | None = None,
         resource: Resource | None = None,
         resource_schema_url: str = '',
         sample_rate_hz: int = 1000,
@@ -105,6 +107,7 @@ class ProfilingSupervisor:
     ) -> None:
         self._owner_pid = os.getpid()
         self._exporter = exporter
+        self._api_key_write_access = api_key_write_access
         self._resource = resource
         self._resource_schema_url = resource_schema_url
         self._sample_rate_hz = sample_rate_hz
@@ -174,6 +177,10 @@ class ProfilingSupervisor:
         start_time = time.time_ns()
         collapsed = self._capture_chunk(pid, self._chunk_duration, self._sample_rate_hz)
         if collapsed is None:
+            return False
+        # The SDK checks a fallback API key in parallel with the first capture.
+        # It already warned on rejection. Discard the chunk and stop sampling.
+        if self._api_key_write_access is not None and not self._api_key_write_access.allows_export():
             return False
         if not collapsed.strip():
             return True  # nothing sampled this chunk (e.g. an idle process) - keep going

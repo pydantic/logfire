@@ -1756,6 +1756,7 @@ class LogfireConfig(_LogfireConfigData):
 
             self._profiling_supervisor = ProfilingSupervisor(
                 profiles_exporter,
+                api_key_write_access=self._api_key_write_access,
                 resource=resource_from_attributes(resource.attributes),
                 resource_schema_url=resource.schema_url,
                 scope_version=VERSION,
