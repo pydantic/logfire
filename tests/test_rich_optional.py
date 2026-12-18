@@ -52,7 +52,7 @@ def test_console_exporter_without_rich() -> None:
             '│       2,',
             '│   ]',
             '  inner',
-            IsStr(regex=r'│ tests/test_rich_optional\.py:\d+ warn'),
+            IsStr(regex=r'  │ tests/test_rich_optional\.py:\d+ warn'),
             'failed',
         ]
     )

@@ -1110,7 +1110,9 @@ def test_console_exporter_nested_details_indented(
     capsys: pytest.CaptureFixture[str], config_kwargs: dict[str, Any], span_style: Literal['indented', 'show-parents']
 ) -> None:
     config_kwargs.update(
-        console=ConsoleOptions(colors='never', include_timestamps=False, span_style=span_style, include_attributes=True)
+        console=ConsoleOptions(
+            colors='never', include_timestamps=False, span_style=span_style, include_attributes=True, verbose=True
+        )
     )
     logfire.configure(**config_kwargs)
 
@@ -1124,8 +1126,11 @@ def test_console_exporter_nested_details_indented(
     assert capsys.readouterr().out.splitlines() == snapshot(
         [
             'outer',
+            IsStr(regex=r'│ tests/test_console_exporter\.py:\d+'),
             '  inner',
+            IsStr(regex=r'  │ tests/test_console_exporter\.py:\d+'),
             '    failed 1',
+            IsStr(regex=r'    │ tests/test_console_exporter\.py:\d+ error'),
             '    │ x=1',
             '    │ ValueError: bad',
             '    │ Traceback (most recent call last):',
