@@ -10,6 +10,7 @@ import ctypes
 import gc
 import gzip
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -31,7 +32,7 @@ from opentelemetry.proto.collector.profiles.v1development.profiles_service_pb2 i
 from opentelemetry.proto.profiles.v1development import profiles_pb2
 
 import logfire
-from logfire._internal.config import GLOBAL_CONFIG, LogfireConfig
+from logfire._internal.config import GLOBAL_CONFIG, LogfireConfig, shutdown_profilers
 from logfire._internal.integrations.executors import serialize_config
 from logfire._internal.profiling.collapsed import parse_collapsed
 from logfire._internal.profiling.exporter import ProfilesExporter
@@ -516,6 +517,23 @@ def test_configure_wires_profiling(monkeypatch: pytest.MonkeyPatch):
 
     logfire_instance.shutdown(flush=False)
     assert logfire_instance.config._profiling_supervisor is None  # pyright: ignore[reportPrivateUsage]
+
+
+def test_exit_only_stops_live_profilers() -> None:
+    with patch.object(LogfireConfig, '_ensure_flush_after_aws_lambda'):
+        instance = logfire.configure(local=True, send_to_logfire=False, console=False, metrics=False)
+        other = logfire.configure(local=True, send_to_logfire=False, console=False, metrics=False)
+    supervisor = _supervisor()
+    instance.config._profiling_supervisor = supervisor  # pyright: ignore[reportPrivateUsage]
+    with patch.object(supervisor, 'shutdown') as stop:
+        shutdown_profilers()
+        stop.assert_called_once()
+        assert 0 < stop.call_args.kwargs['timeout'] <= 5
+        del instance
+        gc.collect()
+        shutdown_profilers()
+        stop.assert_called_once()
+    assert other.config._profiling_supervisor is None  # pyright: ignore[reportPrivateUsage]
 
 
 def test_profiler_discards_capture_when_local_config_is_collected() -> None:
@@ -1023,14 +1041,7 @@ def test_profiling_is_not_inherited_by_process_pool_workers():
     assert GLOBAL_CONFIG.advanced.profiling is False
 
 
-@pytest.mark.skipif(
-    sys.version_info < (3, 15) or sys.platform != 'linux', reason='unprivileged Tachyon attach on Linux'
-)
-@requires_current_proto
-@pytest.mark.parametrize('compression', ['gzip', 'zstd'])
-def test_profiling_end_to_end(monkeypatch: pytest.MonkeyPatch, compression: Literal['gzip', 'zstd']) -> None:
-    posts: Queue[tuple[str, Message, bytes]] = Queue()
-
+def _profile_server(posts: Queue[tuple[str, Message, bytes]]) -> ThreadingHTTPServer:
     class Collector(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
             self.send_response(200)
@@ -1043,6 +1054,69 @@ def test_profiling_end_to_end(monkeypatch: pytest.MonkeyPatch, compression: Lite
             self.end_headers()
             posts.put((self.path, self.headers, body))
 
+    return ThreadingHTTPServer(('127.0.0.1', 0), Collector)
+
+
+@pytest.mark.skipif(
+    sys.version_info < (3, 15) or sys.platform != 'linux', reason='unprivileged Tachyon attach on Linux'
+)
+@requires_current_proto
+@pytest.mark.parametrize('exit_mode', ['shutdown', 'implicit', 'discard'])
+def test_short_lived_profile(exit_mode: str) -> None:
+    posts: Queue[tuple[str, Message, bytes]] = Queue()
+    script = """
+import sys, time
+import logfire
+
+def short_workload():
+    deadline = time.monotonic() + 2
+    while time.monotonic() < deadline:
+        sum(i * i for i in range(1000))
+
+logfire.configure(
+    token='pylf_v1_us_token', send_to_logfire=True, console=False, metrics=False,
+    advanced=logfire.AdvancedOptions(
+        base_url=sys.argv[1], profiling=True, compression='gzip', emit_configuration_span=False,
+    ),
+)
+short_workload()
+if sys.argv[2] != 'implicit':
+    assert logfire.shutdown(flush=sys.argv[2] != 'discard')
+"""
+    with _profile_server(posts) as server:
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            result = subprocess.run(
+                [sys.executable, '-c', script, f'http://127.0.0.1:{server.server_port}', exit_mode],
+                capture_output=True,
+                text=True,
+                timeout=20,
+                check=True,
+            )
+        finally:
+            server.shutdown()
+            thread.join()
+    assert 'Exception ignored' not in result.stderr
+    if exit_mode == 'discard':
+        assert posts.empty()
+        return
+    assert posts.qsize() == 1, result.stderr
+    path, _, body = posts.get_nowait()
+    assert path == '/v1development/profiles'
+    request = ExportProfilesServiceRequest.FromString(gzip.decompress(body))
+    profile = request.resource_profiles[0].scope_profiles[0].profiles[0]
+    assert 1_000_000_000 < profile.duration_nano < 10_000_000_000
+    assert any('short_workload' in frame for sample in profile.samples for frame in _resolve_sample(request, sample))
+
+
+@pytest.mark.skipif(
+    sys.version_info < (3, 15) or sys.platform != 'linux', reason='unprivileged Tachyon attach on Linux'
+)
+@requires_current_proto
+@pytest.mark.parametrize('compression', ['gzip', 'zstd'])
+def test_profiling_end_to_end(monkeypatch: pytest.MonkeyPatch, compression: Literal['gzip', 'zstd']) -> None:
+    posts: Queue[tuple[str, Message, bytes]] = Queue()
     # Keep the real attach, capture and export loop, shortening only the usual minute-long chunk.
     monkeypatch.setattr(
         'logfire._internal.profiling.supervisor.ProfilingSupervisor',
@@ -1054,7 +1128,7 @@ def test_profiling_end_to_end(monkeypatch: pytest.MonkeyPatch, compression: Lite
         while posts.qsize() < 2 and time.monotonic() < deadline:
             sum(i * i for i in range(1000))
 
-    with ThreadingHTTPServer(('127.0.0.1', 0), Collector) as server:
+    with _profile_server(posts) as server:
         thread = threading.Thread(target=server.serve_forever)
         thread.start()
         try:

@@ -363,9 +363,10 @@ class AdvancedOptions:
     disk usage. The server may reject large profiles.
 
     Enable profiling on only one instance per process. Each enabled instance starts its own profiler.
-    Workers must opt in separately. `force_flush()` leaves captures in progress. Call the instance's
-    `shutdown()` to stop profiling and export the samples collected so far. Use `shutdown(flush=False)`
-    to discard the current capture. If shutdown times out, the final profile may be lost.
+    Workers must opt in separately. On normal interpreter exit or `shutdown()`, Logfire tries to
+    export the samples collected so far, even in the first 60 seconds. A timeout or abrupt exit
+    can lose the final profile. `force_flush()` leaves captures in progress. Use `shutdown(flush=False)`
+    to discard the current capture.
 
     Logfire warns and disables profiling if it cannot attach or if Fleet manages this configuration.
     If Fleet fails to start, the SDK runs unmanaged and can send profiles.
@@ -1788,6 +1789,10 @@ class LogfireConfig(_LogfireConfigData):
                 started = False
                 try:
                     started = supervisor.start()
+                    if started:
+                        # Run before OpenTelemetry closes the shared HTTP session.
+                        atexit.unregister(shutdown_profilers)
+                        atexit.register(shutdown_profilers)
                 finally:
                     if not started and self._profiling_supervisor is supervisor:
                         self._profiling_supervisor = None
@@ -2184,6 +2189,17 @@ def exit_open_spans():  # pragma: no cover
         # Interpreter shutdown may trigger another call to .end(),
         # which would log a warning "Calling end() on an ended span."
         span.end = lambda *_, **__: None  # pyright: ignore[reportUnknownLambdaType]
+
+
+def shutdown_profilers() -> None:
+    """Finish partial captures on normal exit, sharing one timeout across all instances."""
+    deadline = time.monotonic() + 5
+    for config_ref in list(_LOGFIRE_CONFIG_INSTANCES):
+        config = config_ref()
+        if config is not None:
+            supervisor = config._profiling_supervisor  # pyright: ignore[reportPrivateUsage]
+            if supervisor is not None:
+                supervisor.shutdown(timeout=max(0, deadline - time.monotonic()))
 
 
 def shutdown_otlp_forwarding(timeout_millis: int = 30_000) -> None:
