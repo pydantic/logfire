@@ -37,7 +37,8 @@ For more details, please refer to our [API documentation][logfire.configure].
 ### Find where Python spends CPU time
 
 CPU profiling is **experimental and off by default**. It estimates which Python functions use the most CPU time
-across all threads in this process, including code outside the operations you trace.
+across all threads in this process, including code outside the operations you trace. Profiles stand alone.
+Logfire doesn't link samples to individual spans (the operations in a trace).
 
 !!! warning "Check permissions and data exposure before enabling profiling"
 
