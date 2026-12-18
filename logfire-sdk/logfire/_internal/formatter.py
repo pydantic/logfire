@@ -25,7 +25,7 @@ from .stack_info import warn_at_user_stacklevel
 from .utils import log_internal_error
 
 if sys.version_info >= (3, 14):
-    from string.templatelib import Template
+    from string.templatelib import Template as Template
 else:
     Template = None
 

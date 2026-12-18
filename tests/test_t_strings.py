@@ -1,6 +1,11 @@
+import logging
+
+import pytest
 from inline_snapshot import snapshot
+from opentelemetry.exporter.otlp.proto.common.trace_encoder import encode_spans
 
 import logfire
+from logfire.integrations.logging import LogfireLoggingHandler
 from logfire.testing import TestExporter
 from logfire.types import MessageTemplate
 
@@ -61,3 +66,24 @@ def test_template_span(exporter: TestExporter):
             }
         ]
     )
+
+
+@pytest.mark.parametrize('use_handler', [False, True])
+def test_template_with_supplied_message(exporter: TestExporter, use_handler: bool):
+    payload = {'password': 'DEMO_VALUE'}
+    if use_handler:
+        logger = logging.Logger('test')
+        logger.addHandler(LogfireLoggingHandler())
+        logger.info(t'Payload {payload}')
+    else:
+        logfire.log('info', t'Payload {payload}', attributes={'logfire.msg': 'override'})
+
+    encoded = encode_spans(exporter.exported_spans)
+    assert b'DEMO_VALUE' not in encoded.SerializeToString()
+    [span] = encoded.resource_spans[0].scope_spans[0].spans
+    attributes = {attr.key: attr.value.string_value for attr in span.attributes}
+    assert span.name == attributes['logfire.msg_template'] == 'Payload {payload}'
+    if use_handler:
+        assert attributes['logfire.msg'] == "Payload [Scrubbed due to 'password']"
+    else:
+        assert attributes['logfire.msg'] == 'override'

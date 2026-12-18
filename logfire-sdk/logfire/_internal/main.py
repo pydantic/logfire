@@ -52,7 +52,7 @@ from .constants import (
     LevelName,
     log_level_attributes,
 )
-from .formatter import logfire_format, logfire_format_with_magic
+from .formatter import Template, logfire_format, logfire_format_with_magic
 from .instrument import instrument
 from .json_encoder import logfire_json_dumps, numpy_scalar_to_python
 from .json_schema import (
@@ -803,6 +803,10 @@ class Logfire:
             stack_info = get_user_stack_info()
 
             attributes = attributes or {}
+            if type(msg_template) is Template and attributes.get(ATTRIBUTES_MESSAGE_KEY) is msg_template:
+                # LogfireLoggingHandler passes the unformatted template as both the message and template.
+                attributes = attributes.copy()
+                del attributes[ATTRIBUTES_MESSAGE_KEY]
             merged_attributes = {**stack_info, **attributes}
             if ATTRIBUTES_MESSAGE_KEY not in attributes:
                 fstring_frame = None
@@ -828,7 +832,12 @@ class Logfire:
                 # The message has already been filled in, presumably by a logging integration.
                 # Make sure it's a string, including when the value is None.
                 msg = merged_attributes[ATTRIBUTES_MESSAGE_KEY] = str(attributes.pop(ATTRIBUTES_MESSAGE_KEY))
-                msg_template = str(msg_template)
+                if type(msg_template) is Template:
+                    from .t_strings import template_to_format_string
+
+                    msg_template = template_to_format_string(msg_template)
+                else:
+                    msg_template = str(msg_template)
 
             otlp_attributes = prepare_otlp_attributes(merged_attributes)
             otlp_attributes = {
