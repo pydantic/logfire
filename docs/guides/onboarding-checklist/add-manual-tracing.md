@@ -131,41 +131,34 @@ logfire.info('Hello {name}', name='world', _span_name='Hello')
 
 This will set the `span_name` to `'Hello'` and the `message` to `'Hello world'`. Note that the `_span_name` argument starts with an underscore to distinguish it from attributes.
 
-## Keep attributes with t-strings (Python 3.14+)
+## t-strings and f-strings
 
-On Python 3.14 and later, prefer template strings (t-strings) for log and span messages.
-You write expressions in braces just as you would in an f-string. Python evaluates each
-expression once and gives Logfire both the expression and its value. Logfire can then
-record attributes without reading your source code or evaluating the expressions again.
-
-```python skip="true" skip-reason="requires-python-3.14"
-import logfire
-
-logfire.configure()
-total = 12.345
-logfire.info(t'Order total: {total:.2f}')
-```
-
-The console shows `Order total: 12.35`. Logfire keeps the original number `12.345`
-in the `total` attribute and uses `Order total: {total}` as the span name.
-You can also pass a t-string directly to `logfire.span()`.
-
-## f-strings
-
-If your code needs to run on Python 3.11–3.13, you can use an f-string to avoid repeating the attribute name.
+Instead of this:
 
 ```python skip="true" skip-reason="incomplete"
+logfire.info('Hello {name}', name=name)
+```
+
+it's much more convenient to use a t-string or f-string to avoid repeating `name` three times:
+
+```python skip="true" skip-reason="incomplete"
+# For Python 3.14+, preferred:
+logfire.info(t'Hello {name}')
+
+# For all supported Python versions (3.11+)
+# Note the f prefix instead of t.
 logfire.info(f'Hello {name}')
 ```
 
-Logfire inspects the call to recover the span name `Hello {name}` and the `name` attribute,
-just as if you had written `logfire.info('Hello {name}', name=name)`.
-This depends on argument inspection, which has a few limitations.
+Contrary to the previous section, the f-string _will_ work well because Logfire will use special magic to both set the `span_name` to `'Hello {name}'` and set the `name` attribute to the value of the `name` variable, so it's equivalent to the previous snippet. However, this magic has some caveats and will
+eventually be deprecated, which is why the t-string is preferred. The results will normally be the same.
+
+Here's what you need to know about using f-strings:
 
 - The feature is enabled by default. You can disable it with [`logfire.configure(inspect_arguments=False)`][logfire.configure(inspect_arguments)].
 - Inspecting arguments is expected to always work under normal circumstances. The main caveat is that the source code must be available, so e.g. deploying only `.pyc` files will cause it to fail.
 - If inspecting arguments fails, you will get a warning, and the f-string argument will be used as a formatting template. This means you will get high-cardinality span names such as `'Hello Alice'` and no `name` attribute, but the information won't be completely lost.
-- With argument inspection enabled, Logfire also inspects calls that pass ordinary strings. So if you write `logfire.info('Hello {name}', name=name)` and inspecting arguments fails, then you will still get a warning.
+- If inspecting arguments is enabled, then arguments will be inspected regardless of whether f-strings are being used. So if you write `logfire.info('Hello {name}', name=name)` and inspecting arguments fails, then you will still get a warning.
 - The values inside f-strings are evaluated and formatted by Logfire a second time. This means you should avoid code like `logfire.info(f'Hello {get_username()}')` if `get_username()` (or the string conversion of whatever it returns) is expensive or has side effects.
 - The first argument must be an actual f-string. `logfire.info(f'Hello {name}')` will work, but `message = f'Hello {name}'; logfire.info(message)` will not, nor will `logfire.info('Hello ' + name)`.
 - Inspecting arguments is cached so that the performance overhead of repeatedly inspecting the same f-string is minimal. However, there is a non-negligible overhead of parsing a large source file the first time arguments need to be inspected inside it. Either way, avoiding this overhead requires disabling inspecting arguments entirely, not merely avoiding f-strings.
