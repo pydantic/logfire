@@ -25,6 +25,7 @@ from opentelemetry.proto.common.v1.common_pb2 import AnyValue, ArrayValue, Instr
 from opentelemetry.proto.profiles.v1development import profiles_pb2 as pb
 from opentelemetry.proto.resource.v1.resource_pb2 import Resource
 
+from ..constants import OTLP_MAX_INT_SIZE
 from .collapsed import FoldedStack
 
 # The first `opentelemetry-proto` release generated from proto v1.10.0, i.e. the
@@ -198,7 +199,7 @@ def _any_value(value: object) -> AnyValue:
     # bool first: it's a subclass of int.
     if isinstance(value, bool):
         return AnyValue(bool_value=value)
-    if isinstance(value, int):
+    if isinstance(value, int) and -OTLP_MAX_INT_SIZE - 1 <= value <= OTLP_MAX_INT_SIZE:
         return AnyValue(int_value=value)
     if isinstance(value, float):
         return AnyValue(double_value=value)

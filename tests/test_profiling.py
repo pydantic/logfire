@@ -302,6 +302,10 @@ def test_resource_attribute_types():
             'str': 'value',
             'bool': True,
             'int': 3,
+            'min': -(2**63),
+            'max': 2**63 - 1,
+            'below': -(2**63) - 1,
+            'above': 2**63,
             'float': 1.5,
             'seq': ['a', 2],
             'other': Path('/tmp/x'),
@@ -311,6 +315,10 @@ def test_resource_attribute_types():
     assert values['str'].string_value == 'value'
     assert values['bool'].bool_value is True
     assert values['int'].int_value == 3
+    assert values['min'].int_value == -(2**63)
+    assert values['max'].int_value == 2**63 - 1
+    assert values['below'].string_value == '-9223372036854775809'
+    assert values['above'].string_value == '9223372036854775808'
     assert values['float'].double_value == 1.5
     assert [item.string_value or item.int_value for item in values['seq'].array_value.values] == ['a', 2]
     assert values['other'].string_value == str(Path('/tmp/x'))
