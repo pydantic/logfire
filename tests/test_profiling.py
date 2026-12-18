@@ -697,8 +697,8 @@ def test_profiler_command_targets_this_process():
     )
     command = supervisor._profiler_command(Path('/tmp/chunk.collapsed'), 123, 30, 2000)  # pyright: ignore[reportPrivateUsage]
 
-    assert command[:3] == [sys.executable, '-I', '-m']
-    assert command[3:] == snapshot(
+    assert command[:4] == [sys.executable, '-I', '-S', '-m']
+    assert command[4:] == snapshot(
         [
             'profiling.sampling',
             'attach',
@@ -752,7 +752,7 @@ def test_spawn_command_wraps_only_where_ptrace_must_be_granted(monkeypatch: pyte
     monkeypatch.setattr(sys, 'platform', 'linux')
     # On Linux the profiler is exec'd by a child that waits for the go-ahead, so that the ptrace
     # exemption for its pid is in place before it attaches.
-    assert _spawn_command(['profiler', '--go']) == [sys.executable, '-I', '-c', IsStr(), 'profiler', '--go']
+    assert _spawn_command(['profiler', '--go']) == [sys.executable, '-I', '-S', '-c', IsStr(), 'profiler', '--go']
 
 
 def test_capture_chunk_holds_the_profiler_back_until_ptrace_is_granted(monkeypatch: pytest.MonkeyPatch):
