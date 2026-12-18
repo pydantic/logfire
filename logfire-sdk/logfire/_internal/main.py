@@ -355,7 +355,7 @@ class Logfire:
         ```
 
         Args:
-            msg_template: The message to log.
+            msg_template: The [message template][logfire.types.MessageTemplate] to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
             _span_name: The span name. If not provided, the `msg_template` will be used.
@@ -389,7 +389,7 @@ class Logfire:
         ```
 
         Args:
-            msg_template: The message to log.
+            msg_template: The [message template][logfire.types.MessageTemplate] to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
             _span_name: The span name. If not provided, the `msg_template` will be used.
@@ -423,7 +423,7 @@ class Logfire:
         ```
 
         Args:
-            msg_template: The message to log.
+            msg_template: The [message template][logfire.types.MessageTemplate] to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
             _span_name: The span name. If not provided, the `msg_template` will be used.
@@ -457,7 +457,7 @@ class Logfire:
         ```
 
         Args:
-            msg_template: The message to log.
+            msg_template: The [message template][logfire.types.MessageTemplate] to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
             _span_name: The span name. If not provided, the `msg_template` will be used.
@@ -493,7 +493,7 @@ class Logfire:
         `logfire.warn` is an alias of `logfire.warning`.
 
         Args:
-            msg_template: The message to log.
+            msg_template: The [message template][logfire.types.MessageTemplate] to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
             _span_name: The span name. If not provided, the `msg_template` will be used.
@@ -529,7 +529,7 @@ class Logfire:
         ```
 
         Args:
-            msg_template: The message to log.
+            msg_template: The [message template][logfire.types.MessageTemplate] to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
             _span_name: The span name. If not provided, the `msg_template` will be used.
@@ -563,7 +563,7 @@ class Logfire:
         ```
 
         Args:
-            msg_template: The message to log.
+            msg_template: The [message template][logfire.types.MessageTemplate] to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
             _span_name: The span name. If not provided, the `msg_template` will be used.
@@ -591,7 +591,7 @@ class Logfire:
         This means that a traceback will be logged for any currently handled exception.
 
         Args:
-            msg_template: The message to log.
+            msg_template: The [message template][logfire.types.MessageTemplate] to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
             _span_name: The span name. If not provided, the `msg_template` will be used.
@@ -626,8 +626,9 @@ class Logfire:
         ```
 
         Args:
-            msg_template: A string or a t-string (Python 3.14+). Passing another type emits a formatting
-                warning and uses its `str()` representation without interpolating it.
+            msg_template: A [string or t-string][logfire.types.MessageTemplate] (t-strings require Python 3.14+).
+                Passing another type emits a formatting warning and uses its `str()` representation
+                without interpolating it.
             _span_name: The span name. If not provided, the `msg_template` will be used.
             _tags: An optional sequence of tags to include in the span.
             _level: An optional log level name.
@@ -781,8 +782,9 @@ class Logfire:
 
         Args:
             level: The level of the log.
-            msg_template: A string or a t-string (Python 3.14+). Passing another type emits a formatting
-                warning and uses its `str()` representation without interpolating it.
+            msg_template: A [string or t-string][logfire.types.MessageTemplate] (t-strings require Python 3.14+).
+                Passing another type emits a formatting warning and uses its `str()` representation
+                without interpolating it.
             attributes: The attributes to bind to the log.
             tags: An optional sequence of tags to include in the log.
             exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
