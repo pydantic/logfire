@@ -28,7 +28,10 @@ if sys.version_info >= (3, 14):
     On Python 3.14 and later, prefer a template string (t-string) such as `t'Hello {name}'`.
     Logfire records the expression values as attributes without inspecting the source code.
     All supported Python versions accept a string such as `'Hello {name}'` with `name` passed
-    as a keyword argument.
+    as a keyword argument. See the
+    [guide to t-strings and f-strings](../../guides/onboarding-checklist/add-manual-tracing.md#t-strings-and-f-strings).
+
+    **Technical edge cases**
 
     A t-string always displays the values Python captured. An explicit keyword argument
     overrides the recorded attribute with the same name. When Logfire successfully inspects
