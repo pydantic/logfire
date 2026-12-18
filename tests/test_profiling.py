@@ -229,14 +229,12 @@ def test_supervisor_disabled_without_profiler(monkeypatch: pytest.MonkeyPatch):
 def test_supervisor_profiles_and_exports(monkeypatch: pytest.MonkeyPatch):
     _enable_profiler(monkeypatch)
     session = _FakeSession(_FakeResponse(200))
-    supervisor = ProfilingSupervisor(
-        ProfilesExporter(session, ENDPOINT), sample_rate_hz=1000, chunk_duration_seconds=1.0
-    )
+    supervisor = ProfilingSupervisor(ProfilesExporter(session, ENDPOINT), sample_rate_hz=1000, chunk_duration_seconds=1)
 
     fixture_text = FIXTURE.read_text()
     calls: list[int] = []
 
-    def fake_capture(pid: int, duration: float, rate: int) -> str | None:
+    def fake_capture(pid: int, duration: int, rate: int) -> str | None:
         calls.append(pid)
         if len(calls) == 1:
             return fixture_text
@@ -264,7 +262,7 @@ def test_supervisor_skips_empty_chunks(monkeypatch: pytest.MonkeyPatch):
 
     calls: list[int] = []
 
-    def fake_capture(pid: int, duration: float, rate: int) -> str | None:
+    def fake_capture(pid: int, duration: int, rate: int) -> str | None:
         calls.append(pid)
         return '' if len(calls) == 1 else None  # an idle chunk, then stop
 
@@ -317,7 +315,7 @@ def test_supervisor_stops_on_unexpected_error(monkeypatch: pytest.MonkeyPatch):
     _enable_profiler(monkeypatch)
     supervisor = ProfilingSupervisor(ProfilesExporter(_FakeSession(_FakeResponse(200)), ENDPOINT))
 
-    def boom(pid: int, duration: float, rate: int) -> str | None:
+    def boom(pid: int, duration: int, rate: int) -> str | None:
         raise RuntimeError('kaboom')
 
     monkeypatch.setattr(supervisor, '_capture_chunk', boom)
@@ -340,7 +338,7 @@ def _run_fake_profiler(
     with it set, the profiler is started behind the ptrace handshake.
     """
 
-    def profiler_command(out: Path, pid: int, duration: float, rate: int) -> list[str]:
+    def profiler_command(out: Path, pid: int, duration: int, rate: int) -> list[str]:
         return [argument.format(out=out) for argument in command]
 
     monkeypatch.setattr('logfire._internal.profiling.supervisor._ptrace_grant_needed', lambda: ptrace_grant)
@@ -356,7 +354,7 @@ def test_capture_chunk_reads_the_profiler_output(monkeypatch: pytest.MonkeyPatch
     script = 'import pathlib, sys; pathlib.Path(sys.argv[1]).write_text("tid:1;a.py:f:1 3\\n")'
     _run_fake_profiler(supervisor, monkeypatch, [sys.executable, '-c', script, '{out}'])
 
-    assert supervisor._capture_chunk(os.getpid(), 0.0, 1000) == 'tid:1;a.py:f:1 3\n'  # pyright: ignore[reportPrivateUsage]
+    assert supervisor._capture_chunk(os.getpid(), 0, 1000) == 'tid:1;a.py:f:1 3\n'  # pyright: ignore[reportPrivateUsage]
 
 
 def test_capture_chunk_warns_when_the_profiler_writes_nothing(monkeypatch: pytest.MonkeyPatch):
@@ -365,19 +363,19 @@ def test_capture_chunk_warns_when_the_profiler_writes_nothing(monkeypatch: pytes
     _run_fake_profiler(supervisor, monkeypatch, [sys.executable, '-c', script])
 
     with pytest.warns(UserWarning, match='profiler produced no data. could not attach to process'):
-        assert supervisor._capture_chunk(os.getpid(), 0.0, 1000) is None  # pyright: ignore[reportPrivateUsage]
+        assert supervisor._capture_chunk(os.getpid(), 0, 1000) is None  # pyright: ignore[reportPrivateUsage]
 
 
 def test_capture_chunk_does_not_start_a_profiler_while_shutting_down(monkeypatch: pytest.MonkeyPatch):
     supervisor = _supervisor()
 
-    def fail(out: Path, pid: int, duration: float, rate: int) -> list[str]:  # pragma: no cover
+    def fail(out: Path, pid: int, duration: int, rate: int) -> list[str]:  # pragma: no cover
         raise AssertionError('should not spawn a profiler after shutdown')
 
     monkeypatch.setattr(supervisor, '_profiler_command', fail)
     supervisor.shutdown()  # sets the stop flag without ever having started
 
-    assert supervisor._capture_chunk(os.getpid(), 0.0, 1000) is None  # pyright: ignore[reportPrivateUsage]
+    assert supervisor._capture_chunk(os.getpid(), 0, 1000) is None  # pyright: ignore[reportPrivateUsage]
 
 
 def test_capture_chunk_warns_when_the_profiler_cannot_run(monkeypatch: pytest.MonkeyPatch):
@@ -385,7 +383,7 @@ def test_capture_chunk_warns_when_the_profiler_cannot_run(monkeypatch: pytest.Mo
     _run_fake_profiler(supervisor, monkeypatch, [str(Path(__file__).parent / 'not-a-real-executable')])
 
     with pytest.warns(UserWarning, match='could not run the profiler'):
-        assert supervisor._capture_chunk(os.getpid(), 0.0, 1000) is None  # pyright: ignore[reportPrivateUsage]
+        assert supervisor._capture_chunk(os.getpid(), 0, 1000) is None  # pyright: ignore[reportPrivateUsage]
 
 
 def test_capture_chunk_kills_a_profiler_that_overruns(monkeypatch: pytest.MonkeyPatch):
@@ -394,7 +392,7 @@ def test_capture_chunk_kills_a_profiler_that_overruns(monkeypatch: pytest.Monkey
     _run_fake_profiler(supervisor, monkeypatch, [sys.executable, '-c', 'import time; time.sleep(30)'])
 
     with pytest.warns(UserWarning, match='profiler subprocess timed out'):
-        assert supervisor._capture_chunk(os.getpid(), 0.0, 1000) is None  # pyright: ignore[reportPrivateUsage]
+        assert supervisor._capture_chunk(os.getpid(), 0, 1000) is None  # pyright: ignore[reportPrivateUsage]
 
 
 def test_allow_ptrace_is_a_no_op_off_linux(monkeypatch: pytest.MonkeyPatch):
@@ -567,7 +565,7 @@ def test_shutdown_terminates_a_running_profiler(monkeypatch: pytest.MonkeyPatch)
     running = threading.Event()
     capture_chunk = supervisor._capture_chunk  # pyright: ignore[reportPrivateUsage]
 
-    def capture(pid: int, duration: float, rate: int) -> str | None:
+    def capture(pid: int, duration: int, rate: int) -> str | None:
         running.set()
         return capture_chunk(pid, duration, rate)
 
@@ -586,9 +584,9 @@ def test_shutdown_terminates_a_running_profiler(monkeypatch: pytest.MonkeyPatch)
 
 def test_profiler_command_targets_this_process():
     supervisor = ProfilingSupervisor(
-        ProfilesExporter(_FakeSession(_FakeResponse(200)), ENDPOINT), sample_rate_hz=2000, chunk_duration_seconds=30.0
+        ProfilesExporter(_FakeSession(_FakeResponse(200)), ENDPOINT), sample_rate_hz=2000, chunk_duration_seconds=30
     )
-    command = supervisor._profiler_command(Path('/tmp/chunk.collapsed'), 123, 30.0, 2000)  # pyright: ignore[reportPrivateUsage]
+    command = supervisor._profiler_command(Path('/tmp/chunk.collapsed'), 123, 30, 2000)  # pyright: ignore[reportPrivateUsage]
 
     assert command[:2] == [sys.executable, '-m']
     assert command[2:] == snapshot(
@@ -597,8 +595,10 @@ def test_profiler_command_targets_this_process():
             'attach',
             '--collapsed',
             '--all-threads',
+            '--mode',
+            'cpu',
             '-d',
-            '30.0',
+            '30',
             '-r',
             '2000',
             '-o',
@@ -613,7 +613,7 @@ def test_shutdown_keeps_the_thread_it_could_not_join(monkeypatch: pytest.MonkeyP
     supervisor = _supervisor()
     release = threading.Event()
 
-    def blocking_capture(pid: int, duration: float, rate: int) -> str | None:
+    def blocking_capture(pid: int, duration: int, rate: int) -> str | None:
         release.wait(timeout=10)
         return None
 
@@ -650,7 +650,7 @@ def test_capture_chunk_holds_the_profiler_back_until_ptrace_is_granted(monkeypat
     granted: list[int] = []
     monkeypatch.setattr('logfire._internal.profiling.supervisor._allow_ptrace_by', granted.append)
 
-    assert supervisor._capture_chunk(os.getpid(), 0.0, 1000) == 'tid:1;a.py:f:1 3\n'  # pyright: ignore[reportPrivateUsage]
+    assert supervisor._capture_chunk(os.getpid(), 0, 1000) == 'tid:1;a.py:f:1 3\n'  # pyright: ignore[reportPrivateUsage]
     # The profiler's own pid was allowed to attach, then the exemption was revoked.
     [profiler_pid, revoked] = granted
     assert profiler_pid > 0

@@ -97,7 +97,7 @@ class ProfilingSupervisor:
         *,
         resource: Resource | None = None,
         sample_rate_hz: int = 1000,
-        chunk_duration_seconds: float = 60.0,
+        chunk_duration_seconds: int = 60,
         scope_version: str = '',
     ) -> None:
         self._exporter = exporter
@@ -176,12 +176,12 @@ class ProfilingSupervisor:
             period_unit='nanoseconds',
             period=_NS_PER_SECOND // self._sample_rate_hz,
             start_time_unix_nano=start_time,
-            duration_nano=int(self._chunk_duration * _NS_PER_SECOND),
+            duration_nano=self._chunk_duration * _NS_PER_SECOND,
         )
         self._exporter.export(request)  # fails soft internally
         return True
 
-    def _capture_chunk(self, pid: int, duration: float, rate: int) -> str | None:
+    def _capture_chunk(self, pid: int, duration: int, rate: int) -> str | None:
         """Run one profiler subprocess; return collapsed-stack text, or None on failure.
 
         The profiler exits 0 even when it cannot read the target's memory, so
@@ -223,11 +223,11 @@ class ProfilingSupervisor:
                 return None
             return out.read_text()
 
-    def _profiler_command(self, out: Path, pid: int, duration: float, rate: int) -> list[str]:
+    def _profiler_command(self, out: Path, pid: int, duration: int, rate: int) -> list[str]:
         """The command line running the profiler against `pid`, writing collapsed stacks to `out`."""
         return [
             sys.executable, '-m', 'profiling.sampling', 'attach',
-            '--collapsed', '--all-threads',
+            '--collapsed', '--all-threads', '--mode', 'cpu',
             '-d', str(duration), '-r', str(rate),
             '-o', str(out), str(pid),
         ]  # fmt: skip
