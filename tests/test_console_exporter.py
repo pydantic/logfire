@@ -1105,6 +1105,45 @@ def test_console_exporter_hidden_debug_span(capsys: pytest.CaptureFixture[str], 
     )
 
 
+@pytest.mark.parametrize('span_style', ['indented', 'show-parents'])
+def test_console_exporter_nested_details_indented(
+    capsys: pytest.CaptureFixture[str], config_kwargs: dict[str, Any], span_style: Literal['indented', 'show-parents']
+) -> None:
+    config_kwargs.update(
+        console=ConsoleOptions(
+            colors='never', include_timestamps=False, span_style=span_style, include_attributes=True, verbose=True
+        )
+    )
+    logfire.configure(**config_kwargs)
+
+    with logfire.span('outer'):
+        with logfire.span('inner'):
+            try:
+                raise ValueError('bad')
+            except ValueError:
+                logfire.exception('failed {x}', x=1)
+
+    assert capsys.readouterr().out.splitlines() == snapshot(
+        [
+            'outer',
+            IsStr(regex=r'│ tests/test_console_exporter\.py:\d+'),
+            '  inner',
+            IsStr(regex=r'  │ tests/test_console_exporter\.py:\d+'),
+            '    failed 1',
+            IsStr(regex=r'    │ tests/test_console_exporter\.py:\d+ error'),
+            '    │ x=1',
+            '    │ ValueError: bad',
+            '    │ Traceback (most recent call last):',
+            IsStr(
+                regex=rf'    │   File "{re.escape(__file__)}", line \d+, in test_console_exporter_nested_details_indented'
+            ),
+            "    │     raise ValueError('bad')",
+            '    │ ValueError: bad',
+            '',
+        ]
+    )
+
+
 def test_console_exporter_include_tags(capsys: pytest.CaptureFixture[str]) -> None:
     logfire.configure(
         send_to_logfire=False,
