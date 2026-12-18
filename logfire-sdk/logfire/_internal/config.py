@@ -349,13 +349,23 @@ class AdvancedOptions:
     Logfire project. Use Python 3.15+ and install the `profiling` extra for compatible OpenTelemetry
     bindings. This option may change or be removed.
 
-    A child process samples all threads at 1,000 Hz in 60-second intervals, even with `local=True`.
-    On Linux with Yama, the profiler replaces the application's ptrace exception. This can break
-    crash reporting. Stopping the profiler does not restore the previous exception.
+    A child process reads application memory to sample all threads, even with `local=True`.
+    On Linux with Yama, this replaces the application's debugger permission (`PR_SET_PTRACER`).
+    Stopping profiling clears the permission without restoring the previous one. Leave profiling
+    off if a crash reporter or debugger relies on it.
 
-    Profiles include file and function names, line numbers, thread IDs, and resource attributes.
-    Logfire's scrubbing and trace sampling settings do not apply. Enable profiling on only one
-    instance per process and call its `shutdown()` to stop. Workers must opt in separately.
+    Profiles include file and function names, line numbers, thread IDs, sample counts, and resource
+    attributes. They exclude local variables and argument values. Logfire's scrubbing and trace
+    sampling settings do not apply. Samples have no links to individual spans.
+
+    Logfire samples at 1,000 Hz in 60-second intervals, skips empty intervals, and pauses sampling
+    during processing and export. Deep or varied call stacks can increase CPU, memory, and temporary
+    disk usage. The server may reject large profiles.
+
+    Enable profiling on only one instance per process. Each enabled instance starts its own profiler.
+    Workers must opt in separately. `force_flush()` leaves captures in progress. Call the instance's
+    `shutdown()` to stop profiling and discard any incomplete capture. If it times out, the profiler
+    may still be running.
 
     Logfire warns and disables profiling if it cannot attach or if Fleet manages this configuration.
     If Fleet fails to start, the SDK runs unmanaged and can send profiles.
