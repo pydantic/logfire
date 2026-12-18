@@ -268,12 +268,20 @@ def test_supervisor_skips_empty_chunks(monkeypatch: pytest.MonkeyPatch):
 
     def fake_capture(pid: int, duration: int, rate: int) -> str | None:
         calls.append(pid)
-        return '' if len(calls) == 1 else None  # an idle chunk, then stop
+        if len(calls) == 1:
+            return ''
+        resumed.set()
+        return None
 
     monkeypatch.setattr(supervisor, '_capture_chunk', fake_capture)
-    supervisor.start()
-    supervisor.shutdown(timeout=5.0)
+    resumed = threading.Event()
+    assert supervisor.start()
+    try:
+        assert resumed.wait(timeout=5)
+    finally:
+        supervisor.shutdown()
 
+    assert calls == [os.getpid(), os.getpid()]
     assert session.calls == []  # an empty chunk is not exported
 
 
