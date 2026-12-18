@@ -73,5 +73,7 @@ def parse_collapsed(text: str) -> Iterator[FoldedStack]:
             tokens = tokens[1:]
 
         frames = [_parse_frame(token) for token in tokens if token]
+        if not frames:
+            continue
         frames.reverse()  # outermost-first on the wire -> leaf-first model
         yield FoldedStack(thread_id=thread_id, frames=frames, count=count)

@@ -536,6 +536,7 @@ def test_parse_collapsed_tolerates_odd_lines():
                     '   ',  # whitespace only
                     'a header line',  # no sample count
                     '42',  # a count with no stack
+                    'tid:1 4',  # thread id without frames
                     'a.py:f:1;b.py:g:2 5',  # no thread id
                     'tid:nope;a.py:f:1 6',  # unparseable thread id
                     'tid:7;a.py:f:oops;; 8',  # unparseable line number, and an empty frame
