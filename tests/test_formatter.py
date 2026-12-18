@@ -176,6 +176,14 @@ def test_template_string_large_format_spec():
         assert logfire_format(Template(Interpolation(1, 'a', format_spec='10000')), {}, NOOP_SCRUBBER) == '{a}'
 
 
+@pytest.mark.skipif(sys.version_info < (3, 14), reason='template strings require Python 3.14')
+def test_template_string_unnamed_interpolation():
+    from string.templatelib import Interpolation, Template
+
+    template = Template('value: ', Interpolation(42))
+    assert formatter.logfire_format_with_magic(template, {}, NOOP_SCRUBBER) == ('value: 42', {}, 'value: {}')
+
+
 def test_conversion_error():
     with warns_failed('Error converting field {a}: bad repr'):
         logfire_format('{a!r}', {'a': BadRepr()}, NOOP_SCRUBBER)

@@ -108,7 +108,8 @@ class ChunksFormatter(Formatter):
                 formatted = value_cleaner.clean_value(source, formatted)
                 result.append({'v': formatted, 't': 'arg'})
                 new_template += '{' + source + '}'
-                extra_attrs[source] = value
+                if source:
+                    extra_attrs[source] = value
         extra_attrs.update(value_cleaner.extra_attrs())
         return result, extra_attrs, new_template
 
