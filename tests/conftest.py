@@ -27,6 +27,9 @@ from logfire._internal.utils import get_version
 from logfire.integrations.pydantic import set_pydantic_plugin_config
 from logfire.testing import IncrementalIdGenerator, TestExporter, TimeGenerator
 
+if sys.version_info < (3, 14):
+    collect_ignore = ['test_t_strings.py']
+
 # Emit both new and old semantic convention attribute names
 os.environ['OTEL_SEMCONV_STABILITY_OPT_IN'] = 'http/dup'
 # Use LiteLLM's bundled prices so importing it never downloads data outside the cassettes.

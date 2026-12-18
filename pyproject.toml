@@ -192,6 +192,9 @@ line-length = 120
 src = [".", "logfire-sdk"]
 extend-exclude = ["logfire-api/logfire_api/*", "tests/auto_trace_samples/param_spec.py"]
 
+[tool.ruff.per-file-target-version]
+"tests/test_t_strings.py" = "py314"
+
 [tool.ruff.lint]
 # Ruff 0.16 greatly expanded the default rule set (59 -> 413 rules).
 # Restore the pre-0.16 defaults until we deliberately migrate to the new defaults.
