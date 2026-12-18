@@ -76,7 +76,7 @@ You can also read the records in [Live View](live.md) or query `records` in [SQL
 
 ## Alert on Kubernetes problems
 
-Logfire has 24 alert templates for Kubernetes. Each template is a ready-made SQL query that reads the metrics your Collector sends. To start one, open **Alerts**, click **New alert**, and go to the **Kubernetes** category. Click a template to open the create form with its query, name, and schedule filled in. Then pick a notification channel and click **Create alert**.
+Logfire has 24 alert templates for Kubernetes. Each template is a ready-made SQL query that reads the metrics your Collector sends. To start one, open **Alerts**, click **New alert**, and go to the **Kubernetes** category. Click **Customize** on a template to open the create form with its query, name, and schedule filled in. Pick a notification channel if you want one, then click **Create alert**. Without a channel, the alert still runs and shows on the Alerts page.
 
 The templates are in five groups:
 
@@ -88,11 +88,11 @@ The templates are in five groups:
 | Capacity & scaling | Autoscaler at maximum, Autoscaler not reaching target, Namespace quota almost full, Cluster overcommitted, Quotas exceed cluster capacity |
 | Storage | Persistent volume errors |
 
-Each template checks every 10 minutes. A condition must last for the time that the template states, such as 10 minutes for **Pod stuck pending**. So a pod that starts slowly or a short rollout does not fire the alert. Each row in the alert result names one resource, such as a cluster, namespace, and pod.
+Each template starts with a check every 10 minutes. You can change the schedule in the create form. A condition must last for the time that the template states, such as 10 minutes for **Pod stuck pending**. So a pod that starts slowly or a short rollout does not fire the alert. Each row in the alert result names one resource, such as a cluster, namespace, and pod.
 
 ### Settings that some templates need
 
-Most templates work with the [standard setup](../../how-to-guides/otel-collector/kubernetes-monitoring.md). Some read data that the `k8s_cluster` receiver (the Collector component that reads cluster state from the Kubernetes API) does not send by default:
+Most templates work with the [standard setup](../../how-to-guides/otel-collector/kubernetes-monitoring.md). Some read data that the `k8s_cluster` receiver (the Collector component that reads cluster state from the Kubernetes API) sends only with the setting in this table. The standard setup already reports `cpu` and `memory` in `allocatable_types_to_report`. So the last row applies only to a custom Collector configuration:
 
 | Template | `k8s_cluster` receiver setting |
 |----------|--------------------------------|
