@@ -1,0 +1,24 @@
+docs/guides/onboarding-checklist/add-manual-tracing.md
+  s_4f61717d03da63::t_9e5fa627bcefe6 153,155-161,166,169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "79e6874eba7644991840fc98f51a3db5c570da66",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_4f61717d03da63": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28a00-2a29-75b3-b152-787aecc1e90e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
