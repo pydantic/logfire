@@ -1,0 +1,895 @@
+logfire-sdk/logfire/_internal/formatter.py
+  s_d096442b12b0ce::t_397129eee5e3e3 303-305,310
+  s_d096442b12b0ce::t_23276726edc071 4-6,8,11,14,17,26,193-200,223-231,263-265,292,302,306-309,311-316,342-366,377-378,382-390,412-418,422-446
+  s_d096442b12b0ce::t_c36c36c8f41206 447-448
+.agents/skills/review-integration/SKILL.md
+  s_d096442b12b0ce::t_ba44751452499a 1-16
+.agents/skills/update-deps/SKILL.md
+  s_d096442b12b0ce::t_c38394d734a577 23-24,35-36
+.github/ISSUE_TEMPLATE/bug.yml
+  s_d096442b12b0ce::t_bb7d99795f22ec 3,26
+.github/workflows/check_changelog.yml
+  s_d096442b12b0ce::t_eeadf508e28adb 25,52-53,56-57
+.github/workflows/copilot-setup-steps.yml
+  s_d096442b12b0ce::t_8d4a14f0f32134 26
+.github/workflows/deps_test.yml
+  s_d096442b12b0ce::t_3feab00191a197 36-37,39-76,78-79,81-82,84-95,118,122,125,143-151
+.github/workflows/docs-navigation.yml
+  s_d096442b12b0ce::t_901eb9853c4bab 88
+.github/workflows/main.yml
+  s_d096442b12b0ce::t_1f59aaac407b5f 98,117,122,126-136,138,166,175,202,229,237-238,240-244,246,248,278,362-389,394,445-446,449,454,459
+.github/workflows/scripts/upgrade_install_e2e.py
+  s_d096442b12b0ce::t_2b1376082ab4df 68-75,77,113,150-157,162-168,177,196
+.github/workflows/scripts/upgrade_install_smoke.py
+  s_d096442b12b0ce::t_0e5e27d19ef1ba 1,76,80
+.hyperlint/styles/config/vocabularies/hyperlint/accept.txt
+  s_d096442b12b0ce::t_e554f351f4fef8 5
+CHANGELOG.md
+  s_d096442b12b0ce::t_87f4e1f339e4ef 3-226,258-284,1587-1588,1596-1604
+CLAUDE.md
+  s_d096442b12b0ce::t_cb370abc45f107 1,81-84,109-112,117-118
+CONTRIBUTING.md
+  s_d096442b12b0ce::t_5ab6ac714e8254 3-27
+Makefile
+  s_d096442b12b0ce::t_f491df630be17b 35-38
+README.md
+  s_d096442b12b0ce::t_eb9511f3001fd7 44,47-48,51-55
+dev-docs/documentation-style-guide.md
+  s_d096442b12b0ce::t_e1bb2f4747da8a 137-138,368,417-428,471-473,488-490
+dev-docs/firehose-template-releases.md
+  s_d096442b12b0ce::t_8b8c777db68e05 1-22
+dev-docs/integration-guidelines.md
+  s_d096442b12b0ce::t_79cf3c840ece24 1-196
+docs/agent-sandboxes/any-framework.md
+  s_d096442b12b0ce::t_1bd82628b37ea5 1-170
+docs/agent-sandboxes/approval.md
+  s_d096442b12b0ce::t_6b3637618962a3 1-315
+docs/agent-sandboxes/conversations.md
+  s_d096442b12b0ce::t_0ab6c0f2d44d90 1-178
+docs/agent-sandboxes/fast-model.md
+  s_d096442b12b0ce::t_94d9c44898cd07 1-557
+docs/agent-sandboxes/index.md
+  s_d096442b12b0ce::t_9ee8d2ca813f82 1-172
+docs/agent-sandboxes/inspect.md
+  s_d096442b12b0ce::t_2ffc66f100cc40 1-92
+docs/agent-sandboxes/large-results.md
+  s_d096442b12b0ce::t_c8a5c46364aada 1-184
+docs/agent-sandboxes/limits.md
+  s_d096442b12b0ce::t_66f94ff5e9b1a4 1-122
+docs/agent-sandboxes/many-tool-calls.md
+  s_d096442b12b0ce::t_499f07cd10aea4 1-218
+docs/agent-sandboxes/material-discovery.md
+  s_d096442b12b0ce::t_7b80f86a7f5093 1-342
+docs/agent-sandboxes/profiles.md
+  s_d096442b12b0ce::t_21eb0d38a28cba 1-88
+docs/agent-sandboxes/pydantic-ai.md
+  s_d096442b12b0ce::t_b5ba7992827259 1-133
+docs/agent-sandboxes/python.md
+  s_d096442b12b0ce::t_036a06cf35ea8a 1-301
+docs/agent-sandboxes/sessions.md
+  s_d096442b12b0ce::t_6007c349d213a5 1-277
+docs/agent-sandboxes/snapshots.md
+  s_d096442b12b0ce::t_bc329b77c1da3f 1-83
+docs/agent-sandboxes/typed-api.md
+  s_d096442b12b0ce::t_ea454519f4f5d9 1-170
+docs/agent-sandboxes/typescript.md
+  s_d096442b12b0ce::t_73e8b0e9ad0d7d 1-104
+docs/agent-sandboxes/volumes.md
+  s_d096442b12b0ce::t_bf0595602e10d2 1-95
+docs/agent-sandboxes/workbench.md
+  s_d096442b12b0ce::t_34850535243ec1 1-134
+docs/compliance.md
+  s_d096442b12b0ce::t_bff8712c97dc23 32-39
+docs/concepts.md
+  s_d096442b12b0ce::t_6cc513b8787353 120
+docs/cookbook/evaluate-an-agent.md
+  s_d096442b12b0ce::t_b7a3e68c142db2 27-28,86,291
+docs/cookbook/track-llm-cost.md
+  s_d096442b12b0ce::t_5de8ed140bef00 28,34,53-54,76,81-82,141,146
+docs/enterprise.md
+  s_d096442b12b0ce::t_65dba95da40cda 32
+docs/evaluate/datasets-sdk.md
+  s_d096442b12b0ce::t_a49521a7778703 26-30,135,187,241-244
+docs/evaluate/human-review.md
+  s_d096442b12b0ce::t_f423015f692ba8 32,38-79
+docs/evaluate/live-evals.md
+  s_d096442b12b0ce::t_d9cf5b27ccdb88 40-41
+docs/evaluate/manage-datasets.md
+  s_d096442b12b0ce::t_321f6874566858 89-104
+docs/first-trace.md
+  s_d096442b12b0ce::t_bae2c9395e914e 41,43-45,49-50,53-57,78-80,179
+docs/get-started/for-backend-and-sre.md
+  s_d096442b12b0ce::t_90291e3a86a5f3 28
+docs/get-started/for-platform-and-security.md
+  s_d096442b12b0ce::t_dc939b3a84b627 16,18,20,22,24,26-28
+docs/get-started/for-product-and-growth.md
+  s_d096442b12b0ce::t_a51833f0d57bc5 20-23
+docs/guides/onboarding-checklist/add-manual-tracing.md
+  s_d096442b12b0ce::t_df6b187912b35a 150
+docs/guides/web-ui/agents.md
+  s_d096442b12b0ce::t_9531ae156814fa 43,48,68
+docs/guides/web-ui/alerts.md
+  s_d096442b12b0ce::t_853f7787092486 42,44,56,105-161
+docs/guides/web-ui/dashboards.md
+  s_d096442b12b0ce::t_cb2a725bef0ca3 12-13,15,17,19,21,23,25,27,29-30,32,34,36,38,40,42,44,46,48,50-51,53,55,57,59,61,63,65-68,70,72-74,76,78,80-82,84,86,88,90,92,94,96,98,100,102,104-105,107,109,111,113,115-126,128,130,132,134-140,142,144-152,154,156,158,160,162,164-184,190,193-195,197,199,201,203-205,207,209,211,220,224-226,228,230,232,234,236,238,240,242,252,258-266,268,273,276-278,280,315,317,319-320,322,324,326,328,330,332,334,336,338,340,342,344,346,348-350,352,354,356-357,359,363-364
+docs/guides/web-ui/docker.md
+  s_d096442b12b0ce::t_e92f94123ab384 82-147,181-182
+docs/guides/web-ui/fleet/applications.md
+  s_d096442b12b0ce::t_45f3d4ad775875 1-270
+docs/guides/web-ui/fleet/collectors.md
+  s_d096442b12b0ce::t_fe004d447e019d 1-193
+docs/guides/web-ui/fleet/existing-collectors.md
+  s_d096442b12b0ce::t_ed2b981aeddb2d 1-110
+docs/guides/web-ui/fleet/index.md
+  s_d096442b12b0ce::t_a1b2efaf913e11 1-66
+docs/guides/web-ui/fleet/policies.md
+  s_d096442b12b0ce::t_4357ca6f247ae6 1-162
+docs/guides/web-ui/frontend.md
+  s_d096442b12b0ce::t_af7b4d9d9b6701 3,9,15-22,26-27,30-32,34-37,39,41-45,49-51,59-60
+docs/guides/web-ui/instrumentation-score.md
+  s_d096442b12b0ce::t_4ded8abf6ab15b 1-41
+docs/guides/web-ui/issues.md
+  s_d096442b12b0ce::t_ed2a87bc65061b 2-3,5,7,9,11,13,15-19,21,23,25,27,29,31,33-35,37,39,41,43,45,47-51,53,55,57-60,62,64,66,68,70-74,76,78,80,82,84,86,88,90,92-96,98,100,102,104,106,108,110,112-113,115-118,120,122,124,126,128-131
+docs/guides/web-ui/kubernetes.md
+  s_d096442b12b0ce::t_9eeccc67f17db6 9,57,59,75
+docs/guides/web-ui/live.md
+  s_d096442b12b0ce::t_fc91901fcb189f 103-119
+docs/guides/web-ui/llm-panels.md
+  s_d096442b12b0ce::t_feb1a86b222b1b 94-95
+docs/guides/web-ui/llms.md
+  s_d096442b12b0ce::t_11c40de15bdab0 135,141-142,147-148,153
+docs/guides/web-ui/organizations-and-projects.md
+  s_d096442b12b0ce::t_66d9e83d3fc885 17-33
+docs/guides/web-ui/services.md
+  s_d096442b12b0ce::t_f456454aa780b9 41-44
+docs/guides/web-ui/session-replays.md
+  s_d096442b12b0ce::t_201411ac60a97c 2,5,7,19-23,44
+docs/guides/web-ui/standard-dashboards.md
+  s_d096442b12b0ce::t_d53f43d645aba0 1-97
+docs/how-to-guides/aws-firehose.md
+  s_d096442b12b0ce::t_e34d265e73b4a8 1-161
+docs/how-to-guides/browser-source-maps.md
+  s_d096442b12b0ce::t_b27b5c143d0613 1-331
+docs/how-to-guides/cloud-metrics.md
+  s_d096442b12b0ce::t_ef85986cd39ac0 27-28
+docs/how-to-guides/data-deletion.md
+  s_d096442b12b0ce::t_e4b3c9570852c7 1-102
+docs/how-to-guides/detect-service-is-down.md
+  s_d096442b12b0ce::t_4048284b6c5a86 57-59,61-63
+docs/how-to-guides/distributed-tracing.md
+  s_d096442b12b0ce::t_7faea3703df0b8 45,82,84,87-91
+docs/how-to-guides/environments.md
+  s_d096442b12b0ce::t_66d8850100246b 25
+docs/how-to-guides/infrastructure-as-code.md
+  s_d096442b12b0ce::t_9c6b87d873549d 3,5-6,10-12,14-16,18,20-22,24,26,28,30-34,36-40,42-43,45,47,49-51,53,55-58,60,62-63
+docs/how-to-guides/llm-content-capture.md
+  s_d096442b12b0ce::t_cbe93706d5779a 1-84
+docs/how-to-guides/mcp-server.md
+  s_d096442b12b0ce::t_c19414eb9ec953 487
+docs/how-to-guides/otel-collector/host-monitoring.md
+  s_d096442b12b0ce::t_a126d564f6fcff 9-11
+docs/how-to-guides/otel-collector/kubernetes-monitoring.md
+  s_d096442b12b0ce::t_5cd24d99a7c44e 9-11,120,130-170,177
+docs/how-to-guides/pagerduty.md
+  s_d096442b12b0ce::t_1b934c18a70e86 6,13,15-19,21,23-27,29,31,35,37-43,51-55,61,82,91,100,106,126
+docs/how-to-guides/query-api.md
+  s_d096442b12b0ce::t_af8dbc3d539609 45,48-50,298,304
+docs/how-to-guides/scrubbing.md
+  s_d096442b12b0ce::t_b8f0d35cfdac14 9-10,40-44,56-57,64-65,96-158,163,195-203,217-224,227,229,231,241-242
+docs/how-to-guides/setup-slack-alerts.md
+  s_d096442b12b0ce::t_39facbafd99485 12-14
+docs/how-to-guides/slack-app.md
+  s_d096442b12b0ce::t_0d216702047020 10-12
+docs/how-to-guides/write-dashboard-queries.md
+  s_d096442b12b0ce::t_1e82336cf5e526 101-105,109-110,112,114,131-137,140,185,195,216,231,234,271,332,427,584-589
+docs/integrations/asyncio.md
+  s_d096442b12b0ce::t_3fe72d5e6cce90 1-330
+docs/integrations/boto3.md
+  s_d096442b12b0ce::t_99f587a6bfa181 1-139
+docs/integrations/databases/asyncpg.md
+  s_d096442b12b0ce::t_813dde8cbea7a8 93-95
+docs/integrations/databases/bigquery.md
+  s_d096442b12b0ce::t_378329a6027b24 80-82
+docs/integrations/databases/mysql.md
+  s_d096442b12b0ce::t_58750a3ac15df5 97-99
+docs/integrations/databases/psycopg.md
+  s_d096442b12b0ce::t_2fdd3c8c3bc9e3 90-92
+docs/integrations/databases/pymongo.md
+  s_d096442b12b0ce::t_a51e79649d5b07 100-102
+docs/integrations/databases/redis.md
+  s_d096442b12b0ce::t_2211c5e6bd12bf 77-79
+docs/integrations/databases/snowflake.md
+  s_d096442b12b0ce::t_d56fd4e860056a 139-141
+docs/integrations/databases/sqlalchemy.md
+  s_d096442b12b0ce::t_6f7234d33a09c2 67
+docs/integrations/databases/sqlite3.md
+  s_d096442b12b0ce::t_241a794ff7a4d1 72-74
+docs/integrations/databases/surrealdb.md
+  s_d096442b12b0ce::t_3cf9e28cd6a091 119-121
+docs/integrations/event-streams/celery.md
+  s_d096442b12b0ce::t_084259f35a89cb 10-12,32-37,40-41,56,67,71,83-120,124-134,139-141,145-147,149
+docs/integrations/event-streams/faststream.md
+  s_d096442b12b0ce::t_8916716ea7eb8c 86-88
+docs/integrations/http-clients/aiohttp.md
+  s_d096442b12b0ce::t_9eaf2c8961ec8d 72-74
+docs/integrations/http-clients/httpx.md
+  s_d096442b12b0ce::t_848fe4e6dd130b 112-114,233-267
+docs/integrations/http-clients/httpx2.md
+  s_d096442b12b0ce::t_39fc336d70dac4 123-125
+docs/integrations/http-clients/requests.md
+  s_d096442b12b0ce::t_c2c0f29c8307f9 58-60
+docs/integrations/http-clients/urllib3.md
+  s_d096442b12b0ce::t_6354f133c70481 1-147
+docs/integrations/index.md
+  s_d096442b12b0ce::t_1abf80908459db 33,38,43,67,71,88,94
+docs/integrations/llms/agno.md
+  s_d096442b12b0ce::t_4314ef1f58bd18 24-26,57-58
+docs/integrations/llms/anthropic.md
+  s_d096442b12b0ce::t_0dadd913008e94 93-95,102-117,139
+docs/integrations/llms/claude-platform.md
+  s_d096442b12b0ce::t_d916249f309078 1-308
+docs/integrations/llms/dspy.md
+  s_d096442b12b0ce::t_ee4d6d74aaff1e 94-96
+docs/integrations/llms/google-genai.md
+  s_d096442b12b0ce::t_c841deb68d3915 84-86
+docs/integrations/llms/index.md
+  s_d096442b12b0ce::t_89abe9a5d2031b 37-40,69-72
+docs/integrations/llms/langchain.md
+  s_d096442b12b0ce::t_a7b443d4cb5077 32,135-137
+docs/integrations/llms/langgraph.md
+  s_d096442b12b0ce::t_8fa049ef60375a 22
+docs/integrations/llms/litellm.md
+  s_d096442b12b0ce::t_a984c53aa67a62 84-86
+docs/integrations/llms/llamaindex.md
+  s_d096442b12b0ce::t_e8a1e6ce7a3147 87-89
+docs/integrations/llms/mirascope.md
+  s_d096442b12b0ce::t_42ff15f72502a6 45
+docs/integrations/llms/openai.md
+  s_d096442b12b0ce::t_24570bbbcf0875 53-54,90-92,99-113,156,158,201-202
+docs/integrations/llms/pixeltable.md
+  s_d096442b12b0ce::t_411c5f13e392c5 1-131
+docs/integrations/logging.md
+  s_d096442b12b0ce::t_a1c87c73d161b5 95-143
+docs/integrations/loguru.md
+  s_d096442b12b0ce::t_e75459982a852e 34-35,55-81,92-94,98
+docs/integrations/monty.md
+  s_d096442b12b0ce::t_5fb01c469c2a5d 8,16-20,96-98,101-103
+docs/integrations/pytest.md
+  s_d096442b12b0ce::t_78b03e7a84f9c5 56-58
+docs/integrations/structlog.md
+  s_d096442b12b0ce::t_2251220d45bf79 103-111
+docs/integrations/system-metrics.md
+  s_d096442b12b0ce::t_569e5fb69f2e05 47,49
+docs/integrations/web-frameworks/aiohttp.md
+  s_d096442b12b0ce::t_357f7a6abc0214 80-82
+docs/integrations/web-frameworks/asgi.md
+  s_d096442b12b0ce::t_d8baacba9d44df 88-90
+docs/integrations/web-frameworks/django.md
+  s_d096442b12b0ce::t_432db740e7c750 86-88
+docs/integrations/web-frameworks/fastapi.md
+  s_d096442b12b0ce::t_33af07131ab9a7 82-84
+docs/integrations/web-frameworks/flask.md
+  s_d096442b12b0ce::t_fe5f91691cecd2 68-70
+docs/integrations/web-frameworks/gunicorn.md
+  s_d096442b12b0ce::t_9215314419aeb0 37,112
+docs/integrations/web-frameworks/starlette.md
+  s_d096442b12b0ce::t_0e698bdd2f5381 78-80
+docs/integrations/web-frameworks/wsgi.md
+  s_d096442b12b0ce::t_fb91e67c53a426 76-78
+docs/logfire-costs.md
+  s_d096442b12b0ce::t_9e13ab18fc6ea3 122
+docs/navigation.yml
+  s_d096442b12b0ce::t_770374f6c38cbd 148-150,167-172,294-296,341-343,353-355,417-419,444-446,629-631,641-643,650-652,746-811,823-825,835-854,877-879,928-930,954,963-965,981,1085-1087,1150-1153
+docs/reference/advanced/baggage.md
+  s_d096442b12b0ce::t_0b5522fcd7cbe1 55,65-70,94-95
+docs/reference/advanced/gateway/byok-providers.md
+  s_d096442b12b0ce::t_843f75ab83b402 11,19,46-47
+docs/reference/advanced/gateway/data-retention.md
+  s_d096442b12b0ce::t_e287b763d4bb23 1-308
+docs/reference/advanced/gateway/embeddings.md
+  s_d096442b12b0ce::t_189e64e0cdfad5 8,12,22,45
+docs/reference/advanced/gateway/endpoints.md
+  s_d096442b12b0ce::t_61e3427a46a13f 14
+docs/reference/advanced/gateway/first-request.md
+  s_d096442b12b0ce::t_b08c1a36b69c98 8,14,20,57
+docs/reference/advanced/gateway/index.md
+  s_d096442b12b0ce::t_78e3a91ef2adc9 32,41,43-46,53,61,65,71,81,146,155,164,173,177,180-182,184,190,192-195,197-199,202-204,207-213,215
+docs/reference/advanced/gateway/integrations/agno.md
+  s_d096442b12b0ce::t_5c3a6653982ca5 22,44,49
+docs/reference/advanced/gateway/integrations/genkit.md
+  s_d096442b12b0ce::t_5ee6e5fa9d1845 22,102,107
+docs/reference/advanced/gateway/integrations/google-adk.md
+  s_d096442b12b0ce::t_1e6e928339bf4e 22,68,132,137-138
+docs/reference/advanced/gateway/integrations/haystack.md
+  s_d096442b12b0ce::t_c226b3d472495b 22,42,47
+docs/reference/advanced/gateway/integrations/index.md
+  s_d096442b12b0ce::t_03edc28ed2ca28 24,26
+docs/reference/advanced/gateway/integrations/instructor.md
+  s_d096442b12b0ce::t_dcf99ac12193a3 22,55,60
+docs/reference/advanced/gateway/integrations/langchain.md
+  s_d096442b12b0ce::t_fdd4d335c8e781 22,97,102
+docs/reference/advanced/gateway/integrations/llamaindex.md
+  s_d096442b12b0ce::t_014b38cf5c7793 22,56,61
+docs/reference/advanced/gateway/integrations/mastra.md
+  s_d096442b12b0ce::t_c48413d7b88438 22,70,75
+docs/reference/advanced/gateway/integrations/microsoft-agent-framework.md
+  s_d096442b12b0ce::t_fcf6d3aae45370 22,86,91
+docs/reference/advanced/gateway/integrations/openai-agents-sdk.md
+  s_d096442b12b0ce::t_453f10918ad0c3 22,90,95
+docs/reference/advanced/gateway/integrations/openai-sdk.md
+  s_d096442b12b0ce::t_352efbd791b21e 16,153,158
+docs/reference/advanced/gateway/integrations/semantic-kernel.md
+  s_d096442b12b0ce::t_7f1d00d9725456 22,94,99
+docs/reference/advanced/gateway/integrations/smolagents.md
+  s_d096442b12b0ce::t_4d11e13bb4fb86 22,41,46
+docs/reference/advanced/gateway/integrations/strands-agents.md
+  s_d096442b12b0ce::t_2883821c33b275 22,76,81
+docs/reference/advanced/gateway/integrations/vercel-ai-sdk.md
+  s_d096442b12b0ce::t_3e3152e751c095 22,59,64
+docs/reference/advanced/gateway/integrations/voltagent.md
+  s_d096442b12b0ce::t_ad667cbc165cf9 22,54,59
+docs/reference/advanced/gateway/model-access.md
+  s_d096442b12b0ce::t_edab2b79b788e6 1-136
+docs/reference/advanced/gateway/optimizations.md
+  s_d096442b12b0ce::t_b5b517f6ef3dd5 17
+docs/reference/advanced/gateway/protect-data.md
+  s_d096442b12b0ce::t_ac4933a0a5caeb 12-13,15,21
+docs/reference/advanced/gateway/spending-policies.md
+  s_d096442b12b0ce::t_3a91e77b789015 14,24-26,30,34-35,41
+docs/reference/advanced/gateway/telemetry.md
+  s_d096442b12b0ce::t_65a029cb84e1ea 1-152
+docs/reference/advanced/generators.md
+  s_d096442b12b0ce::t_e7f479066bf94a 247
+docs/reference/advanced/use-api-keys.md
+  s_d096442b12b0ce::t_9e60fe90cba958 87-89,97-102
+docs/reference/cli.md
+  s_d096442b12b0ce::t_7186513b52b8a6 3,7-46,72-73,91-94,99-107,275-280
+docs/reference/configuration.md
+  s_d096442b12b0ce::t_98a60fd4186856 17-36
+docs/reference/data-regions.md
+  s_d096442b12b0ce::t_9aef4b367c53b9 47-49
+docs/reference/query-accuracy.md
+  s_d096442b12b0ce::t_1e926a02ce9c45 1-28
+docs/reference/query-limits.md
+  s_d096442b12b0ce::t_a4b6bd7981966d 58
+docs/reference/self-hosted/architecture.md
+  s_d096442b12b0ce::t_114cb8b208f7cd 21,56,60
+docs/reference/self-hosted/bucket-migration.md
+  s_d096442b12b0ce::t_962bbd678fd587 140
+docs/reference/self-hosted/ff-database-migration.md
+  s_d096442b12b0ce::t_b0d45cb694bc9c 1-247
+docs/reference/self-hosted/installation.md
+  s_d096442b12b0ce::t_a3eede3e8cce68 3,7-18,22-83
+docs/reference/self-hosted/local-quickstart.md
+  s_d096442b12b0ce::t_6da4e055cd742c 7
+docs/reference/self-hosted/overview.md
+  s_d096442b12b0ce::t_7f47a983417894 11,21,24-32,39,41,45-60,63-70,80-82,85-86
+docs/reference/self-hosted/troubleshooting.md
+  s_d096442b12b0ce::t_71b86d00dd6645 56,69-70
+docs/reference/sql.md
+  s_d096442b12b0ce::t_d50227ab7fde94 65
+docs/release-notes.md
+  s_d096442b12b0ce::t_42ce462bc7a286 5-23
+logfire-api/LICENSE
+  s_d096442b12b0ce::t_655c2cfb799a6b 1-21
+logfire-api/logfire_api/__init__.py
+  s_d096442b12b0ce::t_27dd2add633f9a 4,21-24,94-100,144-146,168-169,173-177,182-186,190-191,211-212,253-263,281,289,302,315,327-333,335-336,377-382
+logfire-api/logfire_api/__init__.pyi
+  s_d096442b12b0ce::t_bc532abc841dd1 7,19,26,31,46,57,83-89,100,103-106
+logfire-api/logfire_api/_internal/agent_sandboxes.pyi
+  s_d096442b12b0ce::t_73d0d7abc35d00 1-13
+logfire-api/logfire_api/_internal/async_.pyi
+  s_d096442b12b0ce::t_7639f1b59b82c2 4,12
+logfire-api/logfire_api/_internal/baggage.pyi
+  s_d096442b12b0ce::t_868b807bc901ea 1,6,44-47
+logfire-api/logfire_api/_internal/cli/__init__.pyi
+  s_d096442b12b0ce::t_a316682b041f09 3,5,8,11
+logfire-api/logfire_api/_internal/cli/auth.pyi
+  s_d096442b12b0ce::t_716a63fc97d533 13-17
+logfire-api/logfire_api/_internal/cli/run.pyi
+  s_d096442b12b0ce::t_f691390d8e9e6c 7,38-46,61-62,66-77
+logfire-api/logfire_api/_internal/config.pyi
+  s_d096442b12b0ce::t_07b31272299a68 6,8,12-13,17,23,25,30,35,44,49,52,56,70,83-84,148,168-171,204-205,226,230,232,236-243,259-260,276,280,287,377,384-385,388
+logfire-api/logfire_api/_internal/config_params.pyi
+  s_d096442b12b0ce::t_500a610e5baea1 15,49,61-63
+logfire-api/logfire_api/_internal/db_statement_summary.pyi
+  s_d096442b12b0ce::t_fbc36907e57ba2 17,30-34
+logfire-api/logfire_api/_internal/exporters/api_key_gate.pyi
+  s_d096442b12b0ce::t_2731a887cc8774 1-40
+logfire-api/logfire_api/_internal/exporters/console.pyi
+  s_d096442b12b0ce::t_0b2f521ec82b5d 3,12,35,52,63,72
+logfire-api/logfire_api/_internal/exporters/logs.pyi
+  s_d096442b12b0ce::t_e90e47e7c0ae25 2,5
+logfire-api/logfire_api/_internal/exporters/otlp.pyi
+  s_d096442b12b0ce::t_ba94ad36f62a0c 2,20-46,53,59,62,78
+logfire-api/logfire_api/_internal/exporters/processor_wrapper.pyi
+  s_d096442b12b0ce::t_9c3b1b0a1bffaf 3,8,11-12,32-61
+logfire-api/logfire_api/_internal/exporters/wrapper.pyi
+  s_d096442b12b0ce::t_ce47b3e9cd945d 11,44,51
+logfire-api/logfire_api/_internal/fleet.pyi
+  s_d096442b12b0ce::t_bba47f9d9a2d6b 1-30
+logfire-api/logfire_api/_internal/formatter.pyi
+  s_d096442b12b0ce::t_bd5942a43ca679 12-14,31-35,44-53
+logfire-api/logfire_api/_internal/instrument.pyi
+  s_d096442b12b0ce::t_b669bcc630650a 9-10
+logfire-api/logfire_api/_internal/integrations/asyncio_.pyi
+  s_d096442b12b0ce::t_ad0d6915049516 1-9
+logfire-api/logfire_api/_internal/integrations/botocore.pyi
+  s_d096442b12b0ce::t_d60fe368301147 1-8
+logfire-api/logfire_api/_internal/integrations/claude_agent_sdk.pyi
+  s_d096442b12b0ce::t_27dd70385b5922 5,57-62
+logfire-api/logfire_api/_internal/integrations/executors.pyi
+  s_d096442b12b0ce::t_934331809dd744 5,9
+logfire-api/logfire_api/_internal/integrations/fastapi.pyi
+  s_d096442b12b0ce::t_ec9069d44828fa 1,12,15,18,22,27-49,51-52,70
+logfire-api/logfire_api/_internal/integrations/flask.pyi
+  s_d096442b12b0ce::t_8cb02dfc502109 2,7
+logfire-api/logfire_api/_internal/integrations/google_genai.pyi
+  s_d096442b12b0ce::t_63fbff5dec0c9e 3-4,13-16
+logfire-api/logfire_api/_internal/integrations/mcp.pyi
+  s_d096442b12b0ce::t_20699402d974e4 1,3,6-11
+logfire-api/logfire_api/_internal/integrations/monty.pyi
+  s_d096442b12b0ce::t_c20d41eb41246d 7,28
+logfire-api/logfire_api/_internal/integrations/openai_agents.pyi
+  s_d096442b12b0ce::t_31a0e35bc6c6e2 9,11-12,17
+logfire-api/logfire_api/_internal/integrations/snowflake.pyi
+  s_d096442b12b0ce::t_292df16a7b39c6 3
+logfire-api/logfire_api/_internal/integrations/starlette.pyi
+  s_d096442b12b0ce::t_060c901bb546e4 8
+logfire-api/logfire_api/_internal/integrations/system_metrics.pyi
+  s_d096442b12b0ce::t_d042cd8750e634 4
+logfire-api/logfire_api/_internal/integrations/urllib3.pyi
+  s_d096442b12b0ce::t_47938639dbe9ef 1-5
+logfire-api/logfire_api/_internal/json_encoder.pyi
+  s_d096442b12b0ce::t_1f42dfdfc67225 7-10,15-19,21-26
+logfire-api/logfire_api/_internal/json_types.pyi
+  s_d096442b12b0ce::t_289409e8d115dd 2
+logfire-api/logfire_api/_internal/logfire_info.pyi
+  s_d096442b12b0ce::t_4f103327ce55f2 1-4
+logfire-api/logfire_api/_internal/logs.pyi
+  s_d096442b12b0ce::t_b7265474765686 4-6,19,32,38
+logfire-api/logfire_api/_internal/main.pyi
+  s_d096442b12b0ce::t_52259f6f64dfe8 22,33,37,43,49,51,56,68-71,78-80,88,103,109,124,130,145,151,166,172,189,196,211,217,232,238,247,264-265,321,334-335,343,400-422,433,435-439,442,570-636,680,707-708,726-727,751,758,775,791-792,927-967,1095-1098,1120-1145,1786,1810
+logfire-api/logfire_api/_internal/maybe_rich.pyi
+  s_d096442b12b0ce::t_f8a99eee28197a 1-22
+logfire-api/logfire_api/_internal/metrics.pyi
+  s_d096442b12b0ce::t_cad36c2cdb64e5 5,47,50
+logfire-api/logfire_api/_internal/regions.pyi
+  s_d096442b12b0ce::t_7e232fb40e9202 1-10
+logfire-api/logfire_api/_internal/scrubbing.pyi
+  s_d096442b12b0ce::t_984c382c9ff699 3-4,6,11,36,39-40,48-53,59-61,67,71-74,83-85,89
+logfire-api/logfire_api/_internal/tracer.pyi
+  s_d096442b12b0ce::t_f239704a454959 4-6,61,115
+logfire-api/logfire_api/_internal/utils.pyi
+  s_d096442b12b0ce::t_3052b39d06a69b 34-46,56
+logfire-api/logfire_api/_internal/validation_errors.pyi
+  s_d096442b12b0ce::t_6f30b8e9cf5278 1-8
+logfire-api/logfire_api/experimental/api_client.pyi
+  s_d096442b12b0ce::t_2ec376725ca89e 9,11-12
+logfire-api/logfire_api/fleet/__init__.pyi
+  s_d096442b12b0ce::t_eb288300f94bd9 1-3
+logfire-api/logfire_api/integrations/logging.pyi
+  s_d096442b12b0ce::t_34f05076681ec7 2-3,18-20,25,35
+logfire-api/logfire_api/integrations/structlog.pyi
+  s_d096442b12b0ce::t_db1adeb4cbd02f 2
+logfire-api/logfire_api/propagate.pyi
+  s_d096442b12b0ce::t_40178a659b9181 64,66-67,73
+logfire-api/logfire_api/query_client.pyi
+  s_d096442b12b0ce::t_c8095eb14cea57 7
+logfire-api/logfire_api/sampling/_tail_sampling.pyi
+  s_d096442b12b0ce::t_ef2c43c6d51d69 12,79,82
+logfire-api/logfire_api/types.pyi
+  s_d096442b12b0ce::t_8887f6730f016b 13-18,27-29
+logfire-api/pyproject.toml
+  s_d096442b12b0ce::t_61738ec99f8635 7,22-23
+logfire-sdk/hatch_build.py
+  s_d096442b12b0ce::t_13ed16b0ade895 9,12-21
+logfire-sdk/logfire/.agents/skills/logfire-evals/SKILL.md
+  s_d096442b12b0ce::t_6bae4e6bdfbe74 16,18,22,25-26,29-35,46-51,58-88,120,205-214,216-221,227-233
+logfire-sdk/logfire/.agents/skills/logfire-gateway/SKILL.md
+  s_d096442b12b0ce::t_752f1a07dcc370 1-156
+logfire-sdk/logfire/.agents/skills/logfire-infrastructure/SKILL.md
+  s_d096442b12b0ce::t_013d1be7275116 16,18-23,45-47,49-50,57-74,78-86
+logfire-sdk/logfire/.agents/skills/logfire-infrastructure/references/collector/host-and-infra-metrics.md
+  s_d096442b12b0ce::t_8d9db5e018eaf5 33-37,40,84-105,119,166,170-172,180-256,259,271-279,323
+logfire-sdk/logfire/.agents/skills/logfire-instrumentation/SKILL.md
+  s_d096442b12b0ce::t_8a166ebf2e9f1d 3,8,10-13,15-18,20,22-29,31,33,35-38,40-42,44,46,50-55,60-62,65-66,68-69,71,73-74,76-80,82-83,85-87,89-94,98-103,105,107-109,111,113-116,118-125,127,129-130,133-134,136,138-148,150-151,153,155,157-160,162-164,166-168,170-174,176-179,181-182,184-186,188-196
+logfire-sdk/logfire/.agents/skills/logfire-instrumentation/references/auth.md
+  s_d096442b12b0ce::t_a38f7bf44ecaaa 3-76,78-81,83-90,92-94,96-99,101,103-109,112,115-124,127,130-145,147-156,159,162-167,169-172,174,176-178,180-182,184-189,191-235
+logfire-sdk/logfire/.agents/skills/logfire-instrumentation/references/coverage-map.md
+  s_d096442b12b0ce::t_ec20954a7e6ec9 1-57
+logfire-sdk/logfire/.agents/skills/logfire-instrumentation/references/javascript/cloudflare-and-deno.md
+  s_d096442b12b0ce::t_be0c68fcf62bb0 27,77
+logfire-sdk/logfire/.agents/skills/logfire-instrumentation/references/javascript/frameworks.md
+  s_d096442b12b0ce::t_d794bde1af63d0 18-20
+logfire-sdk/logfire/.agents/skills/logfire-instrumentation/references/javascript/installation-and-env.md
+  s_d096442b12b0ce::t_e778dbcc2ad476 9,20-28,65-66
+logfire-sdk/logfire/.agents/skills/logfire-instrumentation/references/javascript/nextjs.md
+  s_d096442b12b0ce::t_ce6c9f1a394b75 69-87
+logfire-sdk/logfire/.agents/skills/logfire-instrumentation/references/javascript/node-runtime.md
+  s_d096442b12b0ce::t_befe67a7103356 10,13,17,41,46-47,52,74-82
+logfire-sdk/logfire/.agents/skills/logfire-instrumentation/references/javascript/project-detection.md
+  s_d096442b12b0ce::t_b3b6575bb0a6ca 3-5
+logfire-sdk/logfire/.agents/skills/logfire-instrumentation/references/javascript/react-browser.md
+  s_d096442b12b0ce::t_91ba8d1e4b3815 3-18
+logfire-sdk/logfire/.agents/skills/logfire-instrumentation/references/javascript/verification-troubleshooting.md
+  s_d096442b12b0ce::t_756cbbd6c32726 23-27,30-32,35-36,43,61-62,64
+logfire-sdk/logfire/.agents/skills/logfire-instrumentation/references/python/integrations.md
+  s_d096442b12b0ce::t_dcbfca463bca3d 29,62-73,89
+logfire-sdk/logfire/.agents/skills/logfire-instrumentation/references/rust/patterns.md
+  s_d096442b12b0ce::t_9183c3a740c938 55
+logfire-sdk/logfire/.agents/skills/logfire-setup-offline.md
+  s_d096442b12b0ce::t_78324e9c2cc385 3-8,12,19,23-24,28-33,35-39,43,48,53-55,57-58,62-77,83,87,89-92,94-97,99,101-108,110,112,114-117,119-121,123,125,129-134,139-141,144-145,147-148,150,152-153,155-159,161-162,164-166,168-173,177-182,184,186-188,190,192-195,197-204,206,208-209,212-213,215,217-227,229-230,232,234,236-239,242,245-247,249-253,255-258,260-261,263-265,267-275,293,295-300,322-324,326-327,334-351,355-363,385,387,391,394-395,398-404,415-420,427-457,489,574-583,585-590,596-602,608-675,684-777,779-781,783-786,788,790,792-794,796-798,801,804-815,818,821-832,834-838,841-843,846-849,851-853,855-856,858-867,869,871-873,875-884,886-932
+logfire-sdk/logfire/.agents/skills/logfire-setup/SKILL.md
+  s_d096442b12b0ce::t_6d9f6b8d1016d6 3,8-9,13-18,20-24,28,33,38-40,42-43,47-62
+logfire-sdk/logfire/.agents/skills/logfire-setup/references/project-features.md
+  s_d096442b12b0ce::t_3b22f76e871a6b 1-45
+logfire-sdk/logfire/__init__.py
+  s_d096442b12b0ce::t_4e284d158750c5 25,39,44,59,70,121,124-127,133,159-165,168,175,188,199
+logfire-sdk/logfire/_internal/agent_sandboxes.py
+  s_d096442b12b0ce::t_ea2568ca3a11bd 1,3-4,9-12,15,17-24,26-27,30-31,33,35-40,42-75,77,79-85,87
+logfire-sdk/logfire/_internal/ast_utils.py
+  s_d096442b12b0ce::t_a3854ce1eb6ff0 6,183-189
+logfire-sdk/logfire/_internal/async_.py
+  s_d096442b12b0ce::t_0fd3cd441ab7a0 9-10,14,17-18,21-22,26-31,57,96-99,109-113,120-122,126
+logfire-sdk/logfire/_internal/baggage.py
+  s_d096442b12b0ce::t_b063c6e7506cd5 4,6,9,12-14,92-121,124-139
+logfire-sdk/logfire/_internal/cli/__init__.py
+  s_d096442b12b0ce::t_6017a198820130 1,8,14,24,34,36,42,64,68
+logfire-sdk/logfire/_internal/cli/run.py
+  s_d096442b12b0ce::t_55f89b96ef32d6 15,26-28,43-46,97,113,144-149,166-169,192,195,201-218,272-273,287-291,302-363,420-421,426,439-440,456-457
+logfire-sdk/logfire/_internal/config.py
+  s_d096442b12b0ce::t_8cb2d2bcb6383d 21,33,49-54,58,63,67,69-79,88,101-106,123-132,137,142,144,170-177,209-210,224-225,321-345,397-401,426,593,615-618,651-652,673,677,679,683-690,721,759,762,810-812,819-820,841,858-864,882-884,913-917,955-956,969,1026-1071,1096,1104,1127,1168,1194,1299-1300,1302-1304,1313-1315,1327-1331,1337-1338,1388-1396,1398-1410,1440-1451,1463-1464,1469-1480,1486,1491,1495-1497,1499-1505,1517-1528,1530-1538,1544,1547-1550,1575-1578,1647-1651,1660-1674,1717-1798,1949-1955,2052,2167-2175,2182-2184,2199-2201,2206,2210,2225,2268-2277,2352,2356-2364
+logfire-sdk/logfire/_internal/config_params.py
+  s_d096442b12b0ce::t_38dbca7c743a62 5-6,25,108-109,118-125,163-165,244-247,281-284,339-344
+logfire-sdk/logfire/_internal/db_statement_summary.py
+  s_d096442b12b0ce::t_4b9f25a76a75dd 15-17,28-30,32,51-54,74-76,80-90,118-120,141-165
+logfire-sdk/logfire/_internal/exporters/api_key_gate.py
+  s_d096442b12b0ce::t_8e62444e12aa10 1-83
+logfire-sdk/logfire/_internal/exporters/console.py
+  s_d096442b12b0ce::t_6dc86231dbbd86 12,16-17,33,55-57,61,73-75,116,142,155,162-163,198,235,250,261,349,358,367,369,437
+logfire-sdk/logfire/_internal/exporters/logs.py
+  s_d096442b12b0ce::t_ae57cc8d278cf2 3,6,8,10,32-51
+logfire-sdk/logfire/_internal/exporters/otlp.py
+  s_d096442b12b0ce::t_db944146055d39 4-5,8,13,17,24-25,28,45-131,151-159,162,165,167,171,182,185,195-203,209-212,249,253,257-262,299-301,320-322,393-398,416-429
+logfire-sdk/logfire/_internal/exporters/processor_wrapper.py
+  s_d096442b12b0ce::t_38fda7dd66bdfa 4-5,8,13-14,31-37,81,93-95,99-164,200-202,204-205,362,375-379,600-602,670-675,681-684,703,706-719,736-738,741-746
+logfire-sdk/logfire/_internal/exporters/test.py
+  s_d096442b12b0ce::t_436cb5b8bdc585 12,18-19,116-119,155-156,242-243,255
+logfire-sdk/logfire/_internal/exporters/wrapper.py
+  s_d096442b12b0ce::t_12b780606afb65 5,14-21,95-97,110-112
+logfire-sdk/logfire/_internal/fleet.py
+  s_d096442b12b0ce::t_a36beb55790904 1-7,10-18,20-21,23-24,27-29,31-32,35-57,60-63,65-82,84-93,95-101,103-108,111-112,115-116
+logfire-sdk/logfire/_internal/forwarding.py
+  s_d096442b12b0ce::t_74baa4b0ace33c 37
+logfire-sdk/logfire/_internal/instrument.py
+  s_d096442b12b0ce::t_afef5deba778fe 7,9,13,81,86,88-100
+logfire-sdk/logfire/_internal/integrations/asyncio_.py
+  s_d096442b12b0ce::t_d6138914eb5d6a 1-99
+logfire-sdk/logfire/_internal/integrations/botocore.py
+  s_d096442b12b0ce::t_a1960da1bd05cf 1-49
+logfire-sdk/logfire/_internal/integrations/claude_agent_sdk.py
+  s_d096442b12b0ce::t_668b80c04ddb48 32-33,60-62,67-68,72,75-117,149,222,240-243,274,278,301-302,305,414,422,442-444,455-465,547-551,561-565,587-592,602-610,637-640,643,645-655
+logfire-sdk/logfire/_internal/integrations/executors.py
+  s_d096442b12b0ce::t_7f62a16ba95e46 5,14-27,51-58,68-71,80-86
+logfire-sdk/logfire/_internal/integrations/fastapi.py
+  s_d096442b12b0ce::t_d3243a1aee77d3 5,7,12,18,21,30,56-57,77-93,99-100,105-130,132-142,148,163,169-213,215-217,222,224-227,244,278,417,420,424-430
+logfire-sdk/logfire/_internal/integrations/flask.py
+  s_d096442b12b0ce::t_f33dc01d563af3 16,22-24,26-28,33,40-47,49-53
+logfire-sdk/logfire/_internal/integrations/google_genai.py
+  s_d096442b12b0ce::t_b2d62ab226bcbf 7-8,40-75
+logfire-sdk/logfire/_internal/integrations/litestar.py
+  s_d096442b12b0ce::t_3ebbced82e1909 46-50
+logfire-sdk/logfire/_internal/integrations/llm_providers/anthropic.py
+  s_d096442b12b0ce::t_829befd39f8e1a 5,7,34,120,123-134,164-166,174-175,177-178,181,185,187-190,192,202,204,208,274-277,288-294,318-320,339,342-345,372-373,382-384,390,395
+logfire-sdk/logfire/_internal/integrations/llm_providers/llm_provider.py
+  s_d096442b12b0ce::t_6ff5d53c673726 3,16,33,169,173-174,183,187-188,215-223,253,256-258,262-271,273-276
+logfire-sdk/logfire/_internal/integrations/llm_providers/openai.py
+  s_d096442b12b0ce::t_1de63df996c8c4 27,49,77-78,104-147,176-185,205,244-249,252,272-279,313-315,323-334,344-353,378-384,394-395,440-449,465-467,481-483,490,515-527,539-558,570-596,600-601,607-609,613,616,622,627,631-646,650-662,722,725-733,738,749-756,772-773,814-819,845-848,850-859,865,870,875-876,936-937,943
+logfire-sdk/logfire/_internal/integrations/llm_providers/semconv.py
+  s_d096442b12b0ce::t_635bf9da270935 10,12,59,78,124,140,149
+logfire-sdk/logfire/_internal/integrations/llm_providers/types.py
+  s_d096442b12b0ce::t_d71c4ec362b2fd 4
+logfire-sdk/logfire/_internal/integrations/llm_providers/usage.py
+  s_d096442b12b0ce::t_c85bfbd51db79e 3-5,8-52,63-65,69,81-84,94-100,107-110
+logfire-sdk/logfire/_internal/integrations/mcp.py
+  s_d096442b12b0ce::t_fc40a56fd84e91 5,7-8,16,24-30,33,50-53,56,58,77-82,86,91,93,100,115-116,118-119,121,124,126,129,135,137,140,145,148,156,158,200-208
+logfire-sdk/logfire/_internal/integrations/monty.py
+  s_d096442b12b0ce::t_9d8f0dccaf5afd 5,22,76,101,114-123
+logfire-sdk/logfire/_internal/integrations/mysql.py
+  s_d096442b12b0ce::t_330d8089720df6 33-36
+logfire-sdk/logfire/_internal/integrations/openai_agents.py
+  s_d096442b12b0ce::t_52a0a06436c9cd 7,10,36,41,44-55,245-254,391-394,407-417,424-437,457-458,461,464-484
+logfire-sdk/logfire/_internal/integrations/snowflake.py
+  s_d096442b12b0ce::t_89c929965ce9c7 10,15,49-50,61,75-76,78,80-86,88,91,99,101-103,106,111,118,130-132,135,143,153-155
+logfire-sdk/logfire/_internal/integrations/sqlalchemy.py
+  s_d096442b12b0ce::t_e178a31151022e 48-68
+logfire-sdk/logfire/_internal/integrations/starlette.py
+  s_d096442b12b0ce::t_0d29761ec9d86c 24-25,33,39-50
+logfire-sdk/logfire/_internal/integrations/system_metrics.py
+  s_d096442b12b0ce::t_b83241c824acde 11
+logfire-sdk/logfire/_internal/integrations/urllib3.py
+  s_d096442b12b0ce::t_a30c59ddcc2170 1-51
+logfire-sdk/logfire/_internal/json_encoder.py
+  s_d096442b12b0ce::t_1e3be754b67c63 8,14,37-38,64-73,76-78,80-81,83-94,96,145-152,162-170,220,247-256,261-282,304,311,344-364,404
+logfire-sdk/logfire/_internal/json_formatter.py
+  s_d096442b12b0ce::t_deb1e9a8b68281 4,31-33,35,37,39-41,52,59,121,125-149,185-193,204-208,220,253-256,313-314,328,350,352-414,416-418,423-431
+logfire-sdk/logfire/_internal/json_schema.py
+  s_d096442b12b0ce::t_50e0e7524ee5ec 27,32-38,40,65,90-100,150-151,163,221-230,232-233,267-268,273-292,322-327,395,412,436
+logfire-sdk/logfire/_internal/json_types.py
+  s_d096442b12b0ce::t_eb08ef8a59a5d0 3,19,32,42,114
+logfire-sdk/logfire/_internal/logfire_info.py
+  s_d096442b12b0ce::t_44e7f2b74088e5 1-56
+logfire-sdk/logfire/_internal/logs.py
+  s_d096442b12b0ce::t_409068629463d4 7,11,14,17,37-38,45,97,128-143
+logfire-sdk/logfire/_internal/main.py
+  s_d096442b12b0ce::t_0e71ba5a01b55b 19,25,34,56,91,93,95,107-108,159-173,186,277,342,360,368,376,394,402,410,428,436,444,462,470,478,498,506,516,534,542,550,568,576,584,596,602,628-629,769,783-784,792,804,826-827,841,858,872-873,918-919,947,964-1003,1018-1021,1024-1027,1029-1030,1033,1042,1313-1413,1496,1525-1526,1544-1545,1607,1616,1633,1649-1650,1992-2060,2140,2148,2379-2382,2424-2474,3589-3595,3611,3767,3769-3771,3783-3784,3789
+logfire-sdk/logfire/_internal/maybe_rich.py
+  s_d096442b12b0ce::t_333af4902f3a78 1-171
+logfire-sdk/logfire/_internal/metrics.py
+  s_d096442b12b0ce::t_8f2e31dcfaddb9 7,10,47,122,124,131,133,141,144,161,163,171,174,183,186,210-213,223,227-228,239,243-244
+logfire-sdk/logfire/_internal/otel_logs.py
+  s_d096442b12b0ce::t_e7559db7775633 1-98
+logfire-sdk/logfire/_internal/regions.py
+  s_d096442b12b0ce::t_f6a16df6ff59b6 1,4,15-16
+logfire-sdk/logfire/_internal/scrubbing.py
+  s_d096442b12b0ce::t_938db7c2901afc 14-17,36,38,48-49,56-58,76,78-83,113-141,151-158,160,170-189,192-194,199-223,279-287,290-291,300-308,316-321,325-327,329,337,339-341,348-381,390,392,394,396-435,438-445,449-450,453-454,459,476,478,481,483,497-552,558-559,561-582,587-598,600-602,604-620,622-625,627-650,654-712,714-720,722,724-725,755-763
+logfire-sdk/logfire/_internal/stack_info.py
+  s_d096442b12b0ce::t_a50440093ecc66 48,51-53,56-57,65,69-80,146-152,154,158-162
+logfire-sdk/logfire/_internal/tracer.py
+  s_d096442b12b0ce::t_f1e01602918507 5,41-47,52,60-76,180,183-184,188-190,240-251,269,273,275-276,288-289,295,341,347-359,371,389,460,474,503,524,529-534,565-582,603
+logfire-sdk/logfire/_internal/utils.py
+  s_d096442b12b0ce::t_89897a4e62e547 23,98-122,135-137,143,145,173,178,192-194
+logfire-sdk/logfire/_internal/validation_errors.py
+  s_d096442b12b0ce::t_0f9b0d96803264 4-5,7-8,10,12,15,17-42,45-102,104-139,142-149,151-156,158,160-170,172-175,178-181
+logfire-sdk/logfire/cli.py
+  s_d096442b12b0ce::t_1f69a2232ef7df 1-5
+logfire-sdk/logfire/db_api.py
+  s_d096442b12b0ce::t_b590dd3c90788f 22,153-164,380-381
+logfire-sdk/logfire/experimental/api_client.py
+  s_d096442b12b0ce::t_8c67648173181d 57,61,253,337,357,362,378,385,388,452-454,457,460
+logfire-sdk/logfire/fleet/__init__.py
+  s_d096442b12b0ce::t_d0b1ceb24d0e71 1-22
+logfire-sdk/logfire/integrations/logging.py
+  s_d096442b12b0ce::t_34bed8ef7ea9d1 6-7,17,20,64-66,76,81,94-128,133,142,149,154-164
+logfire-sdk/logfire/integrations/structlog.py
+  s_d096442b12b0ce::t_cae247afae07da 9,18-22,44-46,50-52,57
+logfire-sdk/logfire/propagate.py
+  s_d096442b12b0ce::t_99846761da701c 20,117,119-120,130,135,149,151,154
+logfire-sdk/logfire/query_client.py
+  s_d096442b12b0ce::t_9452b90c782af5 5,8,168,226-229,282-283
+logfire-sdk/logfire/sampling/_tail_sampling.py
+  s_d096442b12b0ce::t_d126298d70bd2c 7,50,168-169,174,246-247,269-271,276,281
+logfire-sdk/logfire/testing.py
+  s_d096442b12b0ce::t_e9dbfd9212a8d9 7,15,125-128
+logfire-sdk/logfire/types.py
+  s_d096442b12b0ce::t_605dbddb1a6922 26-36,45-47,76-77,83-89,254-260,262-263,273-275,279-282,286-289,293-295,299-301
+logfire-sdk/logfire/variables/config.py
+  s_d096442b12b0ce::t_84deb420768fee 245
+logfire-sdk/logfire/variables/local.py
+  s_d096442b12b0ce::t_de39651fe33ff1 113,118-122
+logfire-sdk/logfire/variables/remote.py
+  s_d096442b12b0ce::t_682ab09c16c7cb 12,45-47,467,489,530
+logfire-sdk/logfire/variables/variable.py
+  s_d096442b12b0ce::t_67d8ed87b0224e 35,89-91,527-529
+logfire-sdk/pyproject.toml
+  s_d096442b12b0ce::t_4db3326bded020 7,9,33,49-53,55,62-64,71-72,87,97-98
+logfire/README.md
+  s_d096442b12b0ce::t_bd551ef655b134 3-4,10
+logfire/pyproject.toml
+  s_d096442b12b0ce::t_f0b713ab285463 7,9,33,48,50,57-91
+pyodide_test/test.mjs
+  s_d096442b12b0ce::t_295cb006de30ef 47,49
+pyproject.toml
+  s_d096442b12b0ce::t_6a1808a87ded5b 4-5,25-26,41-42,49,58,70,99-100,111-113,115,118-120,123-125,129-130,133,135,137,139,146,153,161-164,167-169,179-184,250,253-255,269
+scripts/build_offline_skill_prompt.py
+  s_d096442b12b0ce::t_e04e42a01a7917 46,48-49,201,207,217-221,257
+tests/conftest.py
+  s_d096442b12b0ce::t_6ca7fc89a48b44 9,12,24-26,46-49,80-83,121-132,151,153,163-164
+tests/exporters/test_dynamic_batch_span_processor.py
+  s_d096442b12b0ce::t_ee34ca2664afc5 18,24
+tests/exporters/test_otlp_session.py
+  s_d096442b12b0ce::t_034b901f56bf52 2-3,5-6,11-12,14,25,35-36,44,46,62,66,87-246,266-294,324-341,452-566,721-909,979-1056
+tests/otel_collector/README.md
+  s_d096442b12b0ce::t_02c1ca39b447c1 1-53
+tests/otel_collector/__init__.py
+  s_d096442b12b0ce::t_ab86117dde0216 1
+tests/otel_collector/conftest.py
+  s_d096442b12b0ce::t_7a2fb2ce2050bc 1-397
+tests/otel_collector/faults.py
+  s_d096442b12b0ce::t_1dab1d74650087 3,5-11,14-205,207-208,213,218-227,229-261,263-264,267-268,270-274,276-278,280-281,283-284,286-289
+tests/otel_collector/scenario.py
+  s_d096442b12b0ce::t_fb7b4acb084dec 5-39,42-43,45-48,51-52
+tests/otel_collector/test_conformance.py
+  s_d096442b12b0ce::t_02f4cb257050e7 3-9,14-15,17-21,23,25,28-30,33-40,43-83,85-88,90-147,150-166,169-176,179,182-190,192-198,200,202,205-212,214-216,218-220,222,225-230,232-238,240-242,244-311
+tests/otel_collector/test_resilience.py
+  s_d096442b12b0ce::t_8d447f5b1194c9 3-7,9-14,16-18,20,22,26-186,188-198,200-212,214-215,217-221,223-224
+tests/otel_integrations/__init__.py
+  s_d096442b12b0ce::t_6de3d2222334aa 1-13
+tests/otel_integrations/cassettes/test_urllib3/test_urllib3_instrumentation.yaml
+  s_d096442b12b0ce::t_da308e969dddff 1-30
+tests/otel_integrations/conftest.py
+  s_d096442b12b0ce::t_d7bbfe81a91268 3-4,6-11,21-32
+tests/otel_integrations/test_anthropic.py
+  s_d096442b12b0ce::t_8617bdbe633a5b 21,40,59-102,140-142,148,205,216,220-258,422,586-605,711-712,733-735,853,983-984,1005-1007,1183,1384,1556,1646,1698,1762,1854-1855,1882-1884,1903,1991-1992,2017-2019,2034-2035,2038,2147-2148,2176-2178,2193-2194,2197,2319-3035
+tests/otel_integrations/test_anthropic_bedrock.py
+  s_d096442b12b0ce::t_8a9e45749eada7 73,257
+tests/otel_integrations/test_asyncio.py
+  s_d096442b12b0ce::t_aefb52749bc180 1-396
+tests/otel_integrations/test_aws_lambda.py
+  s_d096442b12b0ce::t_ac36f4b8d33ddc 13,82
+tests/otel_integrations/test_botocore.py
+  s_d096442b12b0ce::t_becf84aab514c1 1-452
+tests/otel_integrations/test_celery.py
+  s_d096442b12b0ce::t_49fee6ca08d904 104
+tests/otel_integrations/test_claude_agent_sdk.py
+  s_d096442b12b0ce::t_1cfedfc3be7506 17,23,43,49,52,57,59,316,330,360,388,449,463,500-524,557,578-805,819,862-888,897-928,974,989,994,997,1124,1139,1158,1325,1340,1345,1348
+tests/otel_integrations/test_dspy.py
+  s_d096442b12b0ce::t_26f1e3c6d6c60c 112
+tests/otel_integrations/test_elasticsearch.py
+  s_d096442b12b0ce::t_05f705ee701c8c 94-106
+tests/otel_integrations/test_fastapi.py
+  s_d096442b12b0ce::t_0107d5bacca101 4,13-15,80-88,131,142,1695-1849,2348-2387
+tests/otel_integrations/test_fastapi_global.py
+  s_d096442b12b0ce::t_492aab4b992788 1-209
+tests/otel_integrations/test_flask.py
+  s_d096442b12b0ce::t_9f2526ab7c611f 9,15,214-258
+tests/otel_integrations/test_google_genai.py
+  s_d096442b12b0ce::t_fbf597ee1f0c05 1-2,6,10,123-124,422-526
+tests/otel_integrations/test_langchain.py
+  s_d096442b12b0ce::t_ef43a0d9a65a5a 1,10,18-23,26,178-250
+tests/otel_integrations/test_litellm.py
+  s_d096442b12b0ce::t_f3fdd17d11c4e3 187,189,192,238,240,248-250,300,302,383,385,405-407,429-445,447-645
+tests/otel_integrations/test_litestar.py
+  s_d096442b12b0ce::t_edc484d9ce82fa 6,24,56-60,73-79,325-357
+tests/otel_integrations/test_llm_request_errors.py
+  s_d096442b12b0ce::t_553e87b31c437b 1-363
+tests/otel_integrations/test_llm_usage_attributes.py
+  s_d096442b12b0ce::t_21a16c3ad64ff2 6,9-11,18,215-275,336-337,394-495
+tests/otel_integrations/test_mcp_v2.py
+  s_d096442b12b0ce::t_f876020b99d1a2 4,44,52,88,98,101,124,136,164
+tests/otel_integrations/test_mcp_version_detection.py
+  s_d096442b12b0ce::t_ccc9645f44b8f9 5
+tests/otel_integrations/test_monty.py
+  s_d096442b12b0ce::t_be133549dc2caa 20,95-96,144,269-270
+tests/otel_integrations/test_mysql.py
+  s_d096442b12b0ce::t_524a264c51311d 8,61-64,84-87,126-129,142-156
+tests/otel_integrations/test_openai.py
+  s_d096442b12b0ce::t_4993d6a7ff3bd4 4,9,39,48-101,104,113,246,275,277,329,333,349,368,381,394,412,422,439,447-464,575-611,875-1056,1090-1115,1411,1425-1426,1674-1675,1725-1727,1984-1985,2035-2037,2052-2071,2167,2203-2204,2312,2348-2349,2382-2384,2419,2614,2620-2621,2765-2766,2779-2781,2891-2892,2913-2915,3033-3036,3138-3142,3144,3146,3169-3171,3179,3216-3280,3310-3312,3324,3357-3359,3375,3440-3443,3504-3506,3519-3520,3524,3602,3637,3698-3699,3703,3725,3760,4106,4118,4141,4235,4245,4266,4432-4441,4453,4458-4459,4491-4493,4855-4856,4858-4860,4862,4865-5210,5247-5286,5370-5448,5464,5677-5679,5704,5766,5791,5847,5849-5853,5871,5976-6969
+tests/otel_integrations/test_openai_agents.py
+  s_d096442b12b0ce::t_4f715b56aa942b 3,12,17,39,110,119,259,268,291,300,370-405,435,439-444,465,475,587-591,595,598-599,647,663,682,712,735-739,743,746-747,854,884,903,975,995-999,1003,1006-1007,1041,1071,1090,1149,1169,1194,1213,1282-1286,1289,1292,1328,1358,1377,1468,1473-1478,1499,1503-1508,1606,1680-1684,1688,1691-1692,1726,1756,1775,1802-1806,1812,1836-1837,1868,1898,1917,1986-1990,1994,1997-1998,2052,2082,2101,2128-2132,2138,2197-2198,2229,2259,2278,2345-2349,2353-2354,2357,2401,2436,2468-2472,2476-2477,2495,2551,2581,2600,2675,2697-2701,2705-2706,2716,2744,2771,2787,2818,2835,2858-3041
+tests/otel_integrations/test_openai_agents_mcp.py
+  s_d096442b12b0ce::t_25a136a124133b 7,10,12,19-33,37-39,49-147,155,158,164-165,167,193-194,200-201,211-212,229-232,234-236,243,262-265,267-268,289-292,294-295,302,309,313-315,320-321,327-331,335,377-379,384,392,394-396,398,408-410,443-445,453,467,471-473,481,487-489,499,515-518,520-522,529,548-551,553-554,589-592,602,609,620-621,627-631,681,695-697,706,723,725,737,755,797-799,846-848
+tests/otel_integrations/test_openai_stream_errors.py
+  s_d096442b12b0ce::t_11244035ebbb6a 1-62
+tests/otel_integrations/test_pydantic_ai.py
+  s_d096442b12b0ce::t_8c70f6b27d6d2e 6-7,9-11
+tests/otel_integrations/test_pydantic_ai_mcp.py
+  s_d096442b12b0ce::t_08bceabe502f82 5,15-29,32-33,51,56-57,77-79,100-102,134-136,281-283,346-348,485-487,538-540,556
+tests/otel_integrations/test_snowflake.py
+  s_d096442b12b0ce::t_49a09eba449a91 4,7,10,15,36-42,51,54,72-76,78,82,85-87,95,147,202-216,221,361,375,377-378,439,494,630-690
+tests/otel_integrations/test_sqlalchemy.py
+  s_d096442b12b0ce::t_866d4939857459 11-12,14,140,239-240,258,272,287,303,334,373,385,452,504,595-705
+tests/otel_integrations/test_sqlite3.py
+  s_d096442b12b0ce::t_79f533f8611b05 6,52-54,68-70,84-87,101-103,137-140,154-156
+tests/otel_integrations/test_starlette.py
+  s_d096442b12b0ce::t_851c4adbd27ebb 8,11,13-14,17,58-70,235-269,301-403
+tests/otel_integrations/test_urllib3.py
+  s_d096442b12b0ce::t_0bb26f49ce44be 1-529
+tests/otel_integrations/test_wsgi.py
+  s_d096442b12b0ce::t_b6ab0616511745 80-113
+tests/test_agent_sandboxes.py
+  s_d096442b12b0ce::t_a5eaffdd847488 1-348
+tests/test_agent_setup_prompt.py
+  s_d096442b12b0ce::t_322100844bc47d 68-72,83-119,131-134,140-149,151,167,172-173,185,227-228,230-243,273-274,278-279,312
+tests/test_baggage.py
+  s_d096442b12b0ce::t_e617838decc797 7,10-11,262-367
+tests/test_build_offline_skill_prompt.py
+  s_d096442b12b0ce::t_2a3ea042b214ad 2,4-6,15,45,48-51,56-106,117-119
+tests/test_canonicalize_exception.py
+  s_d096442b12b0ce::t_7e4ef61a8007a7 77-78,94,211-212,228
+tests/test_check_changelog_workflow.py
+  s_d096442b12b0ce::t_17ff8d3233e573 1-40
+tests/test_cli.py
+  s_d096442b12b0ce::t_634b0785b0d869 13,19,22,24,32,35-39,45-47,50-54,66-69,71-76,78-96,98-103,105-131,134-148,151-152,155-157,160,162,164-165,168-218,220,222-224,227,245,261,263,357-374,472-474,476-478,480,482-488,491-503,505-512,514-516,519-525,527,529-530,533-564,566,569-575,578-586,588-590,593-599,601,603,605-606,608-610,613-623,625,628-635,637-644,647-652,654-657,660-661,663,665-666,669-673,676,678-681,683,686,688-696,698,700,703-711,713-726,728-742,744,748-749,751-752,754-755,757-758,760-761,764-765,767-768,770-772,775-780,782,784-821,824-825,827-835,839,841-843,846-849,851-852,854-857,859-861,863-864,866-867,869-873,876-883,885-886,888-892,895-920,922-923,925-927,930-936,938,940-942,945-949,952-956,959-967,969-972,974-976,978,981-989,992-995,997-998,1000,1003-1010,1012-1013,1015-1016,1018-1061,1063-1064,1066-1067,1069-1071,1073-1075,1077-1118,1120-1125,1127-1128,1130-1131,1133-1134,1136-1182,1184-1260,1263-1266,1268,1270-1272,1275-1278,1280,1282-1286,1289-1295,1297,1299-1300,1303-1304,1306-1309,1311,1313-1315,1318-1319,1321-1322,1324-1330,1332,1334-1336,1339-1340,1342-1347,1349-1356,1358,1360,1363-1364,1366-1373,1375,1377,1380-1384,1388-1389,1392,1394-1395,1398,1403-1408,1410-1413,1416-1417,1419-1420
+tests/test_configure.py
+  s_d096442b12b0ce::t_6ade3d13026a8d 3,8,11,15,22-23,25,33,39,52,57,69,79,82-83,89-100,523-527,563-613,623-635,814-819,821,826-827,829-839,841-843,845-848,850-852,889-905,1437,1442-1446,1449-1451,1454-1458,1704-1710,1712-1735,1738-1758,1761-1771,1773-1777,1780-1785,1789,1791-1792,1800,1805,1817,1833,1845,2066-2263,2307,2362-2384,2386,2389-2392,2402,2406-2413,2430-2458,2602,2606,2608-2620,2625-2642,2658-2659,2918,2963,2971-2972,3014-3036,3172-3229,3459,3463-3472
+tests/test_console_exporter.py
+  s_d096442b12b0ce::t_2110e6848dac58 10,31,84-190,981,983-990,994-998,1025-1052,1108-1146,1260,1267-1268,1279,1289-1291,1300,1314,1353-1392,1472-1484
+tests/test_datasets_client.py
+  s_d096442b12b0ce::t_47bdb3eef9f7ac 12,22,255-269,285-287,433-436,679-696,1070-1098,1556-1585,1657-1702
+tests/test_db_api.py
+  s_d096442b12b0ce::t_4ae5b41cbff5e0 7,389,450,463-464,481,644,663,668-691
+tests/test_db_statement_summary.py
+  s_d096442b12b0ce::t_f34da7f804d43e 1,47-53,100-106,187-217
+tests/test_deps_test_matrix.py
+  s_d096442b12b0ce::t_20b044e68ef55f 1-46
+tests/test_distribution_metadata.py
+  s_d096442b12b0ce::t_a70cad86df374f 5,33,37,44,50-57,69
+tests/test_docs.py
+  s_d096442b12b0ce::t_66db722cd30c0f 8,12,52-55,65,74-117,218,228-241,244
+tests/test_exceptions.py
+  s_d096442b12b0ce::t_23a78f4c48584e 1-2,4,9-10,16-124,531-612
+tests/test_fleet.py
+  s_d096442b12b0ce::t_f84d65ce00e0c8 1-319
+tests/test_formatter.py
+  s_d096442b12b0ce::t_f3ead5ad7aefd1 5,8,13,72-98,191-208,257-285,343-589
+tests/test_gateway_skill.py
+  s_d096442b12b0ce::t_cfd839a7feb628 1-40
+tests/test_http_transport.py
+  s_d096442b12b0ce::t_c296eb1e932221 16-17,21,23,32,55-69,112-137,425-451,462,476
+tests/test_json_args.py
+  s_d096442b12b0ce::t_792f61cc114dc8 10,12,14,20,23-34,43,47-48,80-84,165-180,384,387-414,417-418,421,429,432-445,516,519-532,537,580-586,729-739,745,781,860-866,899,918-924,932,942-946,950-1255,1273-1342,1597-1609,1620-1623,1637-1640,1950,1952,1971,1993-1994,2001-2025,2030,2088-2102
+tests/test_json_args_formatting.py
+  s_d096442b12b0ce::t_9054973cc09fd7 130-141,178-189,279-281,400-408,410-417,421-431,611-622,766-788,792-837
+tests/test_llm_provider.py
+  s_d096442b12b0ce::t_d9fb7178171013 5,11,180-307
+tests/test_logfire.py
+  s_d096442b12b0ce::t_b8321b08a77b50 3,9,22,24,32,493-508,848-871,926-980,1617-1632,1845-2029,2878,2923,3012-3021,3028,3049-3057,3984-4023,4099,4117-4155,4586-4600
+tests/test_logfire_api.py
+  s_d096442b12b0ce::t_7b875e487d8da8 5,15,22-23,41-58,131-135,172-188,251-254,318-319,321-323,327-333,337-338,374-389,402,410-417,422-426,430-431
+tests/test_logfire_info.py
+  s_d096442b12b0ce::t_350799d9d5a8a3 1-14
+tests/test_loguru.py
+  s_d096442b12b0ce::t_dfe8b57c60cc77 3-5,13-15,50,69,88,120,130-269
+tests/test_metrics.py
+  s_d096442b12b0ce::t_7eb7c8c15d8699 3,11,22,446-527,610-626
+tests/test_otel_collector_faults.py
+  s_d096442b12b0ce::t_e0c7d5b8bef071 1-38
+tests/test_otel_collector_harness.py
+  s_d096442b12b0ce::t_2b2e4a7db5c792 3-7,10-20,22-28,30-31,33-34,36-37,39-41,43-45
+tests/test_otel_logs.py
+  s_d096442b12b0ce::t_414094a4562fd0 3,6-7,13,19-34,99-122,185,263,275-277,279,292-303
+tests/test_pydantic_plugin.py
+  s_d096442b12b0ce::t_58b80740d25a73 19,928-956,1152
+tests/test_query_client.py
+  s_d096442b12b0ce::t_f05b22183d5d98 4,40,281,309,372-378
+tests/test_query_client_errors.py
+  s_d096442b12b0ce::t_e34f9c9348b651 10,29,326-332,337-341,356-358,360,469
+tests/test_rich_optional.py
+  s_d096442b12b0ce::t_e80becaa4b1b49 1-2,5-8,10-12,14-17,20-24,27-33,36-95,97,99,101-102,104-108,110-113,115-123
+tests/test_sampling.py
+  s_d096442b12b0ce::t_3a4ae107cfa6b8 179-192
+tests/test_secret_scrubbing.py
+  s_d096442b12b0ce::t_a31ae528f8643d 3,5-8,10-12,18-21,23-24,27-35,37-38,40-195,205-206,213-214,266-534,551-557,646-744,804-2088,2091-2093,2183,2195,2202-2204,2235-2237,2263-2264,2278-2288,2299-2302,2304,2417,2556-3142
+tests/test_server_response.py
+  s_d096442b12b0ce::t_2f56631208c8cf 8,38-39,41-43,45-48,50-51
+tests/test_source_code_extraction.py
+  s_d096442b12b0ce::t_cb7f13ef24aef9 64,90-91,208-209
+tests/test_stack_info.py
+  s_d096442b12b0ce::t_acfd78f1c063a1 2,15-70
+tests/test_stdlib_logging.py
+  s_d096442b12b0ce::t_0ee76b3b286b91 7,20,169-215,244-311,485-566
+tests/test_structlog.py
+  s_d096442b12b0ce::t_8d444e0e4b2ca1 5,54,71,88,110-228
+tests/test_tail_sampling.py
+  s_d096442b12b0ce::t_a5f8bc82902fc5 17,471,474,493-505
+tests/test_testing.py
+  s_d096442b12b0ce::t_2c8decd9994724 90-102
+tests/test_url_from_eval.py
+  s_d096442b12b0ce::t_290899e3d3009c 28-39
+tests/test_utils.py
+  s_d096442b12b0ce::t_8c6cc3407dc99b 9,13-17
+tests/test_validation_errors.py
+  s_d096442b12b0ce::t_3d4075a9923414 1-411
+tests/test_variables.py
+  s_d096442b12b0ce::t_4538b376d1d363 6,13,20,45,228-233,2029-2046,3019-3061,5922-5971,6733-6777
+uv.lock
+  s_d096442b12b0ce::t_73feb983980fbe 2-3,5-22,26-28,36,39-42,44,46-51,60,67,85,97-240,270,275,277,282,284,286,300,307,312,314,319,325,327,332,334,336,341-400,423-489,502-574,579,581,583,588,590,592,597,606-634,648,655,657,662,669,671,675-676,678,680,684-685,687-689,694-734,739,752,754,759,761,763,875-1017,1022,1030,1032-1036,1041,1043,1045,1074,1081,1083,1088,1090,1092,1106-1227,1232,1236-1314,1337,1339,1341,1355,1358-1360,1367,1369,1374,1377-1394,1404,1406,1411,1413,1415,1443,1450,1452-1453,1457,1463,1465,1470,1477,1479,1484,1493,1495,1500,1506,1508,1522,1527,1529,1543,1545,1547,1552,1557,1559,1564,1570,1572,1582,1586,1593,1595,1600,1603,1611,1613,1618,1620-1636,1638,1640-1644,1646-1649,1654,1661,1663,1725,1727,1729,1865,1871,1873,1887,1893,1895,1905,1919,1921,1926,1931,1933,2015,2017,2019-2080,2107,2109,2111-2126,2153,2159,2161,2166,2174,2176,2186,2196,2198,2212,2218-2219,2225,2227,2250,2252,2254,2271,2273,2275,2280,2289,2291,2305,2310,2312,2329-2436,2450,2455,2457,2462,2464,2466,2471,2476,2478,2483-2492,2494,2496,2507,2515-2516,2519-2521,2524,2526,2530-2531,2534,2536,2538,2543,2547,2550,2552,2557,2564,2566,2571,2574,2577,2587,2589,2594,2602,2604,2609,2614,2616,2621,2631,2633,2638,2644,2646,2651,2657,2659,2664,2670,2673,2675,2680,2698,2700,2705,2707-2819,2824,2828,2830,2832-2833,2835,2840,2844,2847,2849,2851-2857,2862,2879,2881,2895,2899,2903-2905,2918-2920,2927-2929,2948-2949,2981-2983,2999-3001,3011-3012,3017,3020,3027,3038-3039,3045,3049,3053,3063-3115,3117-3122,3124,3132,3142,3145,3149,3152-3153,3158,3163,3171,3175,3178-3179,3181-3182,3190,3193,3210-3211,3214,3259,3268,3271,3279,3283,3286,3288,3296-3297,3300,3303-3304,3308,3314,3317,3334-3335,3350,3368,3371,3385,3388,3401-3403,3416-3418,3425-3427,3449-3450,3486-3488,3504-3506,3517,3521,3524-3526,3533,3536,3554,3556-3557,3566,3568,3571,3575,3581,3583,3588,3593,3595,3728,3732,3734-3735,3746-3759,3761,3774-3833,3838-3912,3917-4070,4075,4077,4079,4084,4093-4151,4155-4156,4158-4161,4163,4167-4172,4176-4177,4179,4181-4196,4200-4201,4203-4205,4213-4215,4294,4297-4314,4319-4385,4390,4394,4400,4402,4407,4411,4415-4416,4418,4420,4423,4425,4430-4431,4435-4446,4449,4457,4459,4464,4475,4477,4482,4493,4495,4500,4502,4504,4509,4514-4556,4558,4563-4575,4578-4582,4584-4585,4587,4589,4594,4599-4600,4607,4609,4614,4622,4624,4629,4638,4640,4645,4654,4656,4661,4670-4685,4687,4692,4699,4701,4706-4721,4724,4728,4730,4732,4737,4744,4746,4751,4759,4761,4766,4775,4777,4782,4791,4793,4798,4808,4810,4815,4824,4826,4831,4840,4842,4847,4854,4856,4861,4868,4870,4875,4882,4884,4889,4896,4898,4903,4911,4913,4918,4926,4928,4933,4942,4944,4949,4956,4958,4963,4972,4974,4979,4987-5001,5003,5008,5016,5018-5034,5039,5047,5049,5066,5071,5073,5078,5085,5087,5092,5098,5100,5105,5113,5115,5120,5122,5124,5129-5182,5187-5238,5243,5245,5247,5252,5256,5260-5318,5323-5332,5334,5336,5350,5352,5354,5359,5361,5363,5368,5370,5372,5377,5383,5385,5390,5399,5401,5546,5548,5550-5556,5589,5595,5597,5607-5664,5732,5738,5740,5745,5754-5806,5823,5825,5827,5844,5846,5848,5853,5861,5863,5873,5883,5886,5888,5898,5903-6029,6034,6044,6046,6051,6059,6061,6078,6084,6086,6091,6096-6181,6186,6188,6190-6201,6206,6211,6214,6216,6230,6232,6234,6244,6249-6320,6325,6327,6329,6333-6334,6336,6338,6356,6365,6367,6372,6378,6380,6424,6430,6432,6449,6453,6456,6458,6475,6480,6482,6496,6498,6500,6539,6541,6543,6570-6638,6643,6648,6650,6659,6669-6785,6855-6856,6858-6864,6869-6999,7004-7024,7029,7034,7036,7041,7043,7045,7068,7072,7076-7114,7119,7125-7162,7167,7174,7176,7181,7183,7185,7190,7196,7198,7203,7209,7211,7333,7338-7362,7367,7369,7371,7388,7390,7392,7397,7402,7404,7418,7423,7425,7430,7432,7434,7439,7444-7453,7455,7469-7530,7535,7541,7543,7548,7554,7556,7570,7579,7581-7624,7629-7660,7776,7778,7780,7785-7866,7871-8047,8185,8187,8189,8194-8268
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1c52d95009146b763feca36003b323855aa23e99",
+  "prompts": {},
+  "sessions": {
+    "s_d096442b12b0ce": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a288d5-b15e-7233-bc52-76e340c28255",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
