@@ -1,0 +1,29 @@
+pyproject.toml
+  s_d096442b12b0ce::t_1c91e4c53bafdb 76
+uv.lock
+  s_70a730a7dba21c::t_6fd73dc1d3444b 3365
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3090c176eb52b21fe1a205a8e36a64553d00f904",
+  "prompts": {},
+  "sessions": {
+    "s_70a730a7dba21c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a288d5-dbaf-7452-ab34-18bdcd527af3",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    },
+    "s_d096442b12b0ce": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a288d5-b15e-7233-bc52-76e340c28255",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
