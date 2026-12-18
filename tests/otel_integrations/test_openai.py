@@ -5202,6 +5202,52 @@ def test_chat_completion_stream_state_legacy_function_call() -> None:
     )
 
 
+def test_chat_completion_stream_state_repeated_role() -> None:
+    """OpenRouter, Gemini and others send the role with every chunk."""
+    assert _stream_output_messages(
+        [
+            ({'role': 'assistant', 'content': 'Hel'}, None),
+            ({'role': 'assistant', 'content': 'lo.'}, None),
+            ({'role': 'assistant', 'content': ''}, 'stop'),
+        ]
+    ) == snapshot([{'role': 'assistant', 'parts': [{'type': 'text', 'content': 'Hello.'}], 'finish_reason': 'stop'}])
+
+
+def test_chat_completion_stream_state_tool_calls_without_index() -> None:
+    """Gemini's OpenAI-compatible API sends each tool call whole and leaves out its `index`."""
+    from logfire._internal.integrations.llm_providers.openai import OpenaiChatCompletionStreamState
+
+    state = OpenaiChatCompletionStreamState()
+    for call_id, city in [('call_1', 'Lima'), ('call_2', 'Oslo')]:
+        tool_call = {
+            'id': call_id,
+            'type': 'function',
+            'function': {'name': 'get_weather', 'arguments': json.dumps({'city': city})},
+        }
+        chunk = cc_chunk.ChatCompletionChunk.construct(
+            id='chatcmpl-1',
+            object='chat.completion.chunk',
+            created=0,
+            model='gemini-3.1-flash-lite',
+            choices=[{'index': 0, 'delta': {'role': 'assistant', 'tool_calls': [tool_call]}}],
+        )
+        sent = chunk.to_dict()
+        state.record_chunk(chunk)
+        assert chunk.to_dict() == sent
+
+    assert state.get_attributes({})['gen_ai.output.messages'] == snapshot(
+        [
+            {
+                'role': 'assistant',
+                'parts': [
+                    {'type': 'tool_call', 'id': 'call_1', 'name': 'get_weather', 'arguments': {'city': 'Lima'}},
+                    {'type': 'tool_call', 'id': 'call_2', 'name': 'get_weather', 'arguments': {'city': 'Oslo'}},
+                ],
+            }
+        ]
+    )
+
+
 def test_convert_responses_inputs_no_inputs() -> None:
     """Test convert_responses_inputs_to_semconv with no inputs."""
     from logfire._internal.integrations.llm_providers.openai import convert_responses_inputs_to_semconv
