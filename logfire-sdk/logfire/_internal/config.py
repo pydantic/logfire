@@ -364,8 +364,8 @@ class AdvancedOptions:
 
     Enable profiling on only one instance per process. Each enabled instance starts its own profiler.
     Workers must opt in separately. `force_flush()` leaves captures in progress. Call the instance's
-    `shutdown()` to stop profiling and discard any incomplete capture. If it times out, the profiler
-    may still be running.
+    `shutdown()` to stop profiling and export the samples collected so far. Use `shutdown(flush=False)`
+    to discard the current capture. If shutdown times out, the final profile may be lost.
 
     Logfire warns and disables profiling if it cannot attach or if Fleet manages this configuration.
     If Fleet fails to start, the SDK runs unmanaged and can send profiles.
@@ -1324,7 +1324,8 @@ class LogfireConfig(_LogfireConfigData):
             return
 
         if self._profiling_supervisor is not None:
-            if self._profiling_supervisor.shutdown():
+            # Don't send the current partial capture to the previous project.
+            if self._profiling_supervisor.shutdown(flush=False):
                 self._profiling_supervisor = None
             elif self.advanced.profiling:
                 warn_at_user_stacklevel(
@@ -1917,7 +1918,7 @@ class LogfireConfig(_LogfireConfigData):
 
         supervisor = self._profiling_supervisor
         if supervisor is not None:
-            complete = supervisor.shutdown(timeout=remaining / 1000)
+            complete = supervisor.shutdown(timeout=remaining / 1000, flush=flush)
             # A concurrent configure() may have installed a new supervisor while we waited.
             # Never wait for its lock on shutdown (it may even be inherited after fork).
             if complete and self._lock.acquire(blocking=False):

@@ -22,6 +22,7 @@ import threading
 import time
 import warnings
 import weakref
+from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -46,10 +47,25 @@ if TYPE_CHECKING:
 _PR_SET_PTRACER = 0x59616D61
 _PTRACER_NONE = 0
 
-# The profiler child waits for a line on stdin before exec-ing the profiler itself. `exec` keeps the
-# pid, so this lets us install the ptrace exemption for that pid before the child tries to attach.
-_WAIT_THEN_EXEC = 'import os, sys; sys.stdin.readline(); os.execv(sys.argv[1], sys.argv[1:])'
-_GO_AHEAD = 'go\n'
+# The first byte releases the child once the Linux ptrace grant is in place. The second
+# asks Tachyon to finish early. Its sampling loop catches KeyboardInterrupt and writes
+# the samples collected so far. Deliver it inside the isolated child, even on Windows
+# where Popen.send_signal(SIGINT) isn't supported. Use unbuffered reads so the daemon
+# thread never holds a Python stream lock during interpreter shutdown.
+_RUN_PROFILER = """
+import _thread, os, runpy, signal, threading
+
+if not os.read(0, 1):
+    raise SystemExit(1)
+
+def stop_on_request():
+    os.read(0, 1)
+    _thread.interrupt_main()
+
+signal.signal(signal.SIGINT, signal.default_int_handler)
+threading.Thread(target=stop_on_request, daemon=True).start()
+runpy.run_module('profiling.sampling', run_name='__main__', alter_sys=True)
+"""
 
 _NS_PER_SECOND = 1_000_000_000
 
@@ -70,15 +86,6 @@ def _ptrace_grant_needed() -> bool:
     Only Linux has Yama; macOS / Windows need elevation instead, which fails soft.
     """
     return sys.platform.startswith('linux')
-
-
-def _spawn_command(cmd: list[str]) -> list[str]:
-    """Wrap `cmd` in the handshake that holds the child back until it may be ptraced."""
-    if not _ptrace_grant_needed():
-        return cmd
-    # -I still runs installed sitecustomize and .pth hooks. Skip them in both
-    # interpreters so application startup code cannot recursively launch profilers.
-    return [sys.executable, '-I', '-S', '-c', _WAIT_THEN_EXEC, *cmd]
 
 
 def _allow_ptrace_by(pid: int) -> None:
@@ -125,7 +132,8 @@ class ProfilingSupervisor:
         # `_proc` is shared with whoever calls `shutdown`, so `_lock` guards it. Holding the lock
         # across the spawn is what stops a profiler from starting after a shutdown terminated it.
         self._lock = threading.Lock()
-        self._proc: subprocess.Popen[str] | None = None
+        self._proc: subprocess.Popen[bytes] | None = None
+        self._stop_at_ns: int | None = None
 
     def start(self) -> bool:
         """Start background profiling. Returns False (with a warning) if unsupported."""
@@ -162,20 +170,33 @@ class ProfilingSupervisor:
             self._thread = thread
         return True
 
-    def shutdown(self, timeout: float = 5.0) -> bool:
+    def shutdown(self, timeout: float = 5.0, *, flush: bool = True) -> bool:
         """Stop profiling and return whether the background thread has exited."""
         if os.getpid() != self._owner_pid:
             return True  # Inherited locks may be held by threads that only exist in the parent.
-        self._stop.set()
+        deadline = time.monotonic() + timeout
         with self._lock:
             proc = self._proc
-            if proc is not None:
-                proc.terminate()  # a no-op if it has already exited
+            if not self._stop.is_set():
+                self._stop.set()
+                if proc is not None:
+                    if flush:
+                        self._stop_at_ns = time.monotonic_ns()
+                        assert proc.stdin is not None
+                        with suppress(OSError):  # the child may already have closed its pipe
+                            proc.stdin.write(b's')
+                    else:
+                        proc.terminate()
         thread = self._thread
         if thread is threading.current_thread():
             return False  # A response hook requested shutdown. The loop exits when it returns.
         if thread is not None:
-            thread.join(timeout=timeout)
+            thread.join(timeout=max(0, deadline - time.monotonic()))
+            if thread.is_alive():
+                # A stuck child must not outlive a timed-out shutdown.
+                with self._lock:
+                    if self._proc is not None:
+                        self._proc.kill()
             if not thread.is_alive():
                 # Only forget a thread that has actually stopped, so that a restart can't leave
                 # two of them profiling (and exporting) at once.
@@ -200,6 +221,7 @@ class ProfilingSupervisor:
     def _run_once(self, pid: int) -> bool:
         """Capture, convert and export one profiling chunk. Returns False on failure."""
         start_time = time.time_ns()
+        started_ns = time.monotonic_ns()
         collapsed = self._capture_chunk(pid, self._chunk_duration, self._sample_rate_hz)
         if collapsed is None:
             return False
@@ -218,6 +240,9 @@ class ProfilingSupervisor:
         if not collapsed.strip():
             return True  # nothing sampled this chunk (e.g. an idle process) - keep going
 
+        duration_ns = self._chunk_duration * _NS_PER_SECOND
+        if self._stop_at_ns is not None:
+            duration_ns = min(duration_ns, self._stop_at_ns - started_ns)
         request = build_export_request(
             parse_collapsed(collapsed),
             resource=self._resource,
@@ -227,7 +252,7 @@ class ProfilingSupervisor:
             period_unit='nanoseconds',
             period=_NS_PER_SECOND // self._sample_rate_hz,
             start_time_unix_nano=start_time,
-            duration_nano=self._chunk_duration * _NS_PER_SECOND,
+            duration_nano=duration_ns,
         )
         self._exporter.export(request)  # fails soft internally
         return True
@@ -244,14 +269,17 @@ class ProfilingSupervisor:
                 with self._lock:
                     if self._stop.is_set():
                         return None  # shutting down: don't start a profiler nobody will terminate
-                    cmd = _spawn_command(self._profiler_command(out, pid, duration, rate))
+                    cmd = self._profiler_command(out, pid, duration, rate)
                     self._proc = proc = subprocess.Popen(
-                        cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True
+                        cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, bufsize=0
                     )
                     # Grant ptrace only to this profiler, only while it runs. Under the same lock as
                     # the spawn, so the pid can only ever be this child's, and the child is still
                     # waiting in the handshake, so the grant lands before it can attach.
                     _allow_ptrace_by(proc.pid)
+                    assert proc.stdin is not None
+                    with suppress(OSError):  # the child may have failed during startup
+                        proc.stdin.write(b'g')
             except OSError as exc:
                 warnings.warn(
                     f'Logfire could not run the profiler ({exc!r}). Profiling is disabled.', LogfireProfilingWarning
@@ -259,16 +287,17 @@ class ProfilingSupervisor:
                 return None
 
             try:
-                proc.communicate(input=_GO_AHEAD, timeout=duration + _SUBPROCESS_TIMEOUT_GRACE_SECONDS)
+                proc.wait(timeout=duration + _SUBPROCESS_TIMEOUT_GRACE_SECONDS)
             except subprocess.TimeoutExpired:
                 proc.kill()
-                proc.communicate()
+                proc.wait()
                 warnings.warn('Logfire profiler subprocess timed out. Profiling is disabled.', LogfireProfilingWarning)
                 return None
             finally:
                 _allow_ptrace_by(_PTRACER_NONE)
                 with self._lock:
                     self._proc = None
+                    proc.stdin.close()
 
             if proc.returncode != 0 or not out.exists():
                 if not self._stop.is_set():  # termination during shutdown is expected
@@ -285,7 +314,7 @@ class ProfilingSupervisor:
     def _profiler_command(self, out: Path, pid: int, duration: int, rate: int) -> list[str]:
         """The command line running the profiler against `pid`, writing collapsed stacks to `out`."""
         return [
-            sys.executable, '-I', '-S', '-m', 'profiling.sampling', 'attach',
+            sys.executable, '-I', '-S', '-c', _RUN_PROFILER, 'attach',
             '--collapsed', '--all-threads', '--mode', 'cpu',
             '-d', str(duration), '-r', str(rate),
             '-o', str(out), str(pid),

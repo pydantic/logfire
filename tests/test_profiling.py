@@ -24,7 +24,6 @@ from unittest.mock import patch
 
 import pytest
 import requests_mock
-from dirty_equals import IsStr
 from inline_snapshot import snapshot
 from opentelemetry.proto.collector.profiles.v1development.profiles_service_pb2 import (
     ExportProfilesServiceRequest,
@@ -45,7 +44,6 @@ from logfire._internal.profiling.otlp import (
 from logfire._internal.profiling.supervisor import (
     ProfilingSupervisor,
     _allow_ptrace_by,  # pyright: ignore[reportPrivateUsage]
-    _spawn_command,  # pyright: ignore[reportPrivateUsage]
     profiler_available,
 )
 from logfire._internal.utils import is_instrumentation_suppressed
@@ -695,7 +693,8 @@ def test_reconfiguring_replaces_the_profiling_supervisor(monkeypatch: pytest.Mon
     def start(self: ProfilingSupervisor) -> bool:
         return True
 
-    def shutdown(self: ProfilingSupervisor, timeout: float = 5.0) -> bool:
+    def shutdown(self: ProfilingSupervisor, timeout: float = 5.0, *, flush: bool = True) -> bool:
+        assert not flush
         shutdowns.append(self)
         return True
 
@@ -728,7 +727,7 @@ def test_reconfigure_retries_timed_out_profiler_shutdown(monkeypatch: pytest.Mon
         started.append(self)
         return True
 
-    def shutdown(self: ProfilingSupervisor, timeout: float = 5.0) -> bool:
+    def shutdown(self: ProfilingSupervisor, timeout: float = 5.0, *, flush: bool = True) -> bool:
         return stopped
 
     monkeypatch.setattr(ProfilingSupervisor, 'start', start)
@@ -760,7 +759,7 @@ def test_shutdown_preserves_a_replacement_supervisor() -> None:
     replacement = _supervisor()
     instance.config._profiling_supervisor = original  # pyright: ignore[reportPrivateUsage]
 
-    def replace_while_stopping(timeout: float) -> bool:
+    def replace_while_stopping(timeout: float, *, flush: bool) -> bool:
         instance.config._profiling_supervisor = replacement  # pyright: ignore[reportPrivateUsage]
         return True
 
@@ -880,7 +879,8 @@ def test_shutdown_ignores_inherited_profiler(monkeypatch: pytest.MonkeyPatch):
     assert not supervisor._stop.is_set()  # pyright: ignore[reportPrivateUsage]
 
 
-def test_shutdown_terminates_a_running_profiler(monkeypatch: pytest.MonkeyPatch):
+@pytest.mark.parametrize('flush', [True, False])
+def test_shutdown_terminates_a_running_profiler(monkeypatch: pytest.MonkeyPatch, flush: bool):
     _enable_profiler(monkeypatch)
     supervisor = _supervisor()
     _run_fake_profiler(supervisor, monkeypatch, [sys.executable, '-c', 'import time; time.sleep(30)'])
@@ -900,8 +900,10 @@ def test_shutdown_terminates_a_running_profiler(monkeypatch: pytest.MonkeyPatch)
         assert time.monotonic() < deadline, 'the profiler subprocess never started'
         time.sleep(0.01)
 
-    # Terminating the profiler leaves no output, which is expected during shutdown and so isn't warned about.
-    supervisor.shutdown(timeout=10)
+    if flush:
+        # This child ignores the request to write its samples, so shutdown must kill it.
+        assert not supervisor.shutdown(timeout=0.01)
+    assert supervisor.shutdown(timeout=10, flush=flush)
     assert supervisor._thread is None  # pyright: ignore[reportPrivateUsage]
 
 
@@ -911,10 +913,10 @@ def test_profiler_command_targets_this_process():
     )
     command = supervisor._profiler_command(Path('/tmp/chunk.collapsed'), 123, 30, 2000)  # pyright: ignore[reportPrivateUsage]
 
-    assert command[:4] == [sys.executable, '-I', '-S', '-m']
-    assert command[4:] == snapshot(
+    assert command[:4] == [sys.executable, '-I', '-S', '-c']
+    assert 'profiling.sampling' in command[4]
+    assert command[5:] == snapshot(
         [
-            'profiling.sampling',
             'attach',
             '--collapsed',
             '--all-threads',
@@ -960,14 +962,37 @@ def test_shutdown_keeps_the_thread_it_could_not_join(monkeypatch: pytest.MonkeyP
     assert supervisor._thread is None  # pyright: ignore[reportPrivateUsage]
 
 
-def test_spawn_command_wraps_only_where_ptrace_must_be_granted(monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr(sys, 'platform', 'darwin')
-    assert _spawn_command(['profiler', '--go']) == ['profiler', '--go']
-
-    monkeypatch.setattr(sys, 'platform', 'linux')
-    # On Linux the profiler is exec'd by a child that waits for the go-ahead, so that the ptrace
-    # exemption for its pid is in place before it attaches.
-    assert _spawn_command(['profiler', '--go']) == [sys.executable, '-I', '-S', '-c', IsStr(), 'profiler', '--go']
+@requires_current_proto
+def test_shutdown_exports_partial_capture(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    _enable_profiler(monkeypatch)
+    session = _FakeSession(_FakeResponse(200))
+    supervisor = ProfilingSupervisor(ProfilesExporter(session, ENDPOINT))
+    ready = tmp_path / 'ready'
+    # Exercise the real child handshake and interrupt without requiring permission to attach.
+    script = """
+import pathlib, sys, time
+try:
+    pathlib.Path(sys.argv[1]).touch()
+    while True:
+        time.sleep(0.01)
+except KeyboardInterrupt:
+    pathlib.Path(sys.argv[2]).write_text('tid:1;a.py:f:1 3')
+"""
+    command = supervisor._profiler_command(ready, 1, 60, 1000)  # pyright: ignore[reportPrivateUsage]
+    bootstrap = command[4].split('runpy.run_module')[0]
+    _run_fake_profiler(supervisor, monkeypatch, [*command[:4], bootstrap + script, str(ready), '{out}'])
+    with pytest.warns(LogfireProfilingWarning, match='experimental'):
+        assert supervisor.start()
+    deadline = time.monotonic() + 5
+    while not ready.exists():  # pragma: no cover
+        assert time.monotonic() < deadline
+        time.sleep(0.01)
+    assert supervisor.shutdown()
+    [call] = session.calls
+    request = ExportProfilesServiceRequest.FromString(gzip.decompress(call['data']))
+    profile = request.resource_profiles[0].scope_profiles[0].profiles[0]
+    assert 0 < profile.duration_nano < 10_000_000_000
+    assert profile.samples[0].values == [3]
 
 
 def test_capture_chunk_holds_the_profiler_back_until_ptrace_is_granted(monkeypatch: pytest.MonkeyPatch):
