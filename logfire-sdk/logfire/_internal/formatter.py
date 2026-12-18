@@ -28,6 +28,7 @@ if sys.version_info >= (3, 14):
 
     MessageTemplate = str | Template
 else:
+    Template = None
     MessageTemplate = str
 
 
@@ -62,8 +63,6 @@ class ChunksFormatter(Formatter):
             from .t_strings import template_chunks
 
             return self._convert_special_string_chunks(template_chunks(format_string), scrubber)
-
-        assert isinstance(format_string, str)
 
         # Returns
         # 1. A list of chunks
@@ -294,7 +293,7 @@ def logfire_format(format_string: MessageTemplate, kwargs: dict[str, Any], scrub
 
 
 def logfire_format_with_magic(
-    format_string: Any,
+    format_string: MessageTemplate,
     kwargs: dict[str, Any],
     scrubber: BaseScrubber,
     fstring_frame: types.FrameType | None = None,
@@ -304,11 +303,11 @@ def logfire_format_with_magic(
     # 2. A dictionary of extra attributes to add to the span/log.
     #      These can come from evaluating values in f-strings.
     # 3. The final message template, which may differ from `format_string` if it was an f-string.
-    # Lazy proxies can report __class__ as str without being real strings.
-    if sys.version_info >= (3, 14) and type(format_string) is Template:
+    if type(format_string) is Template:
         fstring_frame = None
-    elif not issubclass(type(format_string), str):
-        warn_formatting(f'The message template must be a string, not {type(format_string).__name__}.')
+    # Lazy proxies can report __class__ as str without being real strings.
+    elif not issubclass(type(format_string), str):  # pyright: ignore[reportUnnecessaryIsInstance]
+        warn_formatting(f'The message template must be a t-string or string, not {type(format_string).__name__}.')
         message = str(format_string)
         return message, {}, message
 
