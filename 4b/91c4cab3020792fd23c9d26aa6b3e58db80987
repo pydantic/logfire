@@ -1,0 +1,24 @@
+tests/conftest.py
+  s_d096442b12b0ce::t_fb23bd0900670b 30-32
+tests/test_t_strings.py
+  s_d096442b12b0ce::t_592312cbd89d04 13-34,42-62
+  s_d096442b12b0ce::t_fb23bd0900670b 1-12,35-41
+pyproject.toml
+  s_d096442b12b0ce::t_fb23bd0900670b 195-197
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4b91c4cab3020792fd23c9d26aa6b3e58db80987",
+  "prompts": {},
+  "sessions": {
+    "s_d096442b12b0ce": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a288d5-b15e-7233-bc52-76e340c28255",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
