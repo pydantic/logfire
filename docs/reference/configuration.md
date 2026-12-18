@@ -65,8 +65,10 @@ import logfire
 logfire.configure(advanced=logfire.AdvancedOptions(profiling=True))
 ```
 
-Logfire samples 1,000 times per second and sends the first profile after about a minute of activity.
-It skips empty intervals and pauses sampling while it processes and sends each profile.
+Logfire samples 1,000 times per second in 60-second intervals. It sends a profile after each interval
+that contains samples. Empty intervals can delay the first profile. Sampling pauses while Logfire
+processes and sends each profile.
+
 Test under representative load. Many distinct or deep call stacks can increase CPU, memory, and temporary
 disk usage, and the server can reject a large profile.
 
