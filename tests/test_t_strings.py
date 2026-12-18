@@ -3,6 +3,7 @@ from typing import TypedDict
 from unittest.mock import patch
 
 import pytest
+import structlog
 from inline_snapshot import snapshot
 from opentelemetry.exporter.otlp.proto.common.trace_encoder import encode_spans
 
@@ -90,6 +91,20 @@ def test_template_with_supplied_message(exporter: TestExporter, use_handler: boo
         assert attributes['logfire.msg'] == "Payload [Scrubbed due to 'password']"
     else:
         assert attributes['logfire.msg'] == 'override'
+
+
+def test_structlog_template(exporter: TestExporter):
+    logger = structlog.wrap_logger(structlog.ReturnLogger(), processors=[logfire.StructlogProcessor()])
+    payload = {'password': 'DEMO_VALUE'}
+    logger.info(t'Payload {payload}', order_id=42)
+
+    [record] = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    attributes = record['attributes']
+    assert record['name'] == attributes['logfire.msg_template'] == 'Payload {payload}'
+    assert attributes['logfire.msg'] == "Payload [Scrubbed due to 'password']"
+    assert attributes['payload'] == {'password': "[Scrubbed due to 'password']"}
+    assert attributes['order_id'] == 42
+    assert b'DEMO_VALUE' not in encode_spans(exporter.exported_spans).SerializeToString()
 
 
 class BadRepr(int):
