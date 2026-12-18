@@ -664,11 +664,17 @@ def test_build_export_request_without_thread_ids():
     assert list(request.dictionary.attribute_table) == [profiles_pb2.KeyValueAndUnit()]
 
 
-def test_profiler_available_survives_a_broken_import_system(monkeypatch: pytest.MonkeyPatch):
-    def raise_value_error(name: str) -> None:
-        raise ValueError('__spec__ is not set')
+def test_profiler_check_does_not_import_application_code(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    (tmp_path / 'profiling.py').write_text('raise RuntimeError("application code")')
+    monkeypatch.setattr(sys, 'path', [str(tmp_path), *sys.path])
+    monkeypatch.delitem(sys.modules, 'profiling', raising=False)
+    monkeypatch.delitem(sys.modules, 'profiling.sampling', raising=False)
+    assert profiler_available() is (sys.version_info >= (3, 15))
+    assert 'profiling' not in sys.modules
 
-    monkeypatch.setattr('importlib.util.find_spec', raise_value_error)
+
+def test_profiler_does_not_relaunch_a_frozen_application(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(sys, 'frozen', True, raising=False)
     assert profiler_available() is False
 
 

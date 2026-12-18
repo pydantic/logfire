@@ -15,7 +15,6 @@ fork, so a forked worker isn't profiled unless it configures Logfire itself.
 from __future__ import annotations
 
 import ctypes
-import importlib.util
 import os
 import subprocess
 import sys
@@ -52,11 +51,10 @@ _SUBPROCESS_TIMEOUT_GRACE_SECONDS = 30.0
 
 
 def profiler_available() -> bool:
-    """Return True if the `profiling.sampling` profiler is importable (Python 3.15+)."""
-    try:
-        return importlib.util.find_spec('profiling.sampling') is not None
-    except (ImportError, ValueError):
-        return False
+    """Check for a suitable interpreter. Only the isolated child should import profiling."""
+    # find_spec('profiling.sampling') would execute a local profiling.py in the application.
+    # In a frozen application sys.executable would launch the application again.
+    return sys.version_info >= (3, 15) and bool(sys.executable) and not getattr(sys, 'frozen', False)
 
 
 def _ptrace_grant_needed() -> bool:
@@ -123,7 +121,9 @@ class ProfilingSupervisor:
     def start(self) -> bool:
         """Start background profiling. Returns False (with a warning) if unsupported."""
         if not profiler_available():
-            warnings.warn('Logfire profiling needs Python 3.15+ (the `profiling.sampling` module); disabled.')
+            warnings.warn(
+                'Logfire profiling needs a standalone Python 3.15+ interpreter with profiling.sampling; disabled.'
+            )
             return False
         if not profiles_proto_is_current():
             # Serializing with older bindings would produce profiles that consumers silently misread.
