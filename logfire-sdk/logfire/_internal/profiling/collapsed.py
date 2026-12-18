@@ -38,6 +38,9 @@ class FoldedStack:
 
 
 def _parse_frame(token: str) -> Frame:
+    # Tachyon writes synthetic frames such as <GC> without their "~" filename or line zero.
+    if token.startswith('<') and token.endswith('>'):
+        return Frame(filename='~', function=token, lineno=0)
     # rsplit so a Windows drive letter (or any ':' in the path) survives:
     # only the final two ':' separate function name and line number.
     filename, function, lineno = token.rsplit(':', 2)

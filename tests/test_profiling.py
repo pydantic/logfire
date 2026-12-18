@@ -575,6 +575,12 @@ def test_configure_profiling_without_a_token_warns():
     assert logfire_instance.config._profiling_supervisor is None  # pyright: ignore[reportPrivateUsage]
 
 
+def test_parse_collapsed_synthetic_frames():
+    [stack] = parse_collapsed('tid:1;a.py:f:1;<GC> 3')
+    assert stack.count == 3
+    assert [(f.filename, f.function, f.lineno) for f in stack.frames] == [('~', '<GC>', 0), ('a.py', 'f', 1)]
+
+
 def test_parse_collapsed_tolerates_odd_lines():
     stacks = list(
         parse_collapsed(
