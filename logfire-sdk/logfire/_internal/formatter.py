@@ -139,6 +139,10 @@ class ChunksFormatter(Formatter):
                     value = eval(value_code, global_vars, local_vars)
                     formatted = eval(formatted_code, global_vars, {**local_vars, '@fvalue': value})
                     formatted = value_cleaner.clean_value(source, formatted)
+                    # A custom scrubber can return a non-string. Catch it here before str.join fails
+                    # for the entire message, including proxies that only pretend to be strings.
+                    if not issubclass(type(formatted), str):  # pyright: ignore[reportUnnecessaryIsInstance]
+                        raise TypeError('Expected a string after scrubbing')
                 except Exception as exc:
                     formatted = '{' + source + '}'
                     if isinstance(exc, FStringAwaitError):

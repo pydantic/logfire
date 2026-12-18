@@ -348,6 +348,24 @@ def test_fstring_repeated_evaluation_fails(exporter: TestExporter):
     assert 'next(values)' not in span['attributes']
 
 
+def test_fstring_non_string_scrub_replacement(exporter: TestExporter, config_kwargs: dict[str, Any]):
+    def scrub(match: logfire.ScrubMatch):
+        if match.path == ('message', 'bad'):
+            return ['masked']
+
+    logfire.configure(**config_kwargs, scrubbing=logfire.ScrubbingOptions(callback=scrub))
+    bad = 'password=hidden'
+    count = 7
+    with pytest.warns(FormattingFailedWarning, match='Cannot format f-string field {bad}'):
+        logfire.info(f'{bad} {count}')
+
+    [span] = exporter.exported_spans_as_dict()
+    assert span['name'] == '{bad} {count}'
+    assert span['attributes']['logfire.msg'] == '{bad} 7'
+    assert 'bad' not in span['attributes']
+    assert b'hidden' not in encode_spans(exporter.exported_spans).SerializeToString()
+
+
 def test_fstring_warning_as_error():
     with pytest.raises(FormattingFailedWarning, match='lambda'):
         logfire.info(f'{(lambda: 42)()}')
