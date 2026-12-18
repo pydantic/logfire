@@ -20,6 +20,8 @@ from opentelemetry.proto.collector.profiles.v1development.profiles_service_pb2 i
     ExportProfilesServiceRequest,
 )
 
+from ..utils import suppress_instrumentation
+
 # Profiles is still a development signal - note the path is NOT `/v1/profiles`.
 PROFILES_PATH = '/v1development/profiles'
 
@@ -67,12 +69,13 @@ class ProfilesExporter:
             payload = request.SerializeToString()
             if self._use_gzip:
                 payload = gzip.compress(payload)
-            response = self._session.post(
-                self._endpoint,
-                data=payload,
-                headers=self._headers,
-                timeout=self._timeout,
-            )
+            with suppress_instrumentation():
+                response = self._session.post(
+                    self._endpoint,
+                    data=payload,
+                    headers=self._headers,
+                    timeout=self._timeout,
+                )
         except Exception as exc:
             warnings.warn(f'Logfire profiling: failed to export profile: {exc!r}')
             return False

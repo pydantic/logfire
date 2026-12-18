@@ -44,6 +44,7 @@ from logfire._internal.profiling.supervisor import (
     _spawn_command,  # pyright: ignore[reportPrivateUsage]
     profiler_available,
 )
+from logfire._internal.utils import is_instrumentation_suppressed
 
 FIXTURE = Path(__file__).parent / 'profiling_fixtures' / 'tachyon_demo.collapsed'
 PROFILE_ID = b'\x11' * 16
@@ -176,6 +177,7 @@ class _FakeSession:
         self.calls: list[_Call] = []
 
     def post(self, url: str, *, data: bytes, headers: dict[str, str], timeout: float) -> _FakeResponse:
+        assert is_instrumentation_suppressed()
         self.calls.append({'url': url, 'data': data, 'headers': headers, 'timeout': timeout})
         if isinstance(self._response, Exception):
             raise self._response
@@ -189,6 +191,7 @@ def test_exporter_posts_gzipped_protobuf():
     exporter = ProfilesExporter(session, 'https://logfire.example/v1development/profiles')
 
     assert exporter.export(request) is True
+    assert not is_instrumentation_suppressed()
     [call] = session.calls
     assert call['headers'] == snapshot({'Content-Type': 'application/x-protobuf', 'Content-Encoding': 'gzip'})
     # The posted body is gzipped and decodes back to the same request.
