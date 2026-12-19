@@ -77,7 +77,7 @@ from logfire._internal.otel_logs import (
     SynchronousMultiLogRecordProcessor,
     set_logger_provider,
 )
-from logfire.exceptions import LogfireConfigError
+from logfire.exceptions import LogfireConfigError, LogfireProfilingWarning
 from logfire.sampling import SamplingOptions
 from logfire.sampling._tail_sampling import TailSamplingProcessor
 from logfire.variables.abstract import NoOpVariableProvider, VariableProvider
@@ -161,6 +161,7 @@ if TYPE_CHECKING:
     from logfire.variables.variable import TemplateVariable, Variable
 
     from .main import Logfire
+    from .profiling.supervisor import ProfilingSupervisor
 
 
 CREDENTIALS_FILENAME = 'logfire_credentials.json'
@@ -341,6 +342,34 @@ class AdvancedOptions:
     This does not affect console output.
 
     Defaults to the `LOGFIRE_PENDING_SPANS` environment variable, or `True`.
+    """
+
+    profiling: bool = False
+    """**Experimental, off by default.** Set to `True` to send CPU profiles to the first configured
+    Logfire project. Use Python 3.15+ and install the `profiling` extra for compatible OpenTelemetry
+    bindings. This option may change or be removed.
+
+    A child process reads application memory to sample all threads, even with `local=True`.
+    On Linux with Yama, this replaces the application's debugger permission (`PR_SET_PTRACER`).
+    Stopping profiling clears the permission without restoring the previous one. Leave profiling
+    off if a crash reporter or debugger relies on it.
+
+    Profiles include file and function names, line numbers, thread IDs, sample counts, and resource
+    attributes. They exclude local variables and argument values. Logfire's scrubbing and trace
+    sampling settings do not apply. Samples have no links to individual spans.
+
+    Logfire samples at 1,000 Hz in 60-second intervals, skips empty intervals, and pauses sampling
+    during processing and export. Deep or varied call stacks can increase CPU, memory, and temporary
+    disk usage. The server may reject large profiles.
+
+    Enable profiling on only one instance per process. Each enabled instance starts its own profiler.
+    Workers must opt in separately. On normal interpreter exit or `shutdown()`, Logfire tries to
+    export the samples collected so far, even in the first 60 seconds. A timeout or abrupt exit
+    can lose the final profile. `force_flush()` leaves captures in progress. Use `shutdown(flush=False)`
+    to discard the current capture.
+
+    Logfire warns and disables profiling if it cannot attach or if Fleet manages this configuration.
+    If Fleet fails to start, the SDK runs unmanaged and can send profiles.
     """
 
     def generate_base_url(self, token: str, warn_unknown_region: bool = True) -> str:
@@ -604,7 +633,8 @@ def configure(
             If `if-token-present` is provided, logs will only be sent if a token is present.
 
         token: The project write token(s). Can be a single token string or a list of tokens to send data
-            to multiple projects simultaneously (useful for project migration).
+            to multiple projects simultaneously (useful for project migration). Experimental CPU profiles
+            go only to the first token.
 
             Defaults to the `LOGFIRE_TOKEN` environment variable (supports comma-separated tokens).
 
@@ -688,7 +718,8 @@ def configure(
             settings, and where Fleet can't be joined it warns and the SDK runs unmanaged.
 
             Defaults to the `LOGFIRE_FLEET` environment variable, otherwise `False`.
-        advanced: Advanced options primarily used for testing by Logfire developers.
+        advanced: Advanced options including experimental CPU profiling. Review the process-wide
+            effects in [`AdvancedOptions`][logfire.AdvancedOptions] before enabling profiling.
     """
     from .. import DEFAULT_LOGFIRE_INSTANCE, Logfire
 
@@ -1141,6 +1172,7 @@ class LogfireConfig(_LogfireConfigData):
         # This ensures that we only call OTEL's global set_tracer_provider once to avoid warnings.
         self._has_set_providers = False
         self._initialized = False
+        self._profiling_supervisor: ProfilingSupervisor | None = None
         self._lock = RLock()
 
     def configure(
@@ -1292,6 +1324,16 @@ class LogfireConfig(_LogfireConfigData):
         if self._initialized:  # pragma: no cover
             return
 
+        if self._profiling_supervisor is not None:
+            # Don't send the current partial capture to the previous project.
+            if self._profiling_supervisor.shutdown(flush=False):
+                self._profiling_supervisor = None
+            elif self.advanced.profiling:
+                warn_at_user_stacklevel(
+                    'The previous Logfire profiler is still stopping. Skipping profiling for this configuration.',
+                    category=LogfireProfilingWarning,
+                )
+
         emscripten = platform_is_emscripten()
         otlp_forwarding_destinations: list[tuple[str, str]] = []
 
@@ -1299,6 +1341,7 @@ class LogfireConfig(_LogfireConfigData):
             # The Fleet client, where `fleet` is set and it can run: it is called below where the policy acts.
             fleet = load_fleet(self.fleet) if self.fleet else None
             resource = self._build_resource()
+            profile_destination: tuple[OTLPExporterHttpSession, str, dict[str, str], bool] | None = None
             if fleet is not None:
                 # The instance ID Fleet knows this process by.
                 resource = resource.merge(Resource(fleet.resource_attributes))
@@ -1485,6 +1528,9 @@ class LogfireConfig(_LogfireConfigData):
                         headers = {'User-Agent': f'logfire/{VERSION}', 'Authorization': token}
                         session = OTLPExporterHttpSession(_use_zstd=use_zstd)
                         install_logfire_response_hook(session, self.advanced.server_response_hook)
+                        if self.advanced.profiling and profile_destination is None:
+                            # Only the first token gets profiles. Defer all profiler setup until the other signals are ready.
+                            profile_destination = session, base_url, headers, use_zstd
                         span_exporter = BodySizeCheckingOTLPSpanExporter(
                             endpoint=urljoin(base_url, '/v1/traces'),
                             session=session,
@@ -1667,7 +1713,8 @@ class LogfireConfig(_LogfireConfigData):
                         meter_provider=meter_provider,
                         logger_provider=logger_provider,
                     )
-                except Exception as e:  # pragma: no cover - the client promises not to raise
+                except Exception as e:
+                    fleet = None
                     warn_at_user_stacklevel(
                         f'Logfire Fleet could not start: {e!r}. The SDK runs unmanaged.', category=LogfireFleetWarning
                     )
@@ -1713,6 +1760,56 @@ class LogfireConfig(_LogfireConfigData):
             set_global_textmap(new_textmap)
 
             self._ensure_flush_after_aws_lambda()
+
+        if self._profiling_supervisor is not None:
+            return  # A timed-out supervisor still owns the profiler subprocess.
+
+        if self.advanced.profiling and fleet is not None:
+            warn_at_user_stacklevel(
+                'Logfire Fleet does not yet support profile policies. Profiling is disabled.',
+                category=LogfireFleetWarning,
+            )
+        elif profile_destination is not None:
+            try:
+                from .profiling.exporter import PROFILES_PATH, ProfilesExporter
+                from .profiling.otlp import resource_from_attributes
+                from .profiling.supervisor import ProfilingSupervisor
+
+                session, base_url, headers, use_zstd = profile_destination
+                supervisor = ProfilingSupervisor(
+                    ProfilesExporter(session, urljoin(base_url, PROFILES_PATH), headers=headers, use_gzip=not use_zstd),
+                    config_ref=weakref.ref(self),
+                    api_key_write_access=self._api_key_write_access,
+                    resource=resource_from_attributes(resource.attributes),
+                    resource_schema_url=resource.schema_url,
+                    scope_version=VERSION,
+                )
+                # Publish before starting so shutdown() can cancel a pending start.
+                self._profiling_supervisor = supervisor
+                started = False
+                try:
+                    started = supervisor.start()
+                    if started:
+                        # Run before OpenTelemetry closes the shared HTTP session.
+                        atexit.unregister(shutdown_profilers)
+                        atexit.register(shutdown_profilers)
+                finally:
+                    if not started and self._profiling_supervisor is supervisor:
+                        self._profiling_supervisor = None
+            except LogfireProfilingWarning:
+                raise  # Respect warnings promoted to errors.
+            except Exception as exc:
+                warn_at_user_stacklevel(
+                    f'Logfire could not start the profiler ({type(exc).__name__}). Profiling is disabled.',
+                    category=LogfireProfilingWarning,
+                )
+        elif self.advanced.profiling:
+            warn_at_user_stacklevel(
+                'Logfire profiling needs a Logfire write token or API key with project:write_otlp. Profiling is disabled.'
+                if self.send_to_logfire
+                else 'Logfire profiling is disabled because send_to_logfire=False.',
+                category=LogfireProfilingWarning,
+            )
 
     def _build_span_processor(
         self,
@@ -1797,7 +1894,7 @@ class LogfireConfig(_LogfireConfigData):
         return CheckSuppressInstrumentationProcessorWrapper(MainSpanProcessorWrapper(completed, self.scrubber))
 
     def force_flush(self, timeout_millis: int = 30_000) -> bool:
-        """Force flush all telemetry and forwarding pipelines.
+        """Flush traces, logs, metrics, and forwarding pipelines without interrupting CPU profiling.
 
         Args:
             timeout_millis: The timeout in milliseconds.
@@ -1814,7 +1911,7 @@ class LogfireConfig(_LogfireConfigData):
         return all(result is not False for result in results)
 
     def shutdown(self, timeout_millis: int = 30_000, flush: bool = True) -> bool:
-        """Shut down variables, forwarding, traces, logs, and metrics."""
+        """Shut down variables, profiling, forwarding, traces, logs, and metrics."""
         start = time.monotonic()
 
         def remaining_ms() -> int:
@@ -1823,6 +1920,19 @@ class LogfireConfig(_LogfireConfigData):
         complete = True
         self._variable_provider.shutdown(timeout_millis=remaining_ms())
         remaining = remaining_ms()
+
+        supervisor = self._profiling_supervisor
+        if supervisor is not None:
+            complete = supervisor.shutdown(timeout=remaining / 1000, flush=flush)
+            # A concurrent configure() may have installed a new supervisor while we waited.
+            # Never wait for its lock on shutdown (it may even be inherited after fork).
+            if complete and self._lock.acquire(blocking=False):
+                try:
+                    if self._profiling_supervisor is supervisor:
+                        self._profiling_supervisor = None
+                finally:
+                    self._lock.release()
+            remaining = remaining_ms()
 
         forwarding_shutdown_result = self._otlp_forwarding.shutdown(remaining, drain_queued=flush)
         complete = complete and forwarding_shutdown_result
@@ -2079,6 +2189,17 @@ def exit_open_spans():  # pragma: no cover
         # Interpreter shutdown may trigger another call to .end(),
         # which would log a warning "Calling end() on an ended span."
         span.end = lambda *_, **__: None  # pyright: ignore[reportUnknownLambdaType]
+
+
+def shutdown_profilers() -> None:
+    """Finish partial captures on normal exit, sharing one timeout across all instances."""
+    deadline = time.monotonic() + 5
+    for config_ref in list(_LOGFIRE_CONFIG_INSTANCES):
+        config = config_ref()
+        if config is not None:
+            supervisor = config._profiling_supervisor  # pyright: ignore[reportPrivateUsage]
+            if supervisor is not None:
+                supervisor.shutdown(timeout=max(0, deadline - time.monotonic()))
 
 
 def shutdown_otlp_forwarding(timeout_millis: int = 30_000) -> None:

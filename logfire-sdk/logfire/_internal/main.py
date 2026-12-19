@@ -963,7 +963,9 @@ class Logfire:
         )
 
     def force_flush(self, timeout_millis: int = 3_000) -> bool:  # pragma: no cover
-        """Force flush all telemetry and forwarding pipelines.
+        """Flush traces, logs, metrics, and forwarding pipelines.
+
+        This does not interrupt CPU profiling or send an incomplete profile.
 
         Args:
             timeout_millis: The timeout in milliseconds.
@@ -2892,16 +2894,17 @@ class Logfire:
         self._config.suppress_scopes(*scopes)
 
     def shutdown(self, timeout_millis: int = 30_000, flush: bool = True) -> bool:  # pragma: no cover
-        """Shut down all tracers and meters.
+        """Shut down telemetry collection and export.
 
-        This will clean up any resources used by the tracers and meters and flush any remaining spans and metrics.
+        By default this flushes remaining spans, logs, and metrics and asks the CPU profiler to
+        export any samples collected so far. If shutdown times out, the final profile may be lost.
 
         Args:
             timeout_millis: The timeout in milliseconds.
-            flush: Whether to flush remaining spans and metrics before shutting down.
+            flush: Whether to flush remaining spans, logs, metrics, and the current CPU profile.
 
         Returns:
-            `False` if the timeout was reached before the shutdown was completed, `True` otherwise.
+            `True` if shutdown completed, `False` if it timed out or is still in progress.
         """
         return self._config.shutdown(timeout_millis=timeout_millis, flush=flush)
 

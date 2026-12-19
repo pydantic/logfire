@@ -2963,6 +2963,9 @@ litestar = [
 mysql = [
     { name = "logfire-sdk", extra = ["mysql"] },
 ]
+profiling = [
+    { name = "logfire-sdk", extra = ["profiling"] },
+]
 psycopg = [
     { name = "logfire-sdk", extra = ["psycopg"] },
 ]
@@ -3030,6 +3033,7 @@ requires-dist = [
     { name = "logfire-sdk", extras = ["litellm"], marker = "extra == 'litellm'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["litestar"], marker = "extra == 'litestar'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["mysql"], marker = "extra == 'mysql'", editable = "logfire-sdk" },
+    { name = "logfire-sdk", extras = ["profiling"], marker = "extra == 'profiling'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["psycopg"], marker = "extra == 'psycopg'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["psycopg2"], marker = "extra == 'psycopg2'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["pymongo"], marker = "extra == 'pymongo'", editable = "logfire-sdk" },
@@ -3046,7 +3050,7 @@ requires-dist = [
     { name = "logfire-sdk", extras = ["variables"], marker = "extra == 'variables'", editable = "logfire-sdk" },
     { name = "logfire-sdk", extras = ["wsgi"], marker = "extra == 'wsgi'", editable = "logfire-sdk" },
 ]
-provides-extras = ["rich", "agent-sandboxes", "system-metrics", "asgi", "wsgi", "aiohttp", "aiohttp-client", "aiohttp-server", "botocore", "asyncio", "celery", "django", "fastapi", "flask", "httpx", "starlette", "litestar", "sqlalchemy", "asyncpg", "psycopg", "psycopg2", "pymongo", "redis", "requests", "urllib3", "mysql", "sqlite3", "urllib", "aws-lambda", "google-genai", "litellm", "dspy", "datasets", "variables", "fleet"]
+provides-extras = ["profiling", "rich", "agent-sandboxes", "system-metrics", "asgi", "wsgi", "aiohttp", "aiohttp-client", "aiohttp-server", "botocore", "asyncio", "celery", "django", "fastapi", "flask", "httpx", "starlette", "litestar", "sqlalchemy", "asyncpg", "psycopg", "psycopg2", "pymongo", "redis", "requests", "urllib3", "mysql", "sqlite3", "urllib", "aws-lambda", "google-genai", "litellm", "dspy", "datasets", "variables", "fleet"]
 
 [[package]]
 name = "logfire-api"
@@ -3466,6 +3470,9 @@ litestar = [
 mysql = [
     { name = "opentelemetry-instrumentation-mysql" },
 ]
+profiling = [
+    { name = "opentelemetry-proto" },
+]
 psycopg = [
     { name = "opentelemetry-instrumentation-psycopg" },
     { name = "packaging" },
@@ -3553,6 +3560,7 @@ requires-dist = [
     { name = "opentelemetry-instrumentation-urllib", marker = "extra == 'urllib'", specifier = ">=0.42b0" },
     { name = "opentelemetry-instrumentation-urllib3", marker = "extra == 'urllib3'", specifier = ">=0.61b0" },
     { name = "opentelemetry-instrumentation-wsgi", marker = "extra == 'wsgi'", specifier = ">=0.42b0" },
+    { name = "opentelemetry-proto", marker = "extra == 'profiling'", specifier = ">=1.43.0" },
     { name = "opentelemetry-sdk", specifier = ">=1.39.0,<1.47.0" },
     { name = "opentelemetry-semantic-conventions", specifier = ">=0.60b0,<0.68b0" },
     { name = "packaging", marker = "extra == 'psycopg'" },
@@ -3568,7 +3576,7 @@ requires-dist = [
     { name = "rich", marker = "extra == 'rich'", specifier = ">=13.4.2" },
     { name = "typing-extensions", specifier = ">=4.13.0" },
 ]
-provides-extras = ["rich", "agent-sandboxes", "system-metrics", "asgi", "wsgi", "aiohttp", "aiohttp-client", "aiohttp-server", "botocore", "asyncio", "celery", "django", "fastapi", "flask", "httpx", "starlette", "litestar", "sqlalchemy", "asyncpg", "psycopg", "psycopg2", "pymongo", "redis", "requests", "urllib3", "mysql", "sqlite3", "urllib", "aws-lambda", "google-genai", "litellm", "dspy", "datasets", "variables", "fleet"]
+provides-extras = ["profiling", "rich", "agent-sandboxes", "system-metrics", "asgi", "wsgi", "aiohttp", "aiohttp-client", "aiohttp-server", "botocore", "asyncio", "celery", "django", "fastapi", "flask", "httpx", "starlette", "litestar", "sqlalchemy", "asyncpg", "psycopg", "psycopg2", "pymongo", "redis", "requests", "urllib3", "mysql", "sqlite3", "urllib", "aws-lambda", "google-genai", "litellm", "dspy", "datasets", "variables", "fleet"]
 
 [[package]]
 name = "loguru"

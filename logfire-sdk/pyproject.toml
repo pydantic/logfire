@@ -59,6 +59,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+profiling = ["opentelemetry-proto>=1.43.0"]
 # Colored console output and the Python CLI (`python -m logfire`).
 rich = ["rich >= 13.4.2"]
 agent-sandboxes = ["pydantic-monty-client>=1.6.0"]
