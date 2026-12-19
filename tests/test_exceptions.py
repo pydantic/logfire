@@ -296,6 +296,7 @@ def test_set_create_issue_false(exporter: TestExporter, config_kwargs: dict[str,
                     'logfire.msg': 'foo',
                     'logfire.span_type': 'span',
                     'logfire.level_num': 17,
+                    'logfire.exception.issue': False,
                 },
                 'events': [
                     {
