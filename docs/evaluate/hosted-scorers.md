@@ -32,7 +32,7 @@ Use a different tool when:
 
 - **Permissions.** Anyone who can read the project can see scorers and their results. Creating, editing, testing, enabling, and deleting a scorer requires the **Change project info** project permission.
 - **For an AI judge**, you also need:
-    - the AI Gateway enabled for your organization, with at least one route (a provider connection that requests go through). See [AI Gateway](../reference/advanced/gateway/index.md).
+    - the AI Gateway enabled for your organization, with a route (a provider connection that requests go through) that [your plan can use for scorers](#choose-the-judge-model). See [AI Gateway](../reference/advanced/gateway/index.md).
     - **Enable AI features** turned on in your organization settings. Automatic AI scoring also needs **Proactive AI enabled**.
     - to be a project or organization admin with permission to use the AI Gateway. Only an admin can save, enable, or test an AI judge, because its model calls are paid from a project key rather than from a member's own budget (see [What it costs](#what-it-costs)).
 
@@ -42,16 +42,15 @@ A SQL check needs none of the AI requirements.
 
 1. Open <OpenInLogfire path="scorers" variant="inline" label="Hosted scorers" /> under **AI Runtime** in the project sidebar, and select **Add scorer**. To score one agent, you can instead open the agent from the **Agents** page, select its **Scorers** tab, and select **Add scorer** there. The agent is then filled in for you.
 2. Choose a starting point. Under **Start from scratch**, choose **AI judge** or **SQL check**. Under **Library**, choose a ready-made check, such as **Answers the request**, **Grounded in evidence**, or **Completed without an error**. A check from the library fills in the form, and you can edit everything before saving.
-3. Under **What to score**, set **Find spans by** to **Agent name** and pick the agent, or to **SQL filter** and enter a `WHERE` condition on the `records` table, such as `service_name = 'support-api'`. A SQL filter can match any span or log, not only AI runs. When you start from an agent's **Scorers** tab, this step is already done.
-4. Describe the judgment.
-    - For an AI judge, write the **Judging instructions**. Say what a good run looks like, what fails, and when the judge should return not applicable.
-    - For a SQL check, write the **SQL expression**. For **Pass / fail** it returns true or false, for **Numeric** a number within the range you set, and for **Category** one of your labels.
-5. Pick the **Score type**: **Pass / fail**, **Numeric** (with **Minimum**, **Maximum**, and an optional **Passing threshold**), or **Category** (2 to 20 labels, each of which can be marked **Counts as passing**).
-6. Enter a **Scorer name**. Logfire derives a **Result name** from it, which identifies the scores in the telemetry.
-7. Open **Advanced settings** to adjust the remaining options (see [Choose the judge model](#choose-the-judge-model) and [Control what gets scored](#control-what-gets-scored)).
-8. Select **Create scorer**.
-
-By default, a new scorer starts scoring as soon as you save it, and its first pass runs 1 to 6 minutes later (see [When passes run](#when-passes-run)). To save it paused instead, clear **Start scoring when saved** under **Advanced settings → Automatic scoring**.
+3. Enter a **Scorer name**. Logfire derives a **Result key** from it, which identifies the scores in the telemetry. Select the edit icon beside the key to change it.
+4. Under **What to score**, set **Find records by** to **Agent** and pick the agent, or to **SQL filter** and enter a `WHERE` condition on the `records` table, such as `service_name = 'support-api'`. A SQL filter can match any span or log, not only AI runs. When you start from an agent's **Scorers** tab, the agent is already set.
+5. Describe the judgment.
+    - For an AI judge, fill in **What the judge looks for**. Say what a good run looks like, what fails, and when the judge should return not applicable.
+    - For a SQL check, fill in **What the check computes** with a SQL expression. For **Pass / fail** it returns true or false, for **Rating** a number within the range you set, and for **Category** one of your labels.
+6. Pick the **Score type**: **Pass / fail**, **Rating** (with **Minimum**, **Maximum**, and an optional **Passing threshold**), or **Category** (2 to 20 labels, each of which can be marked **Counts as passing**).
+7. Choose how much the scorer reads, and for an AI judge, its model (see [Choose the judge model](#choose-the-judge-model)).
+8. Check the **Schedule** summary. Select **Edit** to change how often the scorer runs and how much it judges (see [Control what gets scored](#control-what-gets-scored)).
+9. Select **Create and start** to save the scorer and start scoring, or **Create paused** to save it without scoring. With the default schedule, the first pass of a started scorer runs 1 to 6 minutes later (see [When passes run](#when-passes-run)).
 
 !!! warning "An enabled AI judge spends money continuously"
     While automatic scoring is on, an AI judge sends recorded content from each scored record to the model behind your chosen gateway route, and every judgment is a paid model request. It continues until you pause or delete the scorer. Test the scorer and check its estimate before you save it with scoring on.
@@ -61,8 +60,8 @@ By default, a new scorer starts scoring as soon as you save it, and its first pa
 The editor lets you try the current form on real records without saving anything. A test writes no scorer and no score.
 
 1. In **Test on a recorded span** (or **Test on a recorded run**, for an agent), choose **Last hour** or **Last 24 hours**, then select **Find matching spans** (or **Find matching runs**). The table lists up to 20 recent matches. Open a record's name to see it in the Live view in a new tab.
-2. Select a record and select **Test scorer**. The result shows the verdict and the judge's explanation. For a SQL check you can select several records and test them together.
-3. For an AI judge, select **Inspect judge input** to see exactly what the model would read. This does not call the model, so it costs nothing.
+2. Select a record. For an AI judge, the **Judge input** tab shows what the model would read. Reading it does not call the model, so it costs nothing.
+3. Select **Run test**. The **Result** shows the verdict and the judge's explanation. For a SQL check you can select up to 20 records and test them together.
 4. Under **Volume and cost**, select **Estimate**. It counts the matches from the last 24 hours and shows the judgments a day that the schedule would make and an **Estimated cost**. The info icon beside **Estimated cost** shows the breakdown.
 
 Change the instructions or expression and test again until the verdicts match your own judgment of those records. Changing the judging settings clears the previous result but keeps your selected records.
@@ -71,39 +70,48 @@ Testing an AI judge calls the model through your gateway route, and is billed li
 
 ## Choose the judge model
 
-For an AI judge, **Advanced settings → Judge** shows a **Gateway route** and a **Model**, chosen the same way as in the [Prompt Playground](../guides/web-ui/prompt-playground.md). When your organization has the built-in Anthropic route, the editor preselects it with a Claude Haiku model. You can choose any route and model your gateway allows.
+For an AI judge, the **Judge model** section shows a gateway route and a model, chosen the same way as in the [Prompt Playground](../guides/web-ui/prompt-playground.md). When your organization has the built-in Anthropic route, the editor preselects it with a Claude Haiku model.
+
+Which routes you can choose depends on your plan:
+
+- **Personal, Team, and Growth**: only the built-in routes, where Logfire supplies the provider credentials. Hosted scorers can't use a route that has your own provider credentials.
+- **Enterprise**: the built-in routes and your organization's own routes.
 
 You don't create or choose an API key. When an admin saves an AI judge, Logfire creates or reuses one managed gateway key for the project, and every AI judge in the project uses it. You can't view, edit, or revoke that key, but its spend appears as **Hosted scorers** in your gateway usage and cost views, and the gateway's [spending limits](../reference/advanced/gateway/spending-policies.md) apply to it.
 
-**Judgments per record** can be 1, 3, or 5. More than one judgment of the same record shows how often the judge agrees with itself, at that many times the cost.
+**Judgments per run** can be 1, 3, or 5. More than one judgment of the same record shows how often the judge agrees with itself, at that many times the cost.
 
 ### Where the judge's input goes
 
-The judge's input contains recorded content from your telemetry, such as the user's request, the agent's response, and tool results. Logfire sends it to the provider behind the route you choose, so that provider's data handling terms apply. If you need specific terms, for example zero data retention, configure a route to a provider that offers them and choose that route.
+The judge's input contains recorded content from your telemetry, such as the user's request, the agent's response, and tool results. Logfire sends it to the provider behind the route you choose, so that provider's data handling terms apply. On an Enterprise plan, if you need specific terms, for example zero data retention, configure a route to a provider that offers them and choose that route. On the other plans, use a SQL check if recorded content must not go to the built-in providers.
 
 ### What the judge reads
 
-**Context scope** decides how much the judge sees: **Selected record** (the scored span or log on its own) or **Surrounding trace** (also the related spans in the same trace, such as tool calls; a trace is the full record of one request, made up of the spans for each step). Clear **Include recorded inputs** to judge only the selected record's AI response.
+**What the judge reads** decides how much the judge sees: **This record** (the scored span or log on its own) or **Whole trace** (also the related spans in the same trace, such as tool calls; a trace is the full record of one request, made up of the spans for each step). Clear **Include recorded inputs** to judge only the AI response of the scored record.
 
-The judge's input has a size budget, about 16,000 tokens (a token is the unit models read and bill by, a few characters of text). When the input is larger, Logfire shortens it to fit. It shortens the agent's instructions and long tool calls and results, and reduces the surrounding trace to a one-line outline per record. It keeps the final answer, the user's request, and error information, and shortens those only as a last resort. **Inspect judge input** marks a shortened input with a **Condensed** badge, shows the estimated size of the full input, and puts a marker at each cut. If the judge needs a detail that was cut, set **Context scope** to **Selected record**.
+The judge's input has a size budget, about 16,000 tokens (a token is the unit models read and bill by, a few characters of text). When the input is larger, Logfire shortens it to fit. It shortens the agent's instructions and long tool calls and results, and reduces the surrounding trace to a one-line outline per record. It keeps the final answer, the user's request, and error information, and shortens those only as a last resort. The **Judge input** tab of a test marks a shortened input with a **Condensed** badge, shows the estimated size of the full input, and puts a marker at each cut. On long agent runs, **Whole trace** can leave the judge with little more than that outline. If the judge needs a detail that was cut, choose **This record**.
 
 ## Control what gets scored
 
-**Advanced settings → Automatic scoring** sets how much traffic the scorer judges:
+The **Schedule** section sets how much traffic the scorer judges. Select **Edit** to change it:
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| **Share of runs judged** | The percentage of matching records to judge. Lower it to reduce cost on a busy target. | 100% |
-| **Most runs judged per pass** | The most records one pass judges, from 1 to 500. Logfire judges several records of a pass at the same time. | 50 |
+| **Sample rate** | The percentage of matching records to judge. Lower it to reduce cost on a busy target. | 100% |
+| **Max per pass** | The most records one pass judges, from 1 to 500. Logfire judges several records of a pass at the same time. | 50 |
 | **Run every** | How often a pass looks for new records: 1 minute, 5 minutes, 15 minutes, or 1 hour. One minute is the shortest schedule. | 5 minutes |
 | **Look back** | How far back each pass looks for records it has not judged yet: 1 minute, 5 minutes, 15 minutes, 1 hour, or 1 day. | 5 minutes |
 | **Environments** | Which deployment environments to score. Empty means every environment. | All |
 
 Keep **Look back** at least as long as **Run every**. Each pass looks at the records that arrived in its **Look back** period and no further. With **Run every** set to 1 hour and **Look back** set to 5 minutes, each pass sees only the last 5 minutes, and the records from the other 55 minutes are never judged. A longer **Look back** is safe, because a pass skips records that the scorer already judged.
 
-When more records match in one pass than **Most runs judged per pass** allows, the pass judges up to that number and then reports that it stopped early (see [Troubleshooting](#troubleshooting)). Lower **Share of runs judged**, narrow the filter, or raise the setting.
+When more records match in one pass than **Max per pass** allows, the pass judges up to that number and then reports that it stopped early (see [Troubleshooting](#troubleshooting)). Lower **Sample rate**, narrow the filter, or raise the setting.
 
 With the defaults, one scorer judges at most 50 records every 5 minutes, which is 14,400 a day. Check the **Estimate** in the editor before you raise these settings on an AI judge, because every judgment is a paid model request.
+
+### Conversations that are still in progress
+
+A pass does not wait for a conversation to finish. In a chat with several turns, each turn that is recorded as its own agent run gets its own score. A **Whole trace** judge reads only the spans that have arrived when the pass runs, so it can miss work that the trace records later. Waiting until a conversation goes quiet before scoring it is not supported yet.
 
 ### When passes run
 
@@ -115,17 +123,18 @@ A scorer judges only records that arrive after you create or enable it. It never
 
 ### Limits
 
-Two limits apply to hosted scorers:
+Three limits apply to hosted scorers:
 
 - **Scorers in a project.** A project can have at most 100 hosted scorers, on every plan. Paused scorers count.
 - **Enabled scorers in an organization.** Your plan sets how many scorers can have automatic scoring on at the same time, counted across all the projects of the organization. Paused scorers do not count.
+- **Judge requests per minute in an organization.** Your plan sets how many judgments your scorers can start in one minute, counted across all the projects of the organization. SQL checks count too. A scorer with three **Judgments per run** uses three for each record.
 
-| Plan | Enabled scorers per organization |
-| --- | --- |
-| Personal | 5 |
-| Team | 15 |
-| Growth | 50 |
-| Enterprise | 250 |
+| Plan | Enabled scorers per organization | Judge requests per minute per organization |
+| --- | --- | --- |
+| Personal | 5 | 10 |
+| Team | 15 | 30 |
+| Growth | 50 | 100 |
+| Enterprise | 250 | 300 |
 
 When you create a scorer with scoring on, or enable a paused one, and that would take the organization over its limit, Logfire refuses the change with this message (the number is your organization's limit):
 
@@ -154,7 +163,7 @@ When the pause ends, scorers that are switched on start again automatically. The
 
 ### Edit and delete
 
-**Edit scorer** opens the saved settings. When you change how results are judged (the instructions or expression, score type, context, model, judgments per record, or result name), Logfire saves a new **judging version**. Use the **Judging version** picker on the **Configuration** tab to see the settings that produced older results. Renaming a scorer, or changing its target or schedule, doesn't create a new version.
+**Edit scorer** opens the saved settings. When you change how results are judged (the instructions or expression, score type, context, model, judgments per run, or result key), Logfire saves a new **judging version**. Use the **Judging version** picker on the **Configuration** tab to see the settings that produced older results. Renaming a scorer, or changing its target or schedule, doesn't create a new version.
 
 **Delete scorer** removes the scorer. Scores it already wrote stay in your project as telemetry.
 
@@ -173,7 +182,7 @@ Each result is an OpenTelemetry [`gen_ai.evaluation.result`](https://github.com/
 
 | Attribute | Contains |
 | --- | --- |
-| `gen_ai.evaluation.name` | The scorer's **Result name** |
+| `gen_ai.evaluation.name` | The scorer's **Result key** |
 | `gen_ai.evaluation.score.label` | `pass`, `fail`, `not_applicable`, or a category label |
 | `gen_ai.evaluation.score.value` | The number: `1` or `0` for pass/fail, the score for numeric scorers |
 | `gen_ai.evaluation.explanation` | The judge's explanation |
@@ -267,7 +276,7 @@ The schedule settings have the same defaults and limits as in the UI: a scorer r
 
 `scorer_apply` is declarative. It identifies a scorer by its target and result name, creates the scorer if it doesn't exist, and otherwise replaces its whole configuration, so a field you leave out returns to its default. One declaration can list several agents to create one scorer for each. A call writes at most 50 scorers, and it is atomic: if one item is invalid, nothing is saved, and the error names the item. Pass `validate_only` to check a call without saving it.
 
-The reading tools need an API key with `project:read`, and the writing tools need `project:write`. Saving an AI judge through MCP has the same admin and gateway requirements as in the UI, and the key also needs the `project:gateway_proxy` scope.
+The reading tools need an API key with `project:read`, and the writing tools need `project:write`. These tools can't create an AI judge or change how one judges. Do that in the Logfire UI.
 
 ## Verify it worked
 
