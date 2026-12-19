@@ -1,0 +1,81 @@
+CHANGELOG.md
+  h_d9dd17644dded9 3,6,8,10-26,1629
+  s_e6a7edcf089295::t_9112840eea2254 4
+  s_e6a7edcf089295::t_bda6dac344b620 5
+  h_d9dd17644dded9 7,9
+logfire-api/logfire_api/_internal/baggage.pyi
+  h_d9dd17644dded9 5
+logfire-api/logfire_api/_internal/config.pyi
+  h_d9dd17644dded9 37,210
+logfire-api/logfire_api/_internal/exporters/api_key_gate.pyi
+  h_d9dd17644dded9 4
+logfire-api/logfire_api/_internal/exporters/console.pyi
+  h_d9dd17644dded9 7,70
+logfire-api/logfire_api/_internal/exporters/logs.pyi
+  h_d9dd17644dded9 4
+logfire-api/logfire_api/_internal/exporters/otlp.pyi
+  h_d9dd17644dded9 12
+logfire-api/logfire_api/_internal/exporters/processor_wrapper.pyi
+  h_d9dd17644dded9 3
+logfire-api/logfire_api/_internal/exporters/wrapper.pyi
+  h_d9dd17644dded9 4,43,50
+logfire-api/logfire_api/_internal/fleet.pyi
+  h_d9dd17644dded9 19
+logfire-api/logfire_api/_internal/formatter.pyi
+  h_d9dd17644dded9 4,26-31,33,37-38
+logfire-api/logfire_api/_internal/forwarding.pyi
+  h_d9dd17644dded9 8
+logfire-api/logfire_api/_internal/integrations/monty.pyi
+  h_d9dd17644dded9 6,11,20,28
+logfire-api/logfire_api/_internal/integrations/openai_agents.pyi
+  h_d9dd17644dded9 12
+logfire-api/logfire_api/_internal/logs.pyi
+  h_d9dd17644dded9 4,8,19,38
+logfire-api/logfire_api/_internal/main.pyi
+  h_d9dd17644dded9 17,24,89,101,110,122,131,143,152,164,173,187,197,209,218,230,239,245,252,265-267,323,336-338
+logfire-api/logfire_api/_internal/metrics.pyi
+  h_d9dd17644dded9 9,18,32-34,36-38
+logfire-api/logfire_api/_internal/otel_logs.pyi
+  h_d9dd17644dded9 1-9
+logfire-api/logfire_api/_internal/scrubbing.pyi
+  h_d9dd17644dded9 11
+logfire-api/logfire_api/_internal/t_strings.pyi
+  h_d9dd17644dded9 1-5
+logfire-api/logfire_api/_internal/tracer.pyi
+  h_d9dd17644dded9 88
+logfire-api/logfire_api/db_api.pyi
+  h_d9dd17644dded9 40-44,120-121
+logfire-api/logfire_api/types.pyi
+  h_d9dd17644dded9 11,14-15
+logfire-api/logfire_api/variables/local.pyi
+  h_d9dd17644dded9 74
+logfire-api/pyproject.toml
+  h_d9dd17644dded9 7
+logfire-sdk/pyproject.toml
+  h_d9dd17644dded9 7
+logfire/pyproject.toml
+  h_d9dd17644dded9 7,48,57-91
+uv.lock
+  h_d9dd17644dded9 11-13,17-19,1383-1385,1389-1391,2895,3053,3384,4302-4304,4308-4310
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2e4938a90a12d3ea5fbc58cc1447c2c54575dc8d",
+  "prompts": {},
+  "humans": {
+    "h_d9dd17644dded9": {
+      "author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_e6a7edcf089295": {
+      "agent_id": {
+        "tool": "github-copilot-jetbrains",
+        "id": "1797337825570",
+        "model": "unknown"
+      },
+      "human_author": "Alex Hall <alex.mojaki@gmail.com>"
+    }
+  }
+}
