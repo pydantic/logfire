@@ -34,6 +34,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from logfire._internal.baggage import DirectBaggageAttributesLogProcessorWrapper as DirectBaggageAttributesLogProcessorWrapper, DirectBaggageAttributesSpanProcessor as DirectBaggageAttributesSpanProcessor
 from logfire._internal.collect_system_info import collect_package_info as collect_package_info
+from logfire._internal.otel_logs import BatchLogRecordProcessor as BatchLogRecordProcessor, LogRecordProcessor as LogRecordProcessor, NoOpLoggerProvider as NoOpLoggerProvider, OTLPLogExporter as OTLPLogExporter, SDKLogger as SDKLogger, SDKLoggerProvider as SDKLoggerProvider, SimpleLogRecordProcessor as SimpleLogRecordProcessor, SynchronousMultiLogRecordProcessor as SynchronousMultiLogRecordProcessor, set_logger_provider as set_logger_provider
 from logfire.exceptions import LogfireConfigError as LogfireConfigError
 from logfire.sampling import SamplingOptions as SamplingOptions
 from logfire.sampling._tail_sampling import TailSamplingProcessor as TailSamplingProcessor
@@ -41,7 +42,6 @@ from logfire.variables import VariablesConfig as VariablesConfig
 from logfire.variables.abstract import NoOpVariableProvider as NoOpVariableProvider, VariableProvider as VariableProvider
 from logfire.variables.variable import TemplateVariable as TemplateVariable, Variable as Variable
 from logfire.version import VERSION as VERSION
-from opentelemetry.sdk._logs import LogRecordProcessor
 from opentelemetry.sdk.metrics.export import MetricReader as MetricReader
 from opentelemetry.sdk.metrics.view import View
 from opentelemetry.sdk.resources import ResourceDetector
@@ -207,7 +207,7 @@ def configure(*, local: bool = False, send_to_logfire: bool | Literal['if-token-
             or provide a `MetricsOptions` object to configure metrics, e.g. additional metric readers.
         scrubbing: Options for scrubbing sensitive data. Set to `False` to disable.
         inspect_arguments: Whether to enable
-            [f-string magic](https://pydantic.dev/docs/logfire/instrument/python/add-manual-tracing/#f-strings).
+            [f-string magic](https://pydantic.dev/docs/logfire/instrument/python/add-manual-tracing/#t-strings-and-f-strings).
             If `None` uses the `LOGFIRE_INSPECT_ARGUMENTS` environment variable.
 
             Defaults to `True` if and only if the Python version is at least 3.11.

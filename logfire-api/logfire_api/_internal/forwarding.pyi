@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from enum import Enum
 from logfire._internal.exporters.otlp import OTLPExporterHttpSession as OTLPExporterHttpSession
 from logfire._internal.main import Logfire as Logfire
+from logfire._internal.otel_logs import DEFAULT_LOGS_TIMEOUT as DEFAULT_LOGS_TIMEOUT
 from logfire._internal.server_response import install_logfire_response_hook as install_logfire_response_hook
 from logfire._internal.utils import suppress_instrumentation as suppress_instrumentation
 from logfire.types import ServerResponseCallback as ServerResponseCallback

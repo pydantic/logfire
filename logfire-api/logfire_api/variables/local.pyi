@@ -71,6 +71,7 @@ class LocalVariableProvider(VariableProvider):
 
         Raises:
             VariableNotFoundError: If the variable does not exist.
+            VariableAlreadyExistsError: If renaming to a name that already exists.
         """
     def delete_variable(self, name: str) -> None:
         """Delete a variable configuration.
