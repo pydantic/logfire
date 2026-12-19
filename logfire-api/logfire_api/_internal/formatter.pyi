@@ -1,6 +1,7 @@
 import ast
 import executing
 import types
+from ..types import MessageTemplate as MessageTemplate
 from .ast_utils import CallNodeFinder as CallNodeFinder, get_node_source_text as get_node_source_text
 from .scrubbing import BaseScrubber as BaseScrubber, MessageValueCleaner as MessageValueCleaner, NOOP_SCRUBBER as NOOP_SCRUBBER
 from .stack_info import warn_at_user_stacklevel as warn_at_user_stacklevel
@@ -22,13 +23,19 @@ class ArgChunk(TypedDict):
     v: str
     spec: NotRequired[str]
 
+class ValueChunk(TypedDict):
+    t: Literal['value']
+    source: str
+    value: Any
+    formatted: str | None
+
 class ChunksFormatter(Formatter):
-    def chunks(self, format_string: str, kwargs: dict[str, Any], *, scrubber: BaseScrubber, fstring_frame: types.FrameType | None = None) -> tuple[list[LiteralChunk | ArgChunk], dict[str, Any], str]: ...
+    def chunks(self, format_string: MessageTemplate, kwargs: dict[str, Any], *, scrubber: BaseScrubber, fstring_frame: types.FrameType | None = None) -> tuple[list[LiteralChunk | ArgChunk], dict[str, Any], str]: ...
 
 chunks_formatter: Incomplete
 
-def logfire_format(format_string: str, kwargs: dict[str, Any], scrubber: BaseScrubber) -> str: ...
-def logfire_format_with_magic(format_string: Any, kwargs: dict[str, Any], scrubber: BaseScrubber, fstring_frame: types.FrameType | None = None) -> tuple[str, dict[str, Any], str]: ...
+def logfire_format(format_string: MessageTemplate, kwargs: dict[str, Any], scrubber: BaseScrubber) -> str: ...
+def logfire_format_with_magic(format_string: MessageTemplate, kwargs: dict[str, Any], scrubber: BaseScrubber, fstring_frame: types.FrameType | None = None) -> tuple[str, dict[str, Any], str]: ...
 
 LOGFIRE_PACKAGE_DIR: Incomplete
 

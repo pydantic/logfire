@@ -1,5 +1,29 @@
 # Release Notes
 
+## [v6.3.0] (2026-12-19)
+
+* Support OpenTelemetry 1.46 and instrumentation 0.67 by @alexmojaki in [#3061](https://github.com/pydantic/logfire/pull/3061)
+* Support Python 3.14 template strings in formatter by @alexmojaki in [#1923](https://github.com/pydantic/logfire/pull/1923)
+* Fix FastAPI instrumentation at startup by @alexmojaki in [#3051](https://github.com/pydantic/logfire/pull/3051)
+* Support Python 3.15 by @alexmojaki in [#3062](https://github.com/pydantic/logfire/pull/3062)
+* Keep blank query params in HTTP span messages by @passionworkeer in [#3046](https://github.com/pydantic/logfire/pull/3046)
+* feat(anthropic): record gen_ai.usage.reasoning.output_tokens by @v0ropaev in [#3040](https://github.com/pydantic/logfire/pull/3040)
+* fix(variables): re-key renamed variable in LocalVariableProvider.update_variable by @Manoj7ar in [#3039](https://github.com/pydantic/logfire/pull/3039)
+* fix(datasets): JSON-serialize evaluator arguments in _serialize_evaluators by @Manoj7ar in [#3038](https://github.com/pydantic/logfire/pull/3038)
+* Set gen_ai.request parameters on OpenAI Agents generation spans by @basil-k-aji-dev in [#2973](https://github.com/pydantic/logfire/pull/2973)
+* Set gen_ai.operation.name on litellm chat spans by @basil-k-aji-dev in [#2977](https://github.com/pydantic/logfire/pull/2977)
+* fix(datasets): reject dataset names with a trailing newline by @passionworkeer in [#3035](https://github.com/pydantic/logfire/pull/3035)
+* Preserve query exceptions for malformed JSON error responses by @Sampsonyu in [#3032](https://github.com/pydantic/logfire/pull/3032)
+* fix(query_client): do not mutate the caller's headers dict by @passionworkeer in [#3031](https://github.com/pydantic/logfire/pull/3031)
+* Collapse single newlines and tabs when summarizing long SQL by @Nafay-0 in [#3029](https://github.com/pydantic/logfire/pull/3029)
+* fix(main): preserve console_log and otel_scope in with_trace_sample_rate by @passionworkeer in [#3024](https://github.com/pydantic/logfire/pull/3024)
+* Print console output that the output stream's encoding can't represent by @varunbhandarii in [#3021](https://github.com/pydantic/logfire/pull/3021)
+* Compute a timedelta min_timestamp in logfire.db_api when each query runs by @varunbhandarii in [#3023](https://github.com/pydantic/logfire/pull/3023)
+* Keep Fleet headers out of the config repr by @chrikrah in [#3050](https://github.com/pydantic/logfire/pull/3050)
+* Record a finish reason on OpenAI Responses output messages by @jaeminbird in [#2963](https://github.com/pydantic/logfire/pull/2963)
+* Convert content parts in OpenAI Responses function_call_output lists by @jaeminbird in [#3010](https://github.com/pydantic/logfire/pull/3010)
+* Indent details and tracebacks under nested spans in show-parents console style by @Nafay-0 in [#3064](https://github.com/pydantic/logfire/pull/3064)
+
 ## [v6.2.0] (2026-12-05)
 
 * Add asyncio instrumentation by @alexmojaki in [#2998](https://github.com/pydantic/logfire/pull/2998)
@@ -1602,3 +1626,4 @@ First release from new repo!
 [v6.0.1]: https://github.com/pydantic/logfire/compare/v6.0.0...v6.0.1
 [v6.1.0]: https://github.com/pydantic/logfire/compare/v6.0.1...v6.1.0
 [v6.2.0]: https://github.com/pydantic/logfire/compare/v6.1.0...v6.2.0
+[v6.3.0]: https://github.com/pydantic/logfire/compare/v6.2.0...v6.3.0

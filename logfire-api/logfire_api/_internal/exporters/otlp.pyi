@@ -9,9 +9,9 @@ from .wrapper import WrapperLogExporter as WrapperLogExporter, WrapperSpanExport
 from _typeshed import Incomplete
 from collections import deque
 from collections.abc import Mapping, Sequence
+from logfire._internal.otel_logs import LogRecordExportResult as LogRecordExportResult, ReadableLogRecord as ReadableLogRecord
 from logfire._internal.utils import handle_internal_errors as handle_internal_errors
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
-from opentelemetry.sdk._logs import ReadableLogRecord as ReadableLogRecord
 from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace.export import SpanExportResult
 from pathlib import Path
