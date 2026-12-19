@@ -7,7 +7,7 @@ description: "Step-by-step guide to configure Single Sign-On (SSO) for Logfire E
 
 Logfire Enterprise Cloud supports Single Sign-On (SSO) through Microsoft Entra ID, Okta, and Keycloak OIDC providers. Under the hood, Logfire uses [Dex](https://github.com/dexidp/dex), an open-source OIDC gateway.
 
-This guide uses **Microsoft Azure Entra ID** as an example, but the general steps (registering an OIDC app, obtaining a Client ID, Client Secret, and Issuer URL, then connecting it in Logfire) also apply to Okta and Keycloak.
+This guide uses **Microsoft Azure Entra ID** as an example, but the general steps (registering an OIDC app, obtaining a Client ID, Client Secret, and Issuer URL, then connecting it in Logfire) also apply to Keycloak. If you use Okta, follow [Set up Okta](#set-up-okta) in place of Steps 2 to 6.
 
 !!! note "Enterprise Cloud Required"
     SSO is available exclusively on the **Enterprise Cloud** plan. Ensure your organization has Enterprise Cloud enabled before proceeding. [Contact sales](mailto:sales@pydantic.dev) if you need to upgrade.
@@ -45,7 +45,7 @@ If you need a provider that is not listed here, contact [support@pydantic.dev](m
 1. Log in to Logfire and switch to your **Enterprise Cloud organization**.
 2. Go to **Settings** in the left-hand menu.
 3. Select **Single sign-on**.
-4. Note the **Redirect URI** shown. You will need this when configuring the Azure app.
+4. Click **Add identity provider**. Copy the **Redirect URI** that the dialog shows, for example `https://logfire-us.pydantic.dev/auth-api/callback`. You will need it when you configure the app in your identity provider.
 
 ---
 
@@ -101,6 +101,49 @@ A request will be sent to your Azure admin for approval. The Azure admin should 
 
 ---
 
+## Set up Okta
+
+Follow these steps in place of Steps 2 to 6 if your team signs in with Okta. You need admin access to the Okta Admin Console.
+
+### Create the app integration in Okta
+
+1. In the Okta Admin Console, go to **Applications → Applications** and click **Create App Integration**.
+2. Select **OIDC - OpenID Connect** as the sign-in method and **Web Application** as the application type. Click **Next**.
+3. Give the app a name, for example `Logfire`.
+4. Under **Grant type**, keep **Authorization Code** selected.
+5. Under **Sign-in redirect URIs**, paste the Redirect URI from Step 1.
+6. Under **Assignments**, select **Limit access to selected groups** and choose the groups that should use Logfire. Okta refuses sign-in for anyone who is not assigned to the app.
+7. Click **Save**. On the app's **General** tab, copy the **Client ID** and the **Client secret**.
+
+### Add the Okta provider in Logfire
+
+1. In Logfire, go to **Settings → Single sign-on** and click **Add identity provider**.
+2. Fill in the fields:
+    - **Provider name**: the name your team sees on the sign-in button, for example `Okta`.
+    - **OIDC provider type**: **Okta**.
+    - **Client ID** and **Client secret**: the values from the Okta app.
+    - **Issuer**: your Okta domain with `https://` and nothing after it, for example `https://example.okta.com`.
+3. Click **Add provider**.
+
+!!! warning "Enter the issuer exactly"
+    Logfire saves the issuer without checking it. A wrong issuer fails only when someone signs in. Do not add `/.well-known/openid-configuration`, and do not leave out `https://`.
+
+    If your Okta org uses a custom authorization server, its issuer ends in `/oauth2/<server-id>`. You can use that issuer instead, but you must then configure the groups claim on that authorization server. See [SSO group mappings](sso-group-mappings.md).
+
+### Sign in from the Okta dashboard
+
+By default, the app does not appear on your team's Okta dashboard. To add a tile that opens Logfire:
+
+1. On the app's **General** tab, find the **Login** section and click **Edit**.
+2. Set **Login initiated by** to **Either Okta or App**. With **App Only**, Okta shows no tile.
+3. Under **Application visibility**, make sure **Do not display application icon to users** is cleared.
+4. Set **Initiate login URI** to your organization's sign-in page, for example `https://logfire-us.pydantic.dev/login/{org-name}`.
+5. Click **Save**.
+
+The tile opens your organization's sign-in page, and the person clicks the Okta button there. To skip that click, the tile can open the direct sign-in URL of your provider, `https://logfire-us.pydantic.dev/auth/{provider-id}`. Logfire does not show the provider ID in Settings yet, so contact [Logfire support](mailto:support@pydantic.dev) to get it.
+
+---
+
 ## Step 7: Test the SSO Login
 
 1. Log out of Logfire.
@@ -114,7 +157,7 @@ A request will be sent to your Azure admin for approval. The Azure admin should 
     !!! tip "Which region?"
         The org admin who set up SSO will let your team know which region URL to use. SSO is configured in a specific region, so the regional URL is the canonical sign-in URL for your team.
 
-3. Click **Continue with Entra ID** and verify you can log in successfully with your corporate credentials.
+3. Click the button that shows your **Provider name**, for example **Okta**, and verify you can log in successfully with your corporate credentials.
 
 ---
 
@@ -124,6 +167,13 @@ A request will be sent to your Azure admin for approval. The Azure admin should 
 2. Navigate to **Settings** → **Invite Members**.
 3. Create an invite link (set it to never expire for convenience if you plan to share it in internal documentation).
 4. Share the **invite link** with your team. If users are not already authenticated, it will automatically redirect them to your SSO login page.
+
+Logfire creates a person's account the first time they sign in through SSO. Assigning someone to the app in your identity provider does not create an account by itself. The account then needs access to your organization, from an invite or from a [group mapping](sso-group-mappings.md).
+
+!!! warning "Group mappings override invites"
+    If your provider has group mappings, the mappings decide access each time a person signs in through SSO. A person who accepts an invite but is not in a mapped group loses access at their next SSO sign-in. See [SSO group mappings](sso-group-mappings.md).
+
+After sign-in, Logfire opens the person's default organization. If they have not chosen one, Logfire opens their personal organization, or the first organization they joined if they have no personal organization. To change it, the person opens the organization picker and clicks **Set as default** next to your organization.
 
 ---
 
@@ -150,6 +200,18 @@ Users who joined the organization before SSO was configured need to connect thei
 
 ---
 
+## Troubleshooting
+
+**The Okta tile does not appear on the Okta dashboard.** The app is set to **Login initiated by: App Only**, the icon is hidden, or the person is not assigned to the app. See [Sign in from the Okta dashboard](#sign-in-from-the-okta-dashboard).
+
+**Sign-in fails with an error right after the person clicks the provider button.** The issuer is often the cause. Open the provider in **Settings → Single sign-on**, click **Edit**, and correct the **Issuer**. For Okta it is `https://` followed by your Okta domain, with nothing after it. For Entra ID it is `https://login.microsoftonline.com/{tenant-id}/v2.0`.
+
+**A person signs in but lands in another organization, or Logfire asks them to create one.** Logfire opened their default organization, or they have no access to yours. Check **Organization settings → Members**. If they are not listed and your provider has group mappings, open **View sign-in diagnostics** for the provider. See [SSO group mappings](sso-group-mappings.md#troubleshooting).
+
+**A person lost access to the organization after an SSO sign-in.** A group mapping removed them because none of their groups matched. See [SSO group mappings](sso-group-mappings.md#troubleshooting).
+
+---
+
 ## Summary
 
 | Step | Action |
@@ -165,4 +227,4 @@ Users who joined the organization before SSO was configured need to connect thei
 
 ---
 
-**See also:** [Provision group access with SCIM](../scim-provisioning.md), the System for Cross-domain Identity Management standard your identity provider uses to synchronize group membership, and [Enterprise Plan Overview](../enterprise.md)
+**See also:** [SSO group mappings](sso-group-mappings.md), to give access from identity provider groups. [Provision group access with SCIM](../scim-provisioning.md), the System for Cross-domain Identity Management standard your identity provider uses to synchronize group membership, and [Enterprise Plan Overview](../enterprise.md)
