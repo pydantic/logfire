@@ -120,11 +120,27 @@ k8s_cluster:
 
 See [Collect more data from Kubernetes](../../how-to-guides/otel-collector/kubernetes-collect-more.md#enable-optional-diagnostic-metrics) for where receiver settings go in the Helm chart values.
 
-The templates page checks the data your project sent in the last hour. A template whose data Logfire has not seen shows **No data yet**. Point at the label to see which metric or setting is missing. A metric can also be missing because the cluster has nothing that reports it. For example, a cluster with no HorizontalPodAutoscaler sends no autoscaler metrics.
+The **New alert** page checks the data your project sent in the last hour. A template whose data Logfire has not seen shows **No data yet**. Point at the label to see which metric or setting is missing. A metric can also be missing because the cluster has nothing that reports it. For example, a cluster with no HorizontalPodAutoscaler sends no autoscaler metrics.
 
 ### Limits
 
 A template fires only on data that arrives. If a node leaves the cluster, or the Collector stops sending metrics, the rows for that node or cluster stop arriving. The alert then resolves, even if the problem continues.
+
+### More templates in Experimental
+
+Ten more templates watch nodes, resource usage, storage, and the Collector itself. They are Experimental, because the limit above affects them most. For example, **Node not ready** resolves when the node stops reporting, and **Kubernetes metrics stopped** can resolve while the metrics are still missing.
+
+To show them, open the **Early access** settings page, show the experimental features, and turn on **More Kubernetes alert templates**. The **Early access** page is available when your account belongs to an eligible organization, and on self-hosted deployments. The templates then appear in the same groups:
+
+| Group | Templates |
+|-------|-----------|
+| Pods & containers | Container memory near limit, Container CPU near limit |
+| Workloads | Job running too long |
+| Nodes | Node not ready, Node readiness flapping, Node memory high, Node disk nearly full |
+| Storage | Persistent volume filling up, Persistent volume inodes running out |
+| Collector | Kubernetes metrics stopped |
+
+Several of them read usage metrics from the `kubeletstats` receiver. The two persistent volume templates also need `volume` in its `metric_groups` and `k8s.volume.type` in its `extra_metadata_labels`. **No data yet** names what is missing for each template.
 
 ## Setting up
 
