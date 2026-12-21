@@ -794,6 +794,7 @@ def test_convert_chat_completions_file_parts_and_tool_content_list() -> None:
                 {'type': 'text', 'text': 'Summarize these.'},
                 {'type': 'file', 'file': {'file_data': 'data:application/pdf;base64,JVBER', 'filename': 'a.pdf'}},
                 {'type': 'file', 'file': {'file_id': 'file_123'}},
+                {'type': 'file', 'file': {'filename': 'missing-data.pdf'}},
             ],
         },
         {
@@ -811,6 +812,7 @@ def test_convert_chat_completions_file_parts_and_tool_content_list() -> None:
                 {'type': 'text', 'content': 'Summarize these.'},
                 {'type': 'blob', 'content': 'data:application/pdf;base64,JVBER', 'modality': 'document'},
                 {'type': 'file', 'file_id': 'file_123', 'modality': 'document'},
+                {'type': 'file', 'file': {'filename': 'missing-data.pdf'}},
             ],
         },
         {
