@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+import threading
 from collections.abc import Iterable, Mapping
 from platform import python_implementation
 from typing import TYPE_CHECKING, Literal, cast
@@ -198,15 +199,16 @@ def instrument_system_metrics(logfire_instance: Logfire, config: Config | None =
 
 
 def measure_simple_cpu_utilization(logfire_instance: Logfire):
-    # `psutil.cpu_percent()` measures since its previous call in the same thread, so its first call in the
-    # metric reader's thread would always return 0. Measure since the previous collection in any thread instead.
-    previous_cpu_times = psutil.cpu_times()._asdict()
+    # `psutil.cpu_percent()` measures since its previous call in the same thread, so its first call in a
+    # metric reader's thread would always return 0. Make the first collection in each thread measure since now instead.
+    initial_cpu_times = psutil.cpu_times()._asdict()
+    # Kept per thread because metric readers collect in their own threads and mustn't shorten each other's intervals.
+    previous = threading.local()
 
     def callback(_options: CallbackOptions) -> Iterable[Observation]:
-        nonlocal previous_cpu_times
         cpu_times = psutil.cpu_times()._asdict()
-        utilization = cpu_busy_fraction(previous_cpu_times, cpu_times)
-        previous_cpu_times = cpu_times
+        utilization = cpu_busy_fraction(getattr(previous, 'cpu_times', initial_cpu_times), cpu_times)
+        previous.cpu_times = cpu_times
         yield Observation(utilization)
 
     logfire_instance.metric_gauge_callback(

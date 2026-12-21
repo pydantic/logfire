@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import threading
-import time
-from typing import Any
+from concurrent.futures import ThreadPoolExecutor
 
 import psutil
 import pytest
@@ -100,25 +98,32 @@ def test_measure_process_runtime_cpu_utilization(metrics_reader: InMemoryMetricR
     assert get_collected_metric_names(metrics_reader) == ['process.runtime.cpython.cpu.utilization']
 
 
-def test_simple_cpu_utilization_first_collection_in_another_thread(metrics_reader: InMemoryMetricReader) -> None:
-    # Periodic metric readers collect in their own thread, where `psutil.cpu_percent()` has never been called before.
+def test_simple_cpu_utilization_in_metric_reader_threads(
+    metrics_reader: InMemoryMetricReader, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each metric reader collects in its own thread and should measure since its own previous collection."""
+    real_cpu_times = psutil.cpu_times()
+
+    def set_cpu_times(user: float, idle: float) -> None:
+        fields = {**dict.fromkeys(real_cpu_times._fields, 0.0), 'user': user, 'idle': idle}
+        monkeypatch.setattr(psutil, 'cpu_times', lambda: real_cpu_times._replace(**fields))
+
+    def collect() -> float:
+        [metric] = get_collected_metrics(metrics_reader)
+        assert metric['name'] == 'system.cpu.simple_utilization'
+        [data_point] = metric['data']['data_points']
+        return data_point['value']
+
+    set_cpu_times(user=0, idle=0)
     logfire.instrument_system_metrics({'system.cpu.simple_utilization': None}, base=None)
     try:
-        end = time.perf_counter() + 0.2
-        while time.perf_counter() < end:  # Keep a CPU busy so that the utilization can't be 0
-            pass
-
-        collected: list[Any] = []
-        thread = threading.Thread(target=lambda: collected.extend(get_collected_metrics(metrics_reader)))
-        thread.start()
-        thread.join()
+        with ThreadPoolExecutor(1) as reader1, ThreadPoolExecutor(1) as reader2:
+            set_cpu_times(user=1, idle=3)
+            assert [reader.submit(collect).result() for reader in (reader1, reader2)] == [0.25, 0.25]
+            set_cpu_times(user=4, idle=4)
+            assert [reader.submit(collect).result() for reader in (reader1, reader2)] == [0.75, 0.75]
     finally:
         SystemMetricsInstrumentor().uninstrument()
-
-    [metric] = collected
-    assert metric['name'] == 'system.cpu.simple_utilization'
-    [data_point] = metric['data']['data_points']
-    assert 0 < data_point['value'] <= 1
 
 
 def test_cpu_busy_fraction() -> None:
