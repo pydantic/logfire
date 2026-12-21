@@ -272,7 +272,8 @@ def request_handler(request: httpx2.Request) -> httpx2.Response:
                     object='text_completion',
                 ),
             ]
-            if (json_body.get('stream_options') or {}).get('include_usage'):
+            stream_options = json_body.get('stream_options')
+            if stream_options and stream_options.get('include_usage'):
                 # Requested usage arrives in a final chunk without choices.
                 completion_chunks.append(
                     completion.Completion(
