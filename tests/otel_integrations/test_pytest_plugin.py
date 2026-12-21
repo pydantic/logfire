@@ -94,6 +94,9 @@ def pytest_sessionfinish(session, exitstatus):
     yield
     # Now capture all spans including the session span
     spans_data = _exporter.exported_spans_as_dict()
+    descriptions = {span.context.span_id: span.status.description for span in _exporter.exported_spans}
+    for span_data in spans_data:
+        span_data["status_description"] = descriptions[span_data["context"]["span_id"]]
     worker_id = os.environ.get("PYTEST_XDIST_WORKER")
     filename = f"spans_{worker_id}.json" if worker_id else "spans.json"
     with open(filename, "w") as f:
@@ -488,10 +491,33 @@ def test_fixture_errors_record_failure(logfire_pytester: pytest.Pytester):
         test_span = find_span_by_pattern(spans, f'::{name}')
         assert test_span is not None, f'{name} span not found'
         assert test_span['attributes']['test.outcome'] == 'failed'
+        assert test_span['status_description'] == f'RuntimeError: {message}'
         exception_events = [e for e in test_span.get('events', []) if e.get('name') == 'exception']
         assert [
             (e['attributes']['exception.type'], e['attributes']['exception.message']) for e in exception_events
         ] == [('RuntimeError', message)]
+
+
+def test_teardown_error_after_failed_test_keeps_status(logfire_pytester: pytest.Pytester):
+    """When a test and its teardown both fail, the span status should describe the failure of the test itself."""
+    logfire_pytester.makepyfile("""
+        import pytest
+
+        @pytest.fixture
+        def broken_teardown():
+            yield
+            raise RuntimeError("teardown failed")
+
+        def test_failure(broken_teardown):
+            raise ValueError("test failed")
+    """)
+    result = logfire_pytester.runpytest_subprocess('-p', 'no:django', '-p', 'no:pretty', '--logfire')
+    result.assert_outcomes(failed=1, errors=1)
+
+    test_span = find_span_by_pattern(load_spans(logfire_pytester), '::test_failure')
+    assert test_span is not None, 'Test span not found'
+    assert test_span['status_description'] == 'ValueError: test failed'
+    assert [e['attributes']['exception.message'] for e in test_span['events']] == ['test failed', 'teardown failed']
 
 
 def test_xfail_test(logfire_pytester: pytest.Pytester):

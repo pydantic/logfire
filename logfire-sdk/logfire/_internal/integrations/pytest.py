@@ -25,6 +25,7 @@ try:
     _CONFIG_KEY: pytest.StashKey[LogfirePluginConfig] = pytest.StashKey()
     _SESSION_SPAN_KEY: pytest.StashKey[LogfireSpan] = pytest.StashKey()
     _SPAN_KEY: pytest.StashKey[Any] = pytest.StashKey()  # Stores OTel span
+    _FAILED_KEY: pytest.StashKey[bool] = pytest.StashKey()  # Whether the last recorded phase of the test failed
     _CONTEXT_TOKEN_KEY: pytest.StashKey[Any] = pytest.StashKey()  # Stores context token from TRACEPARENT
 except ImportError:  # pragma: no cover
     pass
@@ -450,11 +451,16 @@ def pytest_runtest_makereport(
     if report.when == 'call':
         span.set_attribute('test.duration_ms', report.duration * 1000)
 
-    if report.failed:
+    # If the teardown fails after the test already failed, the status should still describe the test's own failure.
+    already_failed = report.when == 'teardown' and item.stash.get(_FAILED_KEY, False)
+    item.stash[_FAILED_KEY] = report.failed
+
+    if report.failed and not already_failed:
         span.set_status(
             StatusCode.ERROR,
             f'{call.excinfo.typename}: {call.excinfo.value}' if call.excinfo else 'Test failed',  # pragma: no branch
         )
+    if report.failed:
         # Record exception details
         if call.excinfo and call.excinfo.value:  # pragma: no branch
             # Branch coverage: excinfo.value is always present for failed tests in normal pytest execution
