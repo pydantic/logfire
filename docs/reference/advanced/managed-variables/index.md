@@ -1,3 +1,7 @@
+---
+description: "Change prompts and other config without redeploying: Pydantic Logfire managed variables roll out versions to chosen users and show in each trace which one ran."
+---
+
 # Managed Variables
 
 Managed variables let you define and reference configuration in your code, but control the runtime values from the Logfire UI without redeploying.
