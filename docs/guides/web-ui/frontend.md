@@ -37,12 +37,13 @@ The page organizes browser activity across five default tabs (with an optional *
 - **Errors**: Charts error trends with release markers and groups browser errors and failed requests in **Top errors**, marking errors new in a release and letting you toggle SDK-internal errors. Select a row to inspect breakdowns, the latest stack trace, and individual occurrences in [Live view](live.md). A row can include errors with different causes. The error details show **View issue** only when Logfire matches the error to an existing [issue](issues.md) (a group of the same error tracked over time).
 - **[Session replays](session-replays.md)** (Beta): Plays back recorded browser sessions next to their requests, errors, and traces. You need to add the session replay package to your application before recordings appear. **Overview** and **Errors** also show related recorded sessions when you narrow the view.
 
+To see your original files and lines in minified JavaScript stack traces, upload your [browser source maps](../../how-to-guides/browser-source-maps.md) (Beta). Logfire can then also group repeats of the same exception into an [issue](issues.md).
+
 ## Early access features
 
 Some frontend capabilities are in early access and require an opt-in under **Settings → Early access** (available when your account belongs to an eligible organization or on self-hosted deployments; choices apply to your account in that browser):
 
 - **Content Security Policy (CSP) violations** (Early access, Logfire Cloud only): Adds the **Security** tab to inspect browser CSP violation reports and configure report-only or enforced reporting headers. Enable **Frontend Content Security Policy violations** in Early access.
-- **[Browser source maps](../../how-to-guides/browser-source-maps.md)** (Early access): Resolves minified JavaScript stack traces back to original source files and lines when Logfire receives the exception, so a resolved exception can group into an [issue](issues.md). Enable **Browser source maps** under **Observability** in **Settings → Early access**.
 
 ## Verify browser data
 
