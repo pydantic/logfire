@@ -190,7 +190,7 @@ Claim values must match exactly. Every policy must pin at least one claim beside
 | GitLab (`gitlab`) | `namespace_id`, `project_id` | The issuer is `https://gitlab.com`, or your own URL for self-managed GitLab. |
 | AWS (`aws`) | Any claim, such as `role_arn` or `account_id` | Uses AWS IAM outbound identity federation. The issuer URL is specific to your AWS account. |
 | Google Cloud (`gcp`) | `sub` | The token must have `email_verified: true`. |
-| SPIFFE (`spiffe`) | `sub`, a SPIFFE ID | The JWT-SVID (the SPIFFE identity token) may live at most 1 hour. Through the API, set `allowed_algorithms` to the algorithm your SPIRE server signs with, usually `["ES256"]`. |
+| SPIFFE (`spiffe`) | `sub`, a SPIFFE ID | The JWT-SVID (the SPIFFE identity token) may live at most 1 hour. A default SPIRE server signs with ES384. Through the API, set `allowed_algorithms` to `["ES256", "ES384"]`. |
 | Any OIDC issuer | Any claim | Logfire finds the signing keys through OpenID discovery, so the issuer must serve it over public HTTPS. Use this for Kubernetes clusters. |
 
 SPIFFE (Secure Production Identity Framework for Everyone) is in early access. If the form does not offer it, create the policy with the API.
