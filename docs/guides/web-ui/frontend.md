@@ -42,7 +42,7 @@ Some frontend capabilities are in early access and require an opt-in under **Set
 
 - **[Session Replay](session-replays.md)** (Early access): Adds the **Session Replay** tab and shows related recorded sessions on **Overview** and **Errors** when you narrow the view.
 - **Content Security Policy (CSP) violations** (Early access, Logfire Cloud only): Adds the **Security** tab to inspect browser CSP violation reports and configure report-only or enforced reporting headers. Enable **Frontend Content Security Policy violations** in Early access.
-- **[Browser source maps](../../how-to-guides/browser-source-maps.md)** (Early access): Resolves minified JavaScript stack traces back to original source files and lines at ingest, so a resolved exception can group into an [issue](issues.md). Enable **Browser source maps** under **Observability** in **Settings → Early access**.
+- **[Browser source maps](../../how-to-guides/browser-source-maps.md)** (Early access): Resolves minified JavaScript stack traces back to original source files and lines when Logfire receives the exception, so a resolved exception can group into an [issue](issues.md). Enable **Browser source maps** under **Observability** in **Settings → Early access**.
 
 ## Verify browser data
 

@@ -20,7 +20,7 @@ Each link says why it's here.
 4. **[Monitor your frontend](../guides/web-ui/frontend.md)**: see page loads, Core Web Vitals (loading, responsiveness, and visual stability), slow API calls, heavy resources, and browser errors across real user traffic.
 
 !!! note "Session replay"
-    [Session replay](../guides/web-ui/session-replays.md) is in early access. [Contact Pydantic](https://pydantic.dev/contact) if you are interested in session replay.
+    [Session replay](../guides/web-ui/session-replays.md) is in early access. On the Growth and Enterprise plans, turn on **Session replays** under **Settings → Early access**. On the Team plan, [contact Pydantic](https://pydantic.dev/contact).
 
 ## No code required
 
