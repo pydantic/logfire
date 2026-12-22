@@ -4,19 +4,19 @@ description: "Replay a user's browser session alongside navigation, network, con
 ---
 # Session Replay
 
-Use <OpenInLogfire path="frontend/session-replays" variant="inline" label="Session Replay" /> to reproduce what a user saw, then connect the recording to browser errors, failed requests, and the matching Logfire spans.
+Use <OpenInLogfire path="frontend/session-replays" variant="inline" label="Session replays" /> to reproduce what a user saw, then connect the recording to browser errors, failed requests, and the matching Logfire spans.
 
 A session replay records changes to the page's document structure and user interactions. Logfire reconstructs those events in a player. It does not store a video stream.
 
-!!! note "Early access"
+!!! note "Beta"
 
-    Session Replay is in early access. On the Growth and Enterprise plans, turn on **Session replays** under **Settings → Early access**. On the Team plan, [contact Pydantic](https://pydantic.dev/contact).
+    Session Replay is in beta and available on every plan. Its features and settings can change between releases.
 
 {{ video("e49bf181d6a087689147e170f104b86a") }}
 
 ## Record sessions
 
-1. Open **Frontend → Session Replay** in your project and select **Set up**. Create a frontend application or select an existing application.
+1. Open **Frontend → Session replays** in your project and select **Set up**. Create a frontend application or select an existing application.
 2. Copy the generated browser setup, including the frontend application token and regional trace URL, into your application. Use the generated values, not placeholders or a regular Logfire write token.
 3. Install the optional `@pydantic/logfire-session-replay` package.
 4. Follow the [Session Replay setup](https://pydantic.dev/docs/logfire/instrument/typescript/packages/browser/#session-replay) to load the recorder and configure the replay endpoint.
@@ -41,7 +41,7 @@ The event rows are synchronized with playback. Select an activity, network reque
 
 ## Verify a recording
 
-After using the instrumented application, open **Frontend → Session Replay** and include the session's start time in the selected range. You should see the entry page and activity counts. Open the row and confirm that playback and the activity list advance together.
+After using the instrumented application, open **Frontend → Session replays** and include the session's start time in the selected range. You should see the entry page and activity counts. Open the row and confirm that playback and the activity list advance together.
 
 ## Fix missing or incomplete recordings
 
