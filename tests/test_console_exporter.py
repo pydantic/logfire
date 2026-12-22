@@ -1022,6 +1022,18 @@ def test_exception(exporter: TestExporter) -> None:
     ]
 
 
+def test_colored_output_recovers_from_encoding_error(exporter: TestExporter) -> None:
+    logfire.info('before')
+    logfire.info('check ✓ test')
+    logfire.info('after')
+
+    buffer = io.BytesIO()
+    out = io.TextIOWrapper(buffer, encoding='cp1252')
+    SimpleConsoleSpanExporter(output=out, colors='always', include_timestamp=False).export(exporter.exported_spans)
+    out.flush()
+    assert buffer.getvalue().decode('cp1252').splitlines() == ['before', r'check \u2713 test', 'after']
+
+
 def test_output_encoding_cannot_represent_text(exporter: TestExporter) -> None:
     try:
         1 / 0  # type: ignore
