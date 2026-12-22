@@ -182,4 +182,8 @@ HTTP_CONNECT_TIMEOUT = 3
 ATTRIBUTES_EXCEPTION_FINGERPRINT_KEY = 'logfire.exception.fingerprint'
 
 ATTRIBUTES_EXCEPTION_ISSUE_KEY = 'logfire.exception.issue'
-"""Set to `False` when an exception callback sets `create_issue = False`, so the backend does not create an issue."""
+"""Set to `False` when an exception callback sets `create_issue = False`, so the backend does not create an issue.
+
+The backend ignores it when the span also has `logfire.exception.fingerprint`.
+So another exception on the same span can still create an issue.
+"""
