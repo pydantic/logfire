@@ -29,21 +29,16 @@ To rename or delete an application, inspect its usage, or issue and revoke token
 
 Select a time range and environment, and when a project has several frontend applications, choose one application or keep **All applications** selected. You can filter the page by **Domain**, **Page**, **Version**, and **Country**.
 
-The page organizes browser activity across five default tabs (with an optional **Security** tab available through Early access) and links to the underlying spans (single operations with a start time and duration) and traces (the full journey of a request) in [Live view](live.md):
+The page organizes browser activity across the tabs below and links to the underlying spans (single operations with a start time and duration) and traces (the full journey of a request) in [Live view](live.md):
 
 - **Overview**: Summarizes **Page loads**, **p75 load**, **JS errors** (JavaScript errors), and Core Web Vitals at the 75th percentile (p75, meaning 75% of observations are at or below the displayed value). When you select one application, **Versions** compares sessions, Web Vitals, and errors across releases. Overview also shows **Main thread** blocking from Long Animation Frames and the scripts behind it, which pages, domains, countries, or scripts drag down a Core Web Vital, **Top pages**, and breakdowns by domain, country, browser, and operating system.
 - **Web Vitals**: Tracks Core Web Vitals: Largest Contentful Paint (LCP), Interaction to Next Paint (INP), and Cumulative Layout Shift (CLS), alongside page-load diagnostic metrics First Contentful Paint (FCP) and Time to First Byte (TTFB). Switch between **p75**, **p90**, **p95**, and **p99**, inspect trends over time, see **What's slow** element and interaction attribution, and compare vitals per page.
 - **Requests**: Splits browser network traffic into **API calls** (`fetch` and `XMLHttpRequest`) and **Resources** (scripts, stylesheets, images, and other assets). In **API calls**, review call volume, failure rate (separating server and connection failures from 4xx responses), and p75 latency, and sort by **Latency** to find slow endpoints. In **Resources**, review load counts, **Total body size**, **p75 load**, **Largest response**, and size changes across releases, and sort by **Total body size** to find the heaviest assets.
 - **Errors**: Charts error trends with release markers and groups browser errors and failed requests in **Top errors**, marking errors new in a release and letting you toggle SDK-internal errors. Select a row to inspect breakdowns, the latest stack trace, and individual occurrences in [Live view](live.md). A row can include errors with different causes. The error details show **View issue** only when Logfire matches the error to an existing [issue](issues.md) (a group of the same error tracked over time).
+- **Security** (Beta, Logfire Cloud only): Groups the reports that browsers send when your Content Security Policy (CSP, the rules for which scripts, images, and other resources a page can load) blocks or would block a resource. If no reports have arrived yet, the tab shows how to add reporting to your policy. Start with a report-only policy, which blocks nothing, before you enforce it. Select a violation to see its latest reports. If a violation is harmless, select **Mark as expected** to hide it by default for everyone in the project. Alerts on those reports still fire.
 - **[Session replays](session-replays.md)** (Beta): Plays back recorded browser sessions next to their requests, errors, and traces. You need to add the session replay package to your application before recordings appear. **Overview** and **Errors** also show related recorded sessions when you narrow the view.
 
 To see your original files and lines in minified JavaScript stack traces, upload your [browser source maps](../../how-to-guides/browser-source-maps.md) (Beta). Logfire can then also group repeats of the same exception into an [issue](issues.md).
-
-## Early access features
-
-Some frontend capabilities are in early access and require an opt-in under **Settings → Early access** (available when your account belongs to an eligible organization or on self-hosted deployments; choices apply to your account in that browser):
-
-- **Content Security Policy (CSP) violations** (Early access, Logfire Cloud only): Adds the **Security** tab to inspect browser CSP violation reports and configure report-only or enforced reporting headers. Enable **Frontend Content Security Policy violations** in Early access.
 
 ## Verify browser data
 
