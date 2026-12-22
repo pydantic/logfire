@@ -38,11 +38,11 @@ The page organizes browser activity across four default tabs (with optional **Se
 
 ## Early access features
 
-Some frontend capabilities remain in Early Access or Experimental and require an opt-in under **Settings → Early access** (available when your account belongs to an eligible organization or on self-hosted deployments; choices apply to your account in that browser):
+Some frontend capabilities are in early access and require an opt-in under **Settings → Early access** (available when your account belongs to an eligible organization or on self-hosted deployments; choices apply to your account in that browser):
 
 - **[Session Replay](session-replays.md)** (Early access): Adds the **Session Replay** tab and shows related recorded sessions on **Overview** and **Errors** when you narrow the view.
 - **Content Security Policy (CSP) violations** (Early access, Logfire Cloud only): Adds the **Security** tab to inspect browser CSP violation reports and configure report-only or enforced reporting headers. Enable **Frontend Content Security Policy violations** in Early access.
-- **[Browser source maps](../../how-to-guides/browser-source-maps.md)** (Experimental): Resolves minified JavaScript stack traces back to original source files and lines at ingest. Enable **Browser source maps** in the experimental section of **Settings → Early access** (select the flask icon next to the heading).
+- **[Browser source maps](../../how-to-guides/browser-source-maps.md)** (Early access): Resolves minified JavaScript stack traces back to original source files and lines at ingest, so a resolved exception can group into an [issue](issues.md). Enable **Browser source maps** under **Observability** in **Settings → Early access**.
 
 ## Verify browser data
 
