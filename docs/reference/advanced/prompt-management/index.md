@@ -60,7 +60,7 @@ The variable name is `prompt__` followed by the prompt's slug (the short name in
     pip install 'logfire[variables]'
     ```
 
-2. In your project, open **Settings > API Keys** and create an API key with the `project:read_variables` scope (permission). Set it in the `LOGFIRE_API_KEY` environment variable. This key is different from the write token (`LOGFIRE_TOKEN`) that sends traces.
+2. In your project, open **Settings > API Keys** and create an API key with the `project:read_variables` scope (permission). Set it in the `LOGFIRE_API_KEY` environment variable. To also send traces, set a write token in `LOGFIRE_TOKEN`: a key with only this scope cannot send them. If your application only reads prompts, call `logfire.configure(send_to_logfire=False)`.
 
 3. Read the prompt and fill in its `{{...}}` placeholders. This example is for a prompt with the text `Write a welcome email to {{customer_name}}.`:
 
@@ -83,7 +83,9 @@ The variable name is `prompt__` followed by the prompt's slug (the short name in
         inputs_type=WelcomeEmailInputs,
     )
 
-    prompt = welcome_email.get(WelcomeEmailInputs(customer_name='Taylor')).value
+    with welcome_email.get(WelcomeEmailInputs(customer_name='Taylor')) as resolved:
+        prompt = resolved.value
+        # Call your model here, so its traces record which prompt version it used.
     ```
 
 Your application gets the `default` text if it cannot read the prompt from Logfire. For a prompt without placeholders, use `logfire.var(name='prompt__welcome_email', type=str, default='...')` and call `.get()` with no inputs.

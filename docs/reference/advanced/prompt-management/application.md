@@ -39,9 +39,11 @@ Install the variables extra in applications that fetch prompt variables:
 pip install 'logfire[variables]'
 ```
 
-Create an API key with the `project:read_variables` scope (permission), and set it
-in the `LOGFIRE_API_KEY` environment variable. The write token (`LOGFIRE_TOKEN`)
-sends traces and cannot read prompts.
+In your project, open **Settings > API Keys** and create an API key with the
+`project:read_variables` scope (permission). Set it in the `LOGFIRE_API_KEY`
+environment variable. To also send traces, set a write token in `LOGFIRE_TOKEN`: a
+key with only this scope cannot send them. If your application only reads prompts,
+call `logfire.configure(send_to_logfire=False)`.
 
 For prompts with runtime `{{...}}` inputs, prefer `logfire.template_var(...)`.
 It resolves the prompt variable, expands `@{...}@` composition references,

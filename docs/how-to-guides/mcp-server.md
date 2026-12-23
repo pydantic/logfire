@@ -492,6 +492,7 @@ The table below lists the full tool set for the `/mcp` endpoint.
 | Notification schedules | Create and manage schedule windows that gate alert notification delivery. | `schedule_create`, `schedule_list`, `schedule_get`, `schedule_update`, `schedule_delete` |
 | Issue tracking | List tracked exception issues and triage them by state. | `issue_list`, `issue_set_states` |
 | Managed variables (feature flags) | Create and manage variables, versions, labels, and rollout behavior. | `variable_list`, `variable_get`, `variable_resolve`, `variable_manage`, `variable_delete` |
+| Managed prompts | Create and manage [prompts](../reference/advanced/prompt-management/index.md), their versions, and their test settings. | `prompt_list`, `prompt_get`, `prompt_create`, `prompt_update`, `prompt_create_version`, `prompt_list_versions`, `prompt_get_version`, `prompt_get_settings`, `prompt_update_settings`, `prompt_preview`, `prompt_delete` |
 | Local development bootstrap | Create a local dev session (including token/env setup) for sending telemetry. | `local_dev_session` |
 
 ### Managed variable tools
@@ -505,6 +506,9 @@ dispatch parameter:
 - `variable_delete` performs the destructive operations, selected with its `target` parameter:
   `variable` (the whole variable, the default), `version` (a single version), or `label` (a label,
   leaving its versions intact).
+
+To create a prompt, use `prompt_create` and then `prompt_create_version` to save its text.
+`variable_manage` rejects names that start with `prompt__`, because they are reserved for prompts.
 
 Keeping the destructive operations in their own tool lets clients rely on the `destructiveHint`
 annotation, which agents use to decide when to ask for confirmation.
