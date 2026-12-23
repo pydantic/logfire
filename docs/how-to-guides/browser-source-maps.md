@@ -1,6 +1,6 @@
 ---
 title: "Pydantic Logfire: Browser Source Maps"
-description: "Upload source maps from CI so Logfire shows browser exceptions with your original file, function and line instead of minified code."
+description: "Upload source maps from CI so Logfire shows browser exceptions with your original file and line instead of minified code."
 ---
 
 # Browser source maps
@@ -8,7 +8,7 @@ description: "Upload source maps from CI so Logfire shows browser exceptions wit
 !!! info "Beta"
     Browser source maps are in beta. The behavior on this page can change.
 
-Upload your source maps from CI, and Logfire shows browser exceptions with your original file and line instead of minified code, and your original function names when the map lists them. When [Error Tracking](../guides/web-ui/issues.md#enable-error-tracking) is on for the project, an exception whose stack resolves also groups with the other occurrences of the same error into one issue.
+Upload your source maps from CI, and Logfire shows browser exceptions with your original file and line instead of minified code, and your original function names when the map lists them in its `names` field. When [Error Tracking](../guides/web-ui/issues.md#enable-error-tracking) is on for the project, an exception whose stack resolves also groups with the other occurrences of the same error into one issue.
 
 Production JavaScript is usually *minified*: the bundler (the build tool that combines your code into a few files, such as Vite, webpack or Turbopack) renames functions and puts the code on a few long lines. A stack trace from a minified bundle points at `index-a1b2.js:1:48213`, which tells you little. A *source map* is a JSON file that the bundler writes next to each bundle. It maps every position in the minified file back to the original file, line and function.
 
