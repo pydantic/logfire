@@ -191,7 +191,9 @@ class TailSamplingProcessor(WrapperSpanProcessor):
             if span.context:  # pragma: no branch
                 trace_id = span.context.trace_id
                 # If span.parent is None, it's the root span of a trace.
-                if span.parent is None:
+                # A remote parent means this is the first local span of a distributed trace,
+                # so buffer the local part of the trace starting here.
+                if span.parent is None or span.parent.is_remote:
                     self.traces[trace_id] = TraceBuffer(started=[], ended=[], first_span=span)
 
                 buffer = self.traces.get(trace_id)

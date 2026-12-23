@@ -10,6 +10,7 @@ from opentelemetry.context import Context
 from opentelemetry.sdk.trace import ReadableSpan, Span, SpanProcessor, TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.sampling import ALWAYS_OFF, ALWAYS_ON, Sampler, SamplingResult
+from opentelemetry.trace import NonRecordingSpan, SpanContext, TraceFlags, TraceState, set_span_in_context
 
 import logfire
 from logfire._internal.constants import LEVEL_NUMBERS
@@ -786,3 +787,37 @@ def test_late_span_can_still_sample_trace_after_root_ends():
     child.end()
 
     assert collector.names == ['root', 'child']
+
+
+@pytest.mark.parametrize('remote_parent', [False, True])
+def test_local_root_with_remote_parent(remote_parent: bool):
+    """Tail sampling must buffer the local part of a distributed trace."""
+    callback_calls: list[str] = []
+
+    def get_tail_sample_rate(span_info: TailSamplingSpanInfo) -> float:
+        callback_calls.append(span_info.span.name)
+        return 0.0
+
+    collector = _NameCollector()
+    processor = TailSamplingProcessor(collector, get_tail_sample_rate=get_tail_sample_rate)
+    provider = TracerProvider()
+    provider.add_span_processor(processor)
+    tracer = provider.get_tracer('test')
+
+    parent_context = None
+    if remote_parent:
+        remote_span_context = SpanContext(
+            trace_id=12345,
+            span_id=67890,
+            is_remote=True,
+            trace_flags=TraceFlags(TraceFlags.SAMPLED),
+            trace_state=TraceState(),
+        )
+        parent_context = set_span_in_context(NonRecordingSpan(remote_span_context))
+
+    with tracer.start_as_current_span('local-root', context=parent_context):
+        with tracer.start_as_current_span('child'):
+            pass
+
+    assert callback_calls, 'tail sampling callback was never called'
+    assert collector.names == []
