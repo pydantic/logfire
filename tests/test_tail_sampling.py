@@ -874,3 +874,30 @@ def test_remote_parent_siblings_share_buffer_and_sampling_decision():
     k3 = tracer_keep.start_span('sibling-3', context=remote_ctx)
     k3.end()
     assert collector_keep.names == ['sibling-1', 'sibling-2', 'sibling-3']
+
+
+def test_sampled_traces_cache_evicts_oldest_trace_id():
+    """The sampled-trace cache stays bounded by evicting the oldest trace ID."""
+    collector = _NameCollector()
+    processor = TailSamplingProcessor(collector, get_tail_sample_rate=lambda info: 1.0)
+    processor._max_sampled_traces = 2  # pyright: ignore[reportPrivateUsage]
+    provider = TracerProvider()
+    provider.add_span_processor(processor)
+    tracer = provider.get_tracer('test')
+
+    for i in range(1, 4):
+        remote_ctx = set_span_in_context(
+            NonRecordingSpan(
+                SpanContext(
+                    trace_id=i,
+                    span_id=i,
+                    is_remote=True,
+                    trace_flags=TraceFlags(TraceFlags.SAMPLED),
+                    trace_state=TraceState(),
+                )
+            )
+        )
+        with tracer.start_as_current_span(f'span-{i}', context=remote_ctx):
+            pass
+
+    assert list(processor._sampled_traces) == [2, 3]  # pyright: ignore[reportPrivateUsage]
