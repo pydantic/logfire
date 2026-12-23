@@ -38,7 +38,7 @@ The page organizes browser activity across the tabs below and links to the under
 - **Security** (Beta, Logfire Cloud only): Groups the reports that browsers send when your Content Security Policy (CSP, the rules for which scripts, images, and other resources a page can load) blocks or would block a resource. If no reports have arrived yet, the tab shows how to add reporting to your policy. Start with a report-only policy, which blocks nothing, before you enforce it. Select a violation to see its latest reports. If a violation is harmless, select **Mark as expected** to hide it by default for everyone in the project. Alerts on those reports still fire.
 - **[Session replays](session-replays.md)** (Beta): Plays back recorded browser sessions next to their requests, errors, and traces. You need to add the session replay package to your application before recordings appear. **Overview** and **Errors** also show related recorded sessions when you narrow the view.
 
-To see your original files and lines in minified JavaScript stack traces, upload your [browser source maps](../../how-to-guides/browser-source-maps.md) (Beta). Logfire can then also group repeats of the same exception into an [issue](issues.md).
+To see your original files and lines in minified JavaScript stack traces, upload your [browser source maps](../../how-to-guides/browser-source-maps.md) (Beta). When [Error Tracking](issues.md#enable-error-tracking) is on, Logfire can also group repeats of the same exception into an [issue](issues.md).
 
 ## Verify browser data
 
