@@ -39,6 +39,10 @@ Install the variables extra in applications that fetch prompt variables:
 pip install 'logfire[variables]'
 ```
 
+Create an API key with the `project:read_variables` scope (permission), and set it
+in the `LOGFIRE_API_KEY` environment variable. The write token (`LOGFIRE_TOKEN`)
+sends traces and cannot read prompts.
+
 For prompts with runtime `{{...}}` inputs, prefer `logfire.template_var(...)`.
 It resolves the prompt variable, expands `@{...}@` composition references,
 renders the remaining Handlebars template with your typed inputs, and returns

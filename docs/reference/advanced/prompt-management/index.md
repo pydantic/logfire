@@ -48,6 +48,50 @@ flowchart LR
 - You **promote** a version by pointing a label (for example, `production`) at it on the Managed Variables page for that prompt.
 - Your **application fetches and renders** the prompt through the Logfire SDK, using labels or rollout targeting to select the served version.
 
+## Read a prompt from your code
+
+Each prompt is stored as a [managed variable](../managed-variables/index.md): a value that you edit in Logfire and your application reads while it runs. The Logfire SDK (the Python package you install) reads a prompt with the same functions that it uses for any other managed variable, so there is no separate prompt function to look for.
+
+The variable name is `prompt__` followed by the prompt's slug (the short name in the prompt's URL), with each hyphen changed to an underscore. A prompt with the slug `welcome-email` has the variable name `prompt__welcome_email`.
+
+1. Install the SDK with its variables support:
+
+    ```bash
+    pip install 'logfire[variables]'
+    ```
+
+2. In your project, open **Settings > API Keys** and create an API key with the `project:read_variables` scope (permission). Set it in the `LOGFIRE_API_KEY` environment variable. This key is different from the write token (`LOGFIRE_TOKEN`) that sends traces.
+
+3. Read the prompt and fill in its `{{...}}` placeholders. This example is for a prompt with the text `Write a welcome email to {{customer_name}}.`:
+
+    ```python skip="true"
+    from pydantic import BaseModel
+
+    import logfire
+
+    logfire.configure()
+
+
+    class WelcomeEmailInputs(BaseModel):
+        customer_name: str
+
+
+    welcome_email = logfire.template_var(
+        name='prompt__welcome_email',
+        type=str,
+        default='Write a welcome email to {{customer_name}}.',
+        inputs_type=WelcomeEmailInputs,
+    )
+
+    prompt = welcome_email.get(WelcomeEmailInputs(customer_name='Taylor')).value
+    ```
+
+Your application gets the `default` text if it cannot read the prompt from Logfire. For a prompt without placeholders, use `logfire.var(name='prompt__welcome_email', type=str, default='...')` and call `.get()` with no inputs.
+
+You cannot create a prompt with the managed variables API or `logfire.variables_push()`, because names that start with `prompt__` are reserved. Create prompts on the Prompts page, or ask a coding agent that is connected to the [Logfire MCP server](../../../how-to-guides/mcp-server.md) to use its `prompt_create` tool.
+
+See [Use Prompts in Your Application](./application.md) for labels, rollouts, and manual rendering.
+
 ## When to use prompts vs. the Playground
 
 The [Prompt Playground](../../../guides/web-ui/prompt-playground.md) and Prompt Management solve different problems. A quick decision guide:
