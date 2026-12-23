@@ -197,9 +197,7 @@ class TailSamplingProcessor(WrapperSpanProcessor):
                 # A remote parent means this may be the first local span of a distributed trace,
                 # so buffer the local part of the trace only if not already buffered or sampled.
                 if span.parent is None or (
-                    span.parent.is_remote
-                    and trace_id not in self.traces
-                    and trace_id not in self._sampled_traces
+                    span.parent.is_remote and trace_id not in self.traces and trace_id not in self._sampled_traces
                 ):
                     self.traces[trace_id] = TraceBuffer(started=[], ended=[], first_span=span)
 
