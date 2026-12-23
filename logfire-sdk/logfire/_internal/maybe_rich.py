@@ -69,14 +69,16 @@ class ConsoleWriter:
 
     def _print_rich(self, *objects: RenderableType) -> None:
         assert self._console is not None
-        try:
+        if self._console.encoding in ('utf-8', 'utf8'):
             self._console.print(*objects)
-        except UnicodeEncodeError:
-            # Rich keeps failed writes in its thread-local buffer, which would break every subsequent print.
-            self._console._buffer.clear()  # pyright: ignore[reportPrivateUsage]
-            with self._console.capture() as capture:
-                self._console.print(*objects)
-            self._print_plain(capture.get().removesuffix('\n'))
+            return
+
+        # Rich may write several batches on Windows. Capture before writing so a later
+        # encoding error cannot leave a partially written message that gets replayed.
+        with self._console.capture() as capture:
+            self._console.print(*objects)
+        self._print_plain(capture.get().removesuffix('\n'))
+        self._console.file.flush()
 
     def print_parts(self, parts: TextParts) -> None:
         """Print styled text parts on one line."""
