@@ -1,11 +1,11 @@
 interactions:
 - request:
-    body: '{"sql":"SELECT count(*) AS n FROM records","explain":false,"include_schema":true,"min_timestamp":"2020-01-01T00:00:00+00:00","max_timestamp":"2099-01-01T00:00:00+00:00","timezone":"UTC","deployment_environment":["production"]}'
+    body: '{"sql":"SELECT count(*) AS n FROM records","explain":false,"include_schema":true,"min_timestamp":"2020-01-01T00:00:00+00:00","max_timestamp":"2099-01-01T00:00:00+00:00","deployment_environment":["production"]}'
     headers:
       Connection:
       - keep-alive
       Content-Length:
-      - '226'
+      - '209'
       Content-Type:
       - application/json
       Host:
