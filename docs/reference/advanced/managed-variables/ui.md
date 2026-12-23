@@ -36,7 +36,7 @@ The left sidebar shows all labels (both active and inactive), while the right pa
 - Select a label in the sidebar to view its current value
 - Click the **copy** button to copy the displayed value to your clipboard
 - Click **Compare** to open the full-width comparison dialog and diff the selected label against another label or saved version
-- Click **Edit** to modify the value. While editing, use **Compare** (with a live `+N -M` line count) or **Revert** to review or undo unsaved changes. For text and markdown variables, you can also edit the draft directly in the right pane of the comparison dialog
+- Click **Edit** to modify the value. While editing, use **Compare** (with a live `+N -M` line count) or **Revert** to review or undo unsaved changes. For **Text** variables, you can also edit the draft directly in the right pane of the comparison dialog
 - Click **Save new version** to review your before-and-after diff in the comparison dialog, enter an optional change note, and create the new version assigned to the selected label
 - Click **Add label** to create new labels pointing to a specific version, another label, the latest version, or the code default
 
