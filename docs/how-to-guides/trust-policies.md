@@ -90,7 +90,7 @@ jobs:
       - run: pytest
         env:
           LOGFIRE_TOKEN: ${{ steps.logfire.outputs.token }}
-          LOGFIRE_BASE_URL: ${{ steps.logfire.outputs.logfire_url }}
+          LOGFIRE_BASE_URL: ${{ steps.logfire.outputs.logfire-url }}
           TRACEPARENT: ${{ steps.logfire.outputs.traceparent }}  # one trace per workflow run
 ```
 
@@ -106,7 +106,7 @@ With `LOGFIRE_TOKEN` set in CI, the [pytest integration](../integrations/pytest.
 | `audience` | Built from `url`, `organization`, and `project` | A full exchange audience. Replaces `organization` and `project`. |
 | `skip-cleanup` | `false` | Keeps the token valid after the job until it expires. |
 
-The action's outputs are `token`, `expires_in`, `scopes`, `logfire_url`, `traceparent`, and `trace_id`. The token lives for the policy's token lifetime. The action cannot extend it.
+The action's outputs are `token`, `expires-in`, `scopes`, `logfire-url`, `traceparent`, and `trace-id`. The token lives for the policy's token lifetime. The action cannot extend it.
 
 ### Without the action
 
