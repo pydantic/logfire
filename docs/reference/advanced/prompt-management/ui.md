@@ -123,6 +123,28 @@ Use versions as the stable points you can compare, promote, or roll back to.
 Draft edits are not served by production traffic until you save a version and
 move a serving label to it.
 
+### Compare and save versions
+
+As you edit the draft, the template editor toolbar shows **Compare** with a live
+added and removed line count (`+N -M`) and a **Revert** button to discard
+unsaved edits.
+
+Click **Compare** to inspect changes at any time, or click **Save as vN** when
+you are ready to create the next version. Both open the full-width comparison
+dialog:
+
+- Pick any two saved versions or compare a saved version against the active
+  draft, and swap sides with the swap button.
+- Switch between **Split** and **Unified** views, jump between changes, and
+  toggle **Fold unchanged** when the diff has enough unchanged lines to collapse.
+- Check the **Variables** bar above the diff to see added or removed
+  `{{parameters}}` and `@{references}@` before saving.
+- Edit the draft directly in the right pane, revert unsaved changes, clone an
+  older version into the draft with **Clone vN to draft**, or enter a
+  **Version note** and click **Save as vN**.
+
+![Prompt comparison dialog when saving a new version](../images/prompt-compare-save.png)
+
 ## Settings and tools
 
 Prompt settings control the test environment used by Prompt Management. Tool

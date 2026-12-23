@@ -35,11 +35,16 @@ The left sidebar shows all labels (both active and inactive), while the right pa
 
 - Select a label in the sidebar to view its current value
 - Click the **copy** button to copy the displayed value to your clipboard
-- Click the **compare** button to diff the selected label's value against another label: useful for reviewing differences between production and staging prompts, for example
-- Click **Edit** to modify the value, then **Save new version** to create a new version and assign it to the selected label
+- Click **Compare** to open the full-width comparison dialog and diff the selected label against another label or saved version
+- Click **Edit** to modify the value. While editing, use **Compare** (with a live `+N -M` line count) or **Revert** to review or undo unsaved changes. For text and markdown variables, you can also edit the draft directly in the right pane of the comparison dialog
+- Click **Save new version** to review your before-and-after diff in the comparison dialog, enter an optional change note, and create the new version assigned to the selected label
 - Click **Add label** to create new labels pointing to a specific version, another label, the latest version, or the code default
 
 ![Variable detail values](../images/variable-detail-values.png)
+
+In the comparison dialog, you can switch between **Split** and **Unified** views, swap sides, jump between changes, and toggle **Fold unchanged** when the diff has enough unchanged lines to collapse.
+
+![Variable comparison dialog](../images/variable-compare.png)
 
 **Labels** are mutable pointers to specific versions. They work like Docker tags or git branch names: you can move them to point at any version at any time.
 
@@ -60,7 +65,7 @@ The **History tab** lets you browse all saved versions:
 
 - Each version card shows its number, creation time, author, assigned labels, and description
 - Expand a version to see its full value
-- Use the action buttons on each version to **edit from that version** (loads its value into the Values tab), **assign a label**, **copy the value**, **compare** against another version, or **delete** the version
+- Use the action buttons on each version to **edit from that version** (loads its value into the Values tab), **assign a label**, **copy the value**, **Compare** against another version in the full-width comparison dialog (where you can also click **Edit from vN**), or **delete** the version
 - Filter versions by label using the dropdown at the top
 
 ![Variable detail history](../images/variable-detail-history.png)
