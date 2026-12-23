@@ -484,3 +484,31 @@ def test_retry_after_from_problem_body_when_header_invalid():
             client.query_json_rows(SQL, min_timestamp=MIN_TIMESTAMP)
 
     assert exc_info.value.retry_after == 12.0
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('client_class', [AsyncLogfireQueryClient, LogfireQueryClient], ids=['async', 'sync'])
+async def test_caller_headers_are_case_insensitive(
+    client_class: type[AsyncLogfireQueryClient | LogfireQueryClient],
+):
+    """Caller headers using different casing must not produce duplicate sent headers."""
+    seen: list[httpx.Headers] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers)
+        return httpx.Response(200, json={'schema': {'fields': []}, 'data': []})
+
+    headers = {'Authorization': 'Bearer custom', 'User-Agent': 'my-app'}
+    client = client_class(
+        read_token=READ_TOKEN, base_url=BASE_URL, transport=httpx.MockTransport(handler), headers=headers
+    )
+    if isinstance(client, AsyncLogfireQueryClient):
+        async with client:
+            await client.query_json_rows(SQL, min_timestamp=MIN_TIMESTAMP)
+    else:
+        with client:
+            client.query_json_rows(SQL, min_timestamp=MIN_TIMESTAMP)
+
+    assert headers == {'Authorization': 'Bearer custom', 'User-Agent': 'my-app'}
+    assert seen[0].get_list('authorization') == [READ_TOKEN]
+    assert seen[0].get_list('user-agent') == ['my-app']

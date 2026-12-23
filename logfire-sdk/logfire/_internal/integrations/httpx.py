@@ -259,7 +259,8 @@ class LogfireHttpxRequestInfo(RequestInfo, LogfireHttpxInfoMixin):
                 self.capture_text_as_json(attr_name=attr_name, text=text)
 
     def capture_body_if_form(self, attr_name: str = 'http.request.body.form') -> bool:
-        if not self.content_type_header_string == 'application/x-www-form-urlencoded':
+        header = self.content_type_header_object
+        if not (header.maintype == 'application' and header.subtype == 'x-www-form-urlencoded'):
             return False
 
         data = self.form_data

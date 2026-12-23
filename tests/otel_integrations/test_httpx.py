@@ -952,6 +952,26 @@ def test_httpx_client_capture_request_form_data(exporter: TestExporter, httpx_fa
     )
 
 
+@pytest.mark.parametrize(
+    'content_type',
+    [
+        'application/x-www-form-urlencoded',
+        'application/x-www-form-urlencoded; charset=utf-8',
+        'APPLICATION/X-WWW-FORM-URLENCODED',
+    ],
+)
+def test_httpx_client_capture_request_form_data_content_type(
+    exporter: TestExporter, httpx_family: HTTPXFamilyType, content_type: str
+):
+    with httpx_family.client() as client:
+        logfire.instrument_httpx(client, capture_request_body=True)
+        client.post('https://example.org:8080/foo', data={'form': 'values'}, headers={'Content-Type': content_type})
+
+    span = without_metrics(exporter.exported_spans_as_dict(parse_json_attributes=True))[0]
+    assert span['attributes']['http.request.body.form'] == {'form': 'values'}
+    assert 'http.request.body.text' not in span['attributes']
+
+
 def test_httpx_client_capture_request_text_body(exporter: TestExporter, httpx_family: HTTPXFamilyType):
     with httpx_family.client() as client:
         logfire.instrument_httpx(client, capture_request_body=True)
