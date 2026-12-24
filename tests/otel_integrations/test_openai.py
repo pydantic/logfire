@@ -1,6 +1,7 @@
 from __future__ import annotations as _annotations
 
 import json
+import warnings
 from collections.abc import AsyncIterator, Callable, Iterator
 from inspect import signature
 from io import BytesIO
@@ -6967,3 +6968,45 @@ def test_sync_chat_completions_streaming_reasoning_deltas(exporter: TestExporter
             }
         ]
     )
+
+
+def test_chat_completions_parse_no_serializer_warning(exporter: TestExporter) -> None:
+    """Pricing a `chat.completions.parse()` response shouldn't make Pydantic warn about the `parsed` field."""
+
+    class Answer(pydantic.BaseModel):
+        value: int
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
+            200,
+            json=chat_completion.ChatCompletion(
+                id='test_id',
+                choices=[
+                    chat_completion.Choice(
+                        finish_reason='stop',
+                        index=0,
+                        message=chat_completion_message.ChatCompletionMessage(content='{"value": 9}', role='assistant'),
+                    ),
+                ],
+                created=1634720000,
+                model='gpt-4o-mini',
+                object='chat.completion',
+                usage=completion_usage.CompletionUsage(completion_tokens=1, prompt_tokens=2, total_tokens=3),
+            ).model_dump(mode='json'),
+        )
+
+    with httpx2.Client(transport=httpx2.MockTransport(handler)) as httpx_client:
+        client = openai.Client(api_key='foobar', http_client=httpx_client)
+        with logfire.instrument_openai(client):
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter('always')
+                response = client.chat.completions.parse(
+                    model='gpt-4o-mini',
+                    messages=[{'role': 'user', 'content': 'What is four plus five?'}],
+                    response_format=Answer,
+                )
+
+    assert response.choices[0].message.parsed == Answer(value=9)
+    assert [str(w.message) for w in caught] == []
+    [span] = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    assert span['attributes']['operation.cost'] == IsNumeric()
