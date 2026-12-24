@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 import platform
+import warnings
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from types import TracebackType
@@ -195,7 +196,12 @@ class _BaseLogfireQueryClient(Generic[T]):
             body['max_timestamp'] = max_timestamp.isoformat()
 
         if timezone is not None:
-            body['timezone'] = timezone
+            warnings.warn(
+                'The `timezone` argument is deprecated and has no effect: queries always run in UTC. '
+                'Use `AT TIME ZONE` in the SQL query instead.',
+                DeprecationWarning,
+                stacklevel=4,  # the caller of the public query method
+            )
         if isinstance(environment, str):
             environment = [environment]
         if environment is not None:
@@ -357,7 +363,8 @@ class LogfireQueryClient(_BaseLogfireQueryClient[Client]):
                 be UTC.
             limit: The maximum number of rows to query. This value takes priority over the
                 `LIMIT` clause in the `sql` query.
-            timezone: The timezone to use for the query execution context.
+            timezone: Deprecated, has no effect. Queries always run in UTC. To get local times, use
+                `AT TIME ZONE` in the `sql` query.
             environment: Restrict rows to the provided environment(s). To only query rows where no environment is set,
                 use the empty string (`''`).
 
@@ -404,7 +411,8 @@ class LogfireQueryClient(_BaseLogfireQueryClient[Client]):
                 be UTC.
             limit: The maximum number of rows to query. This value takes priority over the
                 `LIMIT` clause in the `sql` query.
-            timezone: The timezone to use for the query execution context.
+            timezone: Deprecated, has no effect. Queries always run in UTC. To get local times, use
+                `AT TIME ZONE` in the `sql` query.
             environment: Restrict rows to the provided environment(s). To only query rows where no environment is set,
                 use the empty string (`''`).
         """
@@ -451,7 +459,8 @@ class LogfireQueryClient(_BaseLogfireQueryClient[Client]):
                 be UTC.
             limit: The maximum number of rows to query. This value takes priority over the
                 `LIMIT` clause in the `sql` query.
-            timezone: The timezone to use for the query execution context.
+            timezone: Deprecated, has no effect. Queries always run in UTC. To get local times, use
+                `AT TIME ZONE` in the `sql` query.
             environment: Restrict rows to the provided environment(s). To only query rows where no environment is set,
                 use the empty string (`''`).
         """
@@ -557,7 +566,8 @@ class AsyncLogfireQueryClient(_BaseLogfireQueryClient[AsyncClient]):
                 be UTC.
             limit: The maximum number of rows to query. This value takes priority over the
                 `LIMIT` clause in the `sql` query.
-            timezone: The timezone to use for the query execution context.
+            timezone: Deprecated, has no effect. Queries always run in UTC. To get local times, use
+                `AT TIME ZONE` in the `sql` query.
             environment: Restrict rows to the provided environment(s). To only query rows where no environment is set,
                 use the empty string (`''`).
 
@@ -604,7 +614,8 @@ class AsyncLogfireQueryClient(_BaseLogfireQueryClient[AsyncClient]):
                 be UTC.
             limit: The maximum number of rows to query. This value takes priority over the
                 `LIMIT` clause in the `sql` query.
-            timezone: The timezone to use for the query execution context.
+            timezone: Deprecated, has no effect. Queries always run in UTC. To get local times, use
+                `AT TIME ZONE` in the `sql` query.
             environment: Restrict rows to the provided environment(s). To only query rows where no environment is set,
                 use the empty string (`''`).
         """
@@ -651,7 +662,8 @@ class AsyncLogfireQueryClient(_BaseLogfireQueryClient[AsyncClient]):
                 be UTC.
             limit: The maximum number of rows to query. This value takes priority over the
                 `LIMIT` clause in the `sql` query.
-            timezone: The timezone to use for the query execution context.
+            timezone: Deprecated, has no effect. Queries always run in UTC. To get local times, use
+                `AT TIME ZONE` in the `sql` query.
             environment: Restrict rows to the provided environment(s). To only query rows where no environment is set,
                 use the empty string (`''`).
         """
