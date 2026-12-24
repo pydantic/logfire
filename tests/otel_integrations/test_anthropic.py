@@ -2976,7 +2976,12 @@ RAW_RESPONSE_ATTRIBUTES = {
     'gen_ai.response.finish_reasons': '["end_turn"]',
     'gen_ai.usage.input_tokens': 7,
     'gen_ai.usage.output_tokens': 3,
+    'operation.cost': 2.2e-05,
 }
+
+RAW_RESPONSE_OUTPUT_MESSAGES = [
+    {'role': 'assistant', 'parts': [{'type': 'text', 'content': 'hi there'}], 'finish_reason': 'end_turn'}
+]
 
 
 def _raw_response_transport() -> MockTransport:
@@ -2996,9 +3001,7 @@ def test_sync_messages_with_raw_response(beta: bool, exporter: TestExporter) -> 
 
     attributes = exporter.exported_spans_as_dict()[0]['attributes']
     assert {k: attributes.get(k) for k in RAW_RESPONSE_ATTRIBUTES} == RAW_RESPONSE_ATTRIBUTES
-    assert json.loads(attributes['gen_ai.output.messages']) == [
-        {'role': 'assistant', 'parts': [{'type': 'text', 'content': 'hi there'}], 'finish_reason': 'end_turn'}
-    ]
+    assert json.loads(attributes['gen_ai.output.messages']) == RAW_RESPONSE_OUTPUT_MESSAGES
 
 
 async def test_async_messages_with_raw_response(exporter: TestExporter) -> None:
@@ -3013,6 +3016,7 @@ async def test_async_messages_with_raw_response(exporter: TestExporter) -> None:
 
     attributes = exporter.exported_spans_as_dict()[0]['attributes']
     assert {k: attributes.get(k) for k in RAW_RESPONSE_ATTRIBUTES} == RAW_RESPONSE_ATTRIBUTES
+    assert json.loads(attributes['gen_ai.output.messages']) == RAW_RESPONSE_OUTPUT_MESSAGES
 
 
 def test_messages_with_streaming_response_body_is_left_unread(exporter: TestExporter) -> None:
