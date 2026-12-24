@@ -30,6 +30,7 @@ from opentelemetry.util import types as otel_types
 
 from .constants import (
     ATTRIBUTES_EXCEPTION_FINGERPRINT_KEY,
+    ATTRIBUTES_EXCEPTION_ISSUE_KEY,
     ATTRIBUTES_MESSAGE_KEY,
     ATTRIBUTES_MESSAGE_TEMPLATE_KEY,
     ATTRIBUTES_PENDING_SPAN_REAL_PARENT_KEY,
@@ -546,7 +547,10 @@ def record_exception(
         span.set_attribute(ATTRIBUTES_VALIDATION_ERROR_KEY, err_json)
         attributes[ATTRIBUTES_VALIDATION_ERROR_KEY] = err_json
 
-    if helper.create_issue:
+    if helper._create_issue is False:  # pyright: ignore[reportPrivateUsage]
+        # The backend can fingerprint exceptions itself, so tell it that the callback chose no issue.
+        span.set_attribute(ATTRIBUTES_EXCEPTION_ISSUE_KEY, False)
+    elif helper.create_issue:
         fingerprint = sha256_string(helper.issue_fingerprint_source)
         if attributes.get('recorded_by_logfire_fastapi'):
             # Put the fingerprint in the event instead of the span.
