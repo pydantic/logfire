@@ -28,6 +28,7 @@ from logfire._internal.exporters.console import (
     ShowParentsConsoleSpanExporter,
     SimpleConsoleSpanExporter,
 )
+from logfire._internal.maybe_rich import ConsoleWriter
 from logfire._internal.otel_logs import LogRecord, SeverityNumber, get_logger
 from logfire.testing import TestExporter
 from tests.utils import ReadableSpanModel, SpanContextModel, exported_spans_as_models
@@ -1020,6 +1021,45 @@ def test_exception(exporter: TestExporter) -> None:
         '\x1b[0m\x1b[97;49mby\x1b[0m\x1b[97;49m \x1b[0m\x1b[97;49mzero\x1b[0m',
         '',
     ]
+
+
+def test_colored_output_recovers_from_encoding_error(exporter: TestExporter) -> None:
+    logfire.info('before')
+    logfire.info('check ✓ test')
+    logfire.info('after')
+
+    buffer = io.BytesIO()
+    out = io.TextIOWrapper(buffer, encoding='cp1252')
+    SimpleConsoleSpanExporter(output=out, colors='always', include_timestamp=False).export(exporter.exported_spans)
+    out.flush()
+    assert buffer.getvalue().decode('cp1252').splitlines() == ['before', r'check \u2713 test', 'after']
+
+
+def test_colored_output_does_not_repeat_earlier_lines() -> None:
+    buffer = io.BytesIO()
+    out = io.TextIOWrapper(buffer, encoding='cp1252')
+    writer = ConsoleWriter(out, 'always')
+    # Rich splits long output into batches on Windows.
+    prefix = 'first line\n' + 'x' * 8192 + '\n'
+    writer.print_parts([(prefix + 'last ✓', '')])
+    writer.print_parts([('after', '')])
+    out.flush()
+    assert buffer.getvalue().decode('cp1252').splitlines() == [*prefix.splitlines(), r'last \u2713', 'after']
+
+
+def test_colored_arguments_and_exception_recover_from_encoding_error() -> None:
+    buffer = io.BytesIO()
+    out = io.TextIOWrapper(buffer, encoding='cp1252')
+    writer = ConsoleWriter(out, 'always')
+    writer.print_arguments({'status': "'✓'"}, '')
+    writer.print_exception('ValueError', 'invalid ✓', 'traceback line', '')
+    writer.print_parts([('after', '')])
+    out.flush()
+    text = re.sub(r'\x1b\[[0-9;]*m', '', buffer.getvalue().decode('cp1252'))
+    assert r"status='\u2713'" in text
+    assert r'ValueError: invalid \u2713' in text
+    assert text.count('traceback line') == 1
+    assert text.splitlines()[-1] == 'after'
 
 
 def test_output_encoding_cannot_represent_text(exporter: TestExporter) -> None:
