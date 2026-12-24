@@ -178,6 +178,10 @@ class TailSamplingProcessor(WrapperSpanProcessor):
         # are pushed to the wrapped processor (and the deferred processor if present).
         # So when more spans arrive and there's no buffer, they get passed through immediately.
         self.traces: dict[int, TraceBuffer] = {}
+        # Bounded FIFO set of recently sampled trace IDs so concurrent or subsequent
+        # local sibling spans with a remote parent pass through instead of re-buffering.
+        self._sampled_traces: dict[int, None] = {}
+        self._max_sampled_traces: int = 10_000
 
         # Code that touches self.traces and its contents should be protected by this lock.
         self.lock = Lock()
@@ -191,7 +195,11 @@ class TailSamplingProcessor(WrapperSpanProcessor):
             if span.context:  # pragma: no branch
                 trace_id = span.context.trace_id
                 # If span.parent is None, it's the root span of a trace.
-                if span.parent is None:
+                # A remote parent means this may be the first local span of a distributed trace,
+                # so buffer the local part of the trace only if not already buffered or sampled.
+                if span.parent is None or (
+                    span.parent.is_remote and trace_id not in self.traces and trace_id not in self._sampled_traces
+                ):
                     self.traces[trace_id] = TraceBuffer(started=[], ended=[], first_span=span)
 
                 buffer = self.traces.get(trace_id)
@@ -263,7 +271,11 @@ class TailSamplingProcessor(WrapperSpanProcessor):
         return sampled
 
     def drop_buffer(self, buffer: TraceBuffer) -> None:
-        del self.traces[buffer.trace_id]
+        trace_id = buffer.trace_id
+        del self.traces[trace_id]
+        self._sampled_traces[trace_id] = None
+        if len(self._sampled_traces) > self._max_sampled_traces:
+            self._sampled_traces.pop(next(iter(self._sampled_traces)))
 
     def push_buffer(self, buffer: TraceBuffer) -> None:
         ended = buffer.ended
