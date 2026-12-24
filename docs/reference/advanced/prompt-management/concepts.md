@@ -39,9 +39,10 @@ Variables to promote a version by moving labels such as `production`, `canary`,
 or `staging`, or to configure rollout and targeting rules.
 
 !!! note "The backing variable is system-managed"
-    Names starting with `prompt__` are reserved for Prompt Management. Create and
-    rename prompts from the Prompts page rather than creating `prompt__...`
-    variables directly.
+    Names starting with `prompt__` are reserved for Prompt Management. The managed
+    variables API and `logfire.variables_push()` reject a new variable with this
+    prefix. Create and rename prompts from the Prompts page instead. Your code can
+    still [read the prompt](./index.md#read-a-prompt-from-your-code) as a variable.
 
 ### Fragments and references
 
