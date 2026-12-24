@@ -30,7 +30,7 @@ You need organization-admin access and a credential for a supported provider. Se
 3. For a company you haven't used yet, the new key form opens right away. Otherwise, click **Add key**.
 4. Enter a **Name**. It becomes the route name (slug), the URL segment after `/proxy/`. Then enter the credential and any vendor-specific endpoint details. If your plan permits a different base URL, set it here for custom providers or under **Advanced options** for the others.
 5. Click **Test**. This asks the provider for its models using the supplied configuration. A successful check confirms this connection test, not that every model or future request will work. If the check is unsupported or unavailable, you can still save; verify the route with a real request afterward.
-6. By default, Gateway creates an endpoint with the same name as the key. To use an [endpoint you already have](endpoints.md), choose it under **Endpoint**. The key joins that endpoint as its last fallback. The list leaves out endpoints that use another API format, Smart routing, or AI routing. To limit which models the key can use from the start, set [**Models**](model-access.md) before you save.
+6. Gateway creates an endpoint with the same name as the key. If an endpoint already has that name, choose another name for the key. After you save, you can also [add the key to an endpoint you already have](endpoints.md). To limit which models the key can use from the start, set [**Models**](model-access.md) before you save.
 7. Click **Save changes** at the top of the page. Then open **Connect**, select the new route, and [send a test request](first-request.md).
 
 The provider's credential is different from the **Gateway API key** that your application sends to Logfire. Never put the upstream provider credential in a Gateway request or a public client.
@@ -39,7 +39,7 @@ The provider's credential is different from the **Gateway API key** that your ap
 
 Click a company on **Providers**, then click a key to open it. You can edit its credential, [models and prices](model-access.md), endpoints, and advanced options in one place. **Save changes** saves every key you edited on the page.
 
-Under **Endpoints**, click **+ Endpoint** to add the key to an endpoint or to create one. A key that you add to an endpoint with other providers becomes its last fallback, so it takes no traffic from them. To change the order, use the endpoint's [**Routing** tab](endpoints.md). To remove the last active key of an endpoint, add another key to that endpoint first.
+Under **Endpoints**, click **+ Endpoint** to create an endpoint for the key. To add the key to an endpoint you already have, choose that endpoint in the list. Its [**Routing** tab](endpoints.md) opens, where you click **Add provider** and set the key's priority. To remove the last active key of an endpoint, add another key to that endpoint first.
 
 ## Verify it worked
 
