@@ -581,6 +581,25 @@ def test_invalid_trace_sample_rate_names_the_setting() -> None:
             configure(send_to_logfire=False)
 
 
+def test_non_numeric_otel_traces_sampler_arg_is_ignored() -> None:
+    env = {
+        'OTEL_TRACES_SAMPLER': 'jaeger_remote',
+        'OTEL_TRACES_SAMPLER_ARG': 'endpoint=http://localhost:14250,initialSamplingRate=0.25',
+    }
+    with patch.dict(os.environ, env):
+        with pytest.warns(
+            UserWarning, match="^Ignoring OTEL_TRACES_SAMPLER_ARG='endpoint=.*', which is not a trace sample rate.$"
+        ):
+            configure(send_to_logfire=False)
+    assert GLOBAL_CONFIG.sampling.head == 1.0
+
+
+def test_numeric_otel_traces_sampler_arg_sets_the_rate() -> None:
+    with patch.dict(os.environ, {'OTEL_TRACES_SAMPLER_ARG': '0.25'}):
+        configure(send_to_logfire=False)
+    assert GLOBAL_CONFIG.sampling.head == 0.25
+
+
 def test_trace_sample_rate_too_large_for_float_names_the_setting(tmp_path: Path) -> None:
     (tmp_path / 'pyproject.toml').write_text(f'[tool.logfire]\ntrace_sample_rate = 1{"0" * 400}\n')
     with pytest.raises(LogfireConfigError, match='Expected trace_sample_rate to be a number, got 1000'):
