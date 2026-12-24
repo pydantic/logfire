@@ -15,7 +15,6 @@ from weakref import WeakMethod
 
 from google.protobuf.json_format import MessageToJson
 from google.protobuf.message import Message
-from opentelemetry.exporter.otlp.proto.http._log_exporter import DEFAULT_TIMEOUT as DEFAULT_LOGS_TIMEOUT
 from opentelemetry.exporter.otlp.proto.http.metric_exporter import DEFAULT_TIMEOUT as DEFAULT_METRICS_TIMEOUT
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import DEFAULT_TIMEOUT as DEFAULT_TRACES_TIMEOUT
 from opentelemetry.proto.collector.logs.v1.logs_service_pb2 import (
@@ -35,6 +34,7 @@ from opentelemetry.sdk.environment_variables import (
 )
 
 from logfire._internal.exporters.otlp import OTLPExporterHttpSession
+from logfire._internal.otel_logs import DEFAULT_LOGS_TIMEOUT
 from logfire._internal.server_response import install_logfire_response_hook
 from logfire._internal.utils import suppress_instrumentation
 from logfire.version import VERSION

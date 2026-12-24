@@ -52,7 +52,7 @@ Message capture is a project setting. It is on by default, so a new project show
 
 You need permission to change project settings.
 
-1. Open [**AI Engineering → Gateway**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway) and select the **Settings** tab.
+1. Open [**AI Inference → Gateway → Settings**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/settings).
 2. In the **Telemetry** card, select the project.
 3. Turn off **Include messages**.
 
@@ -107,7 +107,7 @@ The cache has these limits:
 
 ### For an API key
 
-1. Open [**AI Engineering → Gateway**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway) and select the **API Keys** tab.
+1. Open [**AI Inference → Gateway → API keys**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/api-keys).
 2. Open the key and edit it.
 3. Set **Response caching** to **Disabled**.
 
@@ -179,7 +179,7 @@ Two controls depend on your plan:
 
 | Control | Plan |
 | --- | --- |
-| The **ZDR** badge on a built-in provider, on the **Providers** tab | Growth, Enterprise, or self-hosted Logfire |
+| The **ZDR** badge on a built-in provider, on the **Providers** page | Growth, Enterprise, or self-hosted Logfire |
 | The [organization setting](#require-zero-data-retention-for-built-in-providers) that keeps every request away from the other built-in providers | Enterprise Cloud or self-hosted Logfire |
 
 Both are experimental, and you turn them on with the same Early Access option as the requirement below.

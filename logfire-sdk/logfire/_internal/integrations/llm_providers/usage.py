@@ -5,7 +5,14 @@ from collections.abc import Mapping
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from .semconv import CACHE_CREATION_INPUT_TOKENS, CACHE_READ_INPUT_TOKENS, INPUT_TOKENS, OUTPUT_TOKENS, USAGE_RAW
+from .semconv import (
+    CACHE_CREATION_INPUT_TOKENS,
+    CACHE_READ_INPUT_TOKENS,
+    INPUT_TOKENS,
+    OUTPUT_TOKENS,
+    REASONING_OUTPUT_TOKENS,
+    USAGE_RAW,
+)
 
 
 def _parse_gateway_cost(value: object) -> float | None:
@@ -55,6 +62,7 @@ def get_usage_attributes(
     provider_url: str | None = None,
     cache_read_tokens: int | None = None,
     cache_write_tokens: int | None = None,
+    reasoning_tokens: int | None = None,
 ) -> dict[str, Any]:
     """Build usage attributes: INPUT_TOKENS, OUTPUT_TOKENS, USAGE_RAW, operation.cost.
 
@@ -88,6 +96,8 @@ def get_usage_attributes(
         result[CACHE_READ_INPUT_TOKENS] = cache_read_tokens
     if isinstance(cache_write_tokens, int) and cache_write_tokens:
         result[CACHE_CREATION_INPUT_TOKENS] = cache_write_tokens
+    if isinstance(reasoning_tokens, int) and reasoning_tokens:
+        result[REASONING_OUTPUT_TOKENS] = reasoning_tokens
     try:
         if hasattr(usage, 'model_dump'):
             result[USAGE_RAW] = usage.model_dump(exclude_none=True)

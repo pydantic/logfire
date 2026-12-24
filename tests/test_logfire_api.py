@@ -19,6 +19,8 @@ from pydantic import __version__ as pydantic_version
 from logfire._internal.auto_trace.import_hook import LogfireFinder
 from logfire._internal.utils import get_version
 
+from .otel_integrations import mysql_connector_incompatible
+
 pydantic_pre_2_5 = get_version(pydantic_version) < get_version('2.5.0')
 pydantic_pre_2_11 = get_version(pydantic_version) < get_version('2.11.0')
 
@@ -167,6 +169,23 @@ def test_runtime(logfire_api_factory: Callable[[], ModuleType], module_name: str
         getattr(logfire_api, log_method)('test log')
         logfire__all__.remove(log_method)
 
+    assert logfire_api.metric_counter('test_logfire_api.counter', unit='1').add(1) is None
+    assert logfire_api.metric_histogram('test_logfire_api.histogram', unit='ms').record(1) is None
+    assert logfire_api.metric_up_down_counter('test_logfire_api.up_down_counter').add(-1) is None
+    assert logfire_api.metric_gauge('test_logfire_api.gauge').set(1) is None
+    for metric_method in ['metric_counter_callback', 'metric_gauge_callback', 'metric_up_down_counter_callback']:
+        assert getattr(logfire_api, metric_method)(f'test_logfire_api.{metric_method}', callbacks=[]) is None
+    for metric_method in [
+        'metric_counter',
+        'metric_histogram',
+        'metric_up_down_counter',
+        'metric_gauge',
+        'metric_counter_callback',
+        'metric_gauge_callback',
+        'metric_up_down_counter_callback',
+    ]:
+        logfire__all__.remove(metric_method)
+
     assert hasattr(logfire_api, 'with_settings')
     assert isinstance(logfire_api.with_settings(), logfire_api.Logfire)
     logfire__all__.remove('with_settings')
@@ -228,6 +247,10 @@ def test_runtime(logfire_api_factory: Callable[[], ModuleType], module_name: str
     assert hasattr(logfire_api, 'log_slow_async_callbacks')
     # NOTE: We don't call the log_slow_async_callbacks, to not give side effect to the test suite.
     logfire__all__.remove('log_slow_async_callbacks')
+
+    with logfire_api.instrument_asyncio():
+        pass
+    logfire__all__.remove('instrument_asyncio')
 
     assert hasattr(logfire_api, 'install_auto_tracing')
     logfire_api.install_auto_tracing(modules=['all'], min_duration=0)
@@ -295,6 +318,9 @@ def test_runtime(logfire_api_factory: Callable[[], ModuleType], module_name: str
     # pydantic-ai-slim 2.54 requires pydantic >=2.12.
     if get_version(pydantic_version) >= get_version('2.12.0'):
         logfire_api.instrument_pydantic_ai()
+    if module_name == 'logfire_api.':
+        model = MagicMock()
+        assert logfire_api.instrument_pydantic_ai(model) is model
     logfire__all__.remove('instrument_pydantic_ai')
 
     assert hasattr(logfire_api, 'instrument_mcp')
@@ -357,7 +383,8 @@ def test_runtime(logfire_api_factory: Callable[[], ModuleType], module_name: str
             conn = MagicMock()
             assert getattr(logfire_api, member)(conn) is conn
             assert getattr(logfire_api, member)(conn=conn) is conn
-        assert getattr(logfire_api, member)() is None
+        if not (member == 'instrument_mysql' and module_name == 'logfire.' and mysql_connector_incompatible):
+            assert getattr(logfire_api, member)() is None
         logfire__all__.remove(member)
 
     for member in [m for m in logfire__all__ if m.startswith('instrument_')]:

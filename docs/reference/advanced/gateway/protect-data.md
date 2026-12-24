@@ -18,7 +18,7 @@ Start with a prebuilt secret or personal-data template. Test it with non-sensiti
 
 You need organization-admin access to configure protections.
 
-1. Open [**AI Engineering → Gateway → Guardrails → Protections**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/guardrails/protections), check the selected organization, and choose **New protection**. From an endpoint with no guardrails, **Create guardrail** takes you to the same flow.
+1. Open [**AI Inference → Gateway → Guardrails → Protections**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/guardrails/protections), check the selected organization, and choose **New protection**. From an endpoint with no guardrails, **Create guardrail** takes you to the same flow.
 2. Under **Start with**, choose **Prebuilt protection**. Select a **Template**, such as an API-key or email-address detector.
 
    <div align="center">

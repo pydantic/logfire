@@ -24,18 +24,13 @@ from uuid import uuid4
 
 import requests
 from opentelemetry import trace
-from opentelemetry._logs import NoOpLoggerProvider, set_logger_provider
 from opentelemetry.environment_variables import OTEL_LOGS_EXPORTER, OTEL_METRICS_EXPORTER, OTEL_TRACES_EXPORTER
 from opentelemetry.exporter.otlp.proto.http import Compression
-from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
 from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.metrics import NoOpMeterProvider, set_meter_provider
 from opentelemetry.propagate import get_global_textmap, set_global_textmap
 from opentelemetry.sdk import resources as otel_resources
-from opentelemetry.sdk._logs import Logger as SDKLogger, LoggerProvider as SDKLoggerProvider, LogRecordProcessor
-from opentelemetry.sdk._logs._internal import SynchronousMultiLogRecordProcessor
-from opentelemetry.sdk._logs.export import BatchLogRecordProcessor, SimpleLogRecordProcessor
 from opentelemetry.sdk.environment_variables import (
     OTEL_EXPORTER_OTLP_ENDPOINT,
     OTEL_EXPORTER_OTLP_LOGS_ENDPOINT,
@@ -68,10 +63,20 @@ from opentelemetry.sdk.trace import (
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, SimpleSpanProcessor, SpanExporter
 from opentelemetry.sdk.trace.id_generator import IdGenerator
 from opentelemetry.sdk.trace.sampling import ParentBasedTraceIdRatio, Sampler
-from rich.console import Console
 
 from logfire._internal.baggage import DirectBaggageAttributesLogProcessorWrapper, DirectBaggageAttributesSpanProcessor
 from logfire._internal.collect_system_info import collect_package_info
+from logfire._internal.otel_logs import (
+    BatchLogRecordProcessor,
+    LogRecordProcessor,
+    NoOpLoggerProvider,
+    OTLPLogExporter,
+    SDKLogger,
+    SDKLoggerProvider,
+    SimpleLogRecordProcessor,
+    SynchronousMultiLogRecordProcessor,
+    set_logger_provider,
+)
 from logfire.exceptions import LogfireConfigError
 from logfire.sampling import SamplingOptions
 from logfire.sampling._tail_sampling import TailSamplingProcessor
@@ -134,6 +139,7 @@ from .forwarding import OTLPForwardingManager
 from .http_transport import install_connection_policy
 from .integrations.executors import instrument_executors
 from .logs import ProxyLoggerProvider
+from .maybe_rich import print_project_url
 from .metrics import ProxyMeterProvider
 from .regions import LOGFIRE_TOKEN_REGION_PATTERN, REGIONS
 from .scrubbing import NOOP_SCRUBBER, BaseScrubber, Scrubber, ScrubbingOptions
@@ -389,6 +395,11 @@ class MetricsOptions:
             aggregation=DropAggregation(),
         ),
         View(
+            meter_name='opentelemetry.instrumentation.asyncio',
+            instrument_name='asyncio.process.created',
+            aggregation=DropAggregation(),
+        ),
+        View(
             instrument_type=Histogram,
             aggregation=ExponentialBucketHistogramAggregation(),
         ),
@@ -412,6 +423,7 @@ class MetricsOptions:
     The default views include:
 
     - **Dropping all 'meta' metrics from the OpenTelemetry SDK** to avoid unnecessary noise and overhead.
+    - **Dropping the asyncio operation counter**, whose counts are available in the duration histogram.
     - **Exponential bucket histogram aggregation** for all `Histogram` instruments, which provides
       better resolution and smaller payload sizes compared to fixed-bucket histograms.
     - **Attribute filtering** for the `http.server.active_requests` `UpDownCounter`, limiting
@@ -642,7 +654,7 @@ def configure(
             or provide a `MetricsOptions` object to configure metrics, e.g. additional metric readers.
         scrubbing: Options for scrubbing sensitive data. Set to `False` to disable.
         inspect_arguments: Whether to enable
-            [f-string magic](https://pydantic.dev/docs/logfire/instrument/python/add-manual-tracing/#f-strings).
+            [f-string magic](https://pydantic.dev/docs/logfire/instrument/python/add-manual-tracing/#t-strings-and-f-strings).
             If `None` uses the `LOGFIRE_INSPECT_ARGUMENTS` environment variable.
 
             Defaults to `True` if and only if the Python version is at least 3.11.
@@ -744,10 +756,10 @@ class _LogfireConfigData:
     send_to_logfire: bool | Literal['if-token-present']
     """Whether to send logs and spans to Logfire."""
 
-    token: str | list[str] | None
+    token: str | list[str] | None = field(repr=False)
     """The Logfire write token(s) to use. Multiple tokens enable sending to multiple projects."""
 
-    api_key: str | None
+    api_key: str | None = field(repr=False)
     """API key for the Logfire API. Loaded from LOGFIRE_API_KEY if not provided."""
 
     service_name: str
@@ -2210,18 +2222,7 @@ class LogfireCredentials:
     def print_token_summary(self) -> None:
         """Print a summary of the existing project."""
         if self.project_url:  # pragma: no branch
-            _print_summary(
-                f'[bold]Logfire[/bold] project URL: [cyan]{self.project_url}[/cyan]',
-                min_content_width=len(self.project_url),
-            )
-
-
-def _print_summary(message: str, min_content_width: int) -> None:
-
-    console = Console(stderr=True)
-    if console.width < min_content_width + 4:  # pragma: no cover
-        console.width = min_content_width + 4
-    console.print(message)
+            print_project_url(self.project_url)
 
 
 def _get_creds_file(creds_dir: Path) -> Path:

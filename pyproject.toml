@@ -46,6 +46,7 @@ dev = [
     "opentelemetry-instrumentation-aiohttp-client>=0.42b0",
     "opentelemetry-instrumentation-aiohttp-server>=0.55b0",
     "opentelemetry-instrumentation-asgi>=0.42b0",
+    "opentelemetry-instrumentation-asyncio>=0.66b3",
     "opentelemetry-instrumentation-wsgi>=0.42b0",
     "opentelemetry-instrumentation-fastapi>=0.42b0",
     "opentelemetry-instrumentation-starlette>=0.42b0",
@@ -54,6 +55,7 @@ dev = [
     "opentelemetry-instrumentation-django>=0.42b0",
     "opentelemetry-instrumentation-httpx>=0.42b0",
     "opentelemetry-instrumentation-requests>=0.42b0",
+    "opentelemetry-instrumentation-urllib3>=0.61b0",
     "opentelemetry-instrumentation-sqlalchemy>=0.42b0",
     "opentelemetry-instrumentation-system-metrics>=0.42b0",
     "opentelemetry-instrumentation-asyncpg>=0.42b0",
@@ -65,12 +67,13 @@ dev = [
     "opentelemetry-instrumentation-mysql>=0.42b0",
     "opentelemetry-instrumentation-sqlite3>=0.42b0",
     "opentelemetry-instrumentation-aws-lambda>=0.42b0",
+    "opentelemetry-instrumentation-botocore>=0.42b0",
     "eval-type-backport >= 0.2.0",
     "requests-mock >= 1.12.1",
     "inline-snapshot >= 0.32.5",
     "structlog >= 24.4.0",
     "loguru >= 0.7.3",
-    "ruff >= 0.8.3",
+    "ruff >= 0.11.13",
     "pre-commit>=3.5.0",
     "coverage[toml]>=7.13.0",
     "psycopg[binary] >= 3.2.3",
@@ -105,6 +108,9 @@ dev = [
     # https://github.com/omnilib/aiosqlite/issues/369
     "aiosqlite!=0.22.*",
     "boto3 >= 1.28.57",
+    "botocore-stubs",
+    "mypy-boto3-s3",
+    "mypy-boto3-bedrock-runtime",
     "botocore >= 1.31.57",
     "opentelemetry-instrumentation-botocore >= 0.42b0",
     "greenlet >= 3.1.1",
@@ -137,6 +143,7 @@ dev = [
     "pytest-asyncio>=0.24.0",
     "pydantic-handlebars>=0.2.1",
     "claude-agent-sdk>=0",
+    "opentelemetry-instrumentation-threading>=0.46b0",
 ]
 [tool.inline-snapshot]
 default-flags = ["disable"]
@@ -184,6 +191,9 @@ members = ["logfire", "logfire-api", "logfire-sdk"]
 line-length = 120
 src = [".", "logfire-sdk"]
 extend-exclude = ["logfire-api/logfire_api/*", "tests/auto_trace_samples/param_spec.py"]
+
+[tool.ruff.per-file-target-version]
+"tests/test_t_strings.py" = "py314"
 
 [tool.ruff.lint]
 # Ruff 0.16 greatly expanded the default rule set (59 -> 413 rules).
@@ -259,6 +269,7 @@ filterwarnings = [
     "ignore::DeprecationWarning:google*:",
     "ignore:.* google._upb._message.*:DeprecationWarning",
     # OTEL uses some deprecated APIs
+    "ignore:The opentelemetry._logs module is deprecated:DeprecationWarning:opentelemetry.instrumentation.botocore.extensions.registry",
     "ignore:pkg_resources:DeprecationWarning:opentelemetry.instrumentation.dependencies*:",
     # To be able to test numpy.matrix
     "ignore:the matrix subclass is not the recommended way.*:PendingDeprecationWarning",

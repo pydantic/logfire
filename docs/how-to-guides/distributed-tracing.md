@@ -42,6 +42,7 @@ OpenTelemetry instrumentation libraries (which **Logfire** uses for its integrat
 
 - Instrumented HTTP clients such as [`requests`](../integrations/http-clients/requests.md) and [`httpx`](../integrations/http-clients/httpx.md) will automatically set the `traceparent` header when making requests.
 - Instrumented web servers such as [`flask`](../integrations/web-frameworks/flask.md) and [`fastapi`](../integrations/web-frameworks/fastapi.md) will automatically extract the `traceparent` header and use it to set the context for server spans.
+- The [Boto3 integration](../integrations/boto3.md#trace-context-propagation) sends trace context with AWS requests by default using the `X-Amzn-Trace-Id` header rather than `traceparent`. This lets AWS services connect their work to the caller's trace.
 - The [`celery` integration](../integrations/event-streams/celery.md) will automatically propagate the context to child tasks. Note that `logfire.instrument_celery()` must be called in **both** the worker processes and the application that enqueues tasks.
 
 ## Thread and Pool executors
@@ -82,5 +83,10 @@ By default, **Logfire** warns you when incoming context is extracted, e.g. when 
 
 - Setting to `False` will prevent all incoming context from being extracted, including trace context and [baggage](../reference/advanced/baggage.md). This is recommended for web services exposed to the public internet. You can still attach/inject context to propagate to other services and create distributed traces with the web service as the root.
 - Setting to `True` implies that the context propagation is intentional and will silence the warning.
+
+This setting controls incoming context only. It does not disable outgoing trace headers, including
+`traceparent` from HTTP client integrations and `X-Amzn-Trace-Id` from Botocore. With
+`distributed_tracing=False`, your service starts its own trace and can still pass that context to
+services it calls.
 
 The `distributed_tracing` configuration (including the warning by default) only applies when the raw OpenTelemetry API is used to extract context, as this is typically done by third-party libraries. By default, [`logfire.attach_context`][logfire.attach_context] assumes that context propagation is intended by the application. If you are writing a library, use `attach_context(context, third_party=True)` to respect the `distributed_tracing` configuration.

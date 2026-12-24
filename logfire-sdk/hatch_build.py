@@ -6,11 +6,16 @@ from hatchling.builders.hooks.plugin.interface import BuildHookInterface
 
 
 class CustomBuildHook(BuildHookInterface):
-    """Keep editable installs linked to the source tree instead of copied."""
+    """Keep the SDK importable across upgrades from the monolithic Logfire package."""
 
     def initialize(self, version: str, build_data: dict[str, Any]) -> None:
-        """Override standard wheel inclusions when Hatch builds editable metadata."""
-        if self.target_name == 'wheel' and version == 'editable':
-            # A non-empty override prevents Hatch from copying the standard wheel's
-            # normal and migration-fallback packages into editable environments.
-            build_data['force_include_editable'] = {'logfire_sdk.pth': 'logfire_sdk.pth'}
+        """Include the migration fallback only in standard wheels."""
+        if self.target_name == 'wheel' and version == 'standard':
+            # Pip installs dependencies before their dependants. During a monolithic -> split upgrade,
+            # uninstalling the old `logfire` distribution therefore deletes the top-level
+            # files already installed by `logfire-sdk`. Keep a private fallback copy on the
+            # import path so the SDK survives that uninstall; the normal copy remains for
+            # fresh installs, static analysis, and runtimes such as Pyodide that ignore .pth.
+            build_data['force_include'].update(
+                {'logfire': '_logfire_sdk/logfire', 'logfire_sdk.pth': 'logfire_sdk.pth'}
+            )

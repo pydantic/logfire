@@ -20,6 +20,7 @@ from types import TracebackType
 from typing import (
     TYPE_CHECKING,
     Any,
+    NotRequired,
     TypedDict,
     TypeVar,
     Union,
@@ -131,9 +132,9 @@ def truncate_sequence(seq: Truncatable, *, max_length: int, middle: Truncatable)
     """Return a sequence at with `len()` at most `max_length`, with `middle` in the middle if truncated."""
     if len(seq) <= max_length:
         return seq
-    remaining_length = max_length - len(middle)
-    half = remaining_length // 2
-    return seq[:half] + middle + seq[-half:]
+    middle = middle[:max_length]
+    half = (max_length - len(middle)) // 2
+    return seq[:half] + middle + seq[len(seq) - half :]
 
 
 def read_toml_file(path: Path) -> dict[str, Any]:
@@ -169,11 +170,12 @@ class ReadableSpanDict(TypedDict):
     start_time: int | None
     end_time: int | None
     instrumentation_scope: InstrumentationScope | None
+    _type: NotRequired[str]
 
 
 def span_to_dict(span: ReadableSpan) -> ReadableSpanDict:
     """See ReadableSpanDict."""
-    return ReadableSpanDict(
+    result = ReadableSpanDict(
         name=span.name,
         context=span.context,
         parent=span.parent,
@@ -187,6 +189,9 @@ def span_to_dict(span: ReadableSpan) -> ReadableSpanDict:
         end_time=span.end_time,
         instrumentation_scope=span.instrumentation_scope,
     )
+    if span_type := getattr(span, '_type', None):  # OpenTelemetry >= 1.46
+        result['_type'] = span_type
+    return result
 
 
 class UnexpectedResponse(RequestException):

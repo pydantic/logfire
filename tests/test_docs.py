@@ -225,8 +225,23 @@ def test_skill_examples_formatting(eval_example: EvalExample):
             eval_example.lint_ruff(example)
 
 
+@pytest.fixture
+def restore_aws_instrumentation() -> Iterator[None]:
+    # Runnable Boto3 examples install process-wide wrappers that must not affect later tests.
+    from opentelemetry.instrumentation.botocore import BotocoreInstrumentor
+    from opentelemetry.instrumentation.threading import ThreadingInstrumentor
+
+    instrumentors = [BotocoreInstrumentor(), ThreadingInstrumentor()]
+    initially_active = [instrumentor.is_instrumented_by_opentelemetry for instrumentor in instrumentors]
+    yield
+    for instrumentor, was_active in zip(instrumentors, initially_active):
+        if not was_active and instrumentor.is_instrumented_by_opentelemetry:
+            instrumentor.uninstrument()
+
+
 @pytest.mark.parametrize('example', _get_runnable_examples(), ids=str)
 @pytest.mark.timeout(10)
+@pytest.mark.usefixtures('restore_aws_instrumentation')
 def test_runnable(example: CodeExample, eval_example: EvalExample):
     """Ensure examples in documentation are runnable."""
     if 'from fastapi' in example.source and get_version(pydantic.__version__) < get_version('2.7.0'):

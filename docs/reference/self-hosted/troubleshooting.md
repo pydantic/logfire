@@ -66,8 +66,8 @@ kubectl -n logfire logs job/logfire-ff-migrations
 
 Check that:
 
-* `postgresDsn` points at the `crud` database.
-* `postgresFFDsn` points at the `ff` database.
+* `postgres.dsn` (or `postgresDsn` on chart `0.15`) points at the `crud` database.
+* `postgres.ffDsn` (or `postgresFFDsn` on chart `0.15`) points at the `ff` database.
 * Dex storage points at the `dex` database.
 * Database users have owner permissions for their databases.
 * The Kubernetes cluster can connect to the PostgreSQL host and port.

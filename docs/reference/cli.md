@@ -121,47 +121,6 @@ To also remove the logs, you can run the following command:
 logfire clean --logs
 ```
 
-## AI Gateway (`gateway`)
-
-The gateway command runs a local OAuth proxy for the Logfire AI Gateway and can launch supported AI coding tools with short-lived credentials.
-
-Install the optional dependencies before using it:
-
-=== "uv"
-
-    ```bash
-    uv add "logfire[gateway]"
-    ```
-
-=== "pip"
-
-    ```bash
-    pip install "logfire[gateway]"
-    ```
-
-=== "poetry"
-
-    ```bash
-    poetry add "logfire[gateway]"
-    ```
-
-Launch a supported integration through the proxy:
-
-```bash
-logfire gateway launch claude
-```
-
-!!! note
-    For self-hosted Logfire, set `LOGFIRE_BASE_URL` to your Logfire URL or pass `--base-url "https://<your-logfire-host>"` before `gateway`. If the Gateway is exposed at a different URL, set `LOGFIRE_GATEWAY_URL` or append `--gateway-url "https://<your-gateway-host>"`.
-
-You can also run only the proxy and configure a tool manually:
-
-```bash
-logfire gateway serve
-```
-
-Use `--device-flow` if browser callback authorization is not available, or pass `--region eu` / `--region us` before `gateway` to select the Logfire region.
-
 ## Inspect (`inspect`)
 
 The inspect command is used to identify the missing OpenTelemetry instrumentation packages in your project.
@@ -312,6 +271,10 @@ Console commands are resolved from the selected Python environment's installed
 that runs it. This keeps automatic instrumentation in the same
 Python process on macOS, Linux, and Windows, including platforms where package
 installers generate native launcher executables.
+
+A bare name such as `pytest` runs the installed console command, even if the
+current directory contains a file with the same name. To run that file instead,
+pass a path to it, such as `./pytest`.
 
 Most packages are instrumented through Logfire's own integrations. Some packages have no Logfire integration, but have an OpenTelemetry instrumentation package: a separate package that adds tracing to one library. If one of these is installed, `logfire run` turns it on instead. For example, installing `opentelemetry-instrumentation-botocore` lets `logfire run` trace AWS calls made with `boto3`. `logfire run` doesn't support every OpenTelemetry instrumentation package.
 

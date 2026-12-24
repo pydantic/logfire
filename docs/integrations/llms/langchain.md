@@ -29,6 +29,7 @@ environment variables, and Logfire receives the data.
     stored in Logfire, so they can include personal or proprietary data. Use
     [scrubbing](../../how-to-guides/scrubbing.md) to redact sensitive values before they leave your
     machine.
+    To send no prompt or response content at all, see [Keep prompts and responses out of Logfire](../../how-to-guides/llm-content-capture.md).
 
 {{ before_you_start() }}
 

@@ -110,11 +110,16 @@ class LocalVariableProvider(VariableProvider):
 
         Raises:
             VariableNotFoundError: If the variable does not exist.
+            VariableAlreadyExistsError: If renaming to a name that already exists.
         """
         with self._lock:
             if name not in self._config.variables:
                 raise VariableNotFoundError(f"Variable '{name}' not found")
-            self._config.variables[name] = config
+            if config.name != name:
+                if config.name in self._config.variables:
+                    raise VariableAlreadyExistsError(f"Variable '{config.name}' already exists")
+                del self._config.variables[name]
+            self._config.variables[config.name] = config
             self._config._invalidate_alias_map()  # pyright: ignore[reportPrivateUsage]
         return config
 

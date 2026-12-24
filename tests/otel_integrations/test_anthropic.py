@@ -2490,6 +2490,7 @@ def test_messages_without_cache_tokens_omits_cache_attributes(exporter: TestExpo
     attributes = exporter.exported_spans_as_dict()[0]['attributes']
     assert 'gen_ai.usage.cache_read.input_tokens' not in attributes
     assert 'gen_ai.usage.cache_creation.input_tokens' not in attributes
+    assert 'gen_ai.usage.reasoning.output_tokens' not in attributes
 
 
 def test_messages_stream_records_cache_token_attributes() -> None:
@@ -2532,6 +2533,81 @@ def test_messages_stream_records_cache_token_attributes() -> None:
     assert attributes['gen_ai.usage.input_tokens'] == 105
     assert attributes['gen_ai.usage.cache_read.input_tokens'] == 90
     assert attributes['gen_ai.usage.cache_creation.input_tokens'] == 5
+
+
+@pytest.mark.parametrize('beta', [False, True])
+def test_messages_records_thinking_tokens(beta: bool, exporter: TestExporter) -> None:
+    body = {
+        'id': 'msg_1',
+        'type': 'message',
+        'role': 'assistant',
+        'model': 'claude-haiku-4-5',
+        'content': [{'type': 'thinking', 'thinking': '', 'signature': 'sig'}, {'type': 'text', 'text': 'Nine'}],
+        'stop_reason': 'end_turn',
+        'stop_sequence': None,
+        'usage': {'input_tokens': 10, 'output_tokens': 50, 'output_tokens_details': {'thinking_tokens': 37}},
+    }
+    client = anthropic.Anthropic(
+        api_key='test',
+        http_client=httpx.Client(transport=MockTransport(lambda _: httpx.Response(200, json=body))),
+    )
+    with logfire.instrument_anthropic(client, suppress_other_instrumentation=True):
+        messages = client.beta.messages if beta else client.messages
+        messages.create(
+            max_tokens=1000,
+            model='claude-haiku-4-5',
+            messages=[{'role': 'user', 'content': 'What is four plus five?'}],
+        )
+
+    attributes = exporter.exported_spans_as_dict()[0]['attributes']
+    assert attributes['gen_ai.usage.output_tokens'] == 50
+    assert attributes['gen_ai.usage.reasoning.output_tokens'] == 37
+
+
+@pytest.mark.parametrize('beta', [False, True])
+def test_messages_stream_records_thinking_tokens(beta: bool, exporter: TestExporter) -> None:
+    events: list[dict[str, Any]] = [
+        {
+            'type': 'message_start',
+            'message': {
+                'id': 'msg_1',
+                'type': 'message',
+                'role': 'assistant',
+                'model': 'claude-haiku-4-5',
+                'content': [],
+                'stop_reason': None,
+                'stop_sequence': None,
+                'usage': {'input_tokens': 10, 'output_tokens': 1},
+            },
+        },
+        {'type': 'content_block_start', 'index': 0, 'content_block': {'type': 'text', 'text': ''}},
+        {'type': 'content_block_delta', 'index': 0, 'delta': {'type': 'text_delta', 'text': 'Nine'}},
+        {'type': 'content_block_stop', 'index': 0},
+        {
+            'type': 'message_delta',
+            'delta': {'stop_reason': 'end_turn', 'stop_sequence': None},
+            # Thinking tokens arrive with the final output token count on `message_delta`.
+            'usage': {'output_tokens': 50, 'output_tokens_details': {'thinking_tokens': 37}},
+        },
+        {'type': 'message_stop'},
+    ]
+    text = ''.join(f'event: {event["type"]}\ndata: {json.dumps(event)}\n\n' for event in events)
+    client = anthropic.Anthropic(
+        api_key='test',
+        http_client=httpx.Client(transport=MockTransport(lambda _: httpx.Response(200, text=text))),
+    )
+    with logfire.instrument_anthropic(client, suppress_other_instrumentation=True):
+        messages = client.beta.messages if beta else client.messages
+        with messages.stream(
+            max_tokens=1000,
+            model='claude-haiku-4-5',
+            messages=[{'role': 'user', 'content': 'What is four plus five?'}],
+        ) as stream:
+            stream.until_done()
+
+    attributes = exporter.exported_spans_as_dict()[-1]['attributes']
+    assert attributes['gen_ai.usage.output_tokens'] == 50
+    assert attributes['gen_ai.usage.reasoning.output_tokens'] == 37
 
 
 _REFUSAL_MESSAGE: dict[str, Any] = {

@@ -40,8 +40,12 @@ class _FastAPIRegistry:
     """Track Logfire instrumentation settings for FastAPI apps."""
     global_instrumentation: FastAPIInstrumentation | None = ...
     per_app: WeakKeyDictionary[FastAPI, FastAPIInstrumentation] = dataclasses.field(default_factory=Incomplete)
-    def get_instrumentation(self, app: FastAPI) -> FastAPIInstrumentation | None:
-        """Get the instrumentation for a specific app, or the global instrumentation if none is set."""
+    def get_instrumentation(self, request: Request | WebSocket) -> FastAPIInstrumentation | None:
+        """Get instrumentation for the app that started the request span, the routed app, or the global setup.
+
+        The instrumented app that started the request span takes precedence over the routed app
+        because a sub-app can be mounted in several instrumented apps with different settings.
+        """
 
 @lru_cache
 def patch_fastapi() -> _FastAPIRegistry:
@@ -63,3 +67,4 @@ class _InstrumentedValues(dict):
     request: Request
 
 LOGFIRE_SPAN_SCOPE_KEY: str
+LOGFIRE_APP_SCOPE_KEY: str

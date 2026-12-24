@@ -250,7 +250,7 @@ def _validate_or_warn(adapter: TypeAdapter[ResponseT], data: Any) -> ResponseT:
 
 def _validate_dataset_name(name: str) -> None:
     """Validate that a dataset name is URL-safe."""
-    if not _DATASET_NAME_RE.match(name):
+    if not _DATASET_NAME_RE.fullmatch(name):
         raise ValueError(
             f'Invalid dataset name {name!r}. '
             'Names must start with a letter or digit and contain only letters, digits, dots, hyphens, and underscores.'
@@ -354,12 +354,12 @@ def _serialize_evaluators(evaluators: Sequence[Any]) -> list[dict[str, Any]]:
         # Most evaluators are dataclasses or Pydantic models
         if hasattr(evaluator, 'model_dump'):
             # Pydantic model
-            arguments = evaluator.model_dump()
+            arguments = evaluator.model_dump(mode='json')
         elif hasattr(evaluator, '__dataclass_fields__'):
             # Dataclass - get field values
             from dataclasses import asdict
 
-            arguments = asdict(evaluator)
+            arguments = _serialize_value(asdict(evaluator))
         else:
             arguments = None
 

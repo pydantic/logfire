@@ -137,9 +137,18 @@ def test_instrumentation_skill_uses_verified_cli_and_framework_guidance() -> Non
 def test_setup_hub_routes_each_surface_to_its_skill() -> None:
     hub = (REPO_ROOT / 'logfire-sdk' / 'logfire' / '.agents' / 'skills' / 'logfire-setup' / 'SKILL.md').read_text()
 
-    for skill in ('logfire-instrumentation', 'logfire-infrastructure', 'logfire-evals', 'logfire-query', 'logfire-ui'):
+    for skill in (
+        'logfire-instrumentation',
+        'logfire-frontend',
+        'logfire-infrastructure',
+        'logfire-evals',
+        'logfire-query',
+        'logfire-ui',
+        'logfire-gateway',
+        'logfire-coding-agents',
+    ):
         assert f'[`{skill}`](https://pydantic.dev/.well-known/agent-skills/{skill}/SKILL.md)' in hub
-    assert 'For frontend, Gateway, coding agents, query or UI work, load that specialist' in hub
+    assert '[project workflow](./references/project-features.md)' in hub
     assert 'evaluations against test-case datasets in Python or Node.js' in hub
     assert '../logfire-' not in hub
     assert 'not in this repo' not in hub

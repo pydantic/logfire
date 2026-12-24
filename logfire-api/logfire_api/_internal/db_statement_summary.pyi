@@ -14,6 +14,7 @@ TABLE_RE: str
 SELECT_RE: Incomplete
 SELECT_CTE_RE: Incomplete
 SELECT_SUBQUERY_RE: Incomplete
+SUBQUERY_ALIAS_RE: Incomplete
 INSERT_RE: Incomplete
 
 def summarize_query(db_statement: str) -> str | None:

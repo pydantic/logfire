@@ -1,14 +1,14 @@
 ---
 title: "Pydantic Logfire: Browser Source Maps"
-description: "Upload source maps from CI so Logfire shows browser exceptions with your original file, function and line instead of minified code."
+description: "Upload source maps from CI so Logfire shows browser exceptions with your original file and line instead of minified code."
 ---
 
 # Browser source maps
 
-!!! warning "Experimental"
-    Browser source maps are experimental. The behavior on this page can change before the feature reaches Beta.
+!!! info "Beta"
+    Browser source maps are in beta. The behavior on this page can change.
 
-Upload your source maps from CI, and Logfire shows browser exceptions with your original file, function and line instead of minified code.
+Upload your source maps from CI, and Logfire shows browser exceptions with your original file and line instead of minified code, and your original function names when the map lists them in its `names` field. When [Error Tracking](../guides/web-ui/issues.md#enable-error-tracking) is on for the project, an exception whose stack resolves also groups with the other occurrences of the same error into one issue.
 
 Production JavaScript is usually *minified*: the bundler (the build tool that combines your code into a few files, such as Vite, webpack or Turbopack) renames functions and puts the code on a few long lines. A stack trace from a minified bundle points at `index-a1b2.js:1:48213`, which tells you little. A *source map* is a JSON file that the bundler writes next to each bundle. It maps every position in the minified file back to the original file, line and function.
 
@@ -20,8 +20,7 @@ You need:
 
 - An app that sends browser exceptions to Logfire with `@pydantic/logfire-browser` version 0.34.0 or later. See the [browser SDK setup](https://pydantic.dev/docs/logfire/instrument/typescript/packages/browser/).
 - The ID of your *frontend application*. A frontend application is the entry in a Logfire project that gives the browser data of one web app a stable name and a restricted token. Find it under **Project settings → Frontend applications** (see [Frontend](../guides/web-ui/frontend.md)). The examples on this page read it from the `FRONTEND_APPLICATION_ID` environment variable.
-- The **Browser source maps** feature turned on. Open **Settings → Early access**, select the flask icon next to the **Early access** heading to show experimental features, and turn on **Browser source maps**. The API key form shows the **Source maps** scope only after this step.
-- A project API key with the `project:write_sourcemaps` scope (**Source maps** on the API key form), in the `LOGFIRE_API_KEY` environment variable. Create it on the project's API keys page in Logfire. The project comes from the key, so you do not pass it on the command line.
+- A project API key with the `project:write_debug_artifacts` scope (**Source maps** on the API key form), in the `LOGFIRE_API_KEY` environment variable. Create it on the project's API keys page in Logfire. The project comes from the key, so you do not pass it on the command line.
 - The Logfire CLI for JavaScript projects, the `logfire-cli` npm package, version 0.1.22 or later. Run it with `npx logfire-cli`. The `logfire` command that the Python package installs has no `sourcemap` command.
 
 The commands on this page use two global flags:

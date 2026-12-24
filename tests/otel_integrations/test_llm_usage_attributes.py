@@ -6,6 +6,9 @@ import pydantic
 import pytest
 from anthropic.types import Message as AnthropicMessage, Usage as AnthropicUsage
 from inline_snapshot import snapshot
+from openai.types import CompletionUsage
+from openai.types.chat import ChatCompletion
+from openai.types.completion_usage import CompletionTokensDetails
 from openai.types.create_embedding_response import CreateEmbeddingResponse, Usage as EmbeddingUsage
 from openai.types.responses import Response
 from openai.types.responses.response_usage import InputTokensDetails, OutputTokensDetails, ResponseUsage
@@ -207,6 +210,67 @@ def test_openai_usage_responses_api() -> None:
             },
         }
     )
+
+
+def test_openai_usage_chat_reasoning_tokens() -> None:
+    usage = CompletionUsage(
+        prompt_tokens=10,
+        completion_tokens=50,
+        total_tokens=60,
+        completion_tokens_details=CompletionTokensDetails(reasoning_tokens=37),
+    )
+    response = ChatCompletion.model_construct(
+        id='c1', model='o3', choices=[], created=0, object='chat.completion', usage=usage
+    )
+    result = get_openai_usage_attributes(response)
+    assert result['gen_ai.usage.reasoning.output_tokens'] == 37
+    assert result['gen_ai.usage.output_tokens'] == 50
+
+
+def test_openai_usage_responses_reasoning_tokens() -> None:
+    usage = ResponseUsage.model_construct(
+        input_tokens=20,
+        output_tokens=90,
+        input_tokens_details=InputTokensDetails.model_construct(cached_tokens=0),
+        output_tokens_details=OutputTokensDetails.model_construct(reasoning_tokens=37),
+        total_tokens=110,
+    )
+    response = Response.model_construct(
+        id='resp_1',
+        model='o3',
+        created_at=0.0,
+        object='response',
+        output=[],
+        parallel_tool_calls=True,
+        tool_choice='auto',
+        tools=[],
+        usage=usage,
+    )
+    result = get_openai_usage_attributes(response)
+    assert result['gen_ai.usage.reasoning.output_tokens'] == 37
+    assert result['gen_ai.usage.output_tokens'] == 90
+    assert result['gen_ai.usage.input_tokens'] == 20
+
+
+def test_openai_usage_zero_reasoning_tokens_omitted() -> None:
+    usage = CompletionUsage(
+        prompt_tokens=10,
+        completion_tokens=5,
+        total_tokens=15,
+        completion_tokens_details=CompletionTokensDetails(reasoning_tokens=0),
+    )
+    response = ChatCompletion.model_construct(
+        id='c1', model='gpt-4', choices=[], created=0, object='chat.completion', usage=usage
+    )
+    assert 'gen_ai.usage.reasoning.output_tokens' not in get_openai_usage_attributes(response)
+
+
+def test_get_usage_attributes_reasoning_tokens() -> None:
+    response = FakeResponse(model='x', usage={})
+    result = get_usage_attributes(response, FakeUsage(), 10, 5, provider_id='openai', reasoning_tokens=37)
+    assert result['gen_ai.usage.reasoning.output_tokens'] == 37
+    result = get_usage_attributes(response, FakeUsage(), 10, 5, provider_id='openai', reasoning_tokens=0)
+    assert 'gen_ai.usage.reasoning.output_tokens' not in result
 
 
 def test_openai_usage_embeddings() -> None:

@@ -24,9 +24,18 @@ The time range picker in the top right controls the window of data that every pa
 
 ![The time range picker open on a dashboard](../../images/guide/dashboard-time-picker.png)
 
-Turn on **Live** next to the picker to keep the dashboard current. Logfire runs the panel queries again on an interval matched to the time range, between 15 seconds and 1 minute, and the time window moves forward with the clock. Logfire remembers the **Live** setting for each dashboard in your browser. Picking a calendar period or a custom range turns **Live** off.
+The range a dashboard opens with depends on whether it has a [default time range](#set-the-default-time-range):
+
+- **A dashboard with no default time range** opens with the range you last used in the project, on this dashboard or on another page with a time range picker. A range you pick here carries over to those pages too. New dashboards and standard dashboards work this way.
+- **A dashboard with a default time range** opens with that range every time. A range you pick here stays on this dashboard.
+
+A link that includes a time range overrides both. [Live View](live.md) keeps its own time range.
+
+Turn on **Live** next to the picker to keep the dashboard current. Logfire runs the panel queries again on an interval matched to the time range, between 15 seconds and 1 minute, and the time window moves forward with the clock. Picking a calendar period or a custom range turns **Live** off.
 
 Pausing **Live** freezes the time window, so you can inspect the data without it moving. Resuming follows the clock again.
+
+On a dashboard with no default time range, **Live** is one choice for the whole project: pause it here and the other pages in the project pause too. A dashboard with a default time range starts from its own **Live by default** setting, and Logfire remembers your choice for that dashboard in your browser.
 
 ![Live mode button](../../images/guide/dashboard-live-button.png)
 
@@ -87,6 +96,17 @@ Click the undo and redo arrows at the bottom of the **Edit dashboard** side pane
 To take back one change without losing the changes you made after it, hover over your reply to it in the side panel and click **Undo this choice**. Click **Redo this choice** to bring it back.
 
 ![The Undo this choice button on a reply in the Edit dashboard side panel](../../images/guide/dashboard-undo-choice.png)
+
+### Set the default time range
+
+In edit mode, click **Change the dashboard title or settings** in the side panel. **Default time range** sets the range the dashboard opens with:
+
+- **None** gives the dashboard no time range of its own. It opens with the range each viewer last used in the project. A new dashboard starts with this setting.
+- A preset such as **Last 7 days** makes the dashboard open with that range every time. **Use the current time range** copies the range from the picker.
+
+**Live by default** sets whether a dashboard with a default time range opens with **Live** on. With **None**, the dashboard follows each viewer's own **Live** choice in the project, and you can't change **Live by default**.
+
+Set a default time range when a dashboard only makes sense at one scale, such as a weekly cost report. Keep **None** for a dashboard you open in the middle of an investigation, so it shows the window you were already looking at.
 
 ### Add panels
 

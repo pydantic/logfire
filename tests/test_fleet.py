@@ -13,6 +13,7 @@ from opentelemetry.sdk.metrics.export import MetricExporter
 from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace.export import SpanExporter, SpanExportResult
 from opentelemetry.sdk.trace.sampling import ALWAYS_ON, Sampler
+from opentelemetry.trace import get_tracer
 
 import logfire
 from logfire._internal import fleet as fleet_module
@@ -252,6 +253,19 @@ def test_fleet_options_reach_child_processes(fleet_client: tuple[list[Any], list
     deserialize_config(serialized)
     assert GLOBAL_CONFIG.fleet == options
     assert given[-1] == serialized['fleet']
+
+
+def test_fleet_headers_not_in_config_repr(fleet_client: tuple[list[Any], list[dict[str, Any]]]) -> None:
+    """The headers carry the enrollment key, so they stay out of reprs, like the write token."""
+    _, given = fleet_client
+    key = 'Bearer fleet-enrollment-key-0123456789'
+    options = FleetOptions(endpoint='https://fleet.example.com/v1/opamp', headers={'Authorization': key})
+    logfire.configure(send_to_logfire=False, console=False, metrics=False, fleet=options)
+
+    assert key not in repr(options)
+    assert key not in repr(GLOBAL_CONFIG)
+    assert key not in repr(get_tracer('test'))
+    assert given[-1]['headers'] == {'Authorization': key}
 
 
 def test_fleet_switched_off_in_code_stays_off_in_child_processes(

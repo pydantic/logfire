@@ -36,6 +36,7 @@ span = DEFAULT_LOGFIRE_INSTANCE.span
 instrument = DEFAULT_LOGFIRE_INSTANCE.instrument
 force_flush = DEFAULT_LOGFIRE_INSTANCE.force_flush
 log_slow_async_callbacks = DEFAULT_LOGFIRE_INSTANCE.log_slow_async_callbacks
+instrument_asyncio = DEFAULT_LOGFIRE_INSTANCE.instrument_asyncio
 install_auto_tracing = DEFAULT_LOGFIRE_INSTANCE.install_auto_tracing
 instrument_pydantic = DEFAULT_LOGFIRE_INSTANCE.instrument_pydantic
 instrument_pydantic_ai = DEFAULT_LOGFIRE_INSTANCE.instrument_pydantic_ai
@@ -55,6 +56,7 @@ instrument_asyncpg = DEFAULT_LOGFIRE_INSTANCE.instrument_asyncpg
 instrument_httpx = DEFAULT_LOGFIRE_INSTANCE.instrument_httpx
 instrument_celery = DEFAULT_LOGFIRE_INSTANCE.instrument_celery
 instrument_requests = DEFAULT_LOGFIRE_INSTANCE.instrument_requests
+instrument_urllib3 = DEFAULT_LOGFIRE_INSTANCE.instrument_urllib3
 instrument_psycopg = DEFAULT_LOGFIRE_INSTANCE.instrument_psycopg
 instrument_django = DEFAULT_LOGFIRE_INSTANCE.instrument_django
 instrument_flask = DEFAULT_LOGFIRE_INSTANCE.instrument_flask
@@ -65,6 +67,7 @@ instrument_aiohttp_server = DEFAULT_LOGFIRE_INSTANCE.instrument_aiohttp_server
 instrument_sqlalchemy = DEFAULT_LOGFIRE_INSTANCE.instrument_sqlalchemy
 instrument_sqlite3 = DEFAULT_LOGFIRE_INSTANCE.instrument_sqlite3
 instrument_aws_lambda = DEFAULT_LOGFIRE_INSTANCE.instrument_aws_lambda
+instrument_botocore = DEFAULT_LOGFIRE_INSTANCE.instrument_botocore
 instrument_redis = DEFAULT_LOGFIRE_INSTANCE.instrument_redis
 instrument_pymongo = DEFAULT_LOGFIRE_INSTANCE.instrument_pymongo
 instrument_mysql = DEFAULT_LOGFIRE_INSTANCE.instrument_mysql
@@ -153,8 +156,16 @@ __all__ = (
     'error',
     'exception',
     'fatal',
+    'metric_counter',
+    'metric_histogram',
+    'metric_up_down_counter',
+    'metric_gauge',
+    'metric_counter_callback',
+    'metric_gauge_callback',
+    'metric_up_down_counter_callback',
     'force_flush',
     'log_slow_async_callbacks',
+    'instrument_asyncio',
     'install_auto_tracing',
     'instrument_asgi',
     'instrument_wsgi',
@@ -174,6 +185,7 @@ __all__ = (
     'instrument_httpx',
     'instrument_celery',
     'instrument_requests',
+    'instrument_urllib3',
     'instrument_psycopg',
     'instrument_django',
     'instrument_flask',
@@ -184,6 +196,7 @@ __all__ = (
     'instrument_sqlalchemy',
     'instrument_sqlite3',
     'instrument_aws_lambda',
+    'instrument_botocore',
     'instrument_redis',
     'instrument_pymongo',
     'instrument_mysql',

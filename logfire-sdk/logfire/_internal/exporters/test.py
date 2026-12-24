@@ -9,14 +9,13 @@ from collections.abc import Mapping, Sequence
 from functools import partial
 from json import JSONDecodeError
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Never, cast
 
 from opentelemetry import trace
-from opentelemetry.sdk._logs import ReadableLogRecord
-from opentelemetry.sdk._logs._internal.export import LogRecordExportResult
-from opentelemetry.sdk._logs.export import InMemoryLogRecordExporter
 from opentelemetry.sdk.trace import Event, ReadableSpan
 from opentelemetry.sdk.trace.export import SpanExporter, SpanExportResult
+
+from logfire._internal.otel_logs import InMemoryLogRecordExporter, LogRecordExportResult, ReadableLogRecord
 
 from ..constants import ATTRIBUTES_EXCEPTION_FINGERPRINT_KEY, ATTRIBUTES_SPAN_TYPE_KEY
 
@@ -253,5 +252,5 @@ class TestLogExporter(InMemoryLogRecordExporter):
 
         return [build_log(log) for log in self.get_finished_logs()]
 
-    def shutdown(self) -> None:
+    def shutdown(self, timeout_millis: float = 30_000, **_kwargs: Never) -> None:
         self.clear()

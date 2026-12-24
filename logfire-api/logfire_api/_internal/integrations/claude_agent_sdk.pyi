@@ -40,15 +40,6 @@ class _ConversationState:
     tool_announcement_timeout: float
     code_attrs: Incomplete
     def __init__(self, *, logfire: Logfire, root_span: LogfireSpan, input_messages: list[ChatMessage], system_instructions: list[TextPart] | None = None) -> None: ...
-    async def wait_for_tool_announcement(self, tool_use_id: str) -> None:
-        """Wait until the assistant message announcing `tool_use_id` has been handled.
-
-        The CLI sends the assistant message (containing the `tool_use` block) before it
-        invokes the PreToolUse hook, but hooks run in separate anyio tasks, so the hook
-        can be scheduled before the main task has applied that message to this state.
-        Closing the chat span at that point would lose its output and model attributes.
-        The timeout is a safety valve for tool calls that are never announced.
-        """
     def add_tool_result(self, tool_use_id: str, tool_name: str, result: Any) -> None:
         """Record a tool result to include in the next chat span's input messages."""
     def open_chat_span(self) -> None:

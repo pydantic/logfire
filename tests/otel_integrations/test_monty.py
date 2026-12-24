@@ -8,9 +8,7 @@ import anyio
 import pydantic_monty
 import pytest
 from inline_snapshot import snapshot
-from opentelemetry._logs import Logger, LogRecord, SeverityNumber
 from opentelemetry.metrics import Meter
-from opentelemetry.sdk._logs.export import SimpleLogRecordProcessor
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 from opentelemetry.sdk.metrics.view import View
 from opentelemetry.trace import NonRecordingSpan, Tracer, get_current_span
@@ -19,6 +17,7 @@ from pydantic_monty import AsyncMonty, CollectString, Monty, MontyRuntimeError
 import logfire
 from logfire._internal.integrations import monty as monty_integration
 from logfire._internal.integrations.monty import LogfireMontyLogger, LogfireMontyTracer
+from logfire._internal.otel_logs import Logger, LogRecord, SeverityNumber, SimpleLogRecordProcessor
 from logfire.testing import TestExporter, TestLogExporter, TimeGenerator, get_collected_metrics
 
 
@@ -142,7 +141,7 @@ def test_instrument_monty(exporter: TestExporter, logs_exporter: TestLogExporter
             {
                 'name': 'run code',
                 'context': {'trace_id': 1, 'span_id': 5, 'is_remote': False},
-                'parent': {'trace_id': 1, 'span_id': 3, 'is_remote': False},
+                'parent': {'trace_id': 1, 'span_id': 1, 'is_remote': True},
                 'message': 'run code',
             },
             {
@@ -267,7 +266,8 @@ async def monty_async_callback_spans(exporter: TestExporter, request: pytest.Fix
 async def test_instrument_monty_async_callback(monty_async_callback_spans: dict[str, Any]) -> None:
     spans = monty_async_callback_spans
     assert spans['session {script_name}']['parent'] == spans['parent']['context']
-    assert spans['run code']['parent'] == spans['session {script_name}']['context']
+    # Monty 1.7 propagates the caller's context to the runtime process.
+    assert spans['run code']['parent'] == {**spans['parent']['context'], 'is_remote': True}
     assert spans['call {function_name}']['parent'] == spans['run code']['context']
     assert spans['after await']['parent'] == spans['host callback']['context']
     assert spans['call {function_name}']['attributes']['function_name'] == 'fetch'

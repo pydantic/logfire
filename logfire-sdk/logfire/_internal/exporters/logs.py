@@ -1,11 +1,11 @@
 from dataclasses import dataclass
 
 from opentelemetry.attributes import BoundedAttributes
-from opentelemetry.sdk._logs import ReadWriteLogRecord
 
 import logfire
 from logfire._internal.constants import ATTRIBUTES_MESSAGE_KEY
 from logfire._internal.exporters.wrapper import WrapperLogProcessor
+from logfire._internal.otel_logs import ReadWriteLogRecord
 from logfire._internal.scrubbing import BaseScrubber
 from logfire._internal.utils import handle_internal_errors, is_instrumentation_suppressed
 

@@ -8,8 +8,8 @@ from _typeshed import Incomplete
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from logfire._internal.otel_logs import LogRecord as LogRecord
 from logfire.types import StringValue as StringValue
-from opentelemetry._logs import LogRecord
 from opentelemetry.sdk.trace import Event
 from typing import Any, TypedDict
 

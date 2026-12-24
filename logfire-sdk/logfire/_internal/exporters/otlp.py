@@ -18,8 +18,6 @@ from typing import Any, Protocol, cast
 
 import requests.exceptions
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
-from opentelemetry.sdk._logs import ReadableLogRecord
-from opentelemetry.sdk._logs._internal.export import LogRecordExportResult
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace.export import SpanExportResult
@@ -27,6 +25,7 @@ from requests import Response, Session
 from typing_extensions import Buffer
 
 import logfire
+from logfire._internal.otel_logs import LogRecordExportResult, ReadableLogRecord
 from logfire._internal.utils import handle_internal_errors
 
 from ..constants import (
@@ -391,7 +390,12 @@ class DiskRetryer:
 
             try:
                 path, kwargs = task
-                data = path.read_bytes()
+                # Read under the lock so that `close` never deletes the directory
+                # while this thread has one of its files open, which fails on Windows.
+                with self.lock:
+                    if self.closed:
+                        return
+                    data = path.read_bytes()
                 while True:
                     if self.closed:
                         return

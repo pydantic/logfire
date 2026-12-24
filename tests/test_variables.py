@@ -225,6 +225,12 @@ class TestRollout:
         # With 50/50 split, we should see both labels
         assert results == {'v1', 'v2'}
 
+    def test_select_label_ignores_label_order(self):
+        rollout = Rollout(labels={'prod': 0.5, 'canary': 0.5})
+        reordered = Rollout(labels={'canary': 0.5, 'prod': 0.5})
+        seeds = [f'user{i}' for i in range(100)]
+        assert [rollout.select_label(seed) for seed in seeds] == [reordered.select_label(seed) for seed in seeds]
+
     def test_select_label_can_return_none(self):
         rollout = Rollout(labels={'v1': 0.3})  # 70% chance of None
         results = {rollout.select_label(f'user{i}') for i in range(100)}
@@ -3009,6 +3015,49 @@ class TestLocalVariableProviderWriteOperations:
         )
         with pytest.raises(VariableNotFoundError, match="Variable 'nonexistent' not found"):
             provider.update_variable('nonexistent', new_config)
+
+    def test_update_variable_rename(self, config_with_var: VariablesConfig):
+        provider = LocalVariableProvider(config_with_var)
+        renamed_config = VariableConfig(
+            name='renamed_var',
+            aliases=['existing_var'],
+            labels={'v1': LabeledValue(version=1, serialized_value='"renamed_value"')},
+            rollout=Rollout(labels={'v1': 1.0}),
+            overrides=[],
+        )
+        result = provider.update_variable('existing_var', renamed_config)
+        assert result.name == 'renamed_var'
+        assert 'existing_var' not in provider._config.variables
+        assert provider.get_variable_config('renamed_var') == renamed_config
+        assert provider.get_variable_config('existing_var') == renamed_config
+        assert provider.get_serialized_value('renamed_var').value == '"renamed_value"'
+        # Snapshot must remain a valid VariablesConfig (lookup keys match config.name).
+        VariablesConfig.model_validate(provider.get_all_variables_config().model_dump())
+
+    def test_update_variable_rename_conflict(self, config_with_var: VariablesConfig):
+        from logfire.variables.abstract import VariableAlreadyExistsError
+
+        provider = LocalVariableProvider(config_with_var)
+        original_existing = provider.get_variable_config('existing_var')
+        other_config = VariableConfig(
+            name='other_var',
+            labels={'v1': LabeledValue(version=1, serialized_value='"other"')},
+            rollout=Rollout(labels={'v1': 1.0}),
+            overrides=[],
+        )
+        provider.create_variable(other_config)
+
+        conflicting_config = VariableConfig(
+            name='other_var',
+            labels={'v1': LabeledValue(version=1, serialized_value='"conflict"')},
+            rollout=Rollout(labels={'v1': 1.0}),
+            overrides=[],
+        )
+        with pytest.raises(VariableAlreadyExistsError, match="Variable 'other_var' already exists"):
+            provider.update_variable('existing_var', conflicting_config)
+        # Neither variable should have been mutated or removed.
+        assert provider.get_variable_config('existing_var') == original_existing
+        assert provider.get_variable_config('other_var') == other_config
 
     def test_delete_variable_success(self, config_with_var: VariablesConfig):
         provider = LocalVariableProvider(config_with_var)

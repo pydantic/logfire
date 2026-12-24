@@ -581,6 +581,12 @@ WHERE metric_name = '<fill in>'
 GROUP BY x
 ```
 
+For a histogram, `metric_avg(value)` gives the mean of the observations in one row.
+Use `SUM(metric_sum(value)) / NULLIF(SUM(metric_count(value)), 0)` for the mean across
+rows. This gives each observation equal weight. For example, one row with one 100 ms
+request and another row with nine 10 ms requests have a combined mean of 19 ms.
+Using `AVG(metric_avg(value))` weights both rows equally and returns 55 ms.
+
 For counter metrics, `metric_rate` and `metric_increase` handle aggregation temporality
 (delta vs cumulative) automatically, so you don't need to think about resets or
 `WHERE aggregation_temporality = ...` filters:

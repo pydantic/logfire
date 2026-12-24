@@ -7,9 +7,6 @@ description: "Connect PagerDuty services to Logfire, route alerts to the right o
 
 Page the right on-call team when a [Logfire alert](../guides/web-ui/alerts.md) fires, then resolve the PagerDuty incident automatically when the alert clears.
 
-!!! info "Experimental"
-    The PagerDuty integration is experimental and available to selected Logfire organizations. Email [engineering@pydantic.dev](mailto:engineering@pydantic.dev) if you want to try it.
-
 ## PagerDuty + Logfire Integration Benefits
 
 - Notify on-call responders when a Logfire alert fires.
@@ -28,7 +25,7 @@ Page the right on-call team when a [Logfire alert](../guides/web-ui/alerts.md) f
 
 ## Requirements
 
-- **In Logfire:** permission to change organization settings, usually as an organization owner or admin.
+- **In Logfire:** permission to change organization settings, usually as an organization owner or admin. On Logfire Cloud, the organization must be on the Team plan or above. See [Notification channels for each plan](../guides/web-ui/alerts.md#notification-channels-for-each-plan).
 - **In PagerDuty:** permission to add integrations to each service you want Logfire to use.
 - **A PagerDuty service:** use a test service with a quiet escalation policy while you verify the connection.
 
