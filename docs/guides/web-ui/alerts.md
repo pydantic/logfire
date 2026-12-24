@@ -89,8 +89,9 @@ Slack also has codes for groups of people:
 | --- | --- |
 | `<!subteam^S012ABCDEF>` | A user group. The ID is in the URL that Slack shows when you view the group's profile. |
 | `<!here>` | The active members of the channel. |
+| `<!channel>` | All members of the channel. |
 
-Try a group code on a test alert before you rely on it. **Send test message** on a channel does not use your alert's description, so it cannot check a mention. See [Slack's formatting reference](https://docs.slack.dev/messaging/formatting-message-text/) for details of each code.
+See [Slack's formatting reference](https://docs.slack.dev/messaging/formatting-message-text/) for details of each code.
 
 Before you add a mention, note where the description appears:
 
