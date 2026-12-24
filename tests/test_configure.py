@@ -589,8 +589,9 @@ def test_non_numeric_otel_traces_sampler_arg_is_ignored() -> None:
     with patch.dict(os.environ, env):
         with pytest.warns(
             UserWarning, match="^Ignoring OTEL_TRACES_SAMPLER_ARG='endpoint=.*', which is not a trace sample rate.$"
-        ):
+        ) as warnings:
             configure(send_to_logfire=False)
+    assert len(warnings) == 1
     assert GLOBAL_CONFIG.sampling.head == 1.0
 
 
