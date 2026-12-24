@@ -16,7 +16,7 @@ Use an existing model-provider account with Gateway. Your provider bills you dir
 
 You need organization-admin access and a credential for a supported provider. Set any access and spending limits you want at that provider; Logfire stores the credential to forward requests.
 
-1. Open [**AI Inference → Gateway → Providers**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/providers) and check the selected organization. From an empty **Connect** page, you can also click **Add your own provider**, which opens a step-by-step form that asks for the same details.
+1. Open [**AI Inference → Gateway → Providers**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/providers) and check the selected organization. From an empty **Connect** page, you can also click **Add your own provider**, which opens the same page and returns you to **Connect** after you save the key.
 2. Under **Bring your own provider keys (BYOK)**, click the company whose key you want to add. Companies you already use are at the top, and the rest are under **Available**. Use a named company when possible; choose a custom OpenAI- or Anthropic-compatible provider only if your plan permits custom endpoints.
 
    <div align="center">
@@ -30,7 +30,7 @@ You need organization-admin access and a credential for a supported provider. Se
 3. For a company you haven't used yet, the new key form opens right away. Otherwise, click **Add key**.
 4. Enter a **Name**. It becomes the route name (slug), the URL segment after `/proxy/`. Then enter the credential and any vendor-specific endpoint details. If your plan permits a different base URL, set it here for custom providers or under **Advanced options** for the others.
 5. Click **Test**. This asks the provider for its models using the supplied configuration. A successful check confirms this connection test, not that every model or future request will work. If the check is unsupported or unavailable, you can still save; verify the route with a real request afterward.
-6. By default, Gateway creates an endpoint with the same name as the key. To use an [endpoint you already have](endpoints.md), choose it under **Add to an existing endpoint**. The list shows only endpoints that accept the same API format.
+6. By default, Gateway creates an endpoint with the same name as the key. To use an [endpoint you already have](endpoints.md), choose it under **Add to an existing endpoint**. The list shows only endpoints that accept the same API format. To limit which models the key can use from the start, set [**Models**](model-access.md) before you save.
 7. Click **Save changes** at the top of the page. Then open **Connect**, select the new route, and [send a test request](first-request.md).
 
 The provider's credential is different from the **Gateway API key** that your application sends to Logfire. Never put the upstream provider credential in a Gateway request or a public client.
