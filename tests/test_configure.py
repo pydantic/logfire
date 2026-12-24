@@ -15,7 +15,7 @@ import sys
 import textwrap
 import threading
 import warnings
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import ExitStack
 from io import StringIO
 from pathlib import Path
@@ -34,7 +34,7 @@ from opentelemetry import context as otel_context, trace
 from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.metrics import NoOpMeterProvider, get_meter_provider
-from opentelemetry.propagate import get_global_textmap
+from opentelemetry.propagate import get_global_textmap, set_global_textmap
 from opentelemetry.propagators.composite import CompositePropagator
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader, MetricExportResult, PeriodicExportingMetricReader
 from opentelemetry.sdk.resources import Resource, ResourceDetector
@@ -47,6 +47,7 @@ from opentelemetry.sdk.trace.export import (
     SpanExportResult,
 )
 from opentelemetry.trace import get_tracer_provider
+from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 from pydantic import __version__ as pydantic_version
 from pytest import LogCaptureFixture
 from requests.exceptions import ConnectionError as RequestsConnectionError
@@ -2599,15 +2600,16 @@ def test_metrics_false(monkeypatch: pytest.MonkeyPatch):
     assert isinstance(get_meter_provider().provider, NoOpMeterProvider)  # type: ignore
 
 
-def get_span_processor_root() -> SpanProcessor:
-    [root] = get_tracer_provider().provider._active_span_processor._span_processors  # type: ignore
+def get_span_processor_root(tracer_provider: Any = None) -> SpanProcessor:
+    tracer_provider = tracer_provider or get_tracer_provider()
+    [root] = tracer_provider.provider._active_span_processor._span_processors
     assert isinstance(root, CheckSuppressInstrumentationProcessorWrapper)
     assert isinstance(root.processor, MainSpanProcessorWrapper)
     return root.processor.processor
 
 
-def get_span_processors() -> Iterable[SpanProcessor]:
-    processor = get_span_processor_root()
+def get_span_processors(tracer_provider: Any = None) -> Iterable[SpanProcessor]:
+    processor = get_span_processor_root(tracer_provider)
     if isinstance(processor, BackgroundScrubbingSpanProcessor):
         lifecycle = processor.processor
         assert isinstance(lifecycle, SynchronousMultiSpanProcessor)
@@ -3470,3 +3472,165 @@ def test_host_resource_attributes_without_host_id(monkeypatch: pytest.MonkeyPatc
 
     monkeypatch.setattr(config_module.otel_resources, '_get_host_id', get_host_id, raising=False)
     assert 'host.id' not in config_module.host_resource_attributes()
+
+
+@pytest.fixture
+def sentinel_textmap() -> Iterator[TraceContextTextMapPropagator]:
+    """Install a distinctive global propagator, and restore the previous one afterwards."""
+    original = get_global_textmap()
+    sentinel = TraceContextTextMapPropagator()
+    set_global_textmap(sentinel)
+    try:
+        yield sentinel
+    finally:
+        set_global_textmap(original)
+
+
+@pytest.mark.parametrize('distributed_tracing', [None, True, False])
+def test_local_config_does_not_change_global_propagator(
+    config_kwargs: dict[str, Any],
+    sentinel_textmap: TraceContextTextMapPropagator,
+    distributed_tracing: bool | None,
+):
+    config_kwargs['distributed_tracing'] = distributed_tracing
+    local_logfire = logfire.configure(**config_kwargs, local=True)
+
+    # The very same object, not wrapped in `WarnOnExtract...`/`NoExtract...`.
+    assert get_global_textmap() is sentinel_textmap
+    assert local_logfire.config.distributed_tracing is distributed_tracing
+
+
+def test_local_config_leaves_configured_global_propagator_alone(
+    config_kwargs: dict[str, Any], sentinel_textmap: TraceContextTextMapPropagator
+):
+    config_kwargs['distributed_tracing'] = None
+    logfire.configure(**config_kwargs)
+    global_textmap = get_global_textmap()
+    assert isinstance(global_textmap, WarnOnExtractTraceContextPropagator)
+    assert global_textmap.wrapped is sentinel_textmap
+
+    # A local configuration must not re-wrap, unwrap or replace what the global one installed.
+    config_kwargs['distributed_tracing'] = False
+    logfire.configure(**config_kwargs, local=True)
+    assert get_global_textmap() is global_textmap
+
+    # The global configuration still manages the propagator.
+    config_kwargs['distributed_tracing'] = False
+    logfire.configure(**config_kwargs)
+    new_textmap = get_global_textmap()
+    assert isinstance(new_textmap, NoExtractTraceContextPropagator)
+    assert new_textmap.wrapped is sentinel_textmap
+
+
+def test_global_config_still_sets_global_propagator(
+    config_kwargs: dict[str, Any], sentinel_textmap: TraceContextTextMapPropagator
+):
+    config_kwargs['distributed_tracing'] = False
+    logfire.configure(**config_kwargs)
+    textmap = get_global_textmap()
+    assert isinstance(textmap, NoExtractTraceContextPropagator)
+    assert textmap.wrapped is sentinel_textmap
+
+
+def processor_sizes(processor: SpanProcessor) -> tuple[int, int]:
+    if isinstance(processor, DynamicBatchSpanProcessor):
+        batch_processor = processor.batch_processor
+    else:
+        assert isinstance(processor, BatchSpanProcessor)
+        batch_processor = processor._batch_processor  # pyright: ignore[reportPrivateUsage]
+    return batch_processor._max_queue_size, batch_processor._max_export_batch_size  # pyright: ignore[reportPrivateUsage]
+
+
+@pytest.mark.parametrize('local', [False, True])
+def test_span_queue_size_option(monkeypatch: pytest.MonkeyPatch, local: bool):
+    monkeypatch.setattr(LogfireConfig, '_initialize_credentials_from_token', lambda *args: None)  # type: ignore
+    monkeypatch.delenv('OTEL_BSP_MAX_QUEUE_SIZE', raising=False)
+    monkeypatch.delenv('OTEL_BSP_MAX_EXPORT_BATCH_SIZE', raising=False)
+
+    result = logfire.configure(
+        send_to_logfire=True,
+        token='foo',
+        console=False,
+        local=local,
+        advanced=logfire.AdvancedOptions(span_queue_size=100, max_export_batch_size=10),
+    )
+    tracer_provider = result.config.get_tracer_provider() if local else None
+    [send_to_logfire_processor, _pending_span_processor] = get_span_processors(tracer_provider)
+    assert isinstance(send_to_logfire_processor, DynamicBatchSpanProcessor)
+    assert processor_sizes(send_to_logfire_processor) == (100, 10)
+    # Configuring the processors doesn't go through the process-wide environment variables.
+    assert 'OTEL_BSP_MAX_QUEUE_SIZE' not in os.environ
+    assert 'OTEL_BSP_MAX_EXPORT_BATCH_SIZE' not in os.environ
+
+
+def test_span_queue_size_default(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(LogfireConfig, '_initialize_credentials_from_token', lambda *args: None)  # type: ignore
+    monkeypatch.delenv('OTEL_BSP_MAX_QUEUE_SIZE', raising=False)
+    monkeypatch.delenv('OTEL_BSP_MAX_EXPORT_BATCH_SIZE', raising=False)
+
+    logfire.configure(send_to_logfire=True, token='foo', console=False)
+    [send_to_logfire_processor, _pending_span_processor] = get_span_processors()
+    assert processor_sizes(send_to_logfire_processor) == (2048, 512)
+
+
+def test_span_queue_size_option_overrides_env_var(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(LogfireConfig, '_initialize_credentials_from_token', lambda *args: None)  # type: ignore
+    monkeypatch.setenv('OTEL_BSP_MAX_QUEUE_SIZE', '5000')
+    monkeypatch.setenv('OTEL_BSP_MAX_EXPORT_BATCH_SIZE', '300')
+
+    # Without the option the environment variables still apply.
+    logfire.configure(send_to_logfire=True, token='foo', console=False)
+    [processor, _pending] = get_span_processors()
+    assert processor_sizes(processor) == (5000, 300)
+
+    logfire.configure(
+        send_to_logfire=True,
+        token='foo',
+        console=False,
+        advanced=logfire.AdvancedOptions(span_queue_size=1000),
+    )
+    [processor, _pending] = get_span_processors()
+    assert processor_sizes(processor) == (1000, 300)
+
+
+@pytest.mark.parametrize('env_batch_size', [None, '64'])
+def test_small_span_queue_size_shrinks_default_batch_size(monkeypatch: pytest.MonkeyPatch, env_batch_size: str | None):
+    monkeypatch.setattr(LogfireConfig, '_initialize_credentials_from_token', lambda *args: None)  # type: ignore
+    monkeypatch.delenv('OTEL_BSP_MAX_QUEUE_SIZE', raising=False)
+    if env_batch_size is None:
+        monkeypatch.delenv('OTEL_BSP_MAX_EXPORT_BATCH_SIZE', raising=False)
+    else:
+        monkeypatch.setenv('OTEL_BSP_MAX_EXPORT_BATCH_SIZE', env_batch_size)
+
+    # Smaller than the default batch size, which would otherwise make `BatchSpanProcessor` raise.
+    logfire.configure(
+        send_to_logfire=True, token='foo', console=False, advanced=logfire.AdvancedOptions(span_queue_size=32)
+    )
+    [processor, _pending] = get_span_processors()
+    assert processor_sizes(processor) == (32, 32)
+
+
+def test_span_queue_size_option_batch_size_larger_than_queue(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(LogfireConfig, '_initialize_credentials_from_token', lambda *args: None)  # type: ignore
+    with pytest.raises(ValueError, match='max_export_batch_size must be less than or equal to max_queue_size'):
+        logfire.configure(
+            send_to_logfire=True,
+            token='foo',
+            console=False,
+            advanced=logfire.AdvancedOptions(span_queue_size=10, max_export_batch_size=20),
+        )
+
+
+def test_span_queue_size_option_otel_exporter_otlp_endpoint(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv('OTEL_BSP_MAX_QUEUE_SIZE', raising=False)
+    monkeypatch.delenv('OTEL_BSP_MAX_EXPORT_BATCH_SIZE', raising=False)
+    with patch.dict(os.environ, {'OTEL_EXPORTER_OTLP_ENDPOINT': 'otel_endpoint'}):
+        logfire.configure(
+            send_to_logfire=False,
+            console=False,
+            advanced=logfire.AdvancedOptions(span_queue_size=64, max_export_batch_size=16),
+        )
+
+    [otel_processor] = get_span_processors()
+    assert isinstance(otel_processor, BatchSpanProcessor)
+    assert processor_sizes(otel_processor) == (64, 16)
