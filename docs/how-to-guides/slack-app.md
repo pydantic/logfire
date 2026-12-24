@@ -94,6 +94,8 @@ Select the channel anywhere Logfire sends notifications:
 
 One channel can serve many alerts, and one alert can notify several channels.
 
+To notify a specific person when an alert fires, see [Mention people in Slack](../guides/web-ui/alerts.md#mention-people-in-slack).
+
 ## Troubleshooting
 
 **The channel I want is not in the list.** The app is not in it. Run `/invite @Logfire` in Slack, then reopen the list.

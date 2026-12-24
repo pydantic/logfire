@@ -73,6 +73,31 @@ You'll receive a notification whenever the **actual data** returned by the query
 
 **Example use case:** Detect when a service goes down by querying for health check spans and [using a `CASE` expression](../../how-to-guides/detect-service-is-down.md) to return `'up'` or `'down'`. You'll be notified when the status changes in either direction.
 
+## Mention people in Slack
+
+To notify a specific person when an alert posts to Slack, put their Slack mention code in the alert's **Description**:
+
+```text
+Checkout errors are above the threshold. <@U012ABCDEF> please take a look.
+```
+
+Replace `U012ABCDEF` with the person's member ID. To find it, open their profile in Slack, click the **More** button, then choose **Copy member ID**. Typing `@name` does not work: Slack needs the ID. The person must already be a member of the channel, or Slack does not notify them.
+
+Slack also has codes for groups of people:
+
+| Code | Who it mentions |
+| --- | --- |
+| `<!subteam^S012ABCDEF>` | A user group. The ID is in the URL that Slack shows when you view the group's profile. |
+| `<!here>` | The active members of the channel. |
+
+Try a group code on a test alert before you rely on it. **Send test message** on a channel does not use your alert's description, so it cannot check a mention. See [Slack's formatting reference](https://docs.slack.dev/messaging/formatting-message-text/) for details of each code.
+
+Before you add a mention, note where the description appears:
+
+- **Every Slack message that includes the description mentions the person again.** This includes the message that says the query has no more matches, and the message that says the query failed.
+- **Burn-rate alerts are different.** The alerts that a [Service Level Objective](service-levels.md) generates do not show a description in Slack App messages, so a code there mentions no one.
+- **The codes work only in Slack**, through the [Slack App](../../how-to-guides/slack-app.md) or a [Slack incoming webhook](../../how-to-guides/setup-slack-alerts.md). Other channels, such as PagerDuty and Opsgenie, show the code as plain text if they include the description.
+
 ## The Alerts overview
 
 After creating an alert, you'll land on the Alerts overview page. The top of the page shows:
