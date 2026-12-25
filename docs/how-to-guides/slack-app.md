@@ -53,7 +53,7 @@ Connections are organization-level: one workspace install serves every project i
 
 ## 1. Connect the workspace
 
-1. Open your organization's **Settings**, then **Connections** under **Developer**.
+1. Open **Org settings**, then select **Connections**.
 2. Find the **Slack** row and click **Connect**.
 3. Slack asks which workspace to install into and lists the permissions the app requests. Approve it.
 
@@ -110,7 +110,7 @@ To notify a specific person when an alert fires, see [Mention people in Slack](.
 
 ## Removing access
 
-- **Disconnect in Logfire** (**Settings** → **Connections**) to revoke the grant. Channels using that workspace stop delivering.
+- **Disconnect in Logfire** (**Org settings** → **Connections**) to revoke the grant. Channels using that workspace stop delivering.
 - **Uninstall in Slack** to do the same from the other side. Logfire marks the install revoked and its channels stop working until you connect again.
 
 A Slack install belongs to the workspace, so if several Logfire organizations connected the same workspace, revoking affects all of them. Reconnecting is a fresh install rather than a repair: the old grant is gone.

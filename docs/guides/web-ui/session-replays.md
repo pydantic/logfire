@@ -16,13 +16,13 @@ A session replay records changes to the page's document structure and user inter
 
 ## Record sessions
 
-1. Open **Frontend → Session replays** in your project and select **Set up**. Create a frontend application or select an existing application.
+1. Open **Frontend → Session replays** in your project. If the project has no frontend application yet, select **Create application**. Otherwise select **Set up** and select an existing application.
 2. Copy the generated browser setup, including the frontend application token and regional trace URL, into your application. Use the generated values, not placeholders or a regular Logfire write token.
 3. Install the optional `@pydantic/logfire-session-replay` package.
 4. Follow the [Session Replay setup](https://pydantic.dev/docs/logfire/instrument/typescript/packages/browser/#session-replay) to load the recorder and configure the replay endpoint.
 5. Deploy the change, open the application, and interact with more than one page or control.
 
-Replay data is sent to and stored in your Logfire project. The recorder masks rendered text, input values, and images by default, leaves console capture off, and removes query strings and fragments from captured URLs. Those defaults do not redact document attributes, CSS-generated content, resource URLs, or custom-event payloads. Review the [privacy controls](https://pydantic.dev/docs/logfire/instrument/typescript/packages/browser/#session-replay) before recording pages that contain sensitive data.
+Replay data is sent to and stored in your Logfire project. The recorder masks rendered text, input values, and images by default, and removes query strings and fragments from captured URLs. The recorder leaves console capture off by default, but the setup that Logfire generates sets `captureConsole: true`, so recordings include console output. Remove that option to keep console output out of recordings. Those defaults do not redact document attributes, CSS-generated content, resource URLs, or custom-event payloads. Review the [privacy controls](https://pydantic.dev/docs/logfire/instrument/typescript/packages/browser/#session-replay) before recording pages that contain sensitive data.
 
 ## Find a useful recording
 
@@ -49,5 +49,5 @@ After using the instrumented application, open **Frontend → Session replays** 
 |---------|---------------|
 | **No replays yet** | Confirm the optional replay package loads, the replay endpoint accepts the frontend application token, and the browser did not block the request. |
 | A recording stops early | Some replay chunks failed to upload or download. Check browser network failures and retry from the replay page. |
-| The recording is playable but browser telemetry is empty | Confirm browser spans and replay chunks share the same application setup and browser session. Also check the project's retention and sampling configuration. |
+| The recording is playable but browser telemetry is empty | Confirm browser spans and replay chunks share the same application setup and browser session. Also check the organization's retention period and the sampling configuration. Logfire keeps a recording for 30 days, whatever the retention period is. |
 | Text or images are missing from playback | Text, input, and image masking is on by default, and a masked image plays back as a gray placeholder. Change masking only after reviewing what the page may expose. |

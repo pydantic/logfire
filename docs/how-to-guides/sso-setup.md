@@ -9,8 +9,8 @@ Logfire Enterprise Cloud supports Single Sign-On (SSO) through Microsoft Entra I
 
 This guide uses **Microsoft Azure Entra ID** as an example, but the general steps (registering an OIDC app, obtaining a Client ID, Client Secret, and Issuer URL, then connecting it in Logfire) also apply to Okta and Keycloak.
 
-!!! note "Enterprise Cloud Required"
-    SSO is available exclusively on the **Enterprise Cloud** plan. Ensure your organization has Enterprise Cloud enabled before proceeding. [Contact sales](mailto:sales@pydantic.dev) if you need to upgrade.
+!!! note "Enterprise plan required"
+    SSO is available on **Enterprise Cloud**, **Enterprise Dedicated**, and **Enterprise Self-Hosted** deployments. On Logfire Cloud, ensure your organization has Enterprise Cloud enabled before proceeding. [Contact sales](mailto:sales@pydantic.dev) if you need to upgrade.
 
 !!! note "Self-hosted Logfire"
     For self-hosted deployments, configure SSO in your Helm values through Dex. See the [self-hosted SSO provider examples](../reference/self-hosted/examples.md#sso-provider-examples).
@@ -82,8 +82,8 @@ From your app registration, gather the following:
 
 ## Step 5: Configure the OIDC Provider in Logfire
 
-1. Return to **Logfire** → **Settings** → **Single sign-on**.
-2. Click **Add OIDC Provider** and select **Azure** (Microsoft Entra ID).
+1. Return to **Logfire** → **Org settings** → **Security & access** → **SSO**.
+2. Click **Add identity provider** and select **Azure** (Microsoft Entra ID).
 3. Fill in the fields:
    - **Client ID**: your Azure Client ID
    - **Client Secret**: your Azure Client Secret
@@ -121,7 +121,7 @@ A request will be sent to your Azure admin for approval. The Azure admin should 
 ## Step 8: Invite Team Members
 
 1. Go to your Enterprise Cloud organization in Logfire.
-2. Navigate to **Settings** → **Invite Members**.
+2. Navigate to **Org settings** → **Members** and select **Invite team member**.
 3. Create an invite link (set it to never expire for convenience if you plan to share it in internal documentation).
 4. Share the **invite link** with your team. If users are not already authenticated, it will automatically redirect them to your SSO login page.
 
@@ -133,7 +133,7 @@ During the transition, existing login methods (e.g., Google, GitHub) remain acti
 
 Once your team has successfully migrated to Entra ID SSO:
 
-- You can **disconnect** individual login methods from **Settings** → **Single sign-on**.
+- You can **disconnect** individual login methods from **Org settings** → **Security & access** → **SSO**.
 - Advise team members to use the SSO login URL going forward. If other providers are still enabled, users may inadvertently log in with their personal accounts instead.
 
 ### Linking Accounts for Existing Users

@@ -9,7 +9,7 @@ The AI Gateway proxies embedding requests the same way it proxies chat: point an
 
 ## Which providers can serve embeddings
 
-Embeddings are available for provider types whose `/embeddings` endpoint the gateway proxies as an OpenAI-compatible request: **OpenAI**, **Azure Foundry**, **OVHcloud**, **Doubleword**, **Ollama**, and **custom** OpenAI-compatible providers (custom providers require a paid plan or self-hosted Logfire; see [Providers](index.md#providers)). These carry an **Embeddings** badge on the **Providers** page.
+Embeddings are available for provider types whose `/embeddings` endpoint the gateway proxies as an OpenAI-compatible request: **OpenAI**, **Azure Foundry**, **OVHcloud**, **Doubleword**, **Ollama**, **Mistral**, and **custom** OpenAI-compatible providers (custom providers require a paid plan or self-hosted Logfire; see [Providers](index.md#providers)). These carry an **Embeddings** badge on the **Providers** page.
 
 Anthropic and Google Vertex AI don't expose an OpenAI-compatible embeddings API, so they're chat-only and show no badge.
 
@@ -42,7 +42,7 @@ The response is one entry per route, with chat models under `models` and embeddi
 ]
 ```
 
-On the **Connect** page, the model picker groups these into **Chat models** and **Embedding models**, and selecting an embedding model switches the generated snippets to embeddings requests. If a provider advertises no embedding models, the picker stays a flat list with no split. (Google Vertex AI doesn't support model listing, so its **Connect** page shows a free-text model box instead.)
+On the **Connect** page, the model picker groups these into **Chat models** and **Embedding models**, and selecting an embedding model switches the generated snippets to embeddings requests. If a provider advertises no embedding models, the picker stays a flat list with no split.
 
 ## Sending an embeddings request
 
@@ -118,7 +118,7 @@ The examples below use the `openai` route in the US region; see the [gateway bas
     asyncio.run(main())
     ```
 
-Usage is recorded on every embeddings request like any other gateway call (and estimated cost too, when pricing data is available for the model) so embeddings show up in your **Spending** analytics and (when telemetry is enabled) as traces alongside the rest of your LLM traffic. As with chat, built-in provider usage draws from your prepaid gateway balance while BYOK usage is billed by the upstream provider.
+Usage is recorded on every embeddings request like any other gateway call (and estimated cost too, when pricing data is available for the model) so embeddings show up in your **Spending** analytics and as traces alongside the rest of your LLM traffic. As with chat, built-in provider usage draws from your prepaid gateway balance while BYOK usage is billed by the upstream provider.
 
 ## See also
 

@@ -6,7 +6,7 @@ description: "Let your agent reduce thousands of rows from several sources to a 
 # Work with large tool results without filling the context window
 
 !!! info "Beta"
-    Agent Sandboxes is in beta on Logfire Cloud. If you do not see **Agent Sandboxes** in your project, see
+    Agent Sandboxes is in beta on Logfire Cloud. If your project shows **Enable Agent Sandboxes**, see
     [Enable Agent Sandboxes](python.md#enable-agent-sandboxes).
 
 "Which recent deploys coincide with more exceptions?" To answer, an agent needs the error counts for every service over
@@ -26,7 +26,7 @@ model needs to read: account histories, search results, spreadsheets, or log lin
   permission to run code in agent sandboxes.
 - Install the query client dependency with `pip install httpx`.
 - To query your real data, create a **read token** (a credential that lets code query your project's data) in
-  **Settings → Read tokens**. See [Query API](../how-to-guides/query-api.md).
+  **Project settings → Security & access → Read tokens**. See [Query API](../how-to-guides/query-api.md).
 
 !!! warning "Query results leave your application"
     Query results pass through Logfire's sandbox service. Hosted telemetry can record this content in your project.

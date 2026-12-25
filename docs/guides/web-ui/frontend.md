@@ -12,9 +12,9 @@ The page groups browser telemetry by frontend application. A frontend applicatio
 
 ## Send browser data
 
-You need permission to manage frontend applications. If you do not see **Set up**, ask a project admin for access.
+You need permission to manage frontend applications. If you do not see **Create application** or **Set up**, ask a project admin for access.
 
-1. Open **Frontend** in your project and select **Set up** (or open **Project settings → Frontend applications**).
+1. Open **Frontend** in your project. If the project has no frontend application yet, select **Create application**. Otherwise select **Set up**.
 2. Create a frontend application with a stable name, such as `customer-portal`, or select an existing application.
 3. Install `@pydantic/logfire-browser` and copy the generated `configureFrontend()` setup, including the frontend application token and regional `baseUrl`, into your browser entry point. Use the generated values, not placeholders or a regular Logfire write token.
 4. Review which signals the browser SDK collects by default. `configureFrontend()` enables automatic request and interaction tracing, uncaught error and unhandled rejection capture, and Core Web Vitals by default. See the [browser SDK guide](https://pydantic.dev/docs/logfire/instrument/typescript/packages/browser/) for framework setup, sampling, and privacy options.
@@ -23,7 +23,7 @@ Without route names, URLs with IDs such as `/projects/1` and `/projects/2` appea
 
 Browser telemetry is sent to and stored in your Logfire project. Review the attributes your application adds before sending sensitive values.
 
-To rename or delete an application, inspect its usage, or issue and revoke tokens, open **Project settings → Frontend applications**.
+To rename or delete an application, inspect its usage, or issue and revoke tokens, open the <OpenInLogfire path="frontend/applications" variant="inline" label="Frontend applications" /> page and select the application.
 
 ## Find what affects users
 
@@ -51,6 +51,6 @@ Load an instrumented page, interact with it, and return to **Frontend**. Expand 
 | Symptom | What to check |
 |---------|---------------|
 | **No frontend data in this range** | Confirm the generated browser setup is running, the token belongs to the selected application, and the time range includes a recent page load. |
-| The application is missing | Select **All applications**, then confirm the application still exists under **Project settings → Frontend applications**. |
+| The application is missing | Select **All applications**, then confirm the application still exists on the **Frontend applications** page. |
 | Page loads appear without Core Web Vitals | Check that your browser supports the measurement. If your configuration disables Web Vitals, as the errors profile does by default, set `rum.webVitals` to `true` and reload the page. |
 | Requests fail from the browser | Check the browser network panel for authentication, CSP, or ad-blocker failures. |

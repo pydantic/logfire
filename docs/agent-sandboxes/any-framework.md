@@ -6,7 +6,7 @@ description: "Give an agent built with any framework, or none, one run_code tool
 # Add a code tool to any agent
 
 !!! info "Beta"
-    Agent Sandboxes is in beta on Logfire Cloud. If you do not see **Agent Sandboxes** in your project, see
+    Agent Sandboxes is in beta on Logfire Cloud. If your project shows **Enable Agent Sandboxes**, see
     [Enable Agent Sandboxes](python.md#enable-agent-sandboxes).
 
 Give your agent one tool, `run_code`, that takes a Python script, runs it in an [Agent Sandbox](index.md), and returns

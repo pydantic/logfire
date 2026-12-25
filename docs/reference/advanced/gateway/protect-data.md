@@ -57,7 +57,7 @@ Start with a narrow detector and an **Observe** action, inspect its matches, the
 
 ## Verify it worked
 
-Send a test request through an endpoint where the protection applies. Use a synthetic sample that should match and another that should not. **Redact** should replace the match, and **Block** should reject the matching request. **Observe** and **Flag response** leave the prompt unchanged; enable Gateway telemetry to inspect those matches in the project's trace. For **Flag response**, inspect response headers if your client does not display them.
+Send a test request through an endpoint where the protection applies. Use a synthetic sample that should match and another that should not. **Redact** should replace the match, and **Block** should reject the matching request. **Observe** and **Flag response** leave the prompt unchanged; inspect those matches in the request's trace, in the project that owns the key. For **Flag response**, inspect response headers if your client does not display them.
 
 A flagged response includes the `x-pydantic-gateway-guardrails-flagged` header.
 

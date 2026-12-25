@@ -6,7 +6,7 @@ description: "Create a hosted volume and mount it in a profile so sandbox sessio
 # Share files between sessions
 
 !!! info "Beta"
-    Agent Sandboxes is in beta on Logfire Cloud. If you do not see **Agent Sandboxes** in your project, see
+    Agent Sandboxes is in beta on Logfire Cloud. If your project shows **Enable Agent Sandboxes**, see
     [Enable Agent Sandboxes](python.md#enable-agent-sandboxes).
 
 Keep files between sandbox sessions and share them with sessions that use the same profile, a named session configuration.

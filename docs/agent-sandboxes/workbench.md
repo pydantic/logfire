@@ -6,7 +6,7 @@ description: "Run Python interactively, check types, and save or restore sandbox
 # Run code in the Workbench
 
 !!! info "Beta"
-    Agent Sandboxes is in beta on Logfire Cloud. If you do not see **Agent Sandboxes** in your project, see
+    Agent Sandboxes is in beta on Logfire Cloud. If your project shows **Enable Agent Sandboxes**, see
     [Enable Agent Sandboxes](python.md#enable-agent-sandboxes).
 
 Try Python in your project's sandbox and read the result without installing a client.
@@ -16,7 +16,7 @@ A **session** is a group of related interactions, which here can share Python va
 ## Before you start
 
 You need [access to Agent Sandboxes](index.md) and permission to run code in the project.
-Open **AI Runtime** > **Agent Sandboxes** > **Workbench**.
+Open **AI Runtime** > **Agent Sandboxes** > **Playground**, then select **Just let me run my own code**.
 If the project shows **Enable Agent Sandboxes**, ask a project manager to enable it first.
 If you want a named profile, [create one](profiles.md) before you start the session.
 Check [what sandbox code can do](limits.md) if your code uses imports or features beyond the examples below.
@@ -106,7 +106,7 @@ If the save fails, the Workbench stops the load so you can retry.
 
 A snapshot restores Python variables and functions. It does not replace your browser draft or history.
 Mounted [volume files](volumes.md) keep their current contents.
-You can also start this flow from **Open in Workbench** on the [Snapshots](snapshots.md) tab.
+You can also start this flow from **Open in workbench** on the [Snapshots](snapshots.md) tab.
 
 ## Start a fresh session
 

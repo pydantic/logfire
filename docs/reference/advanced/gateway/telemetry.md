@@ -7,15 +7,14 @@ description: "Send trace context and baggage from your app to the AI Gateway, so
 
 See each model call as one step in the trace of the request that triggered it. Your app's spans and the Gateway's span share one trace, and one query can filter both by the same attributes.
 
-A **span** is one unit of work, with a name, a start, and a duration. A **trace** is the full journey of one request, made of nested spans. With [Gateway telemetry](index.md#telemetry) enabled, the Gateway records every request as a span in your Logfire project, with the model, token counts, cost, and timing. This page shows how to make that span a child of a span in your app, and how to copy your own attributes onto it.
+A **span** is one unit of work, with a name, a start, and a duration. A **trace** is the full journey of one request, made of nested spans. With [Gateway telemetry](index.md#telemetry), the Gateway records every request as a span in your Logfire project, with the model, token counts, cost, and timing. This page shows how to make that span a child of a span in your app, and how to copy your own attributes onto it.
 
 Skip this page if you only need the Gateway's own spans. Gateway telemetry works with no change in your app. Without trace headers, each Gateway span starts a trace of its own.
 
 ## Prerequisites
 
-- Gateway telemetry enabled for a project. Open **Gateway → Settings**, find the **Telemetry** card, and select the project. The recommended setup in [Send your first Gateway request](first-request.md) does this for you.
-- A Gateway API key for that project. Open **Gateway → Connect** to copy one. The Gateway writes its spans to the project that the key belongs to.
-- A write token (the credential your app uses to send data to a Logfire project) for the same project, so your app's spans reach the project that holds the Gateway's spans. Create one under **Project → Settings → Write tokens**. See [Create write tokens](../../../how-to-guides/create-write-tokens.md).
+- A Gateway API key for the project. Open **Gateway → Connect** to copy one. The Gateway writes its spans to the project that the key belongs to. No setting turns these spans on or off.
+- A write token (the credential your app uses to send data to a Logfire project) for the same project, so your app's spans reach the project that holds the Gateway's spans. Create one under **Project settings → Security & access → Write tokens**. See [Create write tokens](../../../how-to-guides/create-write-tokens.md).
 
 !!! note "Baggage is stored in your project"
     Baggage is small key/value data that rides along with a request. The Gateway saves every baggage entry as an attribute on its span, and it also records the whole `baggage` header as the `http.request.header.baggage` attribute. Everyone with access to the project can read both. The Gateway does not send baggage to the model provider. Its guardrails check prompts and responses, not baggage. Do not put secrets or personal data in baggage.
@@ -142,7 +141,7 @@ These rules apply to baggage entries:
 
 - **The Gateway span is in a separate trace.** The request carried no `traceparent`. With the OpenAI SDK or another SDK, check that `logfire.instrument_httpx()` runs before the first model call. With Pydantic AI, check that you call `logfire.configure()` and `logfire.instrument_pydantic_ai()` first, so an active trace exists. In both cases, check that no proxy between your app and the Gateway removes headers.
 - **The Gateway span has no baggage attributes.** The request carried no `baggage` header. Make the model call inside the `set_baggage` block, and check that the entry is under the size limits above.
-- **There is no Gateway span.** Gateway telemetry is not enabled for the project that owns your API key. See "No trace" in [Send your first Gateway request](first-request.md).
+- **There is no Gateway span.** Look in the project that owns your API key. Check that your app does not mark the trace as not sampled, because the Gateway honors the sampling decision in `traceparent`. See "No trace" in [Send your first Gateway request](first-request.md).
 - **Your app's spans are in another project.** The `LOGFIRE_TOKEN` belongs to a different project than the Gateway API key. Use a write token from the same project.
 
 ## Next steps

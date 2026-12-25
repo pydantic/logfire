@@ -6,7 +6,7 @@ description: "Install the Logfire Agent Sandboxes package for Node.js, and run P
 # Run code from TypeScript
 
 !!! info "Beta"
-    Agent Sandboxes is in beta on Logfire Cloud. If you do not see **Agent Sandboxes** in your project, see
+    Agent Sandboxes is in beta on Logfire Cloud. If your project shows **Enable Agent Sandboxes**, see
     [Enable Agent Sandboxes](python.md#enable-agent-sandboxes).
 
 Run Python in a remote [Agent Sandbox](index.md) from a Node.js application.

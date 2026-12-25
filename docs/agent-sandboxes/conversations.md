@@ -6,7 +6,7 @@ description: "Give each conversation its own sandbox session, so data an agent l
 # Keep an agent's work across conversation turns
 
 !!! info "Beta"
-    Agent Sandboxes is in beta on Logfire Cloud. If you do not see **Agent Sandboxes** in your project, see
+    Agent Sandboxes is in beta on Logfire Cloud. If your project shows **Enable Agent Sandboxes**, see
     [Enable Agent Sandboxes](python.md#enable-agent-sandboxes).
 
 A person asks your data agent "which customers churned last quarter?", then "which of those had open tickets?", then

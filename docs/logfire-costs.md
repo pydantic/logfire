@@ -113,9 +113,10 @@ tuning is via [sampling](how-to-guides/sampling.md).
 
 ## Export data via API for longer retention
 
-Unless you are under the [Growth or Enterprise plan](https://pydantic.dev/pricing),
-data older than **30 days** is pruned.
-If you need longer retention we recommend writing to both Logfire and a long-term storage
+Logfire prunes data that is older than your organization's retention period. The default is **30 days**.
+Growth organizations can set up to 90 days, and Enterprise organizations can set a longer period
+(see [pricing](https://pydantic.dev/pricing)).
+If you need longer retention than your plan allows, we recommend writing to both Logfire and a long-term storage
 such as AWS S3. We have a [guide on how to back up data to S3](how-to-guides/otel-collector/s3-backup.md).
 You can also use the Query API which allows you to run SQL queries
 and treat Logfire as an analytical database. You're then free to save this data to a storage
@@ -123,7 +124,7 @@ of your choice (S3, GCS etc.)
 
 See **[Query API docs](how-to-guides/query-api.md)** for Arrow/CSV examples, auth tokens, and tips.
 
-Enterprise plans support native extended retention. Email `sales@pydantic.dev` if that's what you need.
+Enterprise plans support retention longer than 90 days. Email `sales@pydantic.dev` if that's what you need.
 
 ---
 

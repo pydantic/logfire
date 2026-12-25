@@ -28,7 +28,7 @@ You need:
 - A Linux host and kernel [supported by OBI](https://opentelemetry.io/docs/zero-code/obi/).
 - Permission to inspect the target processes and load extended Berkeley Packet Filter (eBPF)
   programs into the kernel.
-- A Logfire project and a write token from **Project settings > Write tokens**.
+- A Logfire project and a write token from **Project settings → Security & access → Write tokens**.
 - The endpoint for your [Logfire data region](../reference/data-regions.md):
   `https://logfire-us.pydantic.dev` for the US or `https://logfire-eu.pydantic.dev` for the EU.
 
@@ -53,7 +53,7 @@ OpenTelemetry Protocol (OTLP), the standard wire format Logfire uses to receive 
 
 !!! note "This sends data to Logfire"
     This configuration sends observed request and service metadata to your Logfire project, where
-    Logfire stores it according to the project's retention settings. Review the attributes OBI
+    Logfire stores it according to your organization's retention period. Review the attributes OBI
     captures before enabling it for production traffic.
 
 ```yaml
@@ -226,7 +226,7 @@ interval.
 1. Open **Live** and filter by `service_name = 'checkout-api'`. You should see HTTP or gRPC server
    spans, which are units of work with a start time and duration.
 2. Open **Services** and confirm that `checkout-api` appears with recent activity.
-3. Open **Explore > Metrics** and run:
+3. Open the **SQL Workbench** and run:
 
 ```sql
 SELECT
