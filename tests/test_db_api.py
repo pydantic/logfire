@@ -6,6 +6,7 @@ import json
 import warnings
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from unittest.mock import patch
 from urllib.parse import urlparse
 
 import httpx
@@ -241,6 +242,16 @@ def test_fetch_requires_a_current_result(method: str):
     assert cur.fetchone() == ('log', 'hello', 1)
     with pytest.raises(ProgrammingError, match='parameters must be a sequence'):
         cur.execute('SELECT * FROM records WHERE kind = %s', 'log')
+    assert cur.description is None
+    assert cur.rowcount == -1
+    with pytest.raises(ProgrammingError, match='No result set'):
+        fetch()
+
+    cur.execute(query)
+    assert cur.fetchone() == ('log', 'hello', 1)
+    with patch.object(conn.client, 'query_json_rows', side_effect=httpx.ReadTimeout('query timed out')):
+        with pytest.raises(httpx.ReadTimeout):
+            cur.execute(query)
     assert cur.description is None
     assert cur.rowcount == -1
     with pytest.raises(ProgrammingError, match='No result set'):
