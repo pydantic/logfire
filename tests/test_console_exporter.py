@@ -1492,13 +1492,9 @@ def test_with_settings_console_log_false_suppresses_spans_and_instrument(config_
     """
     buf = io.StringIO()
     exporter = TestExporter()
-    lf = logfire.configure(
-        **{
-            **config_kwargs,
-            'console': ConsoleOptions(output=buf, colors='never'),
-            'additional_span_processors': [SimpleSpanProcessor(exporter)],
-        }
-    )
+    config_kwargs['console'] = ConsoleOptions(output=buf, colors='never')
+    config_kwargs['additional_span_processors'] = [SimpleSpanProcessor(exporter)]
+    lf = logfire.configure(**config_kwargs)
     quiet = lf.with_settings(console_log=False)
 
     @quiet.instrument('instrumented {x=}')
@@ -1516,7 +1512,9 @@ def test_with_settings_console_log_false_suppresses_spans_and_instrument(config_
 
     assert buf.getvalue() == ''
     # Spans are still exported.
-    assert 'silent span' in [span.name for span in exporter.exported_spans]
+    exported = [span.name for span in exporter.exported_spans]
+    for name in ('silent log', 'silent span', 'instrumented {x=}', 'no args instrumented'):
+        assert name in exported
 
     # The parent instance keeps printing spans.
     with lf.span('visible span'):
