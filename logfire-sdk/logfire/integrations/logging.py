@@ -71,12 +71,12 @@ class LogfireLoggingHandler(LoggingHandler):
     def __init__(
         self,
         level: int | str = NOTSET,
-        fallback: LoggingHandler = StreamHandler(),
+        fallback: LoggingHandler | None = None,
         logfire_instance: Logfire | None = None,
         console_log: bool | None = None,
     ) -> None:
         super().__init__(level=level)
-        self.fallback = fallback
+        self.fallback = fallback if fallback is not None else StreamHandler()
         self.logfire_instance = (logfire_instance or logfire.DEFAULT_LOGFIRE_INSTANCE).with_settings(
             custom_scope_suffix=self.custom_scope_suffix, console_log=console_log
         )

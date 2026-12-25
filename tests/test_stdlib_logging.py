@@ -545,6 +545,32 @@ def test_stdlib_logging_levels_above_critical(exporter: TestExporter, logger: Lo
     assert level.name == 'fatal'
 
 
+def test_default_fallback_is_not_shared() -> None:
+    first = LogfireLoggingHandler()
+    second = LogfireLoggingHandler()
+    assert first.fallback is not second.fallback
+
+    # Configuring one handler's fallback (as in the docs) must not affect another handler.
+    first.fallback.addFilter(logging.Filter('urllib3'))
+    assert second.fallback.filters == []
+
+
+def test_default_fallback_writes_to_current_stderr(capsys: pytest.CaptureFixture[str]) -> None:
+    # The fallback StreamHandler should use sys.stderr as it is when the handler is constructed,
+    # not the stderr that was current when this module was imported.
+    handler = LogfireLoggingHandler()
+    suppressed_logger = getLogger(f'{__name__}.current_stderr')
+    suppressed_logger.propagate = False
+    suppressed_logger.addHandler(handler)
+    try:
+        with logfire.suppress_instrumentation():
+            suppressed_logger.error('suppressed message')
+    finally:
+        suppressed_logger.removeHandler(handler)
+
+    assert capsys.readouterr().err == 'suppressed message\n'
+
+
 def test_stdlib_logging_source_filepath(exporter: TestExporter, logger: Logger) -> None:
     logfire.info('From Logfire')
     logger.warning('From logging')
