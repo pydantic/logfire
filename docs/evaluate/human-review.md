@@ -31,9 +31,9 @@ Use direct review when you are investigating one run or a small sample. Open the
 
 Use an **annotation queue** to give reviewers a shared list of agent runs or other spans to inspect. A span records one operation, with a start time and a duration.
 
-!!! note "Annotation queues are a Design Partner feature"
+!!! note "Annotation queues are Experimental"
 
-    Annotation queues are available to Design Partner customers participating in the early-access program.
+    Annotation queues are off by default. To turn them on in your browser, open the **Early access** settings page, select the flask icon (**Show experimental features**), and turn on **Annotation queues**.
 
 #### Create and assign a queue
 
@@ -60,7 +60,7 @@ See the [SQL reference](../reference/sql.md#records-columns) for the available f
 
 #### Queue runs with failed live evaluations
 
-Live evaluations emit `gen_ai.evaluation.result` log events. To queue spans with a score labeled `fail`, paste this condition into **Query**. Replace `support_agent` with the target name you see in **Evals: Live Monitoring**.
+Live evaluations emit `gen_ai.evaluation.result` log events. To queue spans with a score labeled `fail`, paste this condition into **Query**. Replace `support_agent` with the target name you see in **AI Evaluations** > **Live monitoring**.
 
 ```sql
 kind = 'log'

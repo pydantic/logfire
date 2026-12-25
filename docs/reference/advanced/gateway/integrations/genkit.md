@@ -15,7 +15,7 @@ Send requests from your Genkit application through the Logfire AI Gateway.
 - Use an existing Genkit project with the packages imported by your chosen example installed.
 
 !!! note "Model data passes through Logfire"
-    This configuration sends prompts, tool inputs, and model responses through the Logfire AI Gateway and the selected model provider. If gateway telemetry is enabled, Logfire stores the conversation content in your selected project. Calls to built-in providers count toward your gateway spend.
+    This configuration sends prompts, tool inputs, and model responses through the Logfire AI Gateway and the selected model provider. Logfire stores the conversation content in the project that owns the key, unless **Include messages** is off for that project. Calls to built-in providers count toward your gateway spend.
 
 ## TypeScript
 
@@ -99,7 +99,7 @@ func main() {
 
 ## Verify it worked
 
-Run either example from your terminal. It prints the model response. That confirms the client reached the gateway. Organization admins can also open **AI Inference** > **Gateway** > **Spending** to see usage for the key. If telemetry is enabled, open the selected project's **Live** view to inspect the request trace.
+Run either example from your terminal. It prints the model response. That confirms the client reached the gateway. Organization admins can also open **AI Inference** > **Gateway** > **Spending** to see usage for the key. Open the **Live** view of the project that owns the key to inspect the request trace.
 
 ## Troubleshooting
 

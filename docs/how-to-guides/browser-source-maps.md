@@ -19,7 +19,7 @@ Logfire matches each stack frame to its map by a *debug ID*: a unique ID that th
 You need:
 
 - An app that sends browser exceptions to Logfire with `@pydantic/logfire-browser` version 0.34.0 or later. See the [browser SDK setup](https://pydantic.dev/docs/logfire/instrument/typescript/packages/browser/).
-- The ID of your *frontend application*. A frontend application is the entry in a Logfire project that gives the browser data of one web app a stable name and a restricted token. Find it under **Project settings → Frontend applications** (see [Frontend](../guides/web-ui/frontend.md)). The examples on this page read it from the `FRONTEND_APPLICATION_ID` environment variable.
+- The ID of your *frontend application*. A frontend application is the entry in a Logfire project that gives the browser data of one web app a stable name and a restricted token. To find it, open the application on the <OpenInLogfire path="frontend/applications" variant="inline" label="Frontend applications" /> page. The ID is the last part of the page address (see [Frontend](../guides/web-ui/frontend.md)). The examples on this page read it from the `FRONTEND_APPLICATION_ID` environment variable.
 - A project API key with the `project:write_debug_artifacts` scope (**Source maps** on the API key form), in the `LOGFIRE_API_KEY` environment variable. Create it on the project's API keys page in Logfire. The project comes from the key, so you do not pass it on the command line.
 - The Logfire CLI for JavaScript projects, the `logfire-cli` npm package, version 0.1.22 or later. Run it with `npx logfire-cli`. The `logfire` command that the Python package installs has no `sourcemap` command.
 
@@ -174,12 +174,12 @@ Error: checkout failed
     at HTMLButtonElement.<anonymous> (https://app.example.com/assets/index-a1b2.js:1:48392)
 ```
 
-Logfire writes the `logfire.source_map.status` attribute on each exception that carries debug IDs. `ok` means every frame resolved. Any other value means that at least one frame stayed minified (see [Troubleshooting](#troubleshooting)). To find those exceptions:
+Logfire writes the `logfire.source_map.status` attribute on each exception that carries debug IDs. `ok` means every frame resolved. A browser exception that carries no debug IDs gets the status `not_configured`, and Logfire does not look for a map. Any other value means that at least one frame stayed minified (see [Troubleshooting](#troubleshooting)). To find those exceptions:
 
 ```sql
 SELECT start_timestamp, exception_type, attributes->>'logfire.source_map.status' AS status
 FROM records
-WHERE attributes->>'logfire.source_map.status' != 'ok'
+WHERE attributes->>'logfire.source_map.status' NOT IN ('ok', 'not_configured')
 ORDER BY start_timestamp DESC
 ```
 
@@ -191,7 +191,7 @@ Logfire has a recommended alert, **Unresolved browser source maps**. It is not o
 2. Pick **Unresolved browser source maps** from the recommended templates.
 3. Choose where to send the notification, then save. You can edit the query before you save.
 
-The alert checks every 10 minutes. It fires when at least one exception from the last 10 minutes has the status `missing`, `error` or `pending`. It ignores `partial`.
+The alert checks every 10 minutes. It fires when at least one exception from the last 10 minutes has the status `missing`, `unmapped`, `error`, `pending` or `skipped`. It ignores `partial` and `not_configured`.
 
 ## Troubleshooting
 
@@ -199,13 +199,12 @@ Start from the status on the exception:
 
 ```mermaid
 flowchart TD
-    A[Exception stays minified] --> B{Has logfire.source_map.status?}
-    B -- No --> C[Check 1: bundle has the debug ID snippet]
+    A[Exception stays minified] --> B{Which logfire.source_map.status?}
+    B -- "not_configured" --> C[Check 1: bundle has the debug ID snippet]
     C --> D[Check 2: span has logfire.debug_ids]
-    B -- Yes --> E{Which status?}
-    E -- missing --> F[Check 3: upload ran before deploy]
+    B -- missing --> F[Check 3: upload ran before deploy]
     F --> G[Check 4: deployed files are the uploaded files]
-    E -- "partial, error, pending" --> H[See the status table]
+    B -- "partial, unmapped, error, pending, skipped" --> H[See the status table]
 ```
 
 ### Status table
@@ -214,12 +213,15 @@ flowchart TD
 | --- | --- | --- | --- |
 | `partial` | Some frames resolved. The others stay minified. | The upload covered only a part of the build output, or one file failed. | Read the upload log for skipped and failed files. Upload the full build output directory. |
 | `missing` | No frame resolved. Logfire has no map for the debug IDs. | The upload did not run for this build, or it ran after the exception arrived, or the deployed files are not the uploaded files. | Do checks 3 and 4. |
+| `unmapped` | No frame resolved. Logfire has a map for a debug ID, but the map has no mapping at the positions of the frames. | The uploaded map does not come from the exact bundle that ran. | Do check 4. |
 | `error` | No frame resolved. Logfire could not load or use the map. | The bundler wrote a map that does not follow the source map format. | Check that the `.map` file from the build is valid. Fix the build, then build, `inject` and upload again. If the map is valid, contact support. |
 | `pending` | No frame resolved. Logfire did not load the map in time. | The first exceptions of a new build, or many new builds at once. | Uploading again does not help. These exceptions stay minified for good, and Logfire tries again on the next exception for the same build. If new exceptions keep `pending`, contact support. |
+| `skipped` | No frame resolved. Logfire did not rewrite this exception. | The request that carried the exception held more stack trace text than Logfire rewrites in one request. | Uploading again does not help. Logfire still resolves the exceptions of later requests. |
+| `not_configured` | Logfire did not look for a map. The exception carries no debug IDs. | The bundle has no debug ID, or the SDK did not send it. | Do checks 1 and 2. |
 
-For `missing`, `error` and `pending`, the stack trace stays as the browser sent it.
+For every status other than `ok` and `partial`, the stack trace stays as the browser sent it.
 
-### No status: the exception carries no debug IDs
+### Status `not_configured`: the exception carries no debug IDs
 
 **Check 1: the built bundle contains the debug ID snippet.** For a `dist` directory:
 

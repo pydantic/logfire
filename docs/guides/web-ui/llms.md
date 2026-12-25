@@ -4,20 +4,22 @@ description: "Browse every model and provider your application calls. See cost, 
 ---
 # LLMs and Providers
 
-The <OpenInLogfire path="llms" variant="inline" label="LLMs" /> page is the per-model inventory of every LLM your application is calling. Each row shows calls, latency, tokens and cost for one (provider, model) pair, and the LLM detail page links into the trace for each individual call.
+The <OpenInLogfire path="llms" variant="inline" label="LLMs and providers" /> page is the inventory of every provider and model your application is calling. On its **Models** tab, each row shows calls, latency, tokens and cost for one (provider, model) pair, and the LLM detail page links into the trace for each individual call.
 
 For inspecting an individual LLM call inside a trace, the [LLM Panels](llm-panels.md) guide covers the in-trace view; this page covers the per-model and per-agent analytics surfaces.
 
-You'll find this view in the project sidebar.
+You'll find this view in the project sidebar, under **LLMs and providers**.
 
 ## The LLMs page
 
 ![LLMs page inventory](../../images/llms/inventory.png)
 
-Each row is a model your application has called in the window. Columns:
+The page has two tabs. **Providers** opens first and shows one row per provider, with **Calls**, **Exceptions**, **Average latency**, **Speed**, **Input**, **Output**, **Cost**, and **SLOs**. Select **See models** on a provider to open the **Models** tab filtered to that provider.
+
+On the **Models** tab, each row is a model your application has called in the window. Columns:
 
 - **Calls**: total requests to the model.
-- **Errors**: share of failed calls.
+- **Exceptions**: share of calls recorded as exceptions, with the exception count underneath.
 - **Latency**: average per call, with the max in the window underneath.
 - **Speed**: throughput in tokens per second.
 - **Input** and **Output**: token totals.
@@ -26,7 +28,7 @@ Each row is a model your application has called in the window. Columns:
 - **Truncated**: share of responses cut off because they hit the model's max-token cap.
 - **Tool calls**: share of calls that returned a tool call.
 
-Sort by cost to see which model is spending the most, by error rate to see which is failing, by truncated rate to see which is hitting limits. The default window is **Last day**; a footer link offers **Last 7 days** if the model you're looking for hasn't reported recently.
+Sort by cost to see which model is spending the most, by exception rate to see which is failing, by truncated rate to see which is hitting limits. The default window is **Last day**; a footer link offers **Last 7 days** if the model you're looking for hasn't reported recently.
 
 ## LLM detail page
 
@@ -34,7 +36,7 @@ Click a row to open the LLM detail page.
 
 ![LLM detail page with headline cards and trend charts](../../images/llms/llm-detail.png)
 
-You'll see five headline metric cards (Calls, Errors, Avg latency, Cost, Speed), a grid of trend charts (Calls over time, Error rate, Latency, Tokens, Cost, Truncated, Tool calls), and two tables:
+You'll see six headline metric cards (Calls, Exceptions, Avg latency, First token, Cost, Speed), a grid of trend charts (Calls over time, Exception rate, Latency, Time to first token, Tokens, Cost over time, Truncated, Tool calls), and two tables:
 
 - **Agents using this model**: which agents (by Pydantic AI agent name or `gen_ai.system` + `gen_ai.request.model` pair) are calling this model and how much. Direct LLM calls with no enclosing agent run don't appear here.
 - **Recent calls**: the most recent invocations, each linking straight to the trace in the [Live View](live.md) via a **View in live** button in the header.
@@ -43,7 +45,9 @@ You'll see five headline metric cards (Calls, Errors, Avg latency, Cost, Speed),
 
 Time to first token measures how long a streaming model call waits before surfacing its first chunk to your application. Unlike total latency, it shows how quickly a user starts seeing the response.
 
-Open <OpenInLogfire path="dashboards" variant="inline" label="Dashboards" /> and enable either built-in **LLM Tokens and Costs** dashboard. Expand **Time to first token (streaming)** to see:
+The [LLM detail page](#llm-detail-page) shows the average in the **First token** card, and the median (p50) and p90 over time in the **Time to first token** chart.
+
+For a view across models, open <OpenInLogfire path="dashboards" variant="inline" label="Dashboards" /> and enable either built-in **LLM Tokens and Costs** dashboard. Expand **Time to first token (streaming)** to see:
 
 - 95th percentile (p95) time to first token for each model
 - median (p50) and p95 time to first token across all streaming calls
@@ -81,20 +85,20 @@ The provider attribute is moving in the spec from `gen_ai.system` to `gen_ai.pro
 |-------------------------|--------------|--------------|
 | **Row exists** | `gen_ai.system` (or newer `gen_ai.provider.name`) + `gen_ai.request.model` | Calls land in an `(unknown)` row. |
 | **Calls** | count of spans where the provider attribute is set | - |
-| **Errors** | spans whose `otel_status_code` column is `ERROR` (derived from the OTel `Status.code`) or whose `is_exception` column is true (set when the span has an `exception` event recorded on it) | All rows show 0%. Verify your SDK is mapping API errors to span errors. |
+| **Exceptions** | spans whose `is_exception` column is true (set when the span has an `exception` event recorded on it) | All rows show 0%. Verify your SDK records API errors as exceptions on the span. |
 | **Latency** | span `duration` | - |
 | **Speed** | `gen_ai.usage.output_tokens` / latency | 0 tok/s if `output_tokens` is missing. |
 | **Input / Output** | `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens` | Columns show 0 and **Cost** is forced to 0. |
 | **Cache read** | provider-specific cached-token attribute | Empty (only some providers bill cached input separately). |
 | **Cost** | `operation.cost` (a Logfire / [`genai-prices`](https://github.com/pydantic/genai-prices) convention, not in the OTel spec) if set, else computed from tokens | Row priced at 0 if tokens are missing. |
 | **Truncated** | `'length' in gen_ai.response.finish_reasons` (a plural array per the current spec) | Truncation rate shows 0%. |
-| **Tool calls** | presence of tool-call attributes on the span | Tool-call rate shows 0%. |
+| **Tool calls** | `tool_call`, `tool_calls` or `tool_use` in `gen_ai.response.finish_reasons` | Tool-call rate shows as not reported. |
 | **Provider** badge | `gen_ai.system` (or newer `gen_ai.provider.name`) | Row groups under "unknown". |
 
 The **provider label** is whatever the SDK reports. OpenAI-compatible providers (e.g. a Fireworks model accessed via the OpenAI shape) will surface as `openai`; Anthropic-shape providers (e.g. MiniMax) surface as `anthropic`. That's a faithful reflection of the wire shape; it's not a bug.
 
-!!! note "`otel_status_code` and `operation.cost`"
-    Both are Logfire columns / conventions, not OTel spec attributes. `otel_status_code` is the `records` table column derived from the OTel `Status.code`; `operation.cost` is a [`genai-prices`](https://github.com/pydantic/genai-prices) convention that some SDK instrumentations emit so the backend doesn't have to do the cost math.
+!!! note "`is_exception` and `operation.cost`"
+    Both are Logfire columns / conventions, not OTel spec attributes. `is_exception` is the `records` table column that is true when the span has an `exception` event; `operation.cost` is a [`genai-prices`](https://github.com/pydantic/genai-prices) convention that some SDK instrumentations emit so the backend doesn't have to do the cost math.
 
 ### Streaming gotchas
 
@@ -131,7 +135,7 @@ The smallest path from an empty project to a populated LLMs row, using the OpenA
 
 ```bash
 pip install logfire openai
-export LOGFIRE_TOKEN=<your write token from project Settings → Write tokens>
+export LOGFIRE_TOKEN=<your write token from Project settings → Security & access → Write tokens>
 export OPENAI_API_KEY="your-openai-api-key"
 ```
 

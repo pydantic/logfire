@@ -14,7 +14,7 @@ Data is stored in two main tables: `records` and `metrics`.
 
 `records` is the table you'll usually care about and is what you'll see in the <OpenInLogfire path="" variant="inline" label="Live View" />. Each row in `records` is a span or log (essentially a span with no duration). A _trace_ is a collection of spans that share the same `trace_id`, structured as a tree.
 
-`metrics` contains pre-aggregated numerical data which is usually more efficient to query than `records` for certain use cases. There's currently no dedicated UI for metrics, but you can query it directly using SQL in SQL Workbench, Dashboards, Alerts, or the API, just like you would with `records`.
+`metrics` contains pre-aggregated numerical data which is usually more efficient to query than `records` for certain use cases. You can browse it on the [Metrics page](../guides/web-ui/metrics-explorer.md), or query it directly using SQL in SQL Workbench, Dashboards, Alerts, or the API, just like you would with `records`.
 
 Technically `records` is a subset, the full table is called `records_all` which includes additional rows called pending spans, but you can ignore that for most use cases.
 

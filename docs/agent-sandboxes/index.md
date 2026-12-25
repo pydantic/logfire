@@ -6,7 +6,7 @@ description: "What Logfire Agent Sandboxes are, when to use them, and how they f
 # Agent Sandboxes
 
 !!! info "Beta"
-    Agent Sandboxes is in beta on Logfire Cloud. If you do not see **Agent Sandboxes** in your project, see
+    Agent Sandboxes is in beta on Logfire Cloud. If your project shows **Enable Agent Sandboxes**, see
     [Enable Agent Sandboxes](python.md#enable-agent-sandboxes).
 
 Let your AI agents answer a question with one short Python script instead of dozens of tool calls.
@@ -149,7 +149,6 @@ agent](any-framework.md). Then pick a guide from [Choose a workflow](#choose-a-w
 ## Use the web UI
 
 Open **AI Runtime** > **Agent Sandboxes** in your project.
-If you do not see it, [turn on the page](python.md#enable-agent-sandboxes) first.
 For a new project, choose **Use Agent Sandboxes** during [product onboarding](python.md#enable-agent-sandboxes).
 If the project shows **Enable Agent Sandboxes**, ask a project manager to enable it.
 Sandboxes start on first use and shut down when idle.
@@ -163,10 +162,10 @@ The project counts toward your organization's enabled-project limit until you di
 
 ### Disable Agent Sandboxes
 
-To disable Agent Sandboxes for a project, open **Setup** and select **Disable Agent Sandboxes** at the bottom of the page.
+To disable Agent Sandboxes for a project, open **AI Runtime** > **Agent Sandboxes**, select **Settings**, and then select **Disable Agent Sandboxes**.
 You need permission to manage the project.
 Disabling stops running sessions, and no new sessions start.
 Disabling does not delete your snapshots, profiles, volumes, or execution keys.
 They work again if you enable the project again, unless they expired in the meantime.
 Saved sessions and snapshots expire after [7 days](sessions.md#when-a-session-is-saved).
-Keys created on the setup page expire after [30 days](python.md#get-an-execution-key).
+Keys created on the **Connect my app** page expire after [30 days](python.md#get-an-execution-key).

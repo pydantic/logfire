@@ -22,25 +22,25 @@ You'll see a panel where you can enter a query using either:
 ## 2. Writing and Generating Queries
 
 - **Direct SQL**: Type your SQL directly in the editor. Autocomplete and schema hints are available.
-- **Generate SQL with AI**: Click the "Generate SQL with AI" option, then describe what you want (e.g., "all exceptions in the last hour"). The AI will convert your description into a SQL query.
-  - You can also enable the **Include existing SQL code** option. This allows the AI to modify or build upon your current SQL query, rather than starting from scratch.
+- **Suggest an update**: With SQL in the editor, select **Suggest an update**, then describe the change you want (e.g., "only exceptions"). The AI modifies your current SQL query. Select **Explain query** for a summary of what the query does. Both options appear when AI features are enabled for your organization.
+  - When your organization has turned on **Proactive AI enabled** in its settings, you can also type what you want in the editor in your own words (e.g., "all exceptions in the last hour"). Logfire suggests the SQL as you type. Press `Tab` to accept a suggestion.
 
 ![Natural language to SQL](../../images/guide/browser-saved-searches-natural-language.png)
 
-- **Filter by...**: Use the filter pills below the editor to quickly add common filters (e.g., tags, service name, level).
+- **Add filter…**: Use the filter pills below the editor to quickly add common filters (e.g., tags, service name, level).
 
 ## 3. Running and Reviewing Queries
 
-- Click **Run** to execute your query.
+- The query runs shortly after you stop typing. Select **Run query** to run it immediately.
 - The results will appear in the main view, and your query will be added to the **Recent** tab for easy access.
 
 ![Recent tab](../../images/guide/browser-saved-searches-recent.png)
 
 ## 4. Saving Searches
 
-- To save a query, click the **Save** button next to the editor.
-- In the popover, enter a name for your search.
-- Choose whether to make it **Public** (visible to all project members) or **Private** (visible only to you) using the toggle.
+- To save a query, select **Save search** in the editor toolbar.
+- In the **Save search** dialog, enter a name for your search.
+- Turn on **Private** to make the search visible only to you. By default, a saved search is visible to all project members.
 - Click **Save**. Your search will now appear in the **Saved** tab.
 
 ![Save search popover](../../images/guide/browser-saved-searches-save-popover.png)
@@ -67,10 +67,10 @@ You'll see a panel where you can enter a query using either:
 flowchart TD
     A["Open Project"] --> B["Click 'Search & filter with SQL'"]
     B --> C["Enter SQL Query or Describe Query in Natural Language"]
-    C --> D["Optionally Use 'Filter by...' for Additional Filters"]
-    D --> E["Click 'Run' to Execute Query"]
+    C --> D["Optionally Use 'Add filter…' for Additional Filters"]
+    D --> E["Query Runs as You Type, or Click 'Run query'"]
     E --> F["Query Appears in 'Recent' Tab"]
-    F --> G["Click 'Save' to Save Query"]
+    F --> G["Click 'Save search' to Save Query"]
     G --> H["Name the Search and Choose Public/Private"]
     H --> I["Query Appears in 'Saved' Tab"]
     F --> J["Search or Sort Recent Queries"]
@@ -82,7 +82,7 @@ flowchart TD
 ## Tips
 
 - Use the search fields in both **Recent** and **Saved** tabs to quickly find queries by name.
-- Use the **Filter by...** pills to build queries faster without writing SQL.
+- Use the **Add filter…** pills to build queries faster without writing SQL.
 
 ---
 

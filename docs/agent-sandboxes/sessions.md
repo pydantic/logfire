@@ -6,7 +6,7 @@ description: "Pause and resume sandbox sessions, take snapshots as checkpoints, 
 # Persist, resume, and fork sessions
 
 !!! info "Beta"
-    Agent Sandboxes is in beta on Logfire Cloud. If you do not see **Agent Sandboxes** in your project, see
+    Agent Sandboxes is in beta on Logfire Cloud. If your project shows **Enable Agent Sandboxes**, see
     [Enable Agent Sandboxes](python.md#enable-agent-sandboxes).
 
 Pick up an agent's sandbox where it left off, from a new connection or a different process.

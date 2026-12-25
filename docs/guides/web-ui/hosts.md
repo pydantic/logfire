@@ -4,9 +4,9 @@ description: "Browse every host shipping system metrics to your Logfire project,
 ---
 # Hosts
 
-The <OpenInLogfire path="hosts" variant="inline" label="Hosts view" /> shows every host shipping system metrics to your project. It shows CPU, memory, load, disk and network alongside the application traces those hosts produced. Kubernetes nodes show up here too, tagged so you can tell them apart from bare VMs.
+The <OpenInLogfire path="hosts" variant="inline" label="Hosts view" /> shows every host shipping system metrics to your project. It shows CPU, memory, load, disk and network alongside the application traces those hosts produced. Kubernetes nodes do not appear here. Find them on the **Nodes** tab of the [Kubernetes view](kubernetes.md).
 
-You'll find Hosts in the project sidebar, between **Services** and **Kubernetes**.
+You'll find **Hosts** in the **Infrastructure** section of the project sidebar, above **Docker** and **Kubernetes**.
 
 ## The Hosts inventory
 
@@ -108,7 +108,7 @@ service:
 
 Keep the collection interval at 60 seconds unless you have a specific need for finer resolution. Some Collector deployment presets use 10 seconds, which sends six times as many datapoints. The `processes` scraper above is inexpensive because it reports aggregate counts. Do not confuse it with the singular `process` scraper, which reports CPU, memory, and disk metrics for every process ID. Leave `process` off, or filter it to a small set of stable process names. See [Cardinality and cost](../../how-to-guides/otel-collector/host-monitoring.md#cardinality-and-cost) for details.
 
-The pipeline shape (`memory_limiter` first, `batch` last, enrichment in the middle) is the same for any other receivers you add. See [OpenTelemetry Collector Overview](../../how-to-guides/otel-collector/otel-collector-overview.md) for the broader patterns and authentication options. If you haven't set anything up, the empty state on the Hosts page also deep-links to the **Everything else** tab of the add-data wizard.
+The pipeline shape (`memory_limiter` first, `batch` last, enrichment in the middle) is the same for any other receivers you add. See [OpenTelemetry Collector Overview](../../how-to-guides/otel-collector/otel-collector-overview.md) for the broader patterns and authentication options. If you haven't set anything up, the empty state on the Hosts page links to setup instructions: select **Set up host monitoring** for a Collector, or **Use Python SDK**.
 
 ### Why `resourcedetection` matters
 
@@ -116,7 +116,7 @@ The Hosts inventory keys hosts on `host.id` and `host.name`. Without them, a sin
 
 ### Hosts that are Kubernetes nodes
 
-Hosts inside a Kubernetes cluster are recognized as nodes and appear on the [Kubernetes view](kubernetes.md) as well as in the Hosts inventory. The dedup hinges on `host.name` matching `k8s.node.name`. If you run a node-scoped DaemonSet collector, set both attributes from the downward API (`spec.nodeName`) so the same string lands in both places. Otherwise the Hosts list will show one row per pod replica instead of one row per node.
+Logfire treats a host as a Kubernetes node when its metrics carry the `k8s.node.name` resource attribute. A node does not appear in the Hosts inventory. It appears on the **Nodes** tab of the [Kubernetes view](kubernetes.md). If you run a node-scoped DaemonSet collector, set `k8s.node.name` from the downward API (`spec.nodeName`). Without it, the Hosts inventory can list the node as a standalone host.
 
 ### From a Python application
 
@@ -129,7 +129,7 @@ Save the config above as `collector.yaml`, then:
 ```bash
 docker run --rm \
   -v "$(pwd)/collector.yaml:/etc/otelcol-contrib/config.yaml" \
-  -e LOGFIRE_TOKEN=<your write token from project Settings → Write tokens> \
+  -e LOGFIRE_TOKEN=<your write token from project Settings → Security & access → Write tokens> \
   otel/opentelemetry-collector-contrib:latest
 ```
 
@@ -143,4 +143,4 @@ The Hosts page populates within about a minute. To collect metrics from the host
 | Same physical host shows up twice | Two sources are reporting different `host.id` values, for example the SDK reports the container ID while the Collector reports the machine ID. Pick one source per host, or set `host.id` explicitly. |
 | Every replica of a containerised collector appears as one fake host | `host.id` is being read from inside the container (so every replica reports the same value). Bind-mount the host's filesystem and set `root_path: /hostfs` so `resourcedetection`'s `system` detector reads the real machine ID. |
 | All hosts became **Delayed** or **Not reporting** at the same moment | The collector restarted, or a network blip is blocking exports. The page is just a window on what arrived. Confirm with the collector's own logs. |
-| Kubernetes node appears as both a host *and* a node, but with different names | `host.name` does not match `k8s.node.name`. Set both from the downward API (`spec.nodeName`) so they dedup correctly. See [Hosts that are Kubernetes nodes](#hosts-that-are-kubernetes-nodes). |
+| Kubernetes node appears in the Hosts inventory | Its host metrics arrive without the `k8s.node.name` resource attribute. Set it from the downward API (`spec.nodeName`) so the node appears on the Kubernetes view instead. See [Hosts that are Kubernetes nodes](#hosts-that-are-kubernetes-nodes). |

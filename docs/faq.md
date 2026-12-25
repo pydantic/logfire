@@ -180,7 +180,7 @@ Contact our sales team to discuss your requirements.
 
 ### Q: What does Logfire cost?
 
-Logfire offers two different plans (Team and Growth) as well as Enterprise (cloud or self-hosted) contracts. Refer to the
+Logfire offers a free Personal plan, two paid plans (Team and Growth), and Enterprise (cloud or self-hosted) contracts. Refer to the
 [pricing page](https://pydantic.dev/pricing) and [Understanding your usage](logfire-costs.md) for more details.
 
 ### Q: Is Logfire enterprise-ready?

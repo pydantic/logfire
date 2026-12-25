@@ -61,12 +61,12 @@ We'll create an alert that will let us know if any HTTP request takes longer tha
   ORDER BY
     max(duration) desc
   ```
-* Click **Preview query results** and make sure you get some results back.  If your service is lightning fast, firstly congratulations! Secondly try adjust the duration cutoff to something smaller, like `duration > 0.1` (i.e, any requests taking longer than 100ms).
+* Click **Preview results** and make sure you get some results back.  If your service is lightning fast, firstly congratulations! Secondly try adjust the duration cutoff to something smaller, like `duration > 0.1` (i.e, any requests taking longer than 100ms).
 
-* You can adjust when alerts are sent under the **When this alert fires** section.  With this style of alert, we just want to know if anything within the last 5 minutes has been slow.  So we can use the following options:
-    * **Fire when**: the query has any results
-    * **Look at rows from**: the last 5 minutes
+* You can adjust when alerts are sent under the **When it fires** section.  With this style of alert, we just want to know if anything within the last 5 minutes has been slow.  So we can use the following options:
     * **Check every**: 5 minutes
+    * **Look at rows from**: the last 5 minutes
+    * **Notify**: on every check with rows
 
 ### Send Alert to a Slack Channel
 
@@ -81,7 +81,7 @@ In the **Send notifications to** section of the alert form:
 * Put in a name such as **Logfire Alerts**.  This does not need to be the name of your Slack channel
 * Select **Slack Webhook** as the type (or leave it as **Auto**; the Slack format is inferred from `hooks.slack.com` URLs)
 * Paste in your Webhook URL from the Slack [Apps Management Dashboard](https://api.slack.com/apps)
-* Click on **Send a test alert** and check that you can see the alert in Slack.  A successful test is required before you can create the channel
+* Click on **Send test message** and check that you can see the alert in Slack.  A successful test is required before you can create the channel
 * Click **Create channel** to create the channel and close the dialog
 * Click the checkbox next to your new channel to select it
 

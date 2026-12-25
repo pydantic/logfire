@@ -11,7 +11,7 @@ on the system prompt, and see if you can get better results by tweaking it. Taki
     title: 'Logfire instrumentation of an agent run'
 ///
 
-Clicking **Open in Playground** will redirect you to the Agent Playground, prefilled with the agent run data:
+Clicking **Open in Playground** will redirect you to the Playground, prefilled with the agent run data:
 
 ![Prompt playground](../../images/guide/prompt-playground/prompt_playground.png)
 

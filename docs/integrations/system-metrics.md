@@ -42,7 +42,7 @@ Your metrics then show up in several places in the Logfire UI:
 
 - **[Hosts](../guides/web-ui/hosts.md)**: the machine running your code appears automatically, with CPU, memory,
   load, disk, network and process-count charts per host.
-- **[Metrics explorer](../guides/web-ui/metrics-explorer.md)**: browse the `system.*` metrics by namespace and
+- **[Metrics](../guides/web-ui/metrics-explorer.md)**: browse the `system.*` metrics by namespace and
   break them down by dimension, no SQL required.
 - **[Dashboards](../guides/web-ui/standard-dashboards.md)**: enable the built-in **Basic System Metrics (Logfire)**
   standard dashboard. Standard dashboards are read-only; to adjust it,
@@ -55,7 +55,7 @@ table (see the [SQL reference](../reference/sql.md)).
 ## Verify it worked
 
 Run your program and leave it running for at least a minute, then open the
-[Metrics explorer](../guides/web-ui/metrics-explorer.md) or the [Hosts](../guides/web-ui/hosts.md)
+[Metrics](../guides/web-ui/metrics-explorer.md) page or the [Hosts](../guides/web-ui/hosts.md)
 view. After the next export you'll see your machine appear with CPU and memory charts.
 
 ## Troubleshooting

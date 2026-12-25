@@ -53,7 +53,7 @@ Connections are organization-level: one workspace install serves every project i
 
 ## 1. Connect the workspace
 
-1. Open your organization's **Settings**, then **Connections** under **Developer**.
+1. Open **Org settings**, then select **Connections**.
 2. Find the **Slack** row and click **Connect**.
 3. Slack asks which workspace to install into and lists the permissions the app requests. Approve it.
 

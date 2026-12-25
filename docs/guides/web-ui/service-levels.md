@@ -2,13 +2,13 @@
 title: "Set reliability targets for services and large language model providers"
 description: "Define measurable reliability goals, track error budgets and burn rates, and investigate the events that put a target at risk."
 ---
-# Service Levels
+# SLOs
 
 Set a measurable reliability goal for a service or large language model (LLM) provider, then watch its error budget and burn rate before the target is missed.
 
-A service level objective (SLO) is a target for how reliable a service should be, such as "99.9% of checkout requests succeed over the last 30 days." Logfire calls each SLO a **reliability target**. An SLO is an internal engineering target; a service level agreement (SLA) is an external contract.
+A service level objective (SLO) is a target for how reliable a service should be, such as "99.9% of checkout requests succeed over the last 30 days." An SLO is an internal engineering target; a service level agreement (SLA) is an external contract.
 
-You'll find <OpenInLogfire path="service-levels" variant="inline" label="Service levels" /> under **Reliability** in the project sidebar. The page lists every target in the project. Search by target name, service, provider, or description; filter by status; or group by service, status, time window, source, or not at all. Service detail pages show the same targets on their **Reliability** page.
+You'll find <OpenInLogfire path="service-levels" variant="inline" label="SLOs" /> under **Reliability** in the project sidebar. The page lists every target in the project. Search by target name, service, provider, or description; filter by status; or group by service, status, time window, source, or not at all. Service detail pages show the same targets on their **SLOs** page.
 
 !!! note "Plans and limits"
     Reliability targets are available on **Growth**, **Enterprise**, and self-hosted Logfire. Growth organizations can create up to five targets across the organization and use windows up to 30 days. Enterprise and self-hosted organizations have no target-count limit and can use windows up to 90 days. Project retention still limits the available history.
@@ -30,7 +30,7 @@ Two derived values show whether the goal is at risk:
 
 ## Start from a template
 
-From a service detail page, select **Reliability**, then **New target** and choose:
+From a service detail page, select **SLOs**, then **New SLO** and choose:
 
 - **Availability** for records that did not error.
 - **Latency** for records below a duration threshold.
@@ -68,7 +68,7 @@ Route alerts from the target detail page. See [Alerts](alerts.md) for notificati
 
 ## Track the budget and investigate failures
 
-The target detail page shows **Current service level**, **Target**, and **Error budget remaining**. **Reliability history** has two views: **Error budget** shows the remaining budget over time, and **Burn rate** shows the hourly burn rate. Both views start with the full rolling window of the target. To look at a shorter span, choose 24 hours, or 7 days when the window is longer than 7 days.
+The target detail page shows **Current service level**, **Target**, and **Error budget remaining**. **SLO history** has two views: **Error budget** shows the remaining budget over time, and **Burn rate** shows the hourly burn rate. Both views start with the full rolling window of the target. To look at a shorter span, choose 24 hours, or 7 days when the window is longer than 7 days.
 
 To investigate failures, drag across the chart to select a time range. Then select **Open in SQL Workbench** to query that range in the [SQL Workbench](explore.md): the failing records for a target that measures records, or the metric rows for a target that measures metrics. For a target that measures records, **Open in Live view** shows the same failing records in [Live view](live.md). Without a selection, these links use the range that the chart shows. If a burn-rate alert has fired, its row has an **Investigate** link. Select it to open the chart at the time range around the most recent firing of the alert.
 
@@ -76,6 +76,6 @@ The **How it's measured** panel records the scope and exact conditions.
 
 ## Monitor an LLM provider
 
-On the **Providers** tab of [LLMs and Providers](llms.md), select **Set reliability targets** for an observed provider. Choose an availability or latency target for that provider across every service that calls it. To limit an LLM target to one service, create it from that service's **Reliability** page instead.
+On the **Providers** tab of [LLMs and Providers](llms.md), select **Set SLOs** for an observed provider. Choose an availability or latency target for that provider across every service that calls it. To limit an LLM target to one service, create it from that service's **SLOs** page instead.
 
 Provider targets default to **99% over 28 days**. Availability targets treat server failures, rate limits, timeouts, and connection errors as bad. Recognized OpenAI and Anthropic client errors, such as invalid requests or credentials, are excluded because they do not measure provider availability.

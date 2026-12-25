@@ -6,7 +6,7 @@ description: "Expose a Python module to agent code with type stubs, and reject c
 # Give an agent a whole API without a tool for every endpoint
 
 !!! info "Beta"
-    Agent Sandboxes is in beta on Logfire Cloud. If you do not see **Agent Sandboxes** in your project, see
+    Agent Sandboxes is in beta on Logfire Cloud. If your project shows **Enable Agent Sandboxes**, see
     [Enable Agent Sandboxes](python.md#enable-agent-sandboxes).
 
 An internal API with dozens of operations can require dozens of tool definitions. The model reads those definitions

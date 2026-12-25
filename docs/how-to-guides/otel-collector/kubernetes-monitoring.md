@@ -25,7 +25,7 @@ The Collector also accepts application telemetry over the OpenTelemetry Protocol
 
 Use the upstream [`opentelemetry-kube-stack`](https://github.com/open-telemetry/opentelemetry-helm-charts/tree/main/charts/opentelemetry-kube-stack) Helm chart to populate Logfire's [Kubernetes view](../../guides/web-ui/kubernetes.md).
 
-Copy a write token, the credential that lets this deployment send data to your project, from **Project → Settings → Write tokens**.
+Copy a write token, the credential that lets this deployment send data to your project, from **Project → Settings → Security & access → Write tokens**.
 
 !!! note "Review volume before installing"
     Infrastructure metrics, pod stdout and stderr, Kubernetes Events, and application telemetry forwarded through the Collector count toward your usage. Volume grows with the number of nodes, pods, and containers. This setup reduces the chart's defaults, but does not guarantee that a cluster fits a particular usage allowance. Review pod logs for sensitive values, use [Collector scrubbing](otel-collector-scrubbing.md) when needed, and [measure projected volume](kubernetes-reduce-volume.md#measure-before-and-after) after installation.

@@ -6,7 +6,7 @@ description: "Find saved Python state, load it in the Workbench, and delete snap
 # Manage saved snapshots
 
 !!! info "Beta"
-    Agent Sandboxes is in beta on Logfire Cloud. If you do not see **Agent Sandboxes** in your project, see
+    Agent Sandboxes is in beta on Logfire Cloud. If your project shows **Enable Agent Sandboxes**, see
     [Enable Agent Sandboxes](python.md#enable-agent-sandboxes).
 
 Find a saved sandbox state and continue its work, or remove snapshots you no longer need.
@@ -35,7 +35,7 @@ The list shows each snapshot's size, creation time, and expiry time.
 ## Open saved state in the Workbench
 
 1. Find a snapshot with **Saved** status.
-2. Select **Open in Workbench** on its row or card.
+2. Select **Open in workbench** on its row or card.
 3. Check the selected snapshot and profile in the **Load session** dialog, then select **Load session**.
 
 Opening the Workbench does not restore the snapshot until you confirm the load.
@@ -68,7 +68,7 @@ Snapshots in another project do not use this project's allowance.
 ## Verify
 
 Save the [Workbench reuse example](workbench.md#reuse-a-variable-and-review-history), where `total` is `42`.
-Find its snapshot and select **Open in Workbench**.
+Find its snapshot and select **Open in workbench**.
 Load it and run `total`. It should return `42`.
 
 ## Troubleshooting

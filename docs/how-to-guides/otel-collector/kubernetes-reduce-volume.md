@@ -72,7 +72,7 @@ Keep these other volume multipliers off:
 Pod logs, Kubernetes Events, and application telemetry sent over OTLP are unchanged. The overlay only changes infrastructure metric receivers and the daemon's Prometheus scrape path.
 
 !!! warning "Check custom queries before reducing volume"
-    A metric omitted at the Collector is unavailable to Metrics Explorer, SQL, dashboards, and alerts even when the Kubernetes page does not use it.
+    A metric omitted at the Collector is unavailable to the Metrics page, SQL, dashboards, and alerts even when the Kubernetes page does not use it.
 
 ## Why the Kubernetes page still works
 
@@ -88,7 +88,7 @@ Older Collector versions call the three CPU metrics `*.cpu.utilization`. Logfire
 
 Do not remove `k8sattributesprocessor` or its pod, namespace, workload, node, and container identity attributes. Those attributes connect Kubernetes rows to their traces and logs without creating additional metric records.
 
-Avoid starting with a fixed metric-name allowlist. It can silently remove data from Metrics Explorer, alerts, custom dashboards, or a future Kubernetes UI feature. First reduce collection frequency and broad duplicate-prone sources; only exclude individual metrics after checking how your project uses them.
+Avoid starting with a fixed metric-name allowlist. It can silently remove data from the Metrics page, alerts, custom dashboards, or a future Kubernetes UI feature. First reduce collection frequency and broad duplicate-prone sources; only exclude individual metrics after checking how your project uses them.
 
 ## Measure before and after
 

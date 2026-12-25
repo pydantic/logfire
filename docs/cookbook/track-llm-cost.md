@@ -18,7 +18,7 @@ You'll instrument your model calls, read per-model spend in Logfire's LLMs view,
 
 You'll need:
 
-- **A Logfire project and its write token**: the credential your app uses to send data to Logfire. Create a project and copy its token from **Project → Settings → Write tokens** in the Logfire web app. New to Logfire? Start with [Getting Started](../index.md).
+- **A Logfire project and its write token**: the credential your app uses to send data to Logfire. Create a project and copy its token from **Project settings → Security & access → Write tokens** in the Logfire web app. New to Logfire? Start with [Getting Started](../index.md).
 - **A model provider API key**: for this guide we use OpenAI, whose key comes from your [OpenAI dashboard](https://platform.openai.com/api-keys). The OpenAI SDK reads it from the `OPENAI_API_KEY` environment variable. The same steps work for [Anthropic](../integrations/llms/anthropic.md), [Google Gen AI](../integrations/llms/google-genai.md), [Pydantic AI](../integrations/llms/pydanticai.md), and [other providers](../guides/web-ui/llms.md#supported-instrumentations).
 
 ## 1. Instrument your model calls
@@ -34,7 +34,7 @@ pip install logfire openai genai-prices
 Set your write token and your OpenAI key so the app can send data and make model calls:
 
 ```bash
-export LOGFIRE_TOKEN=<your write token from Project → Settings → Write tokens>
+export LOGFIRE_TOKEN=<your write token from Project settings → Security & access → Write tokens>
 export OPENAI_API_KEY=<your key from platform.openai.com/api-keys>
 ```
 
@@ -63,15 +63,15 @@ Every supported instrumentation records the same token and cost data: swap in [`
 
 ## 2. See per-model spend in the LLMs view
 
-Once calls are flowing, the **LLMs and providers** view (in the project sidebar; the page itself is titled **LLMs**) gives you a per-model breakdown without writing any SQL. Each row is one `(provider, model)` pair (for example `openai` / `gpt-4o`) with its call count, errors, latency, input and output tokens, and total **Cost**. Sort by cost to see which model is spending the most.
+Once calls are flowing, the **LLMs and providers** page (in the project sidebar) gives you a per-model breakdown on its **Models** tab without writing any SQL. Each row is one `(provider, model)` pair (for example `openai` / `gpt-4o`) with its call count, exceptions, latency, input and output tokens, and total **Cost**. Sort by cost to see which model is spending the most.
 
 ![The LLMs and providers view: a per-model breakdown of calls, errors, latency, tokens, and cost](../images/guide/llms-view.png)
 
 This is the fastest way to answer "where is the money going?". When you need to slice spend by day, environment, or user (or put it on a dashboard or an alert), you write the query yourself, which is the rest of this guide. See the [LLMs view guide](../guides/web-ui/llms.md) for every column and the per-model detail page.
 
-## 3. Query cost in Explore
+## 3. Query cost in SQL Workbench
 
-The [Explore](../guides/web-ui/explore.md) page lets you ask any question of your data in SQL. Your model calls live in the `records` table (one row per span) and each span's model-specific detail sits in an `attributes` column, stored as JSON. The token and cost figures follow the OpenTelemetry conventions for GenAI (generative AI) spans:
+The [SQL Workbench](../guides/web-ui/explore.md) page lets you ask any question of your data in SQL. Your model calls live in the `records` table (one row per span) and each span's model-specific detail sits in an `attributes` column, stored as JSON. The token and cost figures follow the OpenTelemetry conventions for GenAI (generative AI) spans:
 
 - `attributes->'gen_ai.request.model'`: the model name (e.g. `gpt-6-luna`).
 - `attributes->'gen_ai.system'`: the provider (e.g. `openai`). Some newer SDKs emit `attributes->'gen_ai.provider.name'` instead.
@@ -138,7 +138,7 @@ WHERE attributes ? 'gen_ai.request.model'
 HAVING SUM((attributes->'operation.cost')::numeric) > 50
 ```
 
-Under **When this alert fires**, set **Fire when** to **the query starts having results** (so you're pinged once when spend crosses the line, not on every check while it stays over), set **Look at rows from** to the window you're capping (the last 24 hours is a rolling window, not a calendar day; for a strict daily reset, filter `start_timestamp` to today in your timezone), and **Check every** to how often to run it. On the Personal, Team, and Growth plans, the window can be at most 4 times the interval, so a 24-hour window needs **Check every** set to 6 hours or longer. On the Enterprise plan, Logfire shows a warning for a longer window and still saves the alert. Under **Send notifications to**, add a channel: an email to your organization's members, or **Slack**, **Opsgenie**, or a **webhook** of your own on the Team plan and above (see [Plan limits](../guides/web-ui/alerts.md#plan-limits)). An alert with no channel still records its history in Logfire but won't notify anyone. Click **Create alert**.
+Under **When it fires**, set **Notify** to **when rows first match**, then **but not when it recovers** (so you're pinged once when spend crosses the line, not on every check while it stays over), set **Look at rows from** to the window you're capping (the last 24 hours is a rolling window, not a calendar day; for a strict daily reset, filter `start_timestamp` to today in your timezone), and **Check every** to how often to run it. On the Personal, Team, and Growth plans, the window can be at most 4 times the interval, so a 24-hour window needs **Check every** set to 6 hours or longer. On the Enterprise plan, Logfire shows a warning for a longer window and still saves the alert. Under **Send notifications to**, add a channel: an email to your organization's members, or **Slack**, **Opsgenie**, or a **webhook** of your own on the Team plan and above (see [Plan limits](../guides/web-ui/alerts.md#plan-limits)). An alert with no channel still records its history in Logfire but won't notify anyone. Click **Create alert**.
 
 **What you'll see in Logfire:** the alert appears on the Alerts list showing its recent status. When a run's total crosses your threshold, the query returns its row and every channel you attached gets pinged.
 
@@ -150,7 +150,7 @@ Under **When this alert fires**, set **Fire when** to **the query starts having 
 You now have a full loop around LLM spend, built from the same spans your app already sends:
 
 - **See it**: per-model cost in the LLMs view, and any single call's tokens and cost in an LLM panel.
-- **Slice it**: cost per model per day (or per environment, or per user) with SQL in Explore.
+- **Slice it**: cost per model per day (or per environment, or per user) with a query in SQL Workbench.
 - **Watch it**: a daily-spend chart on a dashboard you glance at.
 - **Cap it**: an alert that pings Slack when a day's bill crosses your threshold.
 
@@ -166,4 +166,4 @@ The key insight: because cost is derived from the spans you send, the same instr
 - **[LLMs view](../guides/web-ui/llms.md)**: every per-model column, the detail page, and how the `gen_ai.*` attributes drive it.
 - **[LLM panels](../guides/web-ui/llm-panels.md)**: inspect a single call's conversation, tokens, and cost, and how costs are calculated.
 - **[Alerts](../guides/web-ui/alerts.md)**: firing modes, delivery channels, and setting up Slack.
-- **[Explore](../guides/web-ui/explore.md)** and the **[SQL reference](../reference/sql.md)**: the tables, columns, and functions your queries can use.
+- **[SQL Workbench](../guides/web-ui/explore.md)** and the **[SQL reference](../reference/sql.md)**: the tables, columns, and functions your queries can use.

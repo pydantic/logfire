@@ -15,7 +15,7 @@ The [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/) builds s
 - Use an existing OpenAI Agents SDK project with the packages imported by your chosen example installed.
 
 !!! note "Model data passes through Logfire"
-    This configuration sends prompts, tool inputs, and model responses through the Logfire AI Gateway and the selected model provider. If gateway telemetry is enabled, Logfire stores the conversation content in your selected project. Calls to built-in providers count toward your gateway spend.
+    This configuration sends prompts, tool inputs, and model responses through the Logfire AI Gateway and the selected model provider. Logfire stores the conversation content in the project that owns the key, unless **Include messages** is off for that project. Calls to built-in providers count toward your gateway spend.
 
 ## TypeScript
 
@@ -51,7 +51,7 @@ console.log(result.finalOutput);
 
 ## Python
 
-Pass the same key and route to `AsyncOpenAI`. The example disables the Agents SDK's own tracing; gateway telemetry still records the model request when you enable it in Logfire.
+Pass the same key and route to `AsyncOpenAI`. The example disables the Agents SDK's own tracing; gateway telemetry still records the model request.
 
 ```python title="openai-agents-sdk-gateway.py" hl_lines="8-9" skip-run="true" skip-reason="external-connection"
 import asyncio
@@ -87,7 +87,7 @@ if __name__ == '__main__':
 
 ## Verify it worked
 
-Run either example from your terminal. It prints the agent's final response. That confirms the client reached the gateway. Organization admins can also open **AI Inference** > **Gateway** > **Spending** to see usage for the key. If telemetry is enabled, open the selected project's **Live** view to inspect the request trace.
+Run either example from your terminal. It prints the agent's final response. That confirms the client reached the gateway. Organization admins can also open **AI Inference** > **Gateway** > **Spending** to see usage for the key. Open the **Live** view of the project that owns the key to inspect the request trace.
 
 ## Troubleshooting
 

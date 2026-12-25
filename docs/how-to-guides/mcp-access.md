@@ -9,10 +9,7 @@ Limit external Model Context Protocol (MCP) clients to reading and querying Logf
 
 The policy belongs to an organization and applies across all of its projects. Use it when coding agents and other MCP clients should investigate Logfire data but should not create or change dashboards, alerts, notification channels, variables, or prompts. Logfire's in-product AI Chat keeps its own approval flow and is not affected.
 
-External MCP access controls are available on the [Enterprise plan](../enterprise.md), including self-hosted deployments. Personal, Team, and Growth organizations keep normal credential-scoped MCP access, but cannot set an organization-wide read-only policy or use the `agent-feedback` tool.
-
-!!! info "Experimental"
-    In **Settings → Early access**, select the flask icon next to the **Early access** heading to show experimental features. Enable **External MCP access** in the browser where you will configure it.
+External MCP access controls are available on the [Enterprise plan](../enterprise.md), including self-hosted deployments. Personal, Team, and Growth organizations keep normal credential-scoped MCP access, but cannot set an organization-wide read-only policy or use the `agent_feedback` tool.
 
 ## Before you start
 
@@ -39,7 +36,7 @@ If an organization leaves the Enterprise plan while **Read-only** is selected, L
 
 ## Decide whether agents can share feedback
 
-When **Agent feedback** is on, external clients can use the `agent-feedback` tool to report a confusing or broken tool, an unhelpful error, a missing capability, or something that worked well. The feedback goes to Pydantic and is not written to your Logfire project.
+When **Agent feedback** is on, external clients can use the `agent_feedback` tool to report a confusing or broken tool, an unhelpful error, a missing capability, or something that worked well. The feedback goes to Pydantic and is not written to your Logfire project.
 
 The tool remains available in either access mode because it does not read or change organization or project resources. Use the separate **Agent feedback** switch to control whether clients may send it.
 
@@ -53,19 +50,15 @@ Turn **Agent feedback** off if your organization does not allow agents to send p
 Refresh the tool list in a connected MCP client.
 
 - With **Read-only** selected, read tools such as `query_run` remain available, while write tools such as `dashboard_create` are absent.
-- With **Agent feedback** off, `agent-feedback` is absent.
+- With **Agent feedback** off, `agent_feedback` is absent.
 
 The server enforces the current policy on every request. A client with a cached tool list cannot bypass it.
 
 ## Troubleshooting
 
-### The MCP access tab is missing
-
-Open **Settings → Early access**, reveal the experimental features with the flask icon, and enable **External MCP access**.
-
 ### The page asks you to upgrade
 
-Organization-wide MCP access controls and the `agent-feedback` tool require the Enterprise plan. Upgrade the organization, or use them in a self-hosted deployment.
+Organization-wide MCP access controls and the `agent_feedback` tool require the Enterprise plan. Upgrade the organization, or use them in a self-hosted deployment.
 
 ### You can see the policy but cannot change it
 
