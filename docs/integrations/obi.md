@@ -53,7 +53,7 @@ OpenTelemetry Protocol (OTLP), the standard wire format Logfire uses to receive 
 
 !!! note "This sends data to Logfire"
     This configuration sends observed request and service metadata to your Logfire project, where
-    Logfire stores it according to the project's retention settings. Review the attributes OBI
+    Logfire stores it according to your organization's retention period. Review the attributes OBI
     captures before enabling it for production traffic.
 
 ```yaml

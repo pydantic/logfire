@@ -33,7 +33,7 @@ Use an **annotation queue** to give reviewers a shared list of agent runs or oth
 
 !!! note "Annotation queues are Experimental"
 
-    Annotation queues are off by default. To turn them on in your browser, open the **Early access** settings page, select the flask icon (**Show experimental features**), and turn on **Annotation queues**.
+    Annotation queues are off by default. To turn them on in your browser, open the **Early access** settings page, select the flask icon (**Show experimental features**), and turn on **Annotation queues**. Annotation queues need the Growth or Enterprise plan, or a self-hosted deployment. A Growth organization can create up to five queues.
 
 #### Create and assign a queue
 

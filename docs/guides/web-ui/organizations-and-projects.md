@@ -96,5 +96,5 @@ Three project roles are available:
 
 ### Custom roles and externally managed teams
 
-Organizations using the [entreprise plan](../../enterprise.md) have the ability to create custom roles (on top of the existing ones), as well
+Organizations using the [enterprise plan](../../enterprise.md) have the ability to create custom roles (on top of the existing ones), as well
 as using external identity and access management providers such as [Microsoft Entra ID](https://www.microsoft.com/en-us/security/business/identity-access/microsoft-entra-id).

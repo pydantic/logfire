@@ -89,4 +89,4 @@ flowchart TD
 **Next Steps:**
 
 - [Learn more about querying with SQL](explore.md)
-- [Learn about dashboards and alerts](dashboards.md), (alerts.md)
+- Learn about [dashboards](dashboards.md) and [alerts](alerts.md)

@@ -33,7 +33,7 @@ An administrator of the customer's organization must approve an app registered t
     Logfire shows a new client secret only once. Store it in your secret manager.
     Never embed it in browser code, mobile binaries, source control, or an authorization URL.
 
-If **OAuth apps** is missing, check your organization permissions and [contact us](../help.md) about app registration access.
+If **OAuth apps** is missing, check your organization permissions. You need permission to change organization settings, which an organization admin has.
 
 ## Configure your OAuth client
 

@@ -49,5 +49,5 @@ After using the instrumented application, open **Frontend → Session replays** 
 |---------|---------------|
 | **No replays yet** | Confirm the optional replay package loads, the replay endpoint accepts the frontend application token, and the browser did not block the request. |
 | A recording stops early | Some replay chunks failed to upload or download. Check browser network failures and retry from the replay page. |
-| The recording is playable but browser telemetry is empty | Confirm browser spans and replay chunks share the same application setup and browser session. Also check the project's retention and sampling configuration. |
+| The recording is playable but browser telemetry is empty | Confirm browser spans and replay chunks share the same application setup and browser session. Also check the organization's retention period and the sampling configuration. Logfire keeps a recording for 30 days, whatever the retention period is. |
 | Text or images are missing from playback | Text, input, and image masking is on by default, and a masked image plays back as a gray placeholder. Change masking only after reviewing what the page may expose. |

@@ -129,7 +129,7 @@ A host Collector or an application that cannot run a version refuses it and keep
 
 By default, publishing sends a new version to every assigned client at once. To try a version on a pilot group first:
 
-1. Open **Settings → Early access**, select the flask icon next to the **Early access** heading to show experimental features, and turn on **Fleet rollouts**.
+1. Open **Settings → Early access**, select the flask icon next to the **Early access** heading to show experimental features, and turn on **Fleet rollouts**. The **Early access** page needs the Growth or Enterprise plan, or a self-hosted deployment.
 2. In **Fleet management**, open **Settings → Policy delivery** and turn on **Use rollouts** (only changeable when no rollout is running).
 
 With rollouts on, publishing (**Publish version** or **Publish policy**) creates a version without sending it until you start a rollout (**Plan rollout** or **Roll out policy**), choose how many instances (or bridges for Kubernetes) join the pilot, and watch progress from the **Rollouts** tile on **Policies**, where you can pause or cancel it. A pilot does not expand on its own; new instances start on the policy's stable version until you roll out further.

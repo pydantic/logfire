@@ -28,7 +28,7 @@ On the **Models** tab, each row is a model your application has called in the wi
 - **Truncated**: share of responses cut off because they hit the model's max-token cap.
 - **Tool calls**: share of calls that returned a tool call.
 
-Sort by cost to see which model is spending the most, by exception rate to see which is failing, by truncated rate to see which is hitting limits. The default window is **Last day**; a footer link offers **Last 7 days** if the model you're looking for hasn't reported recently.
+Sort by cost to see which model is spending the most, by exception rate to see which is failing, by truncated rate to see which is hitting limits. The default window is **Last day**.
 
 ## LLM detail page
 
