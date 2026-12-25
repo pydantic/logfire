@@ -16,7 +16,7 @@ The [OpenAI SDK](https://platform.openai.com/docs/libraries) is available for se
 - Copy an OpenAI-compatible route and supported model name from the Gateway **Connect** page.
 
 !!! note "Model data passes through Logfire"
-    This configuration sends prompts and model responses through the Logfire AI Gateway and the selected model provider. Logfire stores the conversation content in the project that owns the key, unless **Include messages** is off for that project. Calls to built-in providers count toward your gateway spend.
+    This configuration sends prompts and model responses through the Logfire AI Gateway and the selected model provider. Logfire stores the conversation content in the project that owns the key, unless [**Include messages**](../data-retention.md#turn-off-message-capture) is off for that project. Calls to built-in providers count toward your gateway spend.
 
 ## .NET {#dotnet}
 

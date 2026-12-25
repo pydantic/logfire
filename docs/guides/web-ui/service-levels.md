@@ -2,7 +2,7 @@
 title: "Set reliability targets for services and large language model providers"
 description: "Define measurable reliability goals, track error budgets and burn rates, and investigate the events that put a target at risk."
 ---
-# SLOs
+# Service level objectives (SLOs)
 
 Set a measurable reliability goal for a service or large language model (LLM) provider, then watch its error budget and burn rate before the target is missed.
 

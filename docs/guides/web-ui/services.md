@@ -19,7 +19,7 @@ The inventory defaults to the last 15 minutes. Summary cards and the **Activity 
 - Search by resource name, type, or badge.
 - Sort by name, type, request count, error rate, or p95 latency. **p95** and **p99** mean the 95th- and 99th-percentile latency.
 - Quick links to service details, [Live View](live.md), and [Explore](explore.md).
-- An **SLOs** column when SLOs are available.
+- An **SLOs** ([service level objectives](service-levels.md)) column when SLOs are available.
 
 The inventory also lists databases and queues inferred from database and messaging spans. On narrow screens, rows become cards with the same key signals and separate sort controls.
 

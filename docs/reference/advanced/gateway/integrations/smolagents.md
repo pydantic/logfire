@@ -15,7 +15,7 @@ Send requests from your Smolagents agents through the Logfire AI Gateway.
 - Use an existing Smolagents project. Install the OpenAI extra with `pip install 'smolagents[openai]'`.
 
 !!! note "Model data passes through Logfire"
-    This configuration sends prompts, tool inputs, and model responses through the Logfire AI Gateway and the selected model provider. Logfire stores the conversation content in the project that owns the key, unless **Include messages** is off for that project. Calls to built-in providers count toward your gateway spend.
+    This configuration sends prompts, tool inputs, and model responses through the Logfire AI Gateway and the selected model provider. Logfire stores the conversation content in the project that owns the key, unless [**Include messages**](../data-retention.md#turn-off-message-capture) is off for that project. Calls to built-in providers count toward your gateway spend.
 
 ## Configure Smolagents
 

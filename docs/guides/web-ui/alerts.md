@@ -13,7 +13,7 @@ Let's see in practice how to create an alert.
 1. Go to the **Alerts** section in the left sidebar.
 2. Click the **New alert** button. You'll land on a picker offering three starting points:
     - **Custom query**: start from a blank SQL editor (use this if your scenario isn't covered below).
-    - **SLO**: define a target and Logfire wires up the burn-rate alerts automatically. Best when you have a clear contract (uptime, latency, error budget).
+    - **SLO**: define a service level objective (SLO) and Logfire wires up the burn-rate alerts automatically. Best when you have a clear contract (uptime, latency, error budget).
     - **Templates**: ready-to-tune alerts for common cases: exceptions, HTTP 5xx, slow database queries, LLM errors, queue backlog, and more. Each one prefills the name, description, query, and evaluation timing. You tune the threshold and pick a channel. For Kubernetes clusters, see [Alert on Kubernetes problems](kubernetes.md#alert-on-kubernetes-problems).
 
 ![New alert picker](../../images/guide/browser-alerts-new.png)

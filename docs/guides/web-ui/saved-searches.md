@@ -15,7 +15,7 @@ To get started, click the **Search & filter with SQL** button to open the search
 You'll see a panel where you can enter a query using either:
 
 - **Direct SQL**: Write your own SQL `WHERE` clause to filter records.
-- **Natural Language (AI)**: Describe your query in plain English (or another language), and Logfire will generate the SQL for you using AI.
+- **Natural Language (AI)**: Describe your query in plain English (or another language), and Logfire will generate the SQL for you using AI. This needs **Proactive AI enabled** in your organization settings.
 
 ![Search panel](../../images/guide/browser-saved-searches-search-panel.png)
 

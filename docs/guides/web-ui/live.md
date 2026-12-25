@@ -10,7 +10,7 @@ The live view is useful for watching what's going on within your application in 
 
 ## SQL search pane
 
-To search the live view, click **Search & filter with SQL…** (keyboard shortcut `/`), this opens the search pane:
+To search the live view, click **Search & filter with SQL…** (keyboard shortcut `/`) to open the search pane:
 
 ![Search box](../../images/guide/live-view-search.png)
 

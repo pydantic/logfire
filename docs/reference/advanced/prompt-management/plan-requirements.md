@@ -9,7 +9,7 @@ Access to Prompt Management depends on a combination of plan eligibility and gat
 
 - The feature requires a project on a plan that includes the Logfire **gateway**. Every plan includes it. The gateway is what executes prompt tests and what usage is billed against.
 - Running prompts, including batch runs, spends gateway budget.
-- Before a prompt can run, the project needs a configured gateway and a gateway API key the current user can access. AI features must also be on for the organization.
+- Before a prompt can run, the project needs a configured gateway and a gateway API key the current user can access. AI features must also be on for the organization. An organization admin controls that setting in the organization settings.
 
 ## Permissions
 

@@ -88,7 +88,7 @@ To add a namespace to the catalog, emit a counter from the Python SDK:
 
 ```bash
 pip install logfire
-export LOGFIRE_TOKEN=<your write token from project Settings → Security & access → Write tokens>
+export LOGFIRE_TOKEN=<your write token from Project settings → Security & access → Write tokens>
 ```
 
 ```python

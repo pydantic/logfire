@@ -1,6 +1,6 @@
 ---
 title: "Logfire LLMs and Providers view: per-model inventory and agent run analytics"
-description: "Browse every model and provider your application calls. See cost, latency, error rate, tokens, truncation rate and tool-call rate per model. Drill into an LLM for a detail page that links straight to traces, and see avg + p90 distributions for tool calls and turns on every agent run."
+description: "Browse every model and provider your application calls. See cost, latency, exception rate, tokens, truncation rate and tool-call rate per model. Drill into an LLM for a detail page that links straight to traces, and see avg + p90 distributions for tool calls and turns on every agent run."
 ---
 # LLMs and Providers
 
@@ -14,7 +14,7 @@ You'll find this view in the project sidebar, under **LLMs and providers**.
 
 ![LLMs page inventory](../../images/llms/inventory.png)
 
-The page has two tabs. **Providers** opens first and shows one row per provider, with **Calls**, **Exceptions**, **Average latency**, **Speed**, **Input**, **Output**, **Cost**, and **SLOs**. Select **See models** on a provider to open the **Models** tab filtered to that provider.
+The page has two tabs. **Providers** opens first and shows one row per provider, with **Calls**, **Exceptions**, **Average latency**, **Speed**, **Input**, **Output**, **Cost**, and **SLOs** ([service level objectives](service-levels.md)). Select **See models** on a provider to open the **Models** tab filtered to that provider.
 
 On the **Models** tab, each row is a model your application has called in the window. Columns:
 
@@ -168,6 +168,6 @@ The inventory groups rows by `(provider, model)`. Beyond the text search at the 
 | Row shows under `(unknown)` provider | The provider attribute is missing while `gen_ai.request.model` is set. The page falls back to `(unknown)` rather than dropping the call. |
 | Tokens or Cost columns are 0 | Streaming is closing the span on the first chunk, so the final `gen_ai.usage.{input,output}_tokens` attributes never land on the span. See [Streaming gotchas](#streaming-gotchas). |
 | Truncated rate is 0% even though responses are being cut off | Missing `gen_ai.response.finish_reasons` array on the span (or the legacy singular `gen_ai.response.finish_reason` is being emitted; the LLMs page reads the plural form). |
-| Tool-call rate is 0% on a model you know calls tools | Instrumentation isn't recording tool-call attributes on the LLM span. The [supported instrumentations](#supported-instrumentations) all do this; custom ones may not. |
+| Tool-call rate is 0% or not reported on a model you know calls tools | The LLM span has no `tool_call`, `tool_calls` or `tool_use` value in `gen_ai.response.finish_reasons`. The [supported instrumentations](#supported-instrumentations) all record it; custom ones may not. |
 | Time to first token panels are empty | Only streaming calls populate these panels. With Pydantic AI, use version 2.6.0 or later. With another instrumentation, verify that it emits `gen_ai.client.operation.time_to_first_chunk`. Widen the dashboard time range to include recent streaming calls. |
 | Average per-model latency dropped after enabling the Collector | The Collector is tail-sampling out non-error spans, so the page is averaging only the errored calls. Either disable tail sampling or sample independently of the `gen_ai.*` pipeline. |

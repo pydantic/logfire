@@ -116,7 +116,7 @@ The Hosts inventory keys hosts on `host.id` and `host.name`. Without them, a sin
 
 ### Hosts that are Kubernetes nodes
 
-Logfire treats a host as a Kubernetes node when its metrics carry the `k8s.node.name` resource attribute. A node does not appear in the Hosts inventory. It appears on the **Nodes** tab of the [Kubernetes view](kubernetes.md). If you run a node-scoped DaemonSet collector, set `k8s.node.name` from the downward API (`spec.nodeName`). Without it, the Hosts inventory can list the node as a standalone host.
+Logfire treats a host as a Kubernetes node when its metrics carry the `k8s.node.name` resource attribute. A node does not appear in the Hosts inventory. It appears on the **Nodes** tab of the [Kubernetes view](kubernetes.md). If you run a node-scoped DaemonSet collector, set the `k8s.node.name` resource attribute on its metrics, as the [Kubernetes monitoring setup](../../how-to-guides/otel-collector/kubernetes-monitoring.md) does. Without it, the Hosts inventory can list the node as a standalone host.
 
 ### From a Python application
 
@@ -129,7 +129,7 @@ Save the config above as `collector.yaml`, then:
 ```bash
 docker run --rm \
   -v "$(pwd)/collector.yaml:/etc/otelcol-contrib/config.yaml" \
-  -e LOGFIRE_TOKEN=<your write token from project Settings → Security & access → Write tokens> \
+  -e LOGFIRE_TOKEN=<your write token from Project settings → Security & access → Write tokens> \
   otel/opentelemetry-collector-contrib:latest
 ```
 

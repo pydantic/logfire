@@ -136,7 +136,7 @@ docker run --rm \
   -v "$(pwd)/collector.yaml:/etc/otelcol-contrib/config.yaml" \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v /var/lib/docker/containers:/var/lib/docker/containers:ro \
-  -e LOGFIRE_TOKEN=<your write token from project Settings → Security & access → Write tokens> \
+  -e LOGFIRE_TOKEN=<your write token from Project settings → Security & access → Write tokens> \
   --user 0:0 \
   otel/opentelemetry-collector-contrib:latest
 ```
@@ -165,7 +165,7 @@ Metric volume scales with the number of containers. Network metrics also split b
     docker run --rm \
       -v "$(pwd)/collector.yaml:/etc/otelcol-contrib/config.yaml" \
       -v /var/run/docker.sock:/var/run/docker.sock \
-      -e LOGFIRE_TOKEN=<your write token from project Settings → Security & access → Write tokens> \
+      -e LOGFIRE_TOKEN=<your write token from Project settings → Security & access → Write tokens> \
       --user 0:0 \
       otel/opentelemetry-collector-contrib:latest
     ```
