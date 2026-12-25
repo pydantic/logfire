@@ -17,6 +17,7 @@ from dirty_equals import IsStr
 from inline_snapshot import snapshot
 from opentelemetry import trace
 from opentelemetry.sdk.trace import ReadableSpan
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.trace import get_tracer
 
 import logfire
@@ -1482,3 +1483,43 @@ def test_console_zero_dimensional_numpy_array(config_kwargs: dict[str, Any], val
     logfire.configure(**config_kwargs)
     logfire.info('scalar array', value=numpy.array(value))
     assert output.getvalue() == f'scalar array\n│ value={formatted}\n'
+
+
+def test_with_settings_console_log_false_suppresses_spans_and_instrument(config_kwargs: dict[str, Any]) -> None:
+    """`with_settings(console_log=False)` silences `span()` and `@instrument()` as well as log methods.
+
+    See https://github.com/pydantic/logfire/issues/3090.
+    """
+    buf = io.StringIO()
+    exporter = TestExporter()
+    lf = logfire.configure(
+        **{
+            **config_kwargs,
+            'console': ConsoleOptions(output=buf, colors='never'),
+            'additional_span_processors': [SimpleSpanProcessor(exporter)],
+        }
+    )
+    quiet = lf.with_settings(console_log=False)
+
+    @quiet.instrument('instrumented {x=}')
+    def f(x: int) -> int:
+        return x + 1
+
+    @quiet.instrument('no args instrumented', extract_args=False)
+    def g() -> None:
+        pass
+
+    quiet.info('silent log')
+    with quiet.span('silent span'):
+        f(1)
+        g()
+
+    assert buf.getvalue() == ''
+    # Spans are still exported.
+    assert 'silent span' in [span.name for span in exporter.exported_spans]
+
+    # The parent instance keeps printing spans.
+    with lf.span('visible span'):
+        pass
+    assert 'visible span' in buf.getvalue()
+    assert 'silent' not in buf.getvalue()
