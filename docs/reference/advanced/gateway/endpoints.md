@@ -13,7 +13,7 @@ Endpoint priorities and weights are included on every Gateway plan. Your plan's 
 
 1. Open [**AI Inference → Gateway → Endpoints**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/endpoints), check the selected organization, and click **New endpoint**.
 2. Enter a **Route** slug, such as `production-chat`, and an optional description. Click **Create endpoint**.
-3. Open the endpoint and select **Routing**. Click **Add provider**, choose a configured provider, and leave **Available for routing** on.
+3. The new endpoint opens on **Routing**. Click **Add provider**, choose a configured provider, and leave **Available for routing** on.
 4. For a second provider, choose whether it should share a group or be a fallback. **Routing priority** uses higher numbers first. Providers with the same priority share a group; **Traffic weight** sets their relative share within that group. A weight of `0` makes a provider fallback-only within its group. A lower-priority group is tried after higher-priority providers return retryable errors.
 
    <div align="center">
@@ -24,9 +24,21 @@ Endpoint priorities and weights are included on every Gateway plan. Your plan's 
 
    </div>
 
-5. Open **Connect** and select the endpoint. Copy the generated snippet: your application's URL uses the endpoint slug, not a provider slug. Send a test request. If Gateway telemetry is enabled, inspect its trace to confirm which provider handled it.
+5. Click **Connect** on the endpoint and copy the generated snippet: your application's URL uses the endpoint slug, not a provider slug. Send a test request. If Gateway telemetry is enabled, inspect its trace to confirm which provider handled it.
 
 Before combining providers, confirm they support the request format and model identifier your application sends. Failover does not translate an unsupported model or API format into one another. A paused provider stays configured but receives no requests.
+
+## See whether an endpoint is in use
+
+The **Endpoints** list shows each endpoint's requests in the last 24 hours and when it was last used. Check this before you change or delete an endpoint.
+
+Open an endpoint to see its **Overview** tab, for the last day or the last 7 days:
+
+- **Requests** shows successful and failed requests over time. You can filter by provider and by outcome. A request that falls back to another provider counts once, by its final result. When you filter by one provider, the chart counts the attempts that provider received.
+- The API keys that called the endpoint. If no key called it in the selected time, the tab lists the keys that called it earlier, from up to 90 days of history.
+- The current routing, with **Edit routing** to change it.
+
+An endpoint with no provider opens on **Routing** instead. On self-hosted Logfire, usage shows only if Gateway request tracking is turned on.
 
 ## Verify it worked
 
