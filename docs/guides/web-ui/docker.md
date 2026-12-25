@@ -6,7 +6,7 @@ description: "Browse every Docker container, image and Compose project shipping 
 
 The <OpenInLogfire path="docker" variant="inline" label="Docker view" /> shows every Docker container reporting stats to your project (CPU, memory, network and block I/O) alongside the application traces those containers produced. The same stats are folded four ways: by **container**, **image**, **Compose project**, and **host**.
 
-You'll find Docker in the project sidebar under **Infrastructure**, after **Kubernetes**.
+You'll find **Docker** in the project sidebar under **Infrastructure**, between **Hosts** and **Kubernetes**.
 
 ## What's in the view
 
@@ -136,14 +136,14 @@ docker run --rm \
   -v "$(pwd)/collector.yaml:/etc/otelcol-contrib/config.yaml" \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v /var/lib/docker/containers:/var/lib/docker/containers:ro \
-  -e LOGFIRE_TOKEN=<your write token from project Settings → Write tokens> \
+  -e LOGFIRE_TOKEN=<your write token from Project settings → Security & access → Write tokens> \
   --user 0:0 \
   otel/opentelemetry-collector-contrib:latest
 ```
 
 Only containers that use Docker's default `json-file` logging driver write these files. The collector reads from the end of each file, so it sends new lines only, not the history already on disk. Every line it sends is stored in Logfire and counts toward your usage, so add chatty images to `excluded_images` before you turn this on.
 
-To find the logs, open the <OpenInLogfire path="" variant="inline" label="Live view" /> and filter on `container.name`.
+To find the logs, open a container's detail page and look at its **Logs** card. You can also open the <OpenInLogfire path="" variant="inline" label="Live view" /> and filter on `container.name`.
 
 ### Control metric volume
 
@@ -165,7 +165,7 @@ Metric volume scales with the number of containers. Network metrics also split b
     docker run --rm \
       -v "$(pwd)/collector.yaml:/etc/otelcol-contrib/config.yaml" \
       -v /var/run/docker.sock:/var/run/docker.sock \
-      -e LOGFIRE_TOKEN=<your write token from project Settings → Write tokens> \
+      -e LOGFIRE_TOKEN=<your write token from Project settings → Security & access → Write tokens> \
       --user 0:0 \
       otel/opentelemetry-collector-contrib:latest
     ```

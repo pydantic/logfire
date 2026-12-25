@@ -6,7 +6,7 @@ description: "Give agent scripts a function that asks a small, fast model, so on
 # Call a fast model from agent code
 
 !!! info "Beta"
-    Agent Sandboxes is in beta on Logfire Cloud. If you do not see **Agent Sandboxes** in your project, see
+    Agent Sandboxes is in beta on Logfire Cloud. If your project shows **Enable Agent Sandboxes**, see
     [Enable Agent Sandboxes](python.md#enable-agent-sandboxes).
 
 "Which of our 60 vendor contracts renew automatically in the next 90 days, and allow a fee increase above 5%?" No single

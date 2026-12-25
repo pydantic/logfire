@@ -16,7 +16,7 @@ The gateway gives you:
 - **Key management**: project-scoped and personal API keys with per-key spending limits and expiry, managed in the Logfire UI.
 - **Cost controls**: included per-key limits and an organization-wide budget, plus project and member limits.
 - **Failover and load balancing**: gateway endpoints route requests across one or more providers, using priorities and weights.
-- **Observability**: with telemetry enabled, every gateway request is traced into a Logfire project of your choice.
+- **Observability**: every gateway request is traced into the Logfire project that owns the API key. The exception is a request whose `traceparent` header marks the trace as not sampled.
 
 The gateway is configured per **organization** and is available on the Personal, Team, Growth, and Enterprise Cloud plans, and on self-hosted Logfire.
 
@@ -42,8 +42,8 @@ You do not need a paid plan to send Gateway requests or set basic spending limit
 | Custom provider base URLs and custom OpenAI- or Anthropic-compatible providers | Team, Growth, Enterprise, or self-hosted Logfire. |
 | Prebuilt and custom-pattern Guardrails | All Gateway plans, in Beta. |
 | Model access and custom BYOK prices | All Gateway plans, in Beta. |
-| Optimizations | Via Early Access on Growth, Enterprise, or self-hosted Logfire. |
-| Spending policies | Experimental, enabled through the same Early Access settings. Creating or changing a policy requires Enterprise or self-hosted Logfire. Not required for the included spending limits. |
+| Optimizations | In Beta on Growth, Enterprise, or self-hosted Logfire. |
+| Spending policies | Early Access, enabled in **Settings → Early access**. Creating or changing a policy requires Enterprise or self-hosted Logfire. Not required for the included spending limits. |
 | Presidio protections | Enterprise Cloud or self-hosted Logfire, with Guardrails enabled. |
 
 [**Settings → Early access**](https://logfire.pydantic.dev/settings/early-access) is available when your account belongs to an eligible organization. Its feature choices apply to your account in this browser, not automatically to every member. Individual guides explain which option to enable. For pricing and Enterprise contract details, see [Logfire plans](https://pydantic.dev/pricing).
@@ -181,13 +181,13 @@ The **Spending** page shows usage analytics for the organization, broken down by
 - **Per-project limits**: daily, weekly, and monthly caps for each project, set in **Gateway → Spending → Projects**.
 - **Per-member limits**: daily, weekly, and monthly caps for individual organization members, set in **Gateway → Spending → Members**.
 
-**Spending policies** add reusable provider- and model-scoped budgets attached to an organization, project, member, or API key. They are experimental, enabled through Early Access, and creating or changing a policy requires Enterprise or self-hosted Logfire. They are not required to limit spending. See [Control Gateway spending](spending-policies.md) for both included limits and advanced policy setup.
+**Spending policies** add reusable provider- and model-scoped budgets attached to an organization, project, member, or API key. They are in Early Access, and creating or changing a policy requires Enterprise or self-hosted Logfire. They are not required to limit spending. See [Control Gateway spending](spending-policies.md) for both included limits and advanced policy setup.
 
 Separately, built-in provider usage draws from a **prepaid balance**. You can enable auto-recharge with a threshold and a top-up target. Auto-recharge adds funds; it does not increase your configured spending limits.
 
 ### Telemetry
 
-The gateway can record every request as a span (one unit of work, with a start and a duration) in a Logfire project, so you can see your LLM traffic next to the rest of your telemetry: models, latency, token usage, cost, and conversation content. The recommended setup turns this on for your chosen project. You can change the project, and whether traces include prompts and responses, later in **Gateway → Settings**, under **Telemetry**.
+The gateway records every request as a span (one unit of work, with a start and a duration) in the Logfire project that owns the API key, so you can see your LLM traffic next to the rest of your telemetry: models, latency, token usage, cost, and conversation content. No setting turns these spans off (see [Request spans have no off switch](data-retention.md#request-spans-have-no-off-switch)). The Gateway exports no span for a request whose `traceparent` header marks the trace as not sampled. You can change whether a project's traces include prompts and responses in **Gateway → Settings**, under **Telemetry**.
 
 !!! note
     Turning on **Include messages** stores prompts, responses, and system instructions in your project. With it off, traces still show usage, cost, model, status, and timing. Existing traces are kept.

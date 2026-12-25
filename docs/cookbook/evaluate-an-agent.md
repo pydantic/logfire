@@ -25,7 +25,7 @@ A few terms, defined once:
 ## Prerequisites
 
 - **Python 3.11 or newer.**
-- **A Logfire project and its write token.** The write token is the credential your app uses to send data to a Logfire project. Create a project, copy the token from **Project → Settings → Write tokens** in the Logfire web app, and set `LOGFIRE_TOKEN`. For local development, use [the CLI setup steps](../first-trace.md) to sign in and save project credentials in your application's directory instead.
+- **A Logfire project and its write token.** The write token is the credential your app uses to send data to a Logfire project. Create a project, copy the token from **Project settings → Security & access → Write tokens** in the Logfire web app, and set `LOGFIRE_TOKEN`. For local development, use [the CLI setup steps](../first-trace.md) to sign in and save project credentials in your application's directory instead.
 - **A Google Gemini API key**, from [Google AI Studio](https://aistudio.google.com/apikey), set as the `GEMINI_API_KEY` environment variable. The agent below uses `google:gemini-flash-lite-latest`; any [model Pydantic AI supports](https://pydantic.dev/docs/ai/models/) works the same way: swap the model string and set that provider's key instead.
 
 !!! note "Consequence: this sends data, and some of it costs money"
@@ -140,7 +140,7 @@ from pydantic_evals.evaluators import Evaluator, EvaluatorContext, LLMJudge
 import logfire
 
 # Send the eval run to Logfire so it appears on the
-# Evals: Datasets & Experiments page. Omit this to keep results local.
+# Datasets & experiments page. Omit this to keep results local.
 logfire.configure()
 logfire.instrument_pydantic_ai()  # so each case's agent run is traced too
 
@@ -221,7 +221,7 @@ On the good agent, every case passes both scorers (output columns trimmed here f
 
 **How to read it, and where a judge can fool you.** The two marks are your two scorers. `MentionsFact` is deterministic: it either found the expected substring or it didn't. The `LLMJudge` is graded by a model, so it measures only what its rubric asks: "polite, concise, helpful." That's exactly where it can pass an answer a human wouldn't: if the agent replied *"Your order A100 shipped and arrives Monday"* when the real answer is Friday, the judge would likely still pass it. The reply *reads* polite and helpful, and the rubric never mentioned the delivery date. The `MentionsFact` scorer, checking for `'Friday'`, would catch it. This is the reason to pair a cheap code scorer with a judge, and to [benchmark your judge against hand-labeled cases](../evaluate/overview.md#best-practices-with-the-reason-attached) before you trust its pass rate.
 
-Because you called `logfire.configure()`, this run also lands on the [Evals: Datasets & Experiments](../evaluate/datasets-and-experiments.md) page as one **experiment** (one full pass of your agent over the dataset), where the next step compares it against a second run. See [Run an evaluation](../evaluate/evals-in-code.md) for the full offline path, and the [evals overview](../evaluate/overview.md) for the concepts.
+Because you called `logfire.configure()`, this run also lands on the [Datasets & experiments](../evaluate/datasets-and-experiments.md) page as one **experiment** (one full pass of your agent over the dataset), where the next step compares it against a second run. See [Run an evaluation](../evaluate/evals-in-code.md) for the full offline path, and the [evals overview](../evaluate/overview.md) for the concepts.
 
 ## Step 4: Catch a regression
 
@@ -256,7 +256,7 @@ Run `python eval.py` again. Now that the agent can't call `order_status`, it ans
 
 Look at the order rows: `✗✔`. `MentionsFact` failed, but the `LLMJudge` still **passed**. "I don't have access to your order information" reads polite and helpful, so the judge waves it through; only the deterministic scorer catches that the answer is useless. That's the judge-fooling failure mode from step 3, caught live.
 
-**What you'll see in Logfire:** open the [Evals: Datasets & Experiments](../evaluate/datasets-and-experiments.md) page and open `support-agent-no-tools` as the candidate. Select **Compare runs**, then choose `support-agent-baseline` as the baseline. Logfire lines up the two runs case by case and highlights the differences. You'll see the pass rate fall and can click straight into a failing case's trace to confirm the agent never called the tool.
+**What you'll see in Logfire:** open the [Datasets & experiments](../evaluate/datasets-and-experiments.md) page and open `support-agent-no-tools` as the candidate. Select **Compare runs**, then choose `support-agent-baseline` as the baseline. Logfire lines up the two runs case by case and highlights the differences. You'll see the pass rate fall and can click straight into a failing case's trace to confirm the agent never called the tool.
 
 That comparison is the whole reason evals exist: "it feels worse" becomes "the pass rate went from 100% to 66.7% on these cases, and here's the trace showing why." Wire this eval into your continuous integration (the automated checks that run on every change), asserting on the pass rate the report gives you, so a regression like this fails the build before it reaches a user.
 
@@ -268,12 +268,12 @@ Some answers can't be settled by code or by a model: *was this reply actually th
 
 To review one of the support-agent runs:
 
-1. Open **Annotations** under **AI Evaluations** in Logfire.
-2. Select the support agent, then select **Proceed to annotate**.
+1. Open **AI Evaluations** > **Annotation queues** in Logfire.
+2. Under **Quick annotate**, select the support agent.
 3. Find the uncertain run and select **Add annotation**.
 4. Choose **Pass**, **Neutral**, or **Fail**, explain the evidence in **Comment**, and select **Save**.
 
-If your team participates in the Design Partner early-access program, an annotation queue provides a systematic batch of runs to review instead of making reviewers find each run manually. The interactions a reviewer flags as bad are strong candidates for your dataset, so future evals can test them again. See [Human review](../evaluate/human-review.md) to compare the two review modes and check availability.
+An annotation queue provides a systematic batch of runs to review instead of making reviewers find each run manually. Annotation queues are an Experimental feature that is off by default. The interactions a reviewer flags as bad are strong candidates for your dataset, so future evals can test them again. See [Human review](../evaluate/human-review.md) to compare the two review modes and check availability.
 
 ## What you've got now
 

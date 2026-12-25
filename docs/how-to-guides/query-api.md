@@ -30,9 +30,9 @@ To create a read token using the web interface:
 
 1. Open the **Logfire** web interface at [logfire.pydantic.dev](https://logfire.pydantic.dev).
 2. Select your project from the **Projects** section on the left-hand side of the page.
-3. Click on the ⚙️ **Settings** tab in the top right corner of the page.
-4. Select the **Read tokens** tab from the left-hand menu.
-5. Click on the **Create read token** button.
+3. Select **Project settings** in the left sidebar.
+4. Select **Security & access**, then the **Read tokens** tab.
+5. Click on the **New read token** button.
 
 After creating the read token, you'll see a dialog with the token value.
 **Copy this value and store it securely, it will not be shown again.**
@@ -433,9 +433,26 @@ chunk of the overall result.
 {"type": "data", "rows": [{"service_name": "backend"}, {"service_name": "frontend"}]}
 ```
 
+#### `progress`
+
+Reports how far a running query has got. Zero or more `progress` messages may be emitted after the `schema` and
+`explain` messages and before `end`, including between `data` messages. You can ignore them.
+
+| Field             | Type    | Description                                                                              |
+| ----------------- | ------- | ---------------------------------------------------------------------------------------- |
+| `type`            | string  | Always `"progress"`.                                                                     |
+| `bytes_processed` | integer | The number of bytes the query has processed so far.                                      |
+| `total_bytes`     | integer | The number of bytes the query plans to process. `0` means that the total is not known.   |
+| `elapsed_ms`      | integer | The time since the query started, in milliseconds.                                       |
+| `max_duration_ms` | integer | The longest time the query is allowed to run, in milliseconds.                           |
+
+```json
+{"type": "progress", "bytes_processed": 1048576, "total_bytes": 8388608, "elapsed_ms": 6000, "max_duration_ms": 60000}
+```
+
 #### `error`
 
-Emitted if an error occurs while executing the query. The stream may end after an `error` message.
+Emitted if an error occurs while executing the query. An `end` message always follows an `error` message.
 
 | Field     | Type   | Description                          |
 | --------- | ------ | ------------------------------------ |
@@ -448,7 +465,7 @@ Emitted if an error occurs while executing the query. The stream may end after a
 
 #### `end`
 
-The final message of a successful stream, signalling that all data has been sent.
+The final message of every stream. After an `error` message, it closes the failed stream. Otherwise, it signals that all data has been sent.
 
 | Field                        | Type    | Description                                                                            |
 | ---------------------------- | ------- | -------------------------------------------------------------------------------------- |

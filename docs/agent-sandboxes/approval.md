@@ -6,7 +6,7 @@ description: "Let an agent plan a batch of sensitive actions in one script, ask 
 # Pause agent code for human approval, and resume it later
 
 !!! info "Beta"
-    Agent Sandboxes is in beta on Logfire Cloud. If you do not see **Agent Sandboxes** in your project, see
+    Agent Sandboxes is in beta on Logfire Cloud. If your project shows **Enable Agent Sandboxes**, see
     [Enable Agent Sandboxes](python.md#enable-agent-sandboxes).
 
 An incident charged 25 customers for 37 orders that then failed. A support agent can find the orders, refund each one,

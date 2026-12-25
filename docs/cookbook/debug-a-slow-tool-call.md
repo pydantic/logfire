@@ -26,7 +26,7 @@ slow.
 ## Prerequisites
 
 - **A Logfire project and its write token.** Create a project and copy its token from
-  **Project → Settings → Write tokens** in the [Logfire web app](https://logfire.pydantic.dev/). New to
+  **Project settings → Security & access → Write tokens** in the [Logfire web app](https://logfire.pydantic.dev/). New to
   Logfire? See [Getting Started](../index.md).
 - **A Google Gemini API key**, from [Google AI Studio](https://aistudio.google.com/apikey), set as
   `GEMINI_API_KEY`. The agent uses `google:gemini-flash-lite-latest`; any
@@ -58,7 +58,7 @@ slow.
 Set your write token and model key so the app can send traces and call the model:
 
 ```bash
-export LOGFIRE_TOKEN=<your write token from Project → Settings → Write tokens>
+export LOGFIRE_TOKEN=<your write token from Project settings → Security & access → Write tokens>
 export GEMINI_API_KEY=<your key from aistudio.google.com/apikey>
 ```
 
@@ -165,6 +165,6 @@ seconds instead of guesswork.
 - [Instrument and evaluate an agent](evaluate-an-agent.md): the full loop of building, tracing, and
   scoring the same kind of agent.
 - [Debug a slow endpoint](debug-a-slow-endpoint.md): when the slow query *is* fixable with an index,
-  and how to confirm the pattern across all your traffic in Explore.
+  and how to confirm the pattern across all your traffic in SQL Workbench.
 - [AI observability](../ai-observability.md): everything Logfire captures from an agent, and why seeing
   the whole stack (model *and* tools) matters.

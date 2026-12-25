@@ -7,10 +7,6 @@ description: "Use the Logfire integrations catalog to install ready-made dashboa
 
 An **integration** is a ready-made observability bundle for a piece of infrastructure you run: a standard dashboard, a set of health alerts, and the configuration needed to collect the data. The catalog covers common databases, caches, queues, streaming and compute systems, web infrastructure, tools that collect metrics, and GPU hardware.
 
-!!! note "Integrations are in Beta"
-
-    The integrations catalog is in Beta. Its standard integrations are available in every project, but their dashboards, alerts, and setup instructions may change.
-
 They are built on the metrics the [OpenTelemetry Collector](../../how-to-guides/otel-collector/otel-collector-overview.md) already scrapes from those services. The Collector is a separate program that gathers telemetry and forwards it to Logfire. Point it at Redis, open the catalog, and install: you get the dashboard and alerts without working out which attributes the receiver emits, writing the SQL behind each panel, or repeating that work for the next service.
 
 !!! warning "Give every service instance a unique identity"

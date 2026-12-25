@@ -12,7 +12,7 @@ You write one SQL `DELETE` statement, preview the rows it matches, and schedule 
 !!! warning "Deletion is permanent"
     Logfire cannot restore deleted rows, and you cannot cancel or undo a deletion job after you schedule it. Preview every statement before you schedule it.
 
-Use data deletion for targeted removals. To keep less data in general, shorten the project's retention period instead.
+Use data deletion for targeted removals. To keep less data in general, shorten the organization's retention period instead.
 
 ## Before you start
 
