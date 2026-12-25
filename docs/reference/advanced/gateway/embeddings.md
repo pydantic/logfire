@@ -9,9 +9,9 @@ The AI Gateway proxies embedding requests the same way it proxies chat: point an
 
 ## Which providers can serve embeddings
 
-Embeddings are available for provider types whose `/embeddings` endpoint the gateway proxies as an OpenAI-compatible request: **OpenAI**, **Azure Foundry**, **OVHcloud**, **Doubleword**, **Ollama**, **Mistral**, and **custom** OpenAI-compatible providers (custom providers require a paid plan or self-hosted Logfire; see [Providers](index.md#providers)). These carry an **Embeddings** badge on the **Providers** page.
+Embeddings are available for provider types whose `/embeddings` endpoint the gateway proxies as an OpenAI-compatible request: **OpenAI**, **Azure Foundry**, **OVHcloud**, **Doubleword**, **Ollama**, **Mistral**, and **custom** OpenAI-compatible providers (custom providers require a paid plan or self-hosted Logfire; see [Providers](index.md#providers)). On the **Providers** page, built-in providers that can serve embeddings carry an **Embeddings** badge.
 
-Anthropic and Google Vertex AI don't expose an OpenAI-compatible embeddings API, so they're chat-only and show no badge.
+Anthropic and Google Vertex AI don't expose an OpenAI-compatible embeddings API, so they're chat-only.
 
 The badge means the provider *can* serve embeddings; which embedding models are actually available depends on what the provider advertises (see below).
 
