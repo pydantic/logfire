@@ -10,7 +10,7 @@ Logfire Enterprise Cloud supports Single Sign-On (SSO) through Microsoft Entra I
 This guide uses **Microsoft Azure Entra ID** as an example, but the general steps (registering an OIDC app, obtaining a Client ID, Client Secret, and Issuer URL, then connecting it in Logfire) also apply to Okta and Keycloak.
 
 !!! note "Enterprise plan required"
-    SSO is available on the **Enterprise Cloud** plan and on a self-hosted deployment. On Logfire Cloud, ensure your organization has Enterprise Cloud enabled before proceeding. [Contact sales](mailto:sales@pydantic.dev) if you need to upgrade.
+    SSO is available on **Enterprise Cloud**, **Enterprise Dedicated**, and **Enterprise Self-Hosted** deployments. On Logfire Cloud, ensure your organization has Enterprise Cloud enabled before proceeding. [Contact sales](mailto:sales@pydantic.dev) if you need to upgrade.
 
 !!! note "Self-hosted Logfire"
     For self-hosted deployments, configure SSO in your Helm values through Dex. See the [self-hosted SSO provider examples](../reference/self-hosted/examples.md#sso-provider-examples).
