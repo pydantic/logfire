@@ -227,6 +227,32 @@ def test_execute_on_closed_connection():
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize('method', ['fetchone', 'fetchmany', 'fetchall'])
+def test_fetch_requires_a_current_result(method: str):
+    conn = make_connection()
+    cur = conn.cursor()
+    fetch = getattr(cur, method)
+
+    with pytest.raises(ProgrammingError, match='No result set'):
+        fetch()
+
+    query = 'SELECT kind, message, count FROM records'
+    cur.execute(query)
+    assert cur.fetchone() == ('log', 'hello', 1)
+    with pytest.raises(ProgrammingError, match='parameters must be a sequence'):
+        cur.execute('SELECT * FROM records WHERE kind = %s', 'log')
+    assert cur.description is None
+    assert cur.rowcount == -1
+    with pytest.raises(ProgrammingError, match='No result set'):
+        fetch()
+
+    cur.execute(query)
+    assert cur.fetchone() == ('log', 'hello', 1)
+    conn.close()
+    with pytest.raises(ProgrammingError, match='Connection is closed'):
+        fetch()
+
+
 def test_fetchone():
     conn = make_connection()
     cur = conn.cursor()
@@ -564,6 +590,7 @@ def test_empty_result_set():
     cur.execute('SELECT kind FROM records WHERE 1=0')
     assert cur.rowcount == 0
     assert cur.fetchone() is None
+    assert cur.fetchmany() == []
     assert cur.fetchall() == []
     assert cur.description is not None
     conn.close()
