@@ -209,12 +209,16 @@ class ParamManager:
             if value:
                 if env_var == OTEL_TRACES_SAMPLER_ARG:
                     # Other OpenTelemetry samplers take a non-numeric argument, e.g. `jaeger_remote`.
-                    # The OpenTelemetry spec says to ignore an argument that can't be used.
+                    # The OpenTelemetry spec says to ignore an argument that can't be used,
+                    # and the OpenTelemetry SDK falls back to 1.0 for one outside [0.0, 1.0].
                     try:
-                        return self._cast(value, name, param.tp)
+                        rate = self._cast(value, name, param.tp)
                     except LogfireConfigError:
-                        warnings.warn(f'Ignoring {env_var}={value!r}, which is not a trace sample rate.', stacklevel=2)
-                        continue
+                        rate = None
+                    if isinstance(rate, float) and 0.0 <= rate <= 1.0:
+                        return rate
+                    warnings.warn(f'Ignoring {env_var}={value!r}, which is not a trace sample rate.', stacklevel=2)
+                    continue
                 return self._cast(value, name, param.tp)
 
         if param.allow_file_config:

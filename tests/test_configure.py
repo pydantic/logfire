@@ -595,6 +595,15 @@ def test_non_numeric_otel_traces_sampler_arg_is_ignored() -> None:
     assert GLOBAL_CONFIG.sampling.head == 1.0
 
 
+@pytest.mark.parametrize('value', ['5', '-0.5', 'nan'])
+def test_out_of_range_otel_traces_sampler_arg_is_ignored(value: str) -> None:
+    with patch.dict(os.environ, {'OTEL_TRACES_SAMPLER_ARG': value}):
+        with pytest.warns(UserWarning, match='which is not a trace sample rate') as warnings:
+            configure(send_to_logfire=False)
+    assert len(warnings) == 1
+    assert GLOBAL_CONFIG.sampling.head == 1.0
+
+
 def test_numeric_otel_traces_sampler_arg_sets_the_rate() -> None:
     with patch.dict(os.environ, {'OTEL_TRACES_SAMPLER_ARG': '0.25'}):
         configure(send_to_logfire=False)
