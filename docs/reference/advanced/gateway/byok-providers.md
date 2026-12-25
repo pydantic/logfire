@@ -16,7 +16,7 @@ Use an existing model-provider account with Gateway. Your provider bills you dir
 
 You need organization-admin access and a credential for a supported provider. Set any access and spending limits you want at that provider; Logfire stores the credential to forward requests.
 
-1. Open [**AI Inference → Gateway → Providers**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/providers) and check the selected organization. From an empty **Connect** page, you can also click **Add your own provider**, which opens the same page and returns you to **Connect** after you save the key.
+1. Open [**AI Inference → Gateway → Providers**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/providers) and check the selected organization. From an empty **Connect** page, you can also click **Add your own provider**. It opens **Providers**, and returns you to **Connect** after you save the key.
 2. Under **Bring your own provider keys (BYOK)**, click the company whose key you want to add. Companies you already use are at the top, and the rest are under **Available**. Use a named company when possible; choose a custom OpenAI- or Anthropic-compatible provider only if your plan permits custom endpoints.
 
    <div align="center">
@@ -39,7 +39,7 @@ The provider's credential is different from the **Gateway API key** that your ap
 
 Click a company on **Providers**, then click a key to open it. You can edit its credential, [models and prices](model-access.md), endpoints, and advanced options in one place. **Save changes** saves every key you edited on the page.
 
-If you change the base URL, Logfire usually asks you to enter the credential again before you can save.
+If you change the base URL, enter the credential again before you save. Logfire keeps the saved credential only when you change the URL back to the provider's standard one.
 
 Under **Endpoints**, click **+ Endpoint** to create an endpoint for the key. To add the key to an endpoint you already have, choose that endpoint in the list. Its [**Routing** tab](endpoints.md) opens, where you click **Add provider** and set the key's priority. To remove the last active key of an endpoint, add another key to that endpoint first.
 
@@ -49,7 +49,7 @@ On **Providers**, open the company and confirm that the new key is listed with i
 
 ## Troubleshooting
 
-- If the connection test fails, recheck the provider type, base URL, credential permissions, and the provider's own model-listing API. A credential can be valid but lack permission to list models. If you changed the base URL, run the check again.
+- If the connection test fails, check that you added the key under the right company, then recheck the base URL, credential permissions, and the provider's own model-listing API. A credential can be valid but lack permission to list models. If you changed the base URL, run the check again.
 - If the test passes but inference fails, check the model identifier, upstream account quota, and the provider's error. **Test** is not an inference test.
 - If **Connect** says the endpoint has no active providers, confirm that the provider is **Available for routing** on the endpoint's **Routing** tab.
 - If a model is unavailable because pricing is required, [set a custom price](model-access.md#set-custom-prices-on-a-byok-provider) for it, or see [first-request troubleshooting](first-request.md#troubleshooting).

@@ -47,9 +47,12 @@ This provider only allows listed models, and `gpt-5.4-mini` isn't listed. An org
 
 ## Add a fine-tuned or unlisted model
 
-If the provider doesn't list a model, such as your own fine-tuned model, add it by ID. In any **+ Model** list, type the ID exactly as your application sends it, for example `ft:gpt-4.1-mini-2025-04-14:acme::support-v2`, and select it.
+If the provider doesn't list a model, such as your own fine-tuned model, use its ID. In any **+ Model** list, type the ID exactly as your application sends it, for example `ft:gpt-4.1-mini-2025-04-14:acme::support-v2`, and select it.
 
-With **All** selected, the model is already allowed, so you only need to add it under **Custom prices**. Without a price, Gateway can't calculate the model's cost.
+- With **Only these**, add the model under **Models** to allow it.
+- With **All** or **All except**, the model is already allowed. Don't add it under **All except**, because that list blocks models.
+
+Then add the model under [**Custom prices**](#set-custom-prices-on-a-byok-provider). Without a price, Gateway can't calculate its cost.
 
 ## Set custom prices on a BYOK provider
 
