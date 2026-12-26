@@ -269,6 +269,15 @@ class Cursor:
         if self._description is None:
             raise ProgrammingError('No result set available')
 
+    def _begin_execution(self) -> None:
+        self._check_open()
+        # A failed query or empty batch must not leave a previous result available.
+        self._description = None
+        self.rowcount = -1
+        self._columns = []
+        self._rows = []
+        self._row_index = 0
+
     def execute(self, operation: str, parameters: dict[str, Any] | Sequence[Any] | None = None) -> None:
         """Execute a SQL query.
 
@@ -276,13 +285,7 @@ class Cursor:
             operation: SQL query string, optionally with `%(name)s` placeholders.
             parameters: Parameter dict (or sequence) for substitution.
         """
-        self._check_open()
-        # A failed query must not leave the previous result available for fetching.
-        self._description = None
-        self.rowcount = -1
-        self._columns = []
-        self._rows = []
-        self._row_index = 0
+        self._begin_execution()
 
         sql = operation
         if parameters is not None:
@@ -316,6 +319,7 @@ class Cursor:
         Note: for a read-only API this is of limited utility, but is included
         for PEP 249 compliance.
         """
+        self._begin_execution()
         for parameters in seq_of_parameters:
             self.execute(operation, parameters)
 

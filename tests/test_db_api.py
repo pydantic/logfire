@@ -590,6 +590,23 @@ def test_executemany():
     conn.close()
 
 
+@pytest.mark.parametrize('method', ['fetchone', 'fetchmany', 'fetchall'])
+def test_empty_executemany_discards_previous_result(method: str):
+    capture: dict[str, Any] = {}
+    with make_connection(capture=capture) as conn:
+        cur = conn.cursor()
+        cur.execute('SELECT kind, message, count FROM records')
+        assert cur.fetchone() == ('log', 'hello', 1)
+
+        capture.clear()
+        cur.executemany('SELECT * FROM records WHERE kind = %s', [])
+        assert not capture
+        assert cur.description is None
+        assert cur.rowcount == -1
+        with pytest.raises(ProgrammingError, match='No result set'):
+            getattr(cur, method)()
+
+
 # ---------------------------------------------------------------------------
 # Tests: empty result set
 # ---------------------------------------------------------------------------
