@@ -25,6 +25,28 @@ logfire.configure()
 logfire.instrument_pydantic_ai(include_content=False)
 ```
 
+If your agent calls Grok through `XaiModel`, change the [xAI SDK](#xai-sdk) setting too. That SDK records the same prompts and responses in its own spans, and `include_content=False` does not reach them.
+
+## xAI SDK
+
+The [xAI SDK](https://github.com/xai-org/xai-sdk-python#telemetry--observability) for Python records its own spans, with prompts and responses, as soon as you call `logfire.configure()`. You don't need to turn on an instrumentation for this to happen.
+
+To keep the spans but turn off prompt and response capture, set this environment variable before your application starts:
+
+```bash
+XAI_SDK_DISABLE_SENSITIVE_TELEMETRY_ATTRIBUTES=true
+```
+
+This setting also removes the token counts from the SDK's chat spans. It does not hide the names of collections and documents on the spans of the SDK's collections client (checked with `xai-sdk` 1.21.0).
+
+If you use Pydantic AI, its own spans already record each model call and its token counts. Turn the SDK's spans off instead, so that each call appears once:
+
+```bash
+XAI_SDK_DISABLE_TRACING=true
+```
+
+The SDK reads `XAI_SDK_DISABLE_TRACING` when `xai_sdk` is imported. If you set it later, it has no effect and gives no error.
+
 ## LangChain and LangGraph
 
 To turn off prompt and response capture for [LangChain](../integrations/llms/langchain.md) or [LangGraph](../integrations/llms/langgraph.md) with the `LANGSMITH_*` variables, set `LANGSMITH_HIDE_INPUTS=true` and `LANGSMITH_HIDE_OUTPUTS=true` before you import `langchain` or `langgraph`:
