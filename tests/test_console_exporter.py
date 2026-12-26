@@ -1180,6 +1180,9 @@ def test_console_otel_logs(capsys: pytest.CaptureFixture[str]):
                 attributes={'key': 'value'},
             )
         )
+        logger.emit(LogRecord(event_name='queue_size', body=0, attributes={'unit': 'items'}))
+        logger.emit(LogRecord(body=False))
+        logger.emit(LogRecord(body=0.0))
         logger.emit(
             LogRecord(
                 event_name='my_event',
@@ -1197,6 +1200,9 @@ def test_console_otel_logs(capsys: pytest.CaptureFixture[str]):
         [
             'span',
             '  my_event: body',
+            '  queue_size: 0',
+            '  False',
+            '  0.0',
             '  msg',
             "  {'key': 'value'}",
         ]

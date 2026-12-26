@@ -78,7 +78,8 @@ class Record:
             parts: list[str] = []
             if event_name := (getattr(log, 'event_name', None) or attributes.get('event.name')):
                 parts.append(str(event_name))
-            if body := log.body:
+            # Zero counts and False are meaningful log bodies.
+            if (body := log.body) or isinstance(body, (int, float)):
                 parts.append(truncate_string(str(body), max_length=100))
             else:
                 other_attributes = {k: v for k, v in attributes.items() if k != 'event.name'}
