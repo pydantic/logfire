@@ -6,6 +6,7 @@ import json
 import warnings
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from unittest.mock import patch
 from urllib.parse import urlparse
 
 import httpx
@@ -225,6 +226,42 @@ def test_execute_on_closed_connection():
 # ---------------------------------------------------------------------------
 # Tests: fetch methods
 # ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize('method', ['fetchone', 'fetchmany', 'fetchall'])
+def test_fetch_requires_a_current_result(method: str):
+    conn = make_connection()
+    cur = conn.cursor()
+    fetch = getattr(cur, method)
+
+    with pytest.raises(ProgrammingError, match='No result set'):
+        fetch()
+
+    query = 'SELECT kind, message, count FROM records'
+    cur.execute(query)
+    assert cur.fetchone() == ('log', 'hello', 1)
+    with pytest.raises(ProgrammingError, match='parameters must be a sequence'):
+        cur.execute('SELECT * FROM records WHERE kind = %s', 'log')
+    assert cur.description is None
+    assert cur.rowcount == -1
+    with pytest.raises(ProgrammingError, match='No result set'):
+        fetch()
+
+    cur.execute(query)
+    assert cur.fetchone() == ('log', 'hello', 1)
+    with patch.object(conn.client, 'query_json_rows', side_effect=httpx.ReadTimeout('query timed out')):
+        with pytest.raises(httpx.ReadTimeout):
+            cur.execute(query)
+    assert cur.description is None
+    assert cur.rowcount == -1
+    with pytest.raises(ProgrammingError, match='No result set'):
+        fetch()
+
+    cur.execute(query)
+    assert cur.fetchone() == ('log', 'hello', 1)
+    conn.close()
+    with pytest.raises(ProgrammingError, match='Connection is closed'):
+        fetch()
 
 
 def test_fetchone():
@@ -553,6 +590,23 @@ def test_executemany():
     conn.close()
 
 
+@pytest.mark.parametrize('method', ['fetchone', 'fetchmany', 'fetchall'])
+def test_empty_executemany_discards_previous_result(method: str):
+    capture: dict[str, Any] = {}
+    with make_connection(capture=capture) as conn:
+        cur = conn.cursor()
+        cur.execute('SELECT kind, message, count FROM records')
+        assert cur.fetchone() == ('log', 'hello', 1)
+
+        capture.clear()
+        cur.executemany('SELECT * FROM records WHERE kind = %s', [])
+        assert not capture
+        assert cur.description is None
+        assert cur.rowcount == -1
+        with pytest.raises(ProgrammingError, match='No result set'):
+            getattr(cur, method)()
+
+
 # ---------------------------------------------------------------------------
 # Tests: empty result set
 # ---------------------------------------------------------------------------
@@ -564,6 +618,7 @@ def test_empty_result_set():
     cur.execute('SELECT kind FROM records WHERE 1=0')
     assert cur.rowcount == 0
     assert cur.fetchone() is None
+    assert cur.fetchmany() == []
     assert cur.fetchall() == []
     assert cur.description is not None
     conn.close()

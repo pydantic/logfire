@@ -258,6 +258,26 @@ class Cursor:
 
     # -- PEP 249 methods ---------------------------------------------------
 
+    def _check_open(self) -> None:
+        if self._closed:
+            raise ProgrammingError('Cursor is closed')
+        if self._connection.closed:
+            raise ProgrammingError('Connection is closed')
+
+    def _check_result(self) -> None:
+        self._check_open()
+        if self._description is None:
+            raise ProgrammingError('No result set available')
+
+    def _begin_execution(self) -> None:
+        self._check_open()
+        # A failed query or empty batch must not leave a previous result available.
+        self._description = None
+        self.rowcount = -1
+        self._columns = []
+        self._rows = []
+        self._row_index = 0
+
     def execute(self, operation: str, parameters: dict[str, Any] | Sequence[Any] | None = None) -> None:
         """Execute a SQL query.
 
@@ -265,10 +285,7 @@ class Cursor:
             operation: SQL query string, optionally with `%(name)s` placeholders.
             parameters: Parameter dict (or sequence) for substitution.
         """
-        if self._closed:
-            raise ProgrammingError('Cursor is closed')
-        if self._connection.closed:
-            raise ProgrammingError('Connection is closed')
+        self._begin_execution()
 
         sql = operation
         if parameters is not None:
@@ -283,12 +300,11 @@ class Cursor:
 
         self._columns = result['columns']
         self._rows = [tuple(row[col['name']] for col in self._columns) for row in result['rows']]
-        self._row_index = 0
-        self.rowcount = len(self._rows)
         self._description = [
             (col['name'], col['datatype'], None, None, None, None, col.get('nullable')) for col in self._columns
         ]
 
+        self.rowcount = len(self._rows)
         effective_limit = self.limit
         if self.rowcount == effective_limit:
             warnings.warn(
@@ -303,13 +319,13 @@ class Cursor:
         Note: for a read-only API this is of limited utility, but is included
         for PEP 249 compliance.
         """
+        self._begin_execution()
         for parameters in seq_of_parameters:
             self.execute(operation, parameters)
 
     def fetchone(self) -> tuple[Any, ...] | None:
         """Fetch the next row, or `None` if no more rows are available."""
-        if self._closed:
-            raise ProgrammingError('Cursor is closed')
+        self._check_result()
         if self._row_index >= len(self._rows):
             return None
         row = self._rows[self._row_index]
@@ -318,8 +334,7 @@ class Cursor:
 
     def fetchmany(self, size: int | None = None) -> list[tuple[Any, ...]]:
         """Fetch the next `size` rows (default: `arraysize`)."""
-        if self._closed:
-            raise ProgrammingError('Cursor is closed')
+        self._check_result()
         if size is None:
             size = self.arraysize
         end = self._row_index + size
@@ -329,8 +344,7 @@ class Cursor:
 
     def fetchall(self) -> list[tuple[Any, ...]]:
         """Fetch all remaining rows."""
-        if self._closed:
-            raise ProgrammingError('Cursor is closed')
+        self._check_result()
         rows = self._rows[self._row_index :]
         self._row_index = len(self._rows)
         return rows
