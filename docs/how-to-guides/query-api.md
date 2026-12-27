@@ -381,11 +381,30 @@ The Logfire API supports various response formats and body parameters to give yo
       This parameter is required.
     - **`max_timestamp`**: Similar to `min_timestamp`, but serves as an upper bound for filtering `start_timestamp` in the `records` table or `recorded_timestamp` in the `metrics` table. The same filtering can also be done manually within the query itself.
     - **`limit`**: An optional parameter to limit the number of rows returned by the query. If not specified, **the default limit is 100**. The maximum allowed value is 10,000.
-    - **`timezone`**: An optional timezone (e.g. `"Europe/Paris"`) to use for the query execution context.
+    - **`timezone`**: Deprecated. The API ignores this parameter and runs every query in UTC. See [Query in a local time zone](#query-in-a-local-time-zone).
     - **`deployment_environment`**: Restrict rows to one or more [environments](environments.md). Accepts a list of environment name strings (the Python client's `environment` argument also accepts a single string). To only match rows where no environment is set, use the empty string (`""`).
     - **`explain`**: Whether to explain the query or not.
 
 All body parameters besides `sql` and `min_timestamp` are optional and can be used in any combination to tailor the API response to your needs.
+
+### Query in a local time zone
+
+Every query runs in UTC (Coordinated Universal Time), so timestamps come back in UTC and a day starts at midnight UTC.
+To work in another time zone, convert the timestamp in the SQL with `AT TIME ZONE` and a time zone name such as `Europe/Paris`.
+For example, this query counts records per day in Paris:
+
+```sql
+SELECT
+    date_trunc('day', start_timestamp AT TIME ZONE 'Europe/Paris') AS day,
+    count(*) AS records
+FROM records
+GROUP BY date_trunc('day', start_timestamp AT TIME ZONE 'Europe/Paris')
+ORDER BY day
+```
+
+The converted timestamps are local times without a UTC offset, such as `2026-07-01T00:00:00`.
+
+The `timezone` argument of the Python query clients is deprecated and has no effect. The clients emit a `DeprecationWarning` when you set it.
 
 ### NDJSON Response Format
 
