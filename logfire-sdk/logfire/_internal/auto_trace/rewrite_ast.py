@@ -7,7 +7,7 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from functools import partial
-from typing import TYPE_CHECKING, Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar, cast
 
 import logfire
 
@@ -139,11 +139,10 @@ class AutoTraceTransformer(BaseTransformer):
         assert isinstance(with_stmt, ast.With)
         span_var = f'{self.logfire_method_name}_span'
         ret_var = f'{self.logfire_method_name}_ret'
+        failed_var = f'{self.logfire_method_name}_failed'
         record_fn = f'{self.logfire_method_name}_record_return'
         with_stmt.items[0].optional_vars = ast.Name(id=span_var, ctx=ast.Store())
-        _ReturnRewriter(span_var, ret_var, record_fn).visit(with_stmt)
-        if not with_stmt.body or not isinstance(with_stmt.body[-1], (ast.Return, ast.Raise)):
-            with_stmt.body.append(_make_record_call(record_fn, span_var, ast.Constant(value=None), with_stmt))
+        with_stmt.body = _wrap_return_recording(with_stmt.body, span_var, ret_var, failed_var, record_fn, with_stmt)
         return ast.fix_missing_locations(transformed)
 
     def logfire_method_call_node(self, node: ast.FunctionDef | ast.AsyncFunctionDef, qualname: str) -> ast.Call:
@@ -268,41 +267,84 @@ def _make_record_call(record_fn: str, span_var: str, value_expr: ast.expr, loc_n
     return ast.copy_location(ast.Expr(value=call), loc_node)
 
 
+def _wrap_return_recording(
+    body: list[ast.stmt],
+    span_var: str,
+    ret_var: str,
+    failed_var: str,
+    record_fn: str,
+    loc_node: ast.AST,
+) -> list[ast.stmt]:
+    rewriter = _ReturnRewriter(ret_var)
+    rewritten_body: list[ast.stmt] = []
+    for stmt in body:
+        res: Any = rewriter.visit(stmt)
+        if isinstance(res, list):
+            rewritten_body.extend(cast('list[ast.stmt]', res))
+        else:
+            rewritten_body.append(res)
+
+    init_ret = ast.copy_location(
+        ast.Assign(targets=[ast.Name(id=ret_var, ctx=ast.Store())], value=ast.Constant(value=None)),
+        loc_node,
+    )
+    init_failed = ast.copy_location(
+        ast.Assign(targets=[ast.Name(id=failed_var, ctx=ast.Store())], value=ast.Constant(value=False)),
+        loc_node,
+    )
+    mark_failed = ast.copy_location(
+        ast.Assign(targets=[ast.Name(id=failed_var, ctx=ast.Store())], value=ast.Constant(value=True)),
+        loc_node,
+    )
+    reraise = ast.copy_location(ast.Raise(exc=None, cause=None), loc_node)
+    handler = ast.copy_location(
+        ast.ExceptHandler(
+            type=ast.Name(id='BaseException', ctx=ast.Load()),
+            name=None,
+            body=[mark_failed, reraise],
+        ),
+        loc_node,
+    )
+    record_call = _make_record_call(record_fn, span_var, ast.Name(id=ret_var, ctx=ast.Load()), loc_node)
+    final_check = ast.copy_location(
+        ast.If(
+            test=ast.UnaryOp(op=ast.Not(), operand=ast.Name(id=failed_var, ctx=ast.Load())),
+            body=[record_call],
+            orelse=[],
+        ),
+        loc_node,
+    )
+    try_stmt = ast.copy_location(
+        ast.Try(
+            body=rewritten_body,
+            handlers=[handler],
+            orelse=[],
+            finalbody=[final_check],
+        ),
+        loc_node,
+    )
+    return [init_ret, init_failed, try_stmt]
+
+
 @dataclass
 class _ReturnRewriter(ast.NodeTransformer):
-    span_var: str
     ret_var: str
-    record_fn: str
 
-    def visit_FunctionDef(self, node: ast.FunctionDef) -> ast.AST:
-        return node
-
-    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> ast.AST:
-        return node
-
-    def visit_ClassDef(self, node: ast.ClassDef) -> ast.AST:
-        return node
+    def generic_visit(self, node: ast.AST) -> ast.AST:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            return node
+        return super().generic_visit(node)
 
     def visit_Return(self, node: ast.Return) -> list[ast.stmt]:
-        if node.value is None:
-            record_stmt = _make_record_call(self.record_fn, self.span_var, ast.Constant(value=None), node)
-            return [record_stmt, node]
-
         ret_assign = ast.copy_location(
             ast.Assign(
                 targets=[ast.Name(id=self.ret_var, ctx=ast.Store())],
-                value=node.value,
+                value=node.value if node.value is not None else ast.Constant(value=None),
             ),
             node,
         )
-        record_stmt = _make_record_call(
-            self.record_fn,
-            self.span_var,
-            ast.Name(id=self.ret_var, ctx=ast.Load()),
-            node,
-        )
         new_return = ast.copy_location(
-            ast.Return(value=ast.Name(id=self.ret_var, ctx=ast.Load())),
+            ast.Return(value=ast.Name(id=self.ret_var, ctx=ast.Load()) if node.value is not None else None),
             node,
         )
-        return [ret_assign, record_stmt, new_return]
+        return [ret_assign, new_return]

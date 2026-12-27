@@ -108,6 +108,28 @@ Neither will calling this indirectly via another function.
 
 This decorator simply returns the argument unchanged, so there is zero runtime overhead.
 
+## Recording function arguments and return values
+
+By default, auto-tracing only creates spans with function names and source locations.
+You can opt in to recording bound function arguments and return values using `extract_args=True` and `record_return=True`
+(matching [`@logfire.instrument`](../instrument/manual-tracing.md)):
+
+```py skip="true" skip-reason="incomplete"
+import logfire
+
+logfire.install_auto_tracing(
+    modules=['app'],
+    min_duration=0,
+    extract_args=True,
+    record_return=True,
+)
+```
+
+!!! warning
+    Both options are opt-in and disabled by default because capturing every argument and return value across entire
+    modules can add serialization overhead and volume to your telemetry. While Logfire's scrubber applies automatically
+    to span attributes, avoid enabling these on modules that handle sensitive values not matched by your scrubbing rules.
+
 ## Next step
 
 **[Add metrics](add-metrics.md)**: record counts, sizes, and gauges to measure your app's behavior over time.

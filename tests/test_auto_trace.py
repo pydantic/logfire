@@ -264,7 +264,7 @@ def only_ellipsis_function():
 
 
 def test_rewrite_ast():
-    context_factories: list[Callable[[], AbstractContextManager[Any]]] = []
+    context_factories: list[Callable[..., AbstractContextManager[Any]]] = []
     tree = rewrite_ast(
         ast.parse(nested_sample),
         'foo.py',
@@ -441,7 +441,7 @@ class NotTracedClass:
 
 
 def get_calling_strings(sample: str):
-    context_factories: list[Callable[[], AbstractContextManager[Any]]] = []
+    context_factories: list[Callable[..., AbstractContextManager[Any]]] = []
     rewrite_ast(
         ast.parse(sample),
         'foo.py',
@@ -630,9 +630,33 @@ def may_fail(x: int) -> int:
     return x * 2
 
 def outer(x: int) -> int:
+    class LocalHelper:
+        def helper(self, z: int) -> int:
+            return z + 2
+
     def inner(y: int) -> int:
-        return y + 1
+        return LocalHelper().helper(y)
+
+    async def unused_nested_async(w: int) -> int:
+        return w
+
+    assert unused_nested_async is not None
     return inner(x) * 10
+
+finally_ran = False
+
+def finally_cleanup() -> int:
+    global finally_ran
+    try:
+        return 1
+    finally:
+        finally_ran = True
+
+def finally_raises() -> int:
+    try:
+        return 1
+    finally:
+        raise ValueError('finally failed')
 """,
     )
 
@@ -643,7 +667,11 @@ def outer(x: int) -> int:
     assert mod.implicit_none(True) is None
     with pytest.raises(ValueError, match='bad'):
         mod.may_fail(-1)
-    assert mod.outer(5) == 60
+    assert mod.outer(5) == 70
+    assert mod.finally_cleanup() == 1
+    assert mod.finally_ran is True
+    with pytest.raises(ValueError, match='finally failed'):
+        mod.finally_raises()
 
     spans = exporter.exported_spans_as_dict(_strip_function_qualname=False)
     by_name = {s['name']: s['attributes'] for s in spans}
@@ -674,9 +702,11 @@ def outer(x: int) -> int:
     inner_attrs = by_name[f'Calling {module_name}.outer.<locals>.inner']
     outer_attrs = by_name[f'Calling {module_name}.outer']
     assert inner_attrs['y'] == 5
-    assert inner_attrs['return'] == 6
+    assert inner_attrs['return'] == 7
     assert outer_attrs['x'] == 5
-    assert outer_attrs['return'] == 60
+    assert outer_attrs['return'] == 70
+    assert by_name[f'Calling {module_name}.finally_cleanup']['return'] == 1
+    assert 'return' not in by_name[f'Calling {module_name}.finally_raises']
 
 
 def test_auto_trace_async_extract_args_and_record_return(
