@@ -13,7 +13,7 @@ from functools import lru_cache
 from typing import TYPE_CHECKING, Any, Literal, TypedDict, TypeVar
 
 import pydantic
-from pydantic_core import ArgsKwargs
+from pydantic_core import ArgsKwargs, SchemaValidator
 from typing_extensions import ParamSpec
 
 import logfire
@@ -79,6 +79,7 @@ class _ValidateWrapper:
         'schema_name',
         '_record',
         '_logfire',
+        '_call_parts',
     )
 
     def __init__(
@@ -96,6 +97,7 @@ class _ValidateWrapper:
         # that are currently exposed by the plugin to potentially configure the validation handlers.
         self.schema_name = get_schema_name(schema)
         self._record = record
+        self._call_parts = _extract_call_parts(schema, _config, validation_method)
 
         self._logfire = logfire.DEFAULT_LOGFIRE_INSTANCE.with_settings(custom_scope_suffix='pydantic')
         # trace_sample_rate = _plugin_settings.get('logfire', {}).get('trace_sample_rate')
@@ -111,6 +113,9 @@ class _ValidateWrapper:
     def __call__(self, validator: Any) -> Any:
         """Decorator which wraps a schema validator method with instrumentation."""
         from pydantic import ValidationError
+
+        call_parts = self._call_parts
+        validate_fn = call_parts[0] if call_parts is not None else validator
 
         # This branching is a bit over-optimised, it can be relaxed as more conditions are added.
         if self._record == 'all':
@@ -130,7 +135,7 @@ class _ValidateWrapper:
                 # but we want the log level to be 'warn', so we end the span manually.
                 span = self._on_enter(input_data)
                 try:
-                    result = validator(input_data, *args, **kwargs)
+                    result = validate_fn(input_data, *args, **kwargs)
                 except ValidationError as error:
                     self._on_error_span(span, error)
                     self._count_validation(success=False)
@@ -140,9 +145,10 @@ class _ValidateWrapper:
                     self._count_validation(success=False)
                     raise
                 else:
-                    self._on_success(span, result)
+                    span_result = {'args': result[0], 'kwargs': result[1]} if call_parts is not None else result
+                    self._on_success(span, span_result)
                     self._count_validation(success=True)
-                    return result
+                    return _finish_call_result(call_parts, result)
 
         elif self._record == 'failure':
             # Don't open a span at the beginning, only log errors/exceptions.
@@ -154,7 +160,7 @@ class _ValidateWrapper:
                     return validator(input_data, *args, **kwargs)
 
                 try:
-                    result = validator(input_data, *args, **kwargs)
+                    result = validate_fn(input_data, *args, **kwargs)
                 except ValidationError as error:
                     self._count_validation(success=False)
                     # Technically a validator could mutate input_data and this would log the mutated version.
@@ -168,24 +174,24 @@ class _ValidateWrapper:
                     raise
                 else:
                     self._count_validation(success=True)
-                    return result
+                    return _finish_call_result(call_parts, result)
         else:
             assert self._record == 'metrics'
 
             @functools.wraps(validator)
             def wrapped_validator(input_data: Any, *args: Any, **kwargs: Any) -> Any:
                 if not GLOBAL_CONFIG._initialized:  # pyright: ignore[reportPrivateUsage]
-                    # Only start recording after logfire has been configured.
+                    # Only start recording after logfire has been called.
                     return validator(input_data, *args, **kwargs)
 
                 try:
-                    result = validator(input_data, *args, **kwargs)
+                    result = validate_fn(input_data, *args, **kwargs)
                 except Exception:
                     self._count_validation(success=False)
                     raise
                 else:
                     self._count_validation(success=True)
-                    return result
+                    return _finish_call_result(call_parts, result)
 
         return wrapped_validator
 
@@ -260,6 +266,59 @@ class _ValidateWrapper:
         validation_counter.add(
             1, {'success': success, 'schema_name': self.schema_name, 'validation_method': self.validation_method}
         )
+
+
+def _extract_call_parts(
+    schema: CoreSchema,
+    config: CoreConfig | None,
+    validation_method: Literal['validate_python', 'validate_json', 'validate_strings'],
+) -> (
+    tuple[Callable[..., tuple[tuple[Any, ...], dict[str, Any]]], Callable[..., Any], Callable[[Any], Any] | None] | None
+):
+    """Split a `call` schema into argument validation, target function call, and optional return validation."""
+    call_schema: Any = schema
+    definitions = None
+    if call_schema['type'] == 'definitions':
+        definitions = call_schema['definitions']
+        inner = call_schema['schema']
+        if inner['type'] == 'definition-ref':
+            schema_ref = inner['schema_ref']
+            [call_schema] = [d for d in definitions if d.get('ref') == schema_ref]
+        else:
+            call_schema = inner
+
+    if call_schema['type'] != 'call':
+        return None
+
+    args_schema: CoreSchema = call_schema['arguments_schema']
+    return_schema: CoreSchema | None = call_schema.get('return_schema')
+    if definitions is not None:
+        args_schema = {'type': 'definitions', 'schema': args_schema, 'definitions': definitions}
+        if return_schema is not None:
+            return_schema = {'type': 'definitions', 'schema': return_schema, 'definitions': definitions}
+
+    args_validator = getattr(SchemaValidator(args_schema, config=config), validation_method)
+    return_validator = (
+        SchemaValidator(return_schema, config=config).validate_python if return_schema is not None else None
+    )
+    return args_validator, call_schema['function'], return_validator
+
+
+def _finish_call_result(
+    call_parts: tuple[
+        Callable[..., tuple[tuple[Any, ...], dict[str, Any]]], Callable[..., Any], Callable[[Any], Any] | None
+    ]
+    | None,
+    result: Any,
+) -> Any:
+    if call_parts is None:
+        return result
+    _, func, return_validator = call_parts
+    validated_args, validated_kwargs = result
+    func_result = func(*validated_args, **validated_kwargs)
+    if return_validator is not None:
+        return return_validator(func_result)
+    return func_result
 
 
 def _serialize_input_data(input_data: Any) -> Any:
