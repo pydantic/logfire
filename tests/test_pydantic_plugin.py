@@ -1435,6 +1435,8 @@ def test_validate_call_record_all_function_exception_and_argument_errors(
         ('Pydantic call validate_python raised RuntimeError', False),
         ('Pydantic call validate_python failed', False),
     ]
+    # Ensure normalized argument values/defaults are not leaked onto the span as `result`.
+    assert spans[0]['attributes']['result'] == 'null'
     data_points = get_collected_metrics(metrics_reader)[0]['data']['data_points']
     counts = {dp['attributes']['success']: dp['value'] for dp in data_points}
     assert counts == {True: 2, False: 2}
@@ -1451,6 +1453,36 @@ def test_validate_call_definitions_schema_function_exception(exporter: TestExpor
 
     with pytest.raises(ValueError, match='bad value 1'):
         process(Node(value=1))
+
+    def mirror(val: int) -> Any:
+        if val < 0:
+            raise RuntimeError('negative node')
+        return str(val)
+
+    from pydantic.plugin._schema_validator import create_schema_validator
+
+    ref_call_schema = core_schema.definitions_schema(
+        core_schema.definition_reference_schema('call-fn'),
+        [
+            core_schema.call_schema(
+                core_schema.arguments_schema([core_schema.arguments_parameter('val', core_schema.int_schema())]),
+                mirror,
+                return_schema=core_schema.int_schema(),
+                ref='call-fn',
+            ),
+        ],
+    )
+    schema_validator = create_schema_validator(
+        ref_call_schema,
+        mirror,
+        __name__,
+        'mirror',
+        'TypeAdapter',
+        plugin_settings={'logfire': {'record': 'failure'}},
+    )
+    assert schema_validator.validate_python(('3',)) == 3
+    with pytest.raises(RuntimeError, match='negative node'):
+        schema_validator.validate_python((-1,))
 
     assert exporter.exported_spans_as_dict(_include_pending_spans=True) == []
 
@@ -1471,24 +1503,44 @@ def test_validate_call_metrics_only_function_exception(metrics_reader: InMemoryM
     assert counts == {True: 1, False: 1}
 
 
-def test_validate_call_coercion_and_return_schema(exporter: TestExporter) -> None:
-    def boom_on_negative(value: int) -> int:
+def test_validate_call_coercion_and_return_schema(exporter: TestExporter, metrics_reader: InMemoryMetricReader) -> None:
+    def boom_on_negative(value: int) -> Any:
         if value < 0:
             raise RuntimeError('negative return')
-        return value + 1
+        if value == 99:
+            return 'not-an-int'
+        return str(value + 1)
 
     call_schema = core_schema.call_schema(
         core_schema.arguments_schema([core_schema.arguments_parameter('value', core_schema.int_schema())]),
         boom_on_negative,
         return_schema=core_schema.int_schema(),
     )
-    adapter = TypeAdapter(cast(Any, call_schema), config=ConfigDict(plugin_settings={'logfire': {'record': 'failure'}}))
+    adapter = TypeAdapter(cast(Any, call_schema), config=ConfigDict(plugin_settings={'logfire': {'record': 'all'}}))
 
-    assert adapter.validate_python(('5',)) == 6
+    coerced = adapter.validate_python(('5',))
+    assert coerced == 6
+    assert type(coerced) is int
+
     with pytest.raises(RuntimeError, match='negative return'):
         adapter.validate_python(('-1',))
 
-    assert exporter.exported_spans_as_dict(_include_pending_spans=True) == []
+    with pytest.raises(ValidationError):
+        adapter.validate_python(('99',))
+
+    spans = exporter.exported_spans_as_dict()
+    assert [(s['attributes']['logfire.msg'], s['attributes']['success']) for s in spans] == [
+        ('Pydantic call validate_python succeeded', True),
+        ('Pydantic call validate_python succeeded', True),
+        ('Pydantic call validate_python succeeded', True),
+        ('Pydantic call validate_python succeeded', True),
+        ('Pydantic call validate_python failed', False),
+    ]
+    assert spans[1]['attributes']['result'] == 6
+    assert spans[-1]['attributes']['error_count'] == 1
+    data_points = get_collected_metrics(metrics_reader)[0]['data']['data_points']
+    counts = {dp['attributes']['success']: dp['value'] for dp in data_points}
+    assert counts == {True: 4, False: 1}
 
 
 @pytest.mark.anyio
