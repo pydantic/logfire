@@ -112,7 +112,7 @@ This decorator simply returns the argument unchanged, so there is zero runtime o
 
 By default, auto-tracing only creates spans with function names and source locations.
 You can opt in to recording bound function arguments and return values using `extract_args=True` and `record_return=True`
-(matching [`@logfire.instrument`](../instrument/manual-tracing.md)):
+(matching [`@logfire.instrument`](add-manual-tracing.md)):
 
 ```py skip="true" skip-reason="incomplete"
 import logfire

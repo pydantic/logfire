@@ -299,7 +299,7 @@ def _wrap_return_recording(
     reraise = ast.copy_location(ast.Raise(exc=None, cause=None), loc_node)
     handler = ast.copy_location(
         ast.ExceptHandler(
-            type=ast.Name(id='BaseException', ctx=ast.Load()),
+            type=None,
             name=None,
             body=[mark_failed, reraise],
         ),

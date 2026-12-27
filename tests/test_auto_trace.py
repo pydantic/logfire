@@ -657,6 +657,9 @@ def finally_raises() -> int:
         return 1
     finally:
         raise ValueError('finally failed')
+
+def shadow_base_exception(BaseException: int = 1) -> int:
+    raise ValueError(f'shadowed {BaseException}')
 """,
     )
 
@@ -672,6 +675,8 @@ def finally_raises() -> int:
     assert mod.finally_ran is True
     with pytest.raises(ValueError, match='finally failed'):
         mod.finally_raises()
+    with pytest.raises(ValueError, match='shadowed 9'):
+        mod.shadow_base_exception(9)
 
     spans = exporter.exported_spans_as_dict(_strip_function_qualname=False)
     by_name = {s['name']: s['attributes'] for s in spans}
@@ -707,6 +712,9 @@ def finally_raises() -> int:
     assert outer_attrs['return'] == 70
     assert by_name[f'Calling {module_name}.finally_cleanup']['return'] == 1
     assert 'return' not in by_name[f'Calling {module_name}.finally_raises']
+    shadow_attrs = by_name[f'Calling {module_name}.shadow_base_exception']
+    assert shadow_attrs['BaseException'] == 9
+    assert 'return' not in shadow_attrs
 
 
 def test_auto_trace_async_extract_args_and_record_return(
