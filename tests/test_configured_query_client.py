@@ -15,17 +15,18 @@ from logfire.query_client import AsyncLogfireQueryClient, LogfireQueryClient
 MIN_TIMESTAMP = datetime(2020, 1, 1, tzinfo=UTC)
 
 
-def test_query_clients_from_configured_instance(config_kwargs: dict[str, Any]) -> None:
+@pytest.mark.anyio
+async def test_query_clients_from_configured_instance(config_kwargs: dict[str, Any]) -> None:
     logfire.configure(**config_kwargs, api_key='pylf_v1_eu_configured')
 
     with logfire.query_client() as sync_client:
-        async_client = logfire.async_query_client()
-        assert isinstance(sync_client, LogfireQueryClient)
-        assert isinstance(async_client, AsyncLogfireQueryClient)
-        assert sync_client.read_token == 'pylf_v1_eu_configured'
-        assert async_client.read_token == 'pylf_v1_eu_configured'
-        assert sync_client.base_url == 'https://logfire-eu.pydantic.dev'
-        assert async_client.base_url == 'https://logfire-eu.pydantic.dev'
+        async with logfire.async_query_client() as async_client:
+            assert isinstance(sync_client, LogfireQueryClient)
+            assert isinstance(async_client, AsyncLogfireQueryClient)
+            assert sync_client.read_token == 'pylf_v1_eu_configured'
+            assert async_client.read_token == 'pylf_v1_eu_configured'
+            assert sync_client.base_url == 'https://logfire-eu.pydantic.dev'
+            assert async_client.base_url == 'https://logfire-eu.pydantic.dev'
 
 
 def test_query_client_from_local_instance_and_env(
@@ -123,3 +124,25 @@ async def test_async_query_client_warns_on_info_project_mismatch_and_allows_matc
             warnings.simplefilter('always')
             await client.query_json_rows('SELECT 1', min_timestamp=MIN_TIMESTAMP)
         assert not [w for w in recorded if issubclass(w.category, LogfireConfigWarning)]
+
+
+def test_query_client_matching_region_and_incomplete_project_url(config_kwargs: dict[str, Any]) -> None:
+    logfire.configure(**config_kwargs, token='pylf_v1_us_writetoken', api_key='pylf_v1_us_apikey')
+
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(
+            200,
+            json={'schema': {'fields': []}, 'data': []},
+            headers={'x-logfire-context': 'acme/other-project'},
+        )
+    )
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter('always')
+        with logfire.query_client(transport=transport) as client:
+            # Missing _project_url and single-segment path both skip project mismatch warning.
+            logfire.DEFAULT_LOGFIRE_INSTANCE.config._project_url = None  # type: ignore[reportPrivateUsage]
+            client.query_json_rows('SELECT 1', min_timestamp=MIN_TIMESTAMP)
+
+            logfire.DEFAULT_LOGFIRE_INSTANCE.config._project_url = 'https://logfire-us.pydantic.dev/only-org'  # type: ignore[reportPrivateUsage]
+            client.query_json_rows('SELECT 1', min_timestamp=MIN_TIMESTAMP)
+    assert not [w for w in recorded if issubclass(w.category, LogfireConfigWarning)]

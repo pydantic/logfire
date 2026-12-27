@@ -3,7 +3,6 @@ from __future__ import annotations
 import math
 import platform
 import sys
-import warnings
 from collections.abc import Callable
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -13,6 +12,7 @@ from urllib.parse import urlsplit
 
 from logfire import VERSION
 from logfire._internal.config import LogfireConfigWarning, get_base_url_from_token
+from logfire._internal.stack_info import warn_at_user_stacklevel
 from logfire.exceptions import LogfireConfigError
 
 try:
@@ -255,11 +255,10 @@ class _BaseLogfireQueryClient(Generic[T]):
         expected_project = _extract_project_slug(self._expected_project_url_getter())
         if expected_project is not None and actual_project != expected_project:
             self._warned_project_mismatch = True
-            warnings.warn(
+            warn_at_user_stacklevel(
                 f'The query client reads from project {actual_project!r}, '
                 f'while this Logfire instance sends telemetry to {expected_project!r}.',
                 LogfireConfigWarning,
-                stacklevel=4,
             )
 
     def _parse_token_info(self, token_info: dict[str, Any]) -> ReadTokenInfo:
@@ -747,11 +746,10 @@ def _create_configured_query_client(  # pyright: ignore[reportUnusedFunction]
         write_tokens = [config.token] if isinstance(config.token, str) else list(config.token)
         write_urls = {get_base_url_from_token(token, warn_unknown_region=False) for token in write_tokens}
         if resolved_base_url not in write_urls:
-            warnings.warn(
+            warn_at_user_stacklevel(
                 f'The query client API key targets region URL {resolved_base_url!r}, '
                 f'which differs from the configured write token URL(s) {sorted(write_urls)!r}.',
                 LogfireConfigWarning,
-                stacklevel=3,
             )
 
     client = client_cls(read_token=resolved_api_key, base_url=resolved_base_url, **client_kwargs)
