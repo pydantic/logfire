@@ -1543,6 +1543,36 @@ def test_validate_call_coercion_and_return_schema(exporter: TestExporter, metric
     assert counts == {True: 4, False: 1}
 
 
+def test_validate_call_return_schema_forwards_validation_kwargs(exporter: TestExporter) -> None:
+    def scale_with_context(value: int, info: core_schema.ValidationInfo) -> int:
+        assert info.context is not None
+        return value * info.context['scale']
+
+    def return_str_or_int(value: int) -> Any:
+        return str(value) if value == 0 else value
+
+    call_schema = core_schema.call_schema(
+        core_schema.arguments_schema([core_schema.arguments_parameter('value', core_schema.int_schema())]),
+        return_str_or_int,
+        return_schema=core_schema.with_info_after_validator_function(scale_with_context, core_schema.int_schema()),
+    )
+    adapter = TypeAdapter(cast(Any, call_schema), config=ConfigDict(plugin_settings={'logfire': {'record': 'all'}}))
+
+    # Context is forwarded to return validation, and strict=True prevents return str->int coercion.
+    assert adapter.validate_python((5,), strict=True, context={'scale': 10}) == 50
+    with pytest.raises(ValidationError):
+        adapter.validate_python((0,), strict=True, context={'scale': 10})
+
+    spans = exporter.exported_spans_as_dict()
+    assert [(s['attributes']['logfire.msg'], s['attributes']['success']) for s in spans] == [
+        ('Pydantic call validate_python succeeded', True),
+        ('Pydantic call validate_python succeeded', True),
+        ('Pydantic call validate_python succeeded', True),
+        ('Pydantic call validate_python failed', False),
+    ]
+    assert spans[1]['attributes']['result'] == 50
+
+
 @pytest.mark.anyio
 async def test_validate_call_async_function_exception(exporter: TestExporter) -> None:
     @validate_call(config=ConfigDict(plugin_settings={'logfire': {'record': 'failure'}}))

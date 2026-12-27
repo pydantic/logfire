@@ -133,7 +133,9 @@ class _ValidateWrapper:
             )
             func_result = target_func(*validated_args, **validated_kwargs)
             if return_validator is not None:
-                return self._validate_and_record(return_validator, func_result, record_input=False, record_result=True)
+                return self._validate_and_record(
+                    return_validator, func_result, *args, record_input=False, record_result=True, **kwargs
+                )
             return func_result
 
         return wrapped_validator
