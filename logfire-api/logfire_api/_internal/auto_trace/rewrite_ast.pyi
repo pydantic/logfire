@@ -6,7 +6,7 @@ from contextlib import AbstractContextManager as AbstractContextManager
 from dataclasses import dataclass
 from typing import Any, TypeVar
 
-def compile_source(tree: ast.AST, filename: str, module_name: str, logfire_instance: Logfire, min_duration: int) -> Callable[[dict[str, Any]], None]:
+def compile_source(tree: ast.AST, filename: str, module_name: str, logfire_instance: Logfire, min_duration: int, extract_args: bool = False, record_return: bool = False) -> Callable[[dict[str, Any]], None]:
     """Compile a modified AST of the module's source code in the module's namespace.
 
     Returns a function which accepts module globals and executes the compiled code.
@@ -23,14 +23,16 @@ def compile_source(tree: ast.AST, filename: str, module_name: str, logfire_insta
     If `min_duration` is greater than 0, then `context_factories[index]` is initially `MeasureTime`.
     Otherwise, it's initially the `partial` above.
     """
-def rewrite_ast(tree: ast.AST, filename: str, logfire_name: str, module_name: str, logfire_instance: Logfire, context_factories: list[Callable[[], AbstractContextManager[Any]]], min_duration: int) -> ast.AST: ...
+def rewrite_ast(tree: ast.AST, filename: str, logfire_name: str, module_name: str, logfire_instance: Logfire, context_factories: list[Callable[..., AbstractContextManager[Any]]], min_duration: int, extract_args: bool = False, record_return: bool = False) -> ast.AST: ...
 
 @dataclass
 class AutoTraceTransformer(BaseTransformer):
     """Trace all encountered functions except those explicitly marked with `@no_auto_trace`."""
     logfire_instance: Logfire
-    context_factories: list[Callable[[], AbstractContextManager[Any]]]
+    context_factories: list[Callable[..., AbstractContextManager[Any]]]
     min_duration: int
+    extract_args: bool = ...
+    record_return: bool = ...
     def check_no_auto_trace(self, node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) -> bool:
         """Return true if the node has a `@no_auto_trace` or `@logfire.no_auto_trace` decorator."""
     def visit_ClassDef(self, node: ast.ClassDef): ...
@@ -55,3 +57,13 @@ def no_auto_trace(x: T) -> T:
     This decorator simply returns the argument unchanged, so there is zero runtime overhead.
     """
 def has_yield(node: ast.AST): ...
+
+@dataclass
+class _ReturnRewriter(ast.NodeTransformer):
+    span_var: str
+    ret_var: str
+    record_fn: str
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> ast.AST: ...
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> ast.AST: ...
+    def visit_ClassDef(self, node: ast.ClassDef) -> ast.AST: ...
+    def visit_Return(self, node: ast.Return) -> list[ast.stmt]: ...

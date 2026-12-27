@@ -563,3 +563,189 @@ def test_min_duration(exporter: TestExporter):
 def test_wrong_type_modules():
     with pytest.raises(TypeError, match='modules must be a list of strings or a callable'):
         logfire.install_auto_tracing(123, min_duration=0)  # type: ignore
+
+
+def _load_temp_module(
+    tmp_path: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+    source: str,
+) -> Any:
+    import importlib
+
+    module_file = tmp_path / f'{name}.py'
+    module_file.write_text(source, encoding='utf-8')
+    monkeypatch.setattr(sys, 'path', [str(tmp_path), *sys.path])
+    sys.modules.pop(name, None)
+    try:
+        return importlib.import_module(name)
+    finally:
+        sys.modules.pop(name, None)
+
+
+def test_auto_trace_extract_args_and_record_return(
+    exporter: TestExporter,
+    tmp_path: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module_name = 'auto_trace_args_return_sample'
+    logfire.install_auto_tracing(
+        [module_name],
+        min_duration=0,
+        extract_args=True,
+        record_return=True,
+    )
+    mod = _load_temp_module(
+        tmp_path,
+        monkeypatch,
+        module_name,
+        """
+calls = 0
+
+def inc_once() -> int:
+    global calls
+    calls += 1
+    return calls
+
+def compute(a: int, /, b: int = 10, *args: int, password: str, **kwargs: str) -> dict[str, int]:
+    total = a + b + sum(args)
+    return {'total': total, 'extra': len(kwargs)}
+
+def no_params() -> int:
+    return inc_once()
+
+def bare_return(flag: bool):
+    if flag:
+        return
+    return 'done'
+
+def implicit_none(flag: bool):
+    if flag:
+        x = 1
+        assert x == 1
+
+def may_fail(x: int) -> int:
+    if x < 0:
+        raise ValueError('bad')
+    return x * 2
+
+def outer(x: int) -> int:
+    def inner(y: int) -> int:
+        return y + 1
+    return inner(x) * 10
+""",
+    )
+
+    assert mod.compute(1, 2, 3, 4, password='secret-value', env='prod') == {'total': 10, 'extra': 1}
+    assert mod.no_params() == 1
+    assert mod.calls == 1
+    assert mod.bare_return(True) is None
+    assert mod.implicit_none(True) is None
+    with pytest.raises(ValueError, match='bad'):
+        mod.may_fail(-1)
+    assert mod.outer(5) == 60
+
+    spans = exporter.exported_spans_as_dict(_strip_function_qualname=False)
+    by_name = {s['name']: s['attributes'] for s in spans}
+
+    compute_attrs = by_name[f'Calling {module_name}.compute']
+    assert compute_attrs['a'] == 1
+    assert compute_attrs['b'] == 2
+    assert compute_attrs['args'] == '[3,4]'
+    assert compute_attrs['password'] == "[Scrubbed due to 'password']"
+    assert compute_attrs['kwargs'] == '{"env":"prod"}'
+    assert compute_attrs['return'] == '{"total":10,"extra":1}'
+
+    no_params_attrs = by_name[f'Calling {module_name}.no_params']
+    assert no_params_attrs['return'] == 1
+
+    bare_attrs = by_name[f'Calling {module_name}.bare_return']
+    assert bare_attrs['flag'] is True
+    assert 'return' in bare_attrs and bare_attrs['return'] == 'null'
+
+    implicit_attrs = by_name[f'Calling {module_name}.implicit_none']
+    assert implicit_attrs['flag'] is True
+    assert 'return' in implicit_attrs and implicit_attrs['return'] == 'null'
+
+    fail_attrs = by_name[f'Calling {module_name}.may_fail']
+    assert fail_attrs['x'] == -1
+    assert 'return' not in fail_attrs
+
+    inner_attrs = by_name[f'Calling {module_name}.outer.<locals>.inner']
+    outer_attrs = by_name[f'Calling {module_name}.outer']
+    assert inner_attrs['y'] == 5
+    assert inner_attrs['return'] == 6
+    assert outer_attrs['x'] == 5
+    assert outer_attrs['return'] == 60
+
+
+def test_auto_trace_async_extract_args_and_record_return(
+    exporter: TestExporter,
+    tmp_path: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module_name = 'auto_trace_async_args_return_sample'
+    logfire.install_auto_tracing(
+        [module_name],
+        min_duration=0,
+        extract_args=True,
+        record_return=True,
+    )
+    mod = _load_temp_module(
+        tmp_path,
+        monkeypatch,
+        module_name,
+        """
+async def fetch_value(x: int) -> int:
+    return x + 1
+
+async def combine(x: int, y: int = 2) -> int:
+    return await fetch_value(x) * y
+""",
+    )
+
+    assert asyncio.run(mod.combine(4)) == 10
+    spans = exporter.exported_spans_as_dict(_strip_function_qualname=False)
+    by_name = {s['name']: s['attributes'] for s in spans}
+    assert by_name[f'Calling {module_name}.fetch_value']['x'] == 4
+    assert by_name[f'Calling {module_name}.fetch_value']['return'] == 5
+    assert by_name[f'Calling {module_name}.combine']['x'] == 4
+    assert by_name[f'Calling {module_name}.combine']['y'] == 2
+    assert by_name[f'Calling {module_name}.combine']['return'] == 10
+
+
+def test_auto_trace_min_duration_with_args_and_return(
+    exporter: TestExporter,
+    tmp_path: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module_name = 'auto_trace_min_duration_args_return_sample'
+    logfire.install_auto_tracing(
+        [module_name],
+        min_duration=3,
+        extract_args=True,
+        record_return=True,
+    )
+    mod = _load_temp_module(
+        tmp_path,
+        monkeypatch,
+        module_name,
+        """
+def inner_leaf(v: int) -> int:
+    return v + 1
+
+def slow_add(x: int, y: int) -> int:
+    return inner_leaf(x) + y
+""",
+    )
+
+    assert mod.slow_add(2, 3) == 6
+    assert exporter.exported_spans == []
+
+    assert mod.slow_add(10, 20) == 31
+    spans = exporter.exported_spans_as_dict(_strip_function_qualname=False)
+    assert len(spans) == 1
+    attrs = spans[0]['attributes']
+    assert attrs['x'] == 10
+    assert attrs['y'] == 20
+    assert attrs['return'] == 31

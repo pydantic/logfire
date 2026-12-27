@@ -25,6 +25,8 @@ class LogfireFinder(MetaPathFinder):
     logfire: Logfire
     modules_filter: Callable[[AutoTraceModule], bool]
     min_duration: int
+    extract_args: bool = False
+    record_return: bool = False
 
     def find_spec(
         self, fullname: str, path: Sequence[str] | None, target: ModuleType | None = None
@@ -75,7 +77,15 @@ class LogfireFinder(MetaPathFinder):
             filename = filename or f'<{fullname}>'
 
             try:
-                execute = compile_source(tree, filename, fullname, self.logfire, self.min_duration)
+                execute = compile_source(
+                    tree,
+                    filename,
+                    fullname,
+                    self.logfire,
+                    self.min_duration,
+                    extract_args=self.extract_args,
+                    record_return=self.record_return,
+                )
             except Exception:  # pragma: no cover
                 # Auto-tracing failed with an unexpected error. Ensure that this doesn't crash the whole application.
                 # This error handling is why we compile in the finder. Once we return a loader, we've committed to it.
