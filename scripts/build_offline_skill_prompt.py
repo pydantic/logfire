@@ -139,14 +139,17 @@ def _rewrite_public_links_for_offline_bundle(
         './references/auth.md',
     )
     for source in auth_sources:
+        # Only a complete link target is an auth pointer; a bare substring of a longer
+        # relative path must be left for RELATIVE_MARKDOWN_LINK to resolve instead.
         text = re.sub(
-            rf'{re.escape(source)}(#[^)\s]+)?',
+            rf'(?<=\]\(){re.escape(source)}(#[^)\s]+)?(?=\))',
             lambda match: match.group(1) or AUTH_REFERENCE_ANCHOR,
             text,
         )
+    skill_prefix = '../' if source_path is None else '../' * (len(source_path.parts) - 1)
     for name in SKILL_ORDER:
         text = text.replace(f'{PUBLIC_SKILLS_ROOT}/{name}/SKILL.md', f'#skill-{name}')
-        text = text.replace(f'{PUBLIC_SKILLS_ROOT}/{name}/', f'../{name}/')
+        text = text.replace(f'{PUBLIC_SKILLS_ROOT}/{name}/', f'{skill_prefix}{name}/')
 
     if source_path is not None:
 

@@ -153,6 +153,17 @@ def test_reference_links_inside_appendix_resolve_to_inlined_anchors() -> None:
     )
 
 
+def test_public_links_resolve_relative_to_source_file_depth() -> None:
+    """A public reference link inside a nested reference file must reach its inlined anchor."""
+    result = _rewrite_public_links_for_offline_bundle(
+        f'[Integrations]({PUBLIC_SKILLS_ROOT}/logfire-instrumentation/references/python/integrations.md)',
+        source_path=PurePosixPath('logfire-instrumentation/references/javascript/ai-sdk.md'),
+        bundled_references=frozenset({'logfire-instrumentation/references/python/integrations.md'}),
+    )
+
+    assert result == '[Integrations](#reference-logfire-instrumentation-references-python-integrations-md)'
+
+
 def test_reference_link_fragments_are_qualified_by_their_file() -> None:
     """A section link must not collide with an earlier heading in the flat bundle."""
     reference = 'logfire-instrumentation/references/python/logging-patterns.md'
@@ -191,6 +202,17 @@ def test_auth_link_rewrite_preserves_the_complete_fragment() -> None:
     source = f'[Auth]({PUBLIC_SKILLS_ROOT}/logfire-instrumentation/references/auth.md#write_token.v1)'
 
     assert _rewrite_public_links_for_offline_bundle(source) == '[Auth](#write_token.v1)'
+
+
+def test_auth_link_rewrite_does_not_split_nested_relative_paths() -> None:
+    """A nested `../../references/auth.md` must resolve like any other relative link."""
+    rewritten = _rewrite_public_links_for_offline_bundle(
+        '[x](../../references/auth.md)',
+        source_path=PurePosixPath('logfire-instrumentation/references/collector/foo.md'),
+        bundled_references=frozenset({'logfire-instrumentation/references/auth.md'}),
+    )
+
+    assert rewritten == '[x](#reference-logfire-instrumentation-references-auth-md)'
 
 
 def test_inlined_skill_links_resolve_in_generated_and_checked_in_bundles() -> None:
