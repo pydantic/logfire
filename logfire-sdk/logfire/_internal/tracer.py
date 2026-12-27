@@ -105,10 +105,15 @@ class ProxyTracerProvider(TracerProvider):
             self.tracers[tracer] = make
             return tracer
 
-    def add_span_processor(self, span_processor: Any) -> None:  # pragma: no cover
-        with self.lock:
-            if isinstance(self.provider, SDKTracerProvider):
-                self.provider.add_span_processor(span_processor)
+    def add_span_processor(self, span_processor: Any) -> None:
+        # Serialize with flush/shutdown/reconfiguration and read the provider under the lock,
+        # then call into it outside the lock just like shutdown and force_flush above. The
+        # provider method may itself read `proxy.resource`, which takes `self.lock` again.
+        with self.operation_lock:
+            with self.lock:
+                provider = self.provider
+            if isinstance(provider, SDKTracerProvider):
+                provider.add_span_processor(span_processor)
 
     def shutdown(self) -> None:
         # Read the provider under the lock, then shut it down outside it: shutdown runs the
