@@ -133,7 +133,7 @@ class _ValidateWrapper:
             )
             func_result = target_func(*validated_args, **validated_kwargs)
             if return_validator is not None:
-                return self._validate_and_record(return_validator, func_result, record_result=True)
+                return self._validate_and_record(return_validator, func_result, record_input=False, record_result=True)
             return func_result
 
         return wrapped_validator
@@ -143,16 +143,18 @@ class _ValidateWrapper:
         validate_fn: Callable[..., Any],
         input_data: Any,
         *args: Any,
+        record_input: bool = True,
         record_result: bool,
         **kwargs: Any,
     ) -> Any:
         from pydantic import ValidationError
 
+        logged_input = input_data if record_input else None
         if self._record == 'all':
             # If we get a validation error, we want to let it bubble through.
             # If we used `with span:` this would set the log level to 'error' and export it,
             # but we want the log level to be 'warn', so we end the span manually.
-            span = self._on_enter(input_data)
+            span = self._on_enter(logged_input)
             try:
                 result = validate_fn(input_data, *args, **kwargs)
             except ValidationError as error:
@@ -177,11 +179,11 @@ class _ValidateWrapper:
                 # Technically a validator could mutate input_data and this would log the mutated version.
                 # We accept this edge case because copying the data beforehand would significantly
                 # slow down validation, and would especially be wasteful in the happy path.
-                self._on_error_log(error, input_data)
+                self._on_error_log(error, logged_input)
                 raise
             except Exception as exception:
                 self._count_validation(success=False)
-                self._on_exception_log(exception, input_data)
+                self._on_exception_log(exception, logged_input)
                 raise
             else:
                 self._count_validation(success=True)

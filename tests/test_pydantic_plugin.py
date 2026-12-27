@@ -1553,3 +1553,27 @@ async def test_validate_call_async_function_exception(exporter: TestExporter) ->
         await async_fail('7')  # type: ignore
 
     assert exporter.exported_spans_as_dict(_include_pending_spans=True) == []
+
+
+def test_validate_call_secret_str_return_not_exposed(exporter: TestExporter) -> None:
+    from pydantic import SecretStr
+
+    def fetch_secret() -> Any:
+        return 'my-opaque-value-12345'
+
+    call_schema = core_schema.call_schema(
+        core_schema.arguments_schema([]),
+        fetch_secret,
+        return_schema=TypeAdapter(SecretStr).core_schema,
+    )
+    adapter = TypeAdapter(cast(Any, call_schema), config=ConfigDict(plugin_settings={'logfire': {'record': 'all'}}))
+
+    secret = adapter.validate_python(())
+    assert isinstance(secret, SecretStr)
+    assert secret.get_secret_value() == 'my-opaque-value-12345'
+
+    spans = exporter.exported_spans_as_dict()
+    assert len(spans) == 2
+    assert spans[1]['attributes']['input_data'] == 'null'
+    for span in spans:
+        assert 'my-opaque-value-12345' not in str(span['attributes'])
