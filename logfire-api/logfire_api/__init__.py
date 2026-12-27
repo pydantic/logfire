@@ -175,6 +175,16 @@ except ImportError:
                     "`logfire.agent_sandboxes()` requires the `logfire` package, install it with `pip install 'logfire[agent-sandboxes]'`"
                 )
 
+            def query_client(self, *args, **kwargs) -> Any:
+                raise RuntimeError(
+                    "`logfire.query_client()` requires the `logfire` package, install it with `pip install 'logfire'`"
+                )
+
+            def async_query_client(self, *args, **kwargs) -> Any:
+                raise RuntimeError(
+                    "`logfire.async_query_client()` requires the `logfire` package, install it with `pip install 'logfire'`"
+                )
+
             def instrument_pymongo(self, *args, **kwargs) -> None: ...
 
             def instrument_sqlalchemy(self, *args, **kwargs) -> None: ...
@@ -287,6 +297,8 @@ except ImportError:
         instrument_pydantic_ai = DEFAULT_LOGFIRE_INSTANCE.instrument_pydantic_ai
         instrument_monty = DEFAULT_LOGFIRE_INSTANCE.instrument_monty
         agent_sandboxes = DEFAULT_LOGFIRE_INSTANCE.agent_sandboxes
+        query_client = DEFAULT_LOGFIRE_INSTANCE.query_client
+        async_query_client = DEFAULT_LOGFIRE_INSTANCE.async_query_client
         instrument_fastapi = DEFAULT_LOGFIRE_INSTANCE.instrument_fastapi
         instrument_openai = DEFAULT_LOGFIRE_INSTANCE.instrument_openai
         instrument_openai_agents = DEFAULT_LOGFIRE_INSTANCE.instrument_openai_agents

@@ -2,13 +2,18 @@ from __future__ import annotations
 
 import math
 import platform
+import sys
+import warnings
+from collections.abc import Callable
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
-from types import TracebackType
+from types import ModuleType, TracebackType
 from typing import TYPE_CHECKING, Any, Generic, Literal, Self, TypedDict, TypeVar, cast
+from urllib.parse import urlsplit
 
 from logfire import VERSION
-from logfire._internal.config import get_base_url_from_token
+from logfire._internal.config import LogfireConfigWarning, get_base_url_from_token
+from logfire.exceptions import LogfireConfigError
 
 try:
     from httpx import AsyncClient, Client, Response, Timeout
@@ -18,6 +23,8 @@ except ImportError as e:  # pragma: no cover
 
 if TYPE_CHECKING:
     from pyarrow import Table
+
+    from logfire._internal.main import Logfire
 
 __all__ = [
     'QueryExecutionError',
@@ -169,6 +176,8 @@ class _BaseLogfireQueryClient(Generic[T]):
         headers['authorization'] = read_token
         headers.setdefault('user-agent', _USER_AGENT)
         self.client: T = client(timeout=timeout, base_url=base_url, headers=headers, **client_kwargs)
+        self._expected_project_url_getter: Callable[[], str | None] | None = None
+        self._warned_project_mismatch: bool = False
 
     def _build_v2_body(
         self,
@@ -204,6 +213,7 @@ class _BaseLogfireQueryClient(Generic[T]):
 
     def handle_response_errors(self, response: Response) -> None:
         if response.status_code == 200:
+            self._check_project_context(response.headers.get('x-logfire-context'))
             return
         # Note: the MDN spec does not specify any default for content types,
         # although it is common to assume `application/octet-stream`.
@@ -238,6 +248,33 @@ class _BaseLogfireQueryClient(Generic[T]):
             error = error_cls(f'Unexpected response status code {response.status_code}: {response.text!r}')
         _set_problem_attributes(error, response, problem)
         raise error
+
+    def _check_project_context(self, actual_project: str | None) -> None:
+        if self._warned_project_mismatch or not actual_project or self._expected_project_url_getter is None:
+            return
+        expected_project = _extract_project_slug(self._expected_project_url_getter())
+        if expected_project is not None and actual_project != expected_project:
+            self._warned_project_mismatch = True
+            warnings.warn(
+                f'The query client reads from project {actual_project!r}, '
+                f'while this Logfire instance sends telemetry to {expected_project!r}.',
+                LogfireConfigWarning,
+                stacklevel=4,
+            )
+
+    def _parse_token_info(self, token_info: dict[str, Any]) -> ReadTokenInfo:
+        try:
+            # Keep keys defined in ReadTokenInfo
+            info: ReadTokenInfo = {
+                'organization_name': token_info['organization_name'],
+                'project_name': token_info['project_name'],
+            }
+        except KeyError:  # pragma: no cover
+            raise InfoRequestError(
+                'The read token info response is missing required fields: organization_name or project_name'
+            )
+        self._check_project_context(f'{info["organization_name"]}/{info["project_name"]}')
+        return info
 
 
 def _parse_problem(response: Response) -> dict[str, Any] | None:
@@ -323,17 +360,7 @@ class LogfireQueryClient(_BaseLogfireQueryClient[Client]):
         """Get information about the read token."""
         response = self.client.get('/v1/read-token-info')
         self.handle_response_errors(response)
-        token_info = response.json()
-        try:
-            # Keep keys defined in ReadTokenInfo
-            return {
-                'organization_name': token_info['organization_name'],
-                'project_name': token_info['project_name'],
-            }
-        except KeyError:  # pragma: no cover
-            raise InfoRequestError(
-                'The read token info response is missing required fields: organization_name or project_name'
-            )
+        return self._parse_token_info(response.json())
 
     def query_json_rows(
         self,
@@ -523,17 +550,7 @@ class AsyncLogfireQueryClient(_BaseLogfireQueryClient[AsyncClient]):
         """Get information about the read token."""
         response = await self.client.get('/v1/read-token-info')
         self.handle_response_errors(response)
-        token_info = response.json()
-        # Keep keys defined in ReadTokenInfo
-        try:
-            return {
-                'organization_name': token_info['organization_name'],
-                'project_name': token_info['project_name'],
-            }
-        except KeyError:  # pragma: no cover
-            raise InfoRequestError(
-                'The read token info response is missing required fields: organization_name or project_name'
-            )
+        return self._parse_token_info(response.json())
 
     async def query_json_rows(
         self,
@@ -694,3 +711,71 @@ class AsyncLogfireQueryClient(_BaseLogfireQueryClient[AsyncClient]):
         )
         self.handle_response_errors(response)
         return response
+
+
+QueryClientT = TypeVar('QueryClientT', LogfireQueryClient, AsyncLogfireQueryClient)
+
+
+def _extract_project_slug(project_url: str | None) -> str | None:
+    if not project_url:
+        return None
+    parts = [part for part in urlsplit(project_url).path.split('/') if part]
+    if len(parts) < 2:
+        return None
+    return f'{parts[-2]}/{parts[-1]}'
+
+
+def _create_configured_query_client(  # pyright: ignore[reportUnusedFunction]
+    logfire_instance: Logfire,
+    client_cls: type[QueryClientT],
+    *,
+    api_key: str | None = None,
+    base_url: str | None = None,
+    **client_kwargs: Any,
+) -> QueryClientT:
+    config = logfire_instance.config
+    resolved_api_key = api_key or config.api_key or config.param_manager.load_param('api_key')
+    if not resolved_api_key:
+        raise LogfireConfigError(
+            'Querying Logfire data requires a Logfire API key with the `project:read_otlp` scope '
+            '(a write token cannot be used to query). '
+            'Set the `LOGFIRE_API_KEY` environment variable or pass `api_key` to `logfire.configure()`.'
+        )
+
+    resolved_base_url = base_url if base_url is not None else config.advanced.generate_base_url(resolved_api_key)
+    if base_url is None and config.advanced.base_url is None and config.token:
+        write_tokens = [config.token] if isinstance(config.token, str) else list(config.token)
+        write_urls = {get_base_url_from_token(token, warn_unknown_region=False) for token in write_tokens}
+        if resolved_base_url not in write_urls:
+            warnings.warn(
+                f'The query client API key targets region URL {resolved_base_url!r}, '
+                f'which differs from the configured write token URL(s) {sorted(write_urls)!r}.',
+                LogfireConfigWarning,
+                stacklevel=3,
+            )
+
+    client = client_cls(read_token=resolved_api_key, base_url=resolved_base_url, **client_kwargs)
+    client._expected_project_url_getter = lambda: config._project_url  # pyright: ignore[reportPrivateUsage]
+    return client
+
+
+class _QueryClientModule(ModuleType):
+    """Allow `logfire.query_client(...)` to remain callable even after importing `logfire.query_client`."""
+
+    def __call__(
+        self,
+        *,
+        api_key: str | None = None,
+        base_url: str | None = None,
+        **client_kwargs: Any,
+    ) -> LogfireQueryClient:
+        import logfire
+
+        return logfire.DEFAULT_LOGFIRE_INSTANCE.query_client(
+            api_key=api_key,
+            base_url=base_url,
+            **client_kwargs,
+        )
+
+
+sys.modules[__name__].__class__ = _QueryClientModule

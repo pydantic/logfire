@@ -3,7 +3,7 @@ from datetime import datetime
 from httpx import AsyncClient, Client, Response, Timeout
 from httpx._client import BaseClient
 from pyarrow import Table
-from types import TracebackType
+from types import ModuleType, TracebackType
 from typing import Any, Generic, Self, TypeVar, TypedDict
 
 __all__ = ['QueryExecutionError', 'QueryRequestError', 'InfoRequestError', 'UnexpectedResponseError', 'QueryRateLimitedError', 'ReadTokenInfo', 'ColumnDetails', 'RowQueryResults', 'LogfireQueryClient', 'AsyncLogfireQueryClient']
@@ -198,3 +198,8 @@ class AsyncLogfireQueryClient(_BaseLogfireQueryClient[AsyncClient]):
             environment: Restrict rows to the provided environment(s). To only query rows where no environment is set,
                 use the empty string (`''`).
         """
+QueryClientT = TypeVar('QueryClientT', LogfireQueryClient, AsyncLogfireQueryClient)
+
+class _QueryClientModule(ModuleType):
+    """Allow `logfire.query_client(...)` to remain callable even after importing `logfire.query_client`."""
+    def __call__(self, *, api_key: str | None = None, base_url: str | None = None, **client_kwargs: Any) -> LogfireQueryClient: ...

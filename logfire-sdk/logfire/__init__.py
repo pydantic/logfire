@@ -42,6 +42,8 @@ instrument_pydantic = DEFAULT_LOGFIRE_INSTANCE.instrument_pydantic
 instrument_pydantic_ai = DEFAULT_LOGFIRE_INSTANCE.instrument_pydantic_ai
 instrument_monty = DEFAULT_LOGFIRE_INSTANCE.instrument_monty
 agent_sandboxes = DEFAULT_LOGFIRE_INSTANCE.agent_sandboxes
+query_client = DEFAULT_LOGFIRE_INSTANCE.query_client
+async_query_client = DEFAULT_LOGFIRE_INSTANCE.async_query_client
 instrument_asgi = DEFAULT_LOGFIRE_INSTANCE.instrument_asgi
 instrument_wsgi = DEFAULT_LOGFIRE_INSTANCE.instrument_wsgi
 instrument_fastapi = DEFAULT_LOGFIRE_INSTANCE.instrument_fastapi
@@ -173,6 +175,8 @@ __all__ = (
     'instrument_pydantic_ai',
     'instrument_monty',
     'agent_sandboxes',
+    'query_client',
+    'async_query_client',
     'instrument_fastapi',
     'instrument_openai',
     'instrument_openai_agents',

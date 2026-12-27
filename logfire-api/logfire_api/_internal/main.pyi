@@ -14,6 +14,7 @@ from ..integrations.psycopg import CommenterOptions as PsycopgCommenterOptions
 from ..integrations.redis import RequestHook as RedisRequestHook, ResponseHook as RedisResponseHook
 from ..integrations.sqlalchemy import CommenterOptions as SQLAlchemyCommenterOptions
 from ..integrations.wsgi import RequestHook as WSGIRequestHook, ResponseHook as WSGIResponseHook
+from ..query_client import AsyncLogfireQueryClient as AsyncLogfireQueryClient, LogfireQueryClient as LogfireQueryClient
 from ..variables import ResolveFunction as ResolveFunction, TemplateVariable as TemplateVariable, ValidationReport as ValidationReport, Variable as Variable, VariablesConfig as VariablesConfig
 from ..version import VERSION as VERSION
 from .auto_trace import AutoTraceModule as AutoTraceModule, install_auto_tracing as install_auto_tracing
@@ -633,6 +634,38 @@ class Logfire:
             auto_resume: When the server drains a stored session, transparently resume it on
                 another server instead of raising `MontyShutdown`. Defaults to `True`.
             kwargs: Additional keyword arguments passed to `AsyncMontyRemote` for future compatibility.
+        """
+    def query_client(self, *, api_key: str | None = None, base_url: str | None = None, timeout: httpx.Timeout = ..., **client_kwargs: Any) -> LogfireQueryClient:
+        """Create a synchronous [`LogfireQueryClient`][logfire.query_client.LogfireQueryClient] from this instance.
+
+        Uses the instance's configured API key and base URL (including a self-hosted `base_url`).
+
+        Args:
+            api_key: A Logfire API key with the `project:read_otlp` scope.
+                Defaults to the instance's configured `api_key` (or `LOGFIRE_API_KEY`).
+            base_url: Override the Logfire API base URL.
+                Defaults to the instance's configured `AdvancedOptions.base_url` or region inferred from `api_key`.
+            timeout: Request timeout passed to `LogfireQueryClient`.
+            client_kwargs: Additional keyword arguments forwarded to `LogfireQueryClient`.
+
+        Returns:
+            A configured [`LogfireQueryClient`][logfire.query_client.LogfireQueryClient].
+        """
+    def async_query_client(self, *, api_key: str | None = None, base_url: str | None = None, timeout: httpx.Timeout = ..., **client_kwargs: Any) -> AsyncLogfireQueryClient:
+        """Create an asynchronous [`AsyncLogfireQueryClient`][logfire.query_client.AsyncLogfireQueryClient] from this instance.
+
+        Uses the instance's configured API key and base URL (including a self-hosted `base_url`).
+
+        Args:
+            api_key: A Logfire API key with the `project:read_otlp` scope.
+                Defaults to the instance's configured `api_key` (or `LOGFIRE_API_KEY`).
+            base_url: Override the Logfire API base URL.
+                Defaults to the instance's configured `AdvancedOptions.base_url` or region inferred from `api_key`.
+            timeout: Request timeout passed to `AsyncLogfireQueryClient`.
+            client_kwargs: Additional keyword arguments forwarded to `AsyncLogfireQueryClient`.
+
+        Returns:
+            A configured [`AsyncLogfireQueryClient`][logfire.query_client.AsyncLogfireQueryClient].
         """
     def instrument_fastapi(self, app: FastAPI, *, capture_headers: bool = False, request_attributes_mapper: Callable[[Request | WebSocket, dict[str, Any]], dict[str, Any] | None] | None = None, excluded_urls: str | Iterable[str] | None = None, record_send_receive: bool = False, extra_spans: bool = False, **opentelemetry_kwargs: Any) -> AbstractContextManager[None]:
         """Instrument a FastAPI app so that spans and logs are automatically created for each request.

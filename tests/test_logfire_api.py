@@ -375,6 +375,13 @@ def test_runtime(logfire_api_factory: Callable[[], ModuleType], module_name: str
             logfire_api.agent_sandboxes()
     logfire__all__.remove('agent_sandboxes')
 
+    for member in ('query_client', 'async_query_client'):
+        assert hasattr(logfire_api, member), member
+        if module_name == 'logfire_api.':
+            with pytest.raises(RuntimeError, match=r'requires the `logfire` package'):
+                getattr(logfire_api, member)()
+        logfire__all__.remove(member)
+
     for member in ('instrument_sqlite3', 'instrument_mysql'):
         assert hasattr(logfire_api, member), member
         if module_name == 'logfire_api.':
