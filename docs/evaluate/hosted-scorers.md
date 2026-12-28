@@ -118,7 +118,7 @@ Logfire groups agent runs into a conversation by the conversation ID in their te
 
 ### Conversations that continue after a score
 
-A conversation is never scored before its wait ends, so a conversation that never goes idle for that long gets no score. A trace that is not part of a conversation is different: if it stays active, it is scored about once an hour.
+When an **Agent** scorer's judge reads the **Whole trace**, a conversation is never scored before its wait ends, so a conversation that never goes idle for that long gets no score. A trace that is not part of a conversation is different: if it stays active, it is scored about once an hour.
 
 If a conversation continues after it was scored, or more spans arrive in a scored trace, Logfire scores it again after the next quiet period. The new score replaces the old one in the results and pass rates. For an AI judge, each repeat score is another paid model request. A longer **Score after idle for** means fewer repeat scores in slow conversations.
 
@@ -204,7 +204,7 @@ Each result is an OpenTelemetry [`gen_ai.evaluation.result`](https://github.com/
 
 The result's `trace_id` and `parent_span_id` point to the record it judged.
 
-A conversation or trace that is [scored again](#conversations-that-continue-after-a-score) has more than one result. The older results stay in your telemetry. The queries below keep only the latest result for each target, as the scorer's page does. To add up what scoring cost, count every result instead.
+A conversation or trace that is [scored again](#conversations-that-continue-after-a-score) has more than one result. The older results stay in your telemetry. The queries below keep only the latest result for each target, as the scorer's page does. This means that a pass rate for an earlier time can change when a conversation is scored again, because the new score replaces the old one. To add up what scoring cost, count every result instead.
 
 This query, run in [Explore](../guides/web-ui/explore.md), lists recent failures with their explanations:
 
