@@ -8,6 +8,7 @@ import builtins
 import json
 import sys
 import warnings
+from collections import deque
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, NamedTuple, cast
@@ -185,7 +186,9 @@ class TestSerializeValue:
         class Credentials(NamedTuple):
             token: Annotated[str, PlainSerializer(lambda _: '***', return_type=str)]
 
-        assert _serialize_value({'credentials': (Credentials('private'),)}) == {'credentials': [['***']]}
+        record = Credentials('private')
+        for container in ((record,), {record}, frozenset([record]), deque([record])):
+            assert _serialize_value({'credentials': container}) == {'credentials': [['***']]}
 
     def test_none_returns_none(self):
         assert _serialize_value(None) is None

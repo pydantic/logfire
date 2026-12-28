@@ -50,7 +50,8 @@ from __future__ import annotations
 
 import inspect
 import re
-from collections.abc import Sequence
+from collections import deque
+from collections.abc import Iterable, Sequence
 from dataclasses import is_dataclass
 from datetime import datetime
 from functools import cache
@@ -345,8 +346,8 @@ def _prepare_value(value: object) -> object:
         return adapter.dump_python(value, mode='json')
     if isinstance(value, dict):
         return {k: _prepare_value(v) for k, v in cast(dict[Any, Any], value).items()}
-    if isinstance(value, (list, tuple)):
-        return [_prepare_value(v) for v in cast(Sequence[Any], value)]
+    if isinstance(value, (list, tuple, set, frozenset, deque)):
+        return [_prepare_value(v) for v in cast(Iterable[Any], value)]
     return value
 
 
