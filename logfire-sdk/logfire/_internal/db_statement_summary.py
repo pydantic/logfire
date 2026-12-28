@@ -129,7 +129,7 @@ def select(
     elif joins:
         summary = f'{summary} …[{len(joins)} JOINs]'
 
-    if re.search('WHERE', db_statement[match_end:], flags=re.I):
+    if re.search(r'\bWHERE\b', db_statement[match_end:], flags=re.I):
         summary = f'{summary} WHERE …'
 
     if limit := re.search(r'LIMIT (\d+)', db_statement[match_end:], flags=re.I):
@@ -164,11 +164,15 @@ def outside_parentheses(s: str) -> str:
 
 
 def truncate(s: str, length: int) -> str:
+    if length <= 0:
+        return ''
     if len(s) <= length:
         return s
     else:
-        half_length = length // 2
-        return f'{s[:half_length]}…{s[-half_length:]}'
+        # Reserve one character for the ellipsis so that the result is at most `length` long.
+        half_length = (length - 1) // 2
+        tail_length = length - half_length - 1
+        return f'{s[:half_length]}…{s[len(s) - tail_length :]}'
 
 
 FALLBACK_HALF = MAX_QUERY_MESSAGE_LENGTH // 2 - 2

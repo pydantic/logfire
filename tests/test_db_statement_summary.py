@@ -1,7 +1,12 @@
 import pytest
 from inline_snapshot import snapshot
 
-from logfire._internal.db_statement_summary import message_from_db_statement
+from logfire._internal.db_statement_summary import (
+    MAX_QUERY_MESSAGE_LENGTH,
+    message_from_db_statement,
+    summarize_query,
+    truncate,
+)
 
 
 def test_no_db_statement():
@@ -58,13 +63,13 @@ def attrs(q: str):
 def test_query_rewritten():
     q = 'SELECT apple, banana, carrot, durian, egg, fig FROM table WHERE apple = 1 and banana = 2'
     # insert_assert(message_from_db_statement(attrs(q), None, 'SELECT'))
-    assert message_from_db_statement(attrs(q), None, 'SELECT') == 'SELECT apple, ban…, egg, fig FROM table WHERE …'
+    assert message_from_db_statement(attrs(q), None, 'SELECT') == 'SELECT apple, ba…, egg, fig FROM table WHERE …'
 
 
 def test_invalid_sql():
     q = 'SELECT apple, banana, carrot, durian, egg, fig FROM "table WHERE apple = 1 offset 12345678901234567890'
     # insert_assert(message_from_db_statement(attrs(q), None, 'SELECT'))
-    assert message_from_db_statement(attrs(q), None, 'SELECT') == 'SELECT apple, ban…, egg, fig FROM "table WHERE …'
+    assert message_from_db_statement(attrs(q), None, 'SELECT') == 'SELECT apple, ba…, egg, fig FROM "table WHERE …'
 
 
 def test_one_cte():
@@ -76,7 +81,7 @@ def test_one_cte():
 def test_one_cte_long():
     q = 'WITH foobar_foobar_foobar AS (SELECT apple, banana, carrot FROM table) SELECT * FROM foobar where x = 1'
     # insert_assert(message_from_db_statement(attrs(q), None, 'SELECT'))
-    assert message_from_db_statement(attrs(q), None, 'SELECT') == 'WITH fooba…oobar AS (…) SELECT * FROM foobar WHERE …'
+    assert message_from_db_statement(attrs(q), None, 'SELECT') == 'WITH foob…oobar AS (…) SELECT * FROM foobar WHERE …'
 
 
 def test_two_ctes():
@@ -88,7 +93,7 @@ def test_two_ctes():
 def test_long_select():
     q = '\nSELECT apple, banana, carrot, durian, egg, fig, grape FROM table offset 12345678901234567890'
     # insert_assert(message_from_db_statement(attrs(q), None, 'SELECT'))
-    assert message_from_db_statement(attrs(q), None, 'SELECT') == 'SELECT apple, ban…fig, grape FROM table'
+    assert message_from_db_statement(attrs(q), None, 'SELECT') == 'SELECT apple, ba…fig, grape FROM table'
 
 
 def test_from_subquery():
@@ -120,7 +125,7 @@ def test_one_join():
     q = '  SELECT apple, banana, carrot FROM table JOIN other ON table.id = other.id offset 12345678901234567890'
     # insert_assert(message_from_db_statement(attrs(q), None, 'SELECT'))
     assert (
-        message_from_db_statement(attrs(q), None, 'SELECT') == 'SELECT apple, ban…na, carrot FROM table JOIN other ON …'
+        message_from_db_statement(attrs(q), None, 'SELECT') == 'SELECT apple, ba…na, carrot FROM table JOIN other ON …'
     )
 
 
@@ -129,7 +134,7 @@ def test_one_join_long():
     # insert_assert(message_from_db_statement(attrs(q), None, 'SELECT'))
     assert (
         message_from_db_statement(attrs(q), None, 'SELECT')
-        == 'SELECT apple, ban…na, carrot FROM table JOIN other…other ON …'
+        == 'SELECT apple, ba…na, carrot FROM table JOIN othe…other ON …'
     )
 
 
@@ -142,15 +147,14 @@ def test_two_joins():
 def test_where():
     q = 'SELECT apple, banana, carrot, durian, egg FROM table where a = 1 and b = 2 and c =3'
     # insert_assert(message_from_db_statement(attrs(q), None, 'SELECT'))
-    assert message_from_db_statement(attrs(q), None, 'SELECT') == 'SELECT apple, ban…urian, egg FROM table WHERE …'
+    assert message_from_db_statement(attrs(q), None, 'SELECT') == 'SELECT apple, ba…urian, egg FROM table WHERE …'
 
 
 def test_limit():
     q = 'SELECT apple, banana, carrot, durian, egg, fig, grape FROM table where apple=12345678901234567890 limit 10'
     # insert_assert(message_from_db_statement(attrs(q), None, 'SELECT'))
     assert (
-        message_from_db_statement(attrs(q), None, 'SELECT')
-        == 'SELECT apple, ban…fig, grape FROM table WHERE … LIMIT 10'
+        message_from_db_statement(attrs(q), None, 'SELECT') == 'SELECT apple, ba…fig, grape FROM table WHERE … LIMIT 10'
     )
 
 
@@ -175,14 +179,14 @@ def test_insert():
 def test_insert_long_table():
     q = 'INSERT INTO "analytics"."very_long_events_table_name_for_testing" (apple, banana, carrot, durian, egg, fig) VALUES (1, 2, 3, 4, 5, 6)'
     assert message_from_db_statement(attrs(q), None, 'INSERT') == snapshot(
-        'INSERT INTO "analyti…testing" (apple, bana…n, egg, fig) VALUES (1, 2, 3, 4, 5, 6)'
+        'INSERT INTO "analyt…testing" (apple, bana…n, egg, fig) VALUES (1, 2, 3, 4, 5, 6)'
     )
 
 
 def test_insert_long_table_short_values():
     q = 'INSERT INTO "analytics"."very_long_events_table_name_for_testing" (apple) VALUES (12345678901234567890)'
     assert message_from_db_statement(attrs(q), None, 'INSERT') == snapshot(
-        'INSERT INTO "analytics"."ve…me_for_testing" (apple) VALUES (12345678901234567890)'
+        'INSERT INTO "analytics"."v…me_for_testing" (apple) VALUES (12345678901234567890)'
     )
 
 
@@ -215,3 +219,41 @@ def test_ctes_with_parentheses_in_literals():
     q = "WITH foo AS (SELECT * FROM t WHERE name LIKE '%(%'), bar AS (SELECT ')' AS paren FROM foo) SELECT * FROM bar"
     # insert_assert(message_from_db_statement(attrs(q), None, 'SELECT'))
     assert message_from_db_statement(attrs(q), None, 'SELECT') == 'WITH …[2 CTEs] SELECT * FROM bar'
+
+
+def test_summary_respects_max_query_message_length():
+    assert len(truncate('a' * 100, 20)) <= 20
+    q = 'SELECT ' + 'a' * 100 + ' FROM ' + 'b' * 100 + ' JOIN ' + 'c' * 100 + ' ON x=y WHERE z=1'
+    summary = summarize_query(q)
+    assert summary is not None
+    assert len(summary) <= MAX_QUERY_MESSAGE_LENGTH
+
+
+@pytest.mark.parametrize(
+    ('s', 'length', 'expected'),
+    [
+        ('a' * 100, 0, ''),
+        ('a' * 100, -3, ''),
+        ('abc', 1, '…'),
+        ('abcd', 2, '…d'),
+        ('abcde', 3, 'a…e'),
+        ('abcdef', 4, 'a…ef'),
+        ('', 5, ''),
+        ('日本語' * 10, 4, '日…本語'),
+    ],
+)
+def test_truncate_bounds(s: str, length: int, expected: str):
+    result = truncate(s, length)
+    assert result == expected
+    assert len(result) <= max(length, 0)
+
+
+@pytest.mark.parametrize('alias', ['somewhere', 'wherever', 'location_where_it_happened'])
+def test_select_does_not_treat_alias_as_where_clause(alias: str):
+    query = f'SELECT name FROM customers AS {alias} ORDER BY customers.created_at DESC, customers.name ASC'
+    assert summarize_query(query) == 'SELECT name FROM customers'
+
+
+def test_select_preserves_standalone_clauses():
+    query = 'SELECT name FROM customers AS somewhere WHERE somewhere.name IS NOT NULL ORDER BY name LIMIT 12'
+    assert summarize_query(query) == 'SELECT name FROM customers WHERE … LIMIT 12'
