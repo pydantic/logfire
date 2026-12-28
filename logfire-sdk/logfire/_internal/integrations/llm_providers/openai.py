@@ -480,14 +480,30 @@ def convert_responses_inputs_to_semconv(
                     )
                 elif typ == 'custom_tool_call':
                     input_messages.append(ChatMessage(role='assistant', parts=[_custom_tool_call_part(inp)]))
-                elif typ in ('function_call_output', 'custom_tool_call_output'):
+                elif typ in _RESPONSES_BUILTIN_TOOL_ARGS:
+                    input_messages.append(
+                        ChatMessage(
+                            role='assistant',
+                            parts=[_builtin_tool_call_part(inp, _RESPONSES_BUILTIN_TOOL_ARGS[typ])],
+                        )
+                    )
+                elif typ in (
+                    'function_call_output',
+                    'custom_tool_call_output',
+                    'computer_call_output',
+                    'shell_call_output',
+                    'apply_patch_call_output',
+                ):
+                    output = inp.get('output')
+                    if typ in ('function_call_output', 'custom_tool_call_output'):
+                        output = _convert_tool_output(output)
                     msg: ChatMessage = {
                         'role': 'tool',
                         'parts': [
                             ToolCallResponsePart(
                                 type='tool_call_response',
-                                id=inp.get('call_id', ''),
-                                response=_convert_tool_output(inp.get('output')),
+                                id=inp.get('call_id') or '',
+                                response=output,
                             )
                         ],
                     }
@@ -574,8 +590,20 @@ def responses_finish_reasons(response: Any) -> list[str]:
     """
     status = getattr(response, 'status', None)
     if status == 'completed':
+        # A hosted shell_call comes back paired with its shell_call_output in the same response,
+        # so only unexecuted shell calls count as waiting on the caller.
+        shell_output_ids: set[Any] = {
+            call_id
+            for out in response.output
+            if getattr(out, 'type', None) == 'shell_call_output' and (call_id := getattr(out, 'call_id', None))
+        }
         has_tool_call = any(
-            getattr(out, 'type', None) in ('function_call', 'custom_tool_call') for out in response.output
+            (typ := getattr(out, 'type', None))
+            in ('function_call', 'custom_tool_call', 'computer_call', 'apply_patch_call')
+            or (
+                typ == 'shell_call' and not ((call_id := getattr(out, 'call_id', None)) and call_id in shell_output_ids)
+            )
+            for out in response.output
         )
         return ['tool_calls' if has_tool_call else 'stop']
     if status == 'incomplete':
@@ -637,6 +665,14 @@ def convert_responses_outputs_to_semconv(response: Response) -> OutputMessages:
                 )
             )
             pending_reasoning = []
+        elif typ in _RESPONSES_BUILTIN_TOOL_ARGS:
+            output_messages.append(
+                OutputMessage(
+                    role='assistant',
+                    parts=[*pending_reasoning, _builtin_tool_call_part(out_dict, _RESPONSES_BUILTIN_TOOL_ARGS[typ])],
+                )
+            )
+            pending_reasoning = []
     if pending_reasoning:
         output_messages.append(OutputMessage(role='assistant', parts=pending_reasoning))
     # The semantic conventions require a `finish_reason` on every output message.
@@ -645,6 +681,26 @@ def convert_responses_outputs_to_semconv(response: Response) -> OutputMessages:
         for message in output_messages:
             message['finish_reason'] = finish_reasons[0]
     return output_messages
+
+
+_RESPONSES_BUILTIN_TOOL_ARGS: dict[str, str] = {
+    'computer_call': 'action',
+    'shell_call': 'action',
+    'apply_patch_call': 'operation',
+}
+
+
+def _builtin_tool_call_part(item: dict[str, Any], arg_key: str) -> ToolCallPart:
+    """Convert a Responses API `computer_call`, `shell_call`, or `apply_patch_call` item to a tool call part."""
+    arguments = item.get(arg_key)
+    if arguments is None and item['type'] == 'computer_call' and (actions := item.get('actions')) is not None:
+        arguments = {'actions': actions}
+    return ToolCallPart(
+        type='tool_call',
+        id=item.get('call_id') or '',
+        name=item['type'].removesuffix('_call'),
+        arguments=arguments,
+    )
 
 
 def _custom_tool_call_part(item: dict[str, Any]) -> ToolCallPart:

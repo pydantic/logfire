@@ -6385,6 +6385,122 @@ def test_uncached_prompt_tokens_omit_cache_attribute(exporter: TestExporter) -> 
             },
             ['tool_calls'],
         ),
+        (
+            {
+                'status': 'completed',
+                'output': [
+                    {
+                        'id': 'cu_1',
+                        'type': 'computer_call',
+                        'call_id': 'call_1',
+                        'pending_safety_checks': list[dict[str, Any]](),
+                        'status': 'completed',
+                        'action': {'type': 'screenshot'},
+                    }
+                ],
+            },
+            ['tool_calls'],
+        ),
+        (
+            {
+                'status': 'completed',
+                'output': [
+                    {
+                        'id': 'ap_1',
+                        'type': 'apply_patch_call',
+                        'call_id': 'call_1',
+                        'operation': {'type': 'delete_file', 'path': 'old.txt'},
+                        'status': 'completed',
+                    }
+                ],
+            },
+            ['tool_calls'],
+        ),
+        (
+            {
+                'status': 'completed',
+                'output': [
+                    {
+                        'id': 'sh_1',
+                        'type': 'shell_call',
+                        'call_id': 'call_1',
+                        'action': {'commands': ['ls']},
+                        'environment': {'type': 'local'},
+                        'status': 'completed',
+                    }
+                ],
+            },
+            ['tool_calls'],
+        ),
+        (
+            {
+                'status': 'completed',
+                'output': [
+                    {
+                        'id': 'sh_1',
+                        'type': 'shell_call',
+                        'call_id': 'call_1',
+                        'action': {'commands': ['ls']},
+                        'environment': {'type': 'container_reference', 'container_id': 'cntr_1'},
+                        'status': 'completed',
+                    },
+                    {
+                        'id': 'sho_1',
+                        'type': 'shell_call_output',
+                        'call_id': 'call_1',
+                        'output': [{'stdout': 'file.txt\n', 'stderr': '', 'outcome': {'type': 'exit', 'exit_code': 0}}],
+                        'status': 'completed',
+                    },
+                ],
+            },
+            ['stop'],
+        ),
+        (
+            {
+                'status': 'completed',
+                'output': [
+                    {
+                        'id': 'sh_1',
+                        'type': 'shell_call',
+                        'call_id': 'call_1',
+                        'action': {'commands': ['ls']},
+                        'environment': {'type': 'local'},
+                        'status': 'completed',
+                    },
+                    {
+                        'id': 'sho_2',
+                        'type': 'shell_call_output',
+                        'call_id': 'call_other',
+                        'output': [{'stdout': 'other\n', 'stderr': '', 'outcome': {'type': 'exit', 'exit_code': 0}}],
+                        'status': 'completed',
+                    },
+                ],
+            },
+            ['tool_calls'],
+        ),
+        (
+            {
+                'status': 'completed',
+                'output': [
+                    {
+                        'id': 'sh_1',
+                        'type': 'shell_call',
+                        'call_id': '',
+                        'action': {'commands': ['ls']},
+                        'environment': {'type': 'local'},
+                        'status': 'completed',
+                    },
+                    {
+                        'id': 'sho_1',
+                        'type': 'shell_call_output',
+                        'call_id': '',
+                        'output': [{'stdout': 'other\n', 'stderr': '', 'outcome': {'type': 'exit', 'exit_code': 0}}],
+                        'status': 'completed',
+                    },
+                ],
+            },
+            ['tool_calls'],
+        ),
     ],
 )
 def test_responses_finish_reasons(fields: dict[str, Any], expected: list[str] | None, exporter: TestExporter) -> None:
@@ -6468,6 +6584,318 @@ def test_responses_custom_tool_calls(exporter: TestExporter) -> None:
         ]
     )
     assert attributes['gen_ai.response.finish_reasons'] == ['tool_calls']
+
+
+def test_responses_builtin_tool_calls(exporter: TestExporter) -> None:
+    """Responses API computer, shell, and apply_patch calls and their outputs are recorded."""
+    body: dict[str, Any] = {
+        'id': 'resp_1',
+        'object': 'response',
+        'created_at': 0,
+        'model': 'gpt-5.1',
+        'status': 'completed',
+        'parallel_tool_calls': True,
+        'tool_choice': 'auto',
+        'tools': [],
+        'output': [
+            {
+                'id': 'rs_1',
+                'type': 'reasoning',
+                'summary': [{'type': 'summary_text', 'text': 'Check the screen first'}],
+            },
+            {
+                'id': 'cu_2',
+                'type': 'computer_call',
+                'call_id': 'call_4',
+                'pending_safety_checks': [],
+                'status': 'completed',
+                'action': {'type': 'screenshot'},
+            },
+            {
+                'id': 'cu_batched_2',
+                'type': 'computer_call',
+                'call_id': 'call_4b',
+                'pending_safety_checks': [],
+                'status': 'completed',
+                'actions': [{'type': 'screenshot'}],
+            },
+            {
+                'id': 'sh_2',
+                'type': 'shell_call',
+                'call_id': 'call_5',
+                'action': {'commands': ['pwd']},
+                'environment': {'type': 'local'},
+                'status': 'completed',
+            },
+            {
+                'id': 'ap_2',
+                'type': 'apply_patch_call',
+                'call_id': 'call_6',
+                'operation': {'type': 'delete_file', 'path': 'tmp.txt'},
+                'status': 'completed',
+            },
+            {
+                'id': 'msg_1',
+                'type': 'message',
+                'role': 'assistant',
+                'status': 'completed',
+                'content': [{'type': 'output_text', 'text': 'Running those now.', 'annotations': []}],
+            },
+        ],
+    }
+    client = openai.Client(
+        api_key='fake_api_key',
+        http_client=httpx2.Client(transport=httpx2.MockTransport(lambda _: httpx2.Response(200, json=body))),
+    )
+    with logfire.instrument_openai(client):
+        client.responses.create(
+            model='gpt-5.1',
+            input=[
+                {'role': 'user', 'content': 'Inspect the workspace'},
+                {
+                    'id': 'cu_1',
+                    'type': 'computer_call',
+                    'call_id': 'call_1',
+                    'pending_safety_checks': [],
+                    'status': 'completed',
+                    'action': {'type': 'screenshot'},
+                },
+                {
+                    'id': 'cu_batched_1',
+                    'type': 'computer_call',
+                    'call_id': 'call_1b',
+                    'pending_safety_checks': [],
+                    'status': 'completed',
+                    'actions': [{'type': 'screenshot'}],
+                },
+                {
+                    'type': 'computer_call_output',
+                    'call_id': 'call_1',
+                    'output': {'type': 'computer_screenshot', 'image_url': 'https://example.com/screen.png'},
+                },
+                {
+                    'type': 'shell_call',
+                    'call_id': 'call_2',
+                    'action': {'commands': ['ls']},
+                    'environment': {'type': 'local'},
+                },
+                {
+                    'type': 'shell_call_output',
+                    'call_id': 'call_2',
+                    'output': [{'stdout': 'file.txt\n', 'stderr': '', 'outcome': {'type': 'exit', 'exit_code': 0}}],
+                },
+                {
+                    'type': 'apply_patch_call',
+                    'call_id': 'call_3',
+                    'status': 'completed',
+                    'operation': {'type': 'delete_file', 'path': 'old.txt'},
+                },
+                {
+                    'type': 'apply_patch_call_output',
+                    'call_id': 'call_3',
+                    'status': 'completed',
+                    'output': 'Deleted old.txt',
+                },
+            ],
+        )
+
+    attributes = exporter.exported_spans_as_dict(parse_json_attributes=True)[0]['attributes']
+    assert attributes['gen_ai.input.messages'] == snapshot(
+        [
+            {'role': 'user', 'parts': [{'type': 'text', 'content': 'Inspect the workspace'}]},
+            {
+                'role': 'assistant',
+                'parts': [
+                    {'type': 'tool_call', 'id': 'call_1', 'name': 'computer', 'arguments': {'type': 'screenshot'}}
+                ],
+            },
+            {
+                'role': 'assistant',
+                'parts': [
+                    {
+                        'type': 'tool_call',
+                        'id': 'call_1b',
+                        'name': 'computer',
+                        'arguments': {'actions': [{'type': 'screenshot'}]},
+                    }
+                ],
+            },
+            {
+                'role': 'tool',
+                'parts': [
+                    {
+                        'type': 'tool_call_response',
+                        'id': 'call_1',
+                        'response': {'type': 'computer_screenshot', 'image_url': 'https://example.com/screen.png'},
+                    }
+                ],
+            },
+            {
+                'role': 'assistant',
+                'parts': [{'type': 'tool_call', 'id': 'call_2', 'name': 'shell', 'arguments': {'commands': ['ls']}}],
+            },
+            {
+                'role': 'tool',
+                'parts': [
+                    {
+                        'type': 'tool_call_response',
+                        'id': 'call_2',
+                        'response': [
+                            {'stdout': 'file.txt\n', 'stderr': '', 'outcome': {'type': 'exit', 'exit_code': 0}}
+                        ],
+                    }
+                ],
+            },
+            {
+                'role': 'assistant',
+                'parts': [
+                    {
+                        'type': 'tool_call',
+                        'id': 'call_3',
+                        'name': 'apply_patch',
+                        'arguments': {'type': 'delete_file', 'path': 'old.txt'},
+                    }
+                ],
+            },
+            {
+                'role': 'tool',
+                'parts': [{'type': 'tool_call_response', 'id': 'call_3', 'response': 'Deleted old.txt'}],
+            },
+        ]
+    )
+    assert attributes['gen_ai.output.messages'] == snapshot(
+        [
+            {
+                'role': 'assistant',
+                'parts': [
+                    {'type': 'reasoning', 'content': 'Check the screen first'},
+                    {'type': 'tool_call', 'id': 'call_4', 'name': 'computer', 'arguments': {'type': 'screenshot'}},
+                ],
+                'finish_reason': 'tool_calls',
+            },
+            {
+                'role': 'assistant',
+                'parts': [
+                    {
+                        'type': 'tool_call',
+                        'id': 'call_4b',
+                        'name': 'computer',
+                        'arguments': {'actions': [{'type': 'screenshot'}]},
+                    }
+                ],
+                'finish_reason': 'tool_calls',
+            },
+            {
+                'role': 'assistant',
+                'parts': [
+                    {
+                        'type': 'tool_call',
+                        'id': 'call_5',
+                        'name': 'shell',
+                        'arguments': {'commands': ['pwd'], 'max_output_length': None, 'timeout_ms': None},
+                    }
+                ],
+                'finish_reason': 'tool_calls',
+            },
+            {
+                'role': 'assistant',
+                'parts': [
+                    {
+                        'type': 'tool_call',
+                        'id': 'call_6',
+                        'name': 'apply_patch',
+                        'arguments': {'type': 'delete_file', 'path': 'tmp.txt'},
+                    }
+                ],
+                'finish_reason': 'tool_calls',
+            },
+            {
+                'role': 'assistant',
+                'parts': [{'type': 'text', 'content': 'Running those now.'}],
+                'finish_reason': 'tool_calls',
+            },
+        ]
+    )
+    assert attributes['gen_ai.response.finish_reasons'] == ['tool_calls']
+
+
+def test_responses_hosted_shell_call(exporter: TestExporter) -> None:
+    """A hosted shell_call paired with its shell_call_output in the response finishes with 'stop'."""
+    body = {
+        'id': 'resp_1',
+        'object': 'response',
+        'created_at': 0,
+        'model': 'gpt-5.1',
+        'status': 'completed',
+        'parallel_tool_calls': True,
+        'tool_choice': 'auto',
+        'tools': [],
+        'output': [
+            {
+                'id': 'sh_1',
+                'type': 'shell_call',
+                'call_id': 'call_1',
+                'action': {'commands': ['echo ok']},
+                'environment': {'type': 'container_reference', 'container_id': 'cntr_1'},
+                'status': 'completed',
+            },
+            {
+                'id': 'sho_1',
+                'type': 'shell_call_output',
+                'call_id': 'call_1',
+                'output': [{'stdout': 'ok\n', 'stderr': '', 'outcome': {'type': 'exit', 'exit_code': 0}}],
+                'status': 'completed',
+            },
+        ],
+    }
+    client = openai.Client(
+        api_key='fake_api_key',
+        http_client=httpx2.Client(transport=httpx2.MockTransport(lambda _: httpx2.Response(200, json=body))),
+    )
+    with logfire.instrument_openai(client):
+        client.responses.create(model='gpt-5.1', input='Run echo ok')
+
+    attributes = exporter.exported_spans_as_dict(parse_json_attributes=True)[0]['attributes']
+    assert attributes['gen_ai.output.messages'] == snapshot(
+        [
+            {
+                'role': 'assistant',
+                'parts': [
+                    {
+                        'type': 'tool_call',
+                        'id': 'call_1',
+                        'name': 'shell',
+                        'arguments': {'commands': ['echo ok'], 'max_output_length': None, 'timeout_ms': None},
+                    }
+                ],
+                'finish_reason': 'stop',
+            }
+        ]
+    )
+    assert attributes['gen_ai.response.finish_reasons'] == ['stop']
+
+
+def test_convert_responses_inputs_builtin_tool_none_call_id() -> None:
+    """Explicit None call_id falls back to '' to satisfy the str contract on tool call parts."""
+    from logfire._internal.integrations.llm_providers.openai import convert_responses_inputs_to_semconv
+
+    inputs: list[dict[str, Any]] = [
+        {'type': 'computer_call', 'call_id': None, 'action': {'type': 'screenshot'}},
+        {'type': 'computer_call_output', 'call_id': None, 'output': {'type': 'computer_screenshot'}},
+    ]
+    input_messages, _ = convert_responses_inputs_to_semconv(inputs, None)
+    assert input_messages == snapshot(
+        [
+            {
+                'role': 'assistant',
+                'parts': [{'type': 'tool_call', 'id': '', 'name': 'computer', 'arguments': {'type': 'screenshot'}}],
+            },
+            {
+                'role': 'tool',
+                'parts': [{'type': 'tool_call_response', 'id': '', 'response': {'type': 'computer_screenshot'}}],
+            },
+        ]
+    )
 
 
 def test_responses_refusal_recorded_as_text(exporter: TestExporter) -> None:
