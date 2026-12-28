@@ -334,15 +334,19 @@ def _type_to_schema(type_: type[Any] | None) -> dict[str, Any] | None:
 
 def _prepare_value(value: object) -> object:
     """Apply schema-based serializers before runtime inference walks untyped containers."""
+    # Runtime inference ignores annotations on stdlib dataclasses and named tuples.
+    value_type = type(value)
+    if (
+        is_dataclass(value_type)
+        or hasattr(value_type, '__get_pydantic_core_schema__')
+        or (isinstance(value, tuple) and hasattr(value_type, '_fields'))
+    ):
+        adapter: TypeAdapter[Any] = TypeAdapter(value_type)
+        return adapter.dump_python(value, mode='json')
     if isinstance(value, dict):
         return {k: _prepare_value(v) for k, v in cast(dict[Any, Any], value).items()}
     if isinstance(value, (list, tuple)):
         return [_prepare_value(v) for v in cast(Sequence[Any], value)]
-    # Runtime inference alone ignores field exclusions and serializers on stdlib dataclasses.
-    value_type = type(value)
-    if is_dataclass(value_type) or hasattr(value_type, '__get_pydantic_core_schema__'):
-        adapter: TypeAdapter[Any] = TypeAdapter(value_type)
-        return adapter.dump_python(value, mode='json')
     return value
 
 

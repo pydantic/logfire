@@ -10,7 +10,7 @@ import sys
 import warnings
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any, cast
+from typing import Annotated, Any, NamedTuple, cast
 from uuid import UUID
 
 import httpx
@@ -181,6 +181,12 @@ class TestTypeToSchema:
 
 
 class TestSerializeValue:
+    def test_nested_named_tuple(self):
+        class Credentials(NamedTuple):
+            token: Annotated[str, PlainSerializer(lambda _: '***', return_type=str)]
+
+        assert _serialize_value({'credentials': (Credentials('private'),)}) == {'credentials': [['***']]}
+
     def test_none_returns_none(self):
         assert _serialize_value(None) is None
 
