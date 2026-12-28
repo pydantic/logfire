@@ -61,7 +61,7 @@ If you use only the last option, note that only model classes defined and import
 
 Validate one of your models (for example, construct it from user input), then open the
 [Live view](../guides/web-ui/live.md) for the individual validations, or the
-[Metrics explorer](../guides/web-ui/metrics-explorer.md) for the validation counts. Within a few
+[Metrics](../guides/web-ui/metrics-explorer.md) page for the validation counts. Within a few
 seconds you'll see the validation appear.
 
 ## Troubleshooting

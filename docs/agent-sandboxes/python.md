@@ -6,7 +6,7 @@ description: "Install the Logfire SDK, create an API key, and run code in Logfir
 # Run code from Python
 
 !!! info "Beta"
-    Agent Sandboxes is in beta on Logfire Cloud. If you do not see **Agent Sandboxes** in your project, see
+    Agent Sandboxes is in beta on Logfire Cloud. If your project shows **Enable Agent Sandboxes**, see
     [Enable Agent Sandboxes](#enable-agent-sandboxes).
 
 Run Python in a remote [Agent Sandbox](index.md) from your application, with one call to
@@ -18,13 +18,8 @@ You check out a session, send it code, and get the result back.
 ### Enable Agent Sandboxes
 
 Agent Sandboxes is available to every Logfire Cloud organization, in the US and EU regions.
-While it is in beta, the **Agent Sandboxes** page is hidden until you turn it on in your browser. Do one of these:
 
-- Open the invitation link you received.
-- Open the **Early access** settings page, show the experimental features, and turn on **Agent Sandboxes**.
-- For a new project, start from product onboarding, as described below.
-
-Then open **AI Runtime** > **Agent Sandboxes** in your project.
+Open **AI Runtime** > **Agent Sandboxes** in your project.
 If you see **Enable Agent Sandboxes**, ask a project manager to select it.
 An execution key does not enable the project by itself.
 
@@ -35,7 +30,7 @@ For a new project, you can also start from product onboarding:
 
 <img src="/logfire/images/guide/agent-sandboxes/onboarding-sandboxes.webp" alt="Product onboarding with Use Agent Sandboxes among the setup choices" width="672" height="490" loading="lazy" />
 
-Logfire enables Agent Sandboxes for the project, adds a sidebar favorite, and opens **Setup**.
+Logfire enables Agent Sandboxes for the project, adds a sidebar favorite, and opens a page with **Connect my app** and **Visit the Playground**.
 This choice does not create an execution key or run code.
 Your account still needs permission to enable the project.
 The organization's enabled-project limit also applies.
@@ -43,21 +38,21 @@ The organization's enabled-project limit also applies.
 ### Get an execution key
 
 You also need a non-personal project API key with permission to run code in your project's agent sandboxes
-(`project:execute_agent_sandboxes`). The setup page creates the required key type:
+(`project:execute_agent_sandboxes`). The **Connect my app** page creates the required key type:
 
-1. Open **AI Runtime** > **Agent Sandboxes** and select **Setup**.
-2. Under **Choose an execution key**, select **Create execution key**.
+1. Open **AI Runtime** > **Agent Sandboxes** and select **Connect my app**.
+2. Under **Choose an execution key**, select **Create and insert key**.
 3. Copy the key.
    It won't be shown again.
 
 Only project administrators can create a key here.
-Keys created on the setup page expire after 30 days, or sooner if your organization limits key lifetime.
+Keys created on this page expire after 30 days, or sooner if your organization limits key lifetime.
 These keys also have the Send telemetry scope (`project:write_otlp`), so the same `LOGFIRE_API_KEY` works for
 `logfire.configure()`.
 
 <img src="/logfire/images/guide/agent-sandboxes/connect-key.webp" alt="Setup page with the Choose an execution key step, showing Create execution key, Use existing key, and View API keys" width="620" height="180" loading="lazy" />
 
-*The setup page offers key creation or use of an existing key.*
+*The **Connect my app** page offers key creation or use of an existing key.*
 
 You can also create the key in **Project settings → Security & access → API keys → New API key**. Open **Advanced** and
 select **Run code in this project's agent sandboxes**.

@@ -482,14 +482,14 @@ The table below lists the full tool set for the `/mcp` endpoint.
 | --- | --- | --- |
 | Query execution | Run SQL against telemetry data, inspect schema, and retrieve recent exceptions for a file. | `query_run`, `query_schema_reference`, `query_find_exceptions_in_file` |
 | Projects and auth context | Discover accessible projects, inspect token context, and create Logfire UI links. | `project_list`, `token_info`, `project_logfire_link`, `project_logfire_ui_link` |
-| Agent feedback | On Enterprise and self-hosted organizations, share feedback about Logfire tools and documentation with Pydantic when the organization allows it. Never include user or customer data. | `agent-feedback` |
+| Agent feedback | On Enterprise and self-hosted organizations, share feedback about Logfire tools and documentation with Pydantic when the organization allows it. Never include user or customer data. | `agent_feedback` |
 | Dashboards | Create, list, fetch, update, and delete dashboards and panels, including dashboard settings. | `dashboard_create`, `dashboard_list`, `dashboard_get`, `dashboard_update`, `dashboard_delete`, `dashboard_update_settings`, `dashboard_add_panel`, `dashboard_update_panel`, `dashboard_remove_panel` |
 | Dashboard version history | List the earlier versions a dashboard keeps, read one, and restore it. | `dashboard_list_versions`, `dashboard_get_version`, `dashboard_restore` |
 | Dashboard variables | Add, update, replace, or remove dashboard variables. | `dashboard_add_variable`, `dashboard_update_variable`, `dashboard_update_variables`, `dashboard_remove_variable` |
 | Dashboard layout groups | Organize dashboard panels into groups and control group layout/visibility. | `dashboard_create_group`, `dashboard_delete_group`, `dashboard_rename_group`, `dashboard_toggle_group_collapse`, `dashboard_reorder_groups` |
 | Alerts | Create and manage SQL-based alerts and inspect alert status/history. | `alert_create`, `alert_list`, `alert_get`, `alert_update`, `alert_delete`, `alert_status`, `alert_history` |
-| Notification channels | Create and manage organization-level destinations for alert notifications (for example webhooks/Opsgenie). | `channel_create_webhook`, `channel_create_opsgenie`, `channel_list`, `channel_get`, `channel_update_webhook`, `channel_update_opsgenie`, `channel_delete` |
-| Notification schedules | Create and manage schedule windows that gate alert notification delivery. | `schedule_create`, `schedule_list`, `schedule_get`, `schedule_update`, `schedule_delete` |
+| Notification channels | Create and manage organization-level destinations for alert notifications (for example webhooks/Opsgenie). | `channel_create`, `channel_list`, `channel_get`, `channel_update`, `channel_delete` |
+| Notification windows | Create and manage the windows that gate alert notification delivery. `schedule_create`, `schedule_list`, `schedule_get`, `schedule_update` and `schedule_delete` remain as deprecated aliases. | `notification_window_create`, `notification_window_list`, `notification_window_get`, `notification_window_update`, `notification_window_delete` |
 | Issue tracking | List tracked exception issues and triage them by state. | `issue_list`, `issue_set_states` |
 | Managed variables (feature flags) | Create and manage variables, versions, labels, and rollout behavior. | `variable_list`, `variable_get`, `variable_resolve`, `variable_manage`, `variable_delete` |
 | Local development bootstrap | Create a local dev session (including token/env setup) for sending telemetry. | `local_dev_session` |

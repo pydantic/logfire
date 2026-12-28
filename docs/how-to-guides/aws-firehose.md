@@ -19,8 +19,8 @@ You need:
 
 - A Logfire project and a service write token for the project.
   A project administrator can use the Cloud guide to create an ingest-only service API key.
-  For manual setup, create a token under **Settings → Write tokens**, or an API key with the
-  `project:write_otlp` scope under **Settings → API keys**.
+  For manual setup, create a token under **Project settings → Security & access → Write tokens**, or an API key with the
+  `project:write_otlp` scope under **Project settings → Security & access → API keys**.
   Ask an administrator to create the key without the personal-key option.
   A personal API key stops working if its owner loses project access.
 - The deployment's public HTTPS ingest base URL, without a path or trailing slash.

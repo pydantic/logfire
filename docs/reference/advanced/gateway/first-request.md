@@ -47,7 +47,7 @@ For an EU organization, use `https://gateway-eu.pydantic.dev/proxy` instead. Do 
 
 ## Verify it worked
 
-For a key created in this Connect session, the page shows **Waiting for your first Gateway request** until that key is used. You can also open **Gateway → Overview** for usage and, if telemetry is enabled, open the selected Logfire project to inspect the trace. Gateway telemetry can include request and response content; review your [protections](protect-data.md) and telemetry settings before sending sensitive production data.
+For a key created in this Connect session, the page shows **Waiting for your first Gateway request** until that key is used. You can also open **Gateway → Overview** for usage, and open the Logfire project that owns the key to inspect the trace. Gateway telemetry can include request and response content; review your [protections](protect-data.md) and telemetry settings before sending sensitive production data.
 
 ## Troubleshooting
 
@@ -55,6 +55,6 @@ For a key created in this Connect session, the page shows **Waiting for your fir
 - **401 or 403:** check that you used a Gateway API key for the intended project, not your upstream provider key, and that the key has not expired.
 - **Model not listed:** choose a model the selected provider serves, or enter its model identifier where the UI allows it. Model availability and pricing can differ by provider.
 - **No pricing data:** Gateway rejects a request for a model it has no price for. A built-in provider answers `404`: check the model ID, or choose a model with a catalog price. A BYOK provider with **Require pricing data** enabled answers `400`: [set a custom price](model-access.md#set-custom-prices-on-a-byok-provider) for the model, choose a priced model, or change that setting if you accept requests without a known price. This setting is separate from whether the upstream provider charges you. See [Requests for a model with no price](model-access.md#requests-for-a-model-with-no-price).
-- **No trace:** check that Gateway telemetry is enabled for the project in **Gateway → Settings**. A successful request does not imply telemetry was configured.
+- **No trace:** look in the project that owns the API key. The Gateway writes each request's span there, and no setting turns that off. **Include messages** in **Gateway → Settings** only decides whether the span carries prompts and responses. If your app sends a `traceparent` header that marks the trace as not sampled, the Gateway exports no span.
 
 Next, [set included spending limits](spending-policies.md), [add an endpoint](endpoints.md) for failover, or [protect request data](protect-data.md).

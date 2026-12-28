@@ -19,9 +19,9 @@ The inventory defaults to the last 15 minutes. Summary cards and the **Activity 
 - Search by resource name, type, or badge.
 - Sort by name, type, request count, error rate, or p95 latency. **p95** and **p99** mean the 95th- and 99th-percentile latency.
 - Quick links to service details, [Live View](live.md), and [Explore](explore.md).
-- A **Reliability** column when reliability targets are available.
+- An **SLOs** ([service level objectives](service-levels.md)) column when SLOs are available.
 
-When the **Databases** or **Queues** toggle is available, you can include resources inferred from database and messaging spans. On narrow screens, rows become cards with the same key signals and separate sort controls.
+The inventory also lists databases and queues inferred from database and messaging spans. On narrow screens, rows become cards with the same key signals and separate sort controls.
 
 Each resource type is limited to its 200 busiest entries in the selected range. Logfire displays a warning when results reach that limit.
 
@@ -33,8 +33,8 @@ Select a service to open its detail page. It shows:
 
 - Headline request, error-rate, median latency (p50), p95 latency, and operation-count cards.
 - Request, error, and latency trends, with deployment markers when version data is available.
-- Reliability targets, top operations, database dependencies, versions, and recent errors.
-- Links that preserve the service filter in **Live view** and **Explore**.
+- SLOs, top operations, database dependencies, versions, and recent errors.
+- Links that preserve the service filter in **Live view** and **SQL Workbench**.
 
 ![Service detail page with request, error, and latency signals](../../images/services/service-detail.png)
 
@@ -73,7 +73,7 @@ Sampling means keeping a representative subset of telemetry instead of every eve
 
 ## Send a first service span
 
-Copy a write token from **Project settings → Write tokens**, then run:
+Copy a write token from **Project settings → Security & access → Write tokens**, then run:
 
 ```bash
 pip install logfire

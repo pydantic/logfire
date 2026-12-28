@@ -5,7 +5,7 @@ description: "Use Live Evaluations to spot changes in online evaluation results,
 
 # Monitor live AI quality
 
-Use **Evals: Live Monitoring** to watch the results of [online evaluations](https://pydantic.dev/docs/ai/evals/online-evaluation/) running against real traffic. An online evaluation scores an agent or function after it runs, so it helps you notice a production regression, investigate an unexpected result, or follow a new evaluator rollout.
+Use **Live monitoring** to watch the results of [online evaluations](https://pydantic.dev/docs/ai/evals/online-evaluation/) running against real traffic. An online evaluation scores an agent or function after it runs, so it helps you notice a production regression, investigate an unexpected result, or follow a new evaluator rollout.
 
 This page is for monitoring results that already reach Logfire. To add an evaluator to your application, follow the [Pydantic AI online evaluation guide](https://pydantic.dev/docs/ai/evals/online-evaluation/). For a curated test set before deployment, use [offline evaluations](overview.md) instead.
 
@@ -13,7 +13,7 @@ Live Evaluations reads [`gen_ai.evaluation.result`](https://github.com/open-tele
 
 ## Find the signal
 
-Open **Evals: Live Monitoring** from the sidebar. The target list shows agents and functions with recent online-evaluation activity. A target is the agent or function that produced an evaluation result.
+Open **AI Evaluations** > **Live monitoring** from the sidebar. The target list shows agents and functions with recent online-evaluation activity. A target is the agent or function that produced an evaluation result.
 
 1. Choose a time range at the top of the page. Start with **24h** for a normal operating view, then narrow it when investigating a recent deployment or broaden it to compare a longer period.
 2. Find the target you want to inspect. Each row shows the target type, its evaluators, the number of events, and when the last event arrived.
@@ -60,7 +60,7 @@ Use a score to record feedback such as thumbs-up/down or a satisfaction rating. 
 
 [Pydantic Evals](https://pydantic.dev/docs/ai/evals/online-evaluation/) emits evaluation events automatically when evaluators run. For feedback you have already collected, emit the same `gen_ai.evaluation.result` event directly through OpenTelemetry, the open industry standard for collecting traces, metrics, and logs. You do not need to run an evaluator.
 
-Install `logfire` with `pip install logfire`. Set `LOGFIRE_TOKEN` to a write token from **Project Settings > Write Tokens** in the project that receives your application's data.
+Install `logfire` with `pip install logfire`. Set `LOGFIRE_TOKEN` to a write token from **Project settings → Security & access → Write tokens** in the project that receives your application's data.
 
 !!! note "Feedback is sent to Logfire"
 
@@ -114,7 +114,7 @@ Restoring the saved context links feedback to the original response even after t
 
 ### Check the result in Logfire
 
-Open **Evals: Live Monitoring** and select `support-agent`:
+Open **AI Evaluations** > **Live monitoring** and select `support-agent`:
 
 - **Recent events** shows `user_helpfulness` with a score of `1.00` for the example above.
 - Binary `0`/`1` scores appear as a pass percentage in the summary. For thumbs-up/down, this is the percentage of positive feedback: one thumbs-up shows `100%`; one thumbs-up and one thumbs-down show `50%`.
@@ -126,9 +126,9 @@ If the result does not appear, check the write token and time range as described
 
 Use a hide rule when an old experiment, test evaluator, or retired version makes the monitoring view harder to read. Open an evaluator's overflow menu on the target detail page and choose the matching hide action. You can hide that evaluator for the target or data that arrived before the current time while allowing new events to remain visible. When the selected range contains one recorded evaluator version, the menu also offers an action for that version.
 
-Hide rules affect **Evals: Live Monitoring** only. They do not delete telemetry, change traces, or remove evaluation events from alerts and SQL queries.
+Hide rules affect **Live monitoring** only. They do not delete telemetry, change traces, or remove evaluation events from alerts and SQL queries.
 
-Rules created from an evaluator's overflow menu are scoped to that target. On the **Hidden Evaluators** project settings page, you can add, edit, and remove rules, or leave the target empty to match evaluators across the project. Every populated field in one rule must match an event; an event is hidden when any active rule matches it. Removing a rule makes its matching entries visible again.
+Rules created from an evaluator's overflow menu are scoped to that target. On the **Hidden evaluators** project settings page, you can add, edit, and remove rules, or leave the target empty to match evaluators across the project. Every populated field in one rule must match an event; an event is hidden when any active rule matches it. Removing a rule makes its matching entries visible again.
 
 ## Verify your setup
 

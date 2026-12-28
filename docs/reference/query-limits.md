@@ -15,7 +15,7 @@ A query source is the place that a query comes from. Each query source has its o
 
 | Query source | The queries it includes |
 | --- | --- |
-| Web UI | Queries from the Logfire web application. For example, [Explore](../guides/web-ui/explore.md), [dashboards](../guides/web-ui/dashboards.md), and the [Live view](../guides/web-ui/live.md). |
+| Web UI | Queries from the Logfire web application. For example, [SQL Workbench](../guides/web-ui/explore.md), [dashboards](../guides/web-ui/dashboards.md), and the [Live view](../guides/web-ui/live.md). |
 | Read tokens | Queries that use a [read token](../how-to-guides/query-api.md). For example, the query API, the Python query clients, and the DB API. |
 | MCP | Queries from the [Logfire MCP server](../how-to-guides/mcp-server.md). MCP (Model Context Protocol) lets an AI agent query your data. |
 | Public API | Requests to the [public API](advanced/use-api-keys.md) with an API key. |

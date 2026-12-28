@@ -54,8 +54,8 @@ WHERE
 
 This query will return `backend is down` if the `/health` endpoint on the `'backend'` service is not called.
 
-Under **When this alert fires**, we want to be notified as soon as possible. So set **Check every** to the shortest interval
-that your plan allows, set **Look at rows from** to the same length of time, and set **Fire when** to **the query's results change**.
+Under **When it fires**, we want to be notified as soon as possible. So set **Check every** to the shortest interval
+that your plan allows, set **Look at rows from** to the same length of time, and set **Notify** to **on any change to the rows**.
 The shortest interval is 10 minutes on the Personal plan, 5 minutes on Team and Growth, and 1 minute on Enterprise.
 
 Then you need to set up a channel to send this notification. On the Personal plan, this is an email to the members of your

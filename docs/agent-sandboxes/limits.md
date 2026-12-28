@@ -6,7 +6,7 @@ description: "The Python features, standard library modules, and resource limits
 # What sandbox code can and cannot do
 
 !!! info "Beta"
-    Agent Sandboxes is in beta on Logfire Cloud. If you do not see **Agent Sandboxes** in your project, see
+    Agent Sandboxes is in beta on Logfire Cloud. If your project shows **Enable Agent Sandboxes**, see
     [Enable Agent Sandboxes](python.md#enable-agent-sandboxes).
 
 Check here before you give an agent a task, so you know whether its script can do it. Agent Sandboxes run

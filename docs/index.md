@@ -60,7 +60,7 @@ uvx logfire-cli wizard
 
   Run evaluations, manage prompts, and route models through the AI gateway.
 
-- <span class="lf-icon lf-icon--metrics"></span> [__Metrics explorer__](guides/web-ui/metrics-explorer.md)
+- <span class="lf-icon lf-icon--metrics"></span> [__Metrics__](guides/web-ui/metrics-explorer.md)
 
   Browse the metrics you're sending and break any of them down by dimension, no SQL required.
 

@@ -6,7 +6,7 @@ description: "Use the overview, recorded source, and Live view to investigate sa
 # Inspect sandbox runs
 
 !!! info "Beta"
-    Agent Sandboxes is in beta on Logfire Cloud. If you do not see **Agent Sandboxes** in your project, see
+    Agent Sandboxes is in beta on Logfire Cloud. If your project shows **Enable Agent Sandboxes**, see
     [Enable Agent Sandboxes](python.md#enable-agent-sandboxes).
 
 Find a sandbox session, read the Python it ran, and follow related activity when a result is slow or fails.

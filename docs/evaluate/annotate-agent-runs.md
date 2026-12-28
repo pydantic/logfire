@@ -9,7 +9,7 @@ Review an agent interaction in context, then save a verdict, comment, and tags t
 
 An agent **run** is one end-to-end invocation of your agent, including its messages, model calls, and tool calls. A [run annotation](human-review.md) is a deliberate verdict from someone you trust to judge quality, such as a domain expert reviewing whether an answer is accurate, safe, or on-topic. It records the reviewer's judgment and the context behind it.
 
-Use this direct workflow when you are investigating one run or a small sample in context. Design Partner customers participating in early access can use an [annotation queue](human-review.md#work-through-an-annotation-queue) for a systematic batch of interactions.
+Use this direct workflow when you are investigating one run or a small sample in context. For a systematic batch of interactions, use an [annotation queue](human-review.md#work-through-an-annotation-queue), an Experimental feature that is off by default.
 
 !!! note "Run annotations are in Beta"
 
@@ -37,13 +37,12 @@ Annotations become comparable only when reviewers use the same rule. Before you 
 
 ## Open the run you want to review
 
-1. In the Logfire web UI, open **Annotations** under **AI Evaluations**.
-2. Under **Agents**, select the agent whose runs you want to review.
-3. Select **Proceed to annotate**. Logfire takes you to that agent's **Runs** tab, where you can inspect the interaction before recording your judgment.
+1. In the Logfire web UI, open **AI Evaluations** > **Annotation queues**.
+2. Under **Quick annotate**, select the agent whose runs you want to review. Logfire takes you to that agent's **Runs** tab, where you can inspect the interaction before recording your judgment.
 
 ![The Annotations page explains that agent annotations are completed from an agent's Runs tab.](../images/agent-annotation-guidance.png)
 
-4. Find the run you want to review. Select the row to inspect its input, final output, model calls, tool calls, and trace. Select **Annotate** to open the annotation panel. To open the panel directly, select **Add annotation** in the run's row.
+3. Find the run you want to review. Select the row to inspect its input, final output, model calls, tool calls, and trace. Select **Annotate** to open the annotation panel. To open the panel directly, select **Add annotation** in the run's row.
 
 ## Record your judgment
 
@@ -53,7 +52,7 @@ Choose a verdict using the criterion your team agreed on, then add enough contex
 - **Neutral**: the run is neither clearly good nor clearly bad, or does not have enough information for a pass or fail.
 - **Fail**: the run did not meet the criterion you are reviewing.
 
-Use **Comment** to state the evidence you found in the run. Add **Tags** to group related reviews, such as `hallucination`, `tone`, or `tool-error`. Select **Save** to store the annotation, or **Save & next** to continue through the remaining runs.
+Use **Comment** to state the evidence you found in the run. Add **Tags** to group related reviews, such as `hallucination`, `tone`, or `tool-error`. Select **Save** to store the annotation and move to the next run. On the last run in the table, the button reads **Save and close**.
 
 ![The run annotation panel lets you choose a verdict, write a comment, and add tags.](../images/agent-run-annotation-form.png)
 
@@ -74,7 +73,7 @@ Use the file to seed a [dataset](manage-datasets.md), so the runs your team mark
 
 ## Verify the annotation
 
-After you save, the Runs tab's annotated count increases and the run shows its annotation. Return to **Annotations** to see the saved review in **Recent annotations**, where you can filter by verdict.
+After you save, the Runs tab's annotated count increases and the run shows its annotation. Return to **Annotation queues** to see the saved review in **Recent annotations**, where you can filter by verdict.
 
 ## Troubleshooting
 

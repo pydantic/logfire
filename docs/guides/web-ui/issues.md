@@ -54,7 +54,7 @@ All four timeouts share the release, region, and provider. None of the six succe
 
 These fields come from [attributes recorded by the sample app](../onboarding-checklist/add-manual-tracing.md#attributes). Record context such as the release or provider on your app's spans so Logfire can compare those values. The cards can also show status or duration signals.
 
-1. Select **Open matching spans** on a card to inspect the records behind it.
+1. Select **Open in Live view** on a card to inspect the records behind it.
 2. Expand **Things we checked** to see values that did not stand out and why.
 3. Select **Traces** to inspect individual occurrences and their surrounding trace.
 4. Select **Detail** for the first recorded exception message and traceback.

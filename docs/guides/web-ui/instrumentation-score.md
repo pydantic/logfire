@@ -8,9 +8,9 @@ Find which services send telemetry that makes debugging harder. When a trace has
 
 Logfire checks your traces, metrics, and logs using rules from the [Instrumentation Score specification for OpenTelemetry](https://github.com/instrumentation-score/spec). A trace follows a request through your system, and each span records one operation in that trace.
 
-!!! info "Experimental"
+!!! info "Early access"
 
-    Instrumentation Score is experimental. [Contact Pydantic](https://pydantic.dev/contact) to request access.
+    Instrumentation Score is in Early access. To turn it on, open [**Settings → Early access**](https://logfire.pydantic.dev/settings/early-access) and turn on **Instrumentation score**. Access to these settings requires membership in a Growth or Enterprise organization, or a self-hosted deployment. The choice applies in the browser where you make it.
 
 ## Recognize common problems
 
@@ -25,9 +25,9 @@ Logfire checks your traces, metrics, and logs using rules from the [Instrumentat
 
 ## Investigate a finding
 
-1. Open your project and choose **Instrumentation score** in the sidebar. For a single service, open its detail page in [Services](services.md) and choose **Instrumentation score** there.
+1. Open [Services](services.md) in your project and choose **Instrumentation score** at the top of the page. For a single service, open its detail page and choose **Instrumentation score** there.
 2. Start with **Fix first**. Open a failing rule to see which services it affects and read **How to fix**.
-3. Choose **View trace** when a trace is available, or **Open query in Explore** to inspect the check in [Explore](explore.md).
+3. Choose **View trace** when a trace is available, or **Open query in Explore** to inspect the check in the [SQL Workbench](explore.md).
 4. After you deploy a fix and new telemetry arrives, select **Refresh**. The page shows a new score and check results when the queries finish. Older records can still cause a check to fail until they leave its window.
 
 For example, **Each metric name has one unit** can flag a latency metric that checkout sends in milliseconds and payments sends in seconds. Record the metric in seconds in both services. In checkout, convert the values to seconds before recording them and set the unit to `s`. After the older points leave the check window, refresh and review the rule again.
