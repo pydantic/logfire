@@ -51,6 +51,7 @@ from __future__ import annotations
 import inspect
 import re
 from collections.abc import Sequence
+from dataclasses import is_dataclass
 from datetime import datetime
 from functools import cache
 from types import TracebackType
@@ -58,6 +59,7 @@ from typing import TYPE_CHECKING, Any, Generic, Literal, NotRequired, Self, cast
 from uuid import UUID
 
 from pydantic import TypeAdapter, ValidationError
+from pydantic_core import to_jsonable_python
 from typing_extensions import TypedDict, TypeForm, TypeVar
 
 from logfire._internal.config import get_base_url_from_token
@@ -330,13 +332,23 @@ def _type_to_schema(type_: type[Any] | None) -> dict[str, Any] | None:
     return adapter.json_schema()
 
 
+def _prepare_value(value: object) -> object:
+    """Apply schema-based serializers before runtime inference walks untyped containers."""
+    if isinstance(value, dict):
+        return {k: _prepare_value(v) for k, v in cast(dict[Any, Any], value).items()}
+    if isinstance(value, (list, tuple)):
+        return [_prepare_value(v) for v in cast(Sequence[Any], value)]
+    # Runtime inference alone ignores field exclusions and serializers on stdlib dataclasses.
+    value_type = type(value)
+    if is_dataclass(value_type) or hasattr(value_type, '__get_pydantic_core_schema__'):
+        adapter: TypeAdapter[Any] = TypeAdapter(value_type)
+        return adapter.dump_python(value, mode='json')
+    return value
+
+
 def _serialize_value(value: Any) -> Any:
     """Serialize a value to JSON-compatible format."""
-    if value is None:
-        return None
-    value_type: type[Any] = dict if isinstance(value, dict) else type(value)  # pyright: ignore[reportUnknownVariableType]
-    adapter: TypeAdapter[Any] = TypeAdapter(value_type)
-    return adapter.dump_python(value, mode='json')
+    return to_jsonable_python(_prepare_value(value))
 
 
 def _serialize_evaluators(evaluators: Sequence[Any]) -> list[dict[str, Any]]:

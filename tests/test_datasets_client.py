@@ -10,12 +10,12 @@ import sys
 import warnings
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, cast
+from typing import Annotated, Any, cast
 from uuid import UUID
 
 import httpx
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, PlainSerializer
 
 try:
     from pydantic_evals import Case, Dataset
@@ -1660,6 +1660,12 @@ class CustomDict(dict[str, Any]):
     pass
 
 
+@dataclass
+class PrivateInput:
+    label: Annotated[str, PlainSerializer(str.upper, return_type=str)]
+    secret: Annotated[str, Field(exclude=True)]
+
+
 @pytest.mark.anyio
 @pytest.mark.parametrize('mapping_type', [dict, CustomDict])
 @pytest.mark.parametrize('field_name', ['inputs', 'expected_output', 'metadata'])
@@ -1711,29 +1717,32 @@ async def test_add_cases_serializes_nested_dictionary_values_in_dict_cases(field
 
     value = {'nested': {'timestamp': datetime(2026, 1, 2, 3, 4, tzinfo=UTC), 'id': UUID(FAKE_CASE['id'])}}
     case: dict[str, Any] = {'name': CaseName('example'), 'inputs': {'question': 'hello'}, field_name: value}
+    private = PrivateInput('hello', 'private')
+    typed_case = CustomDict({'inputs': private, field_name: private})
     requests: list[dict[str, Any]] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.method == 'POST'
         assert request.url.path == '/v1/datasets/test-dataset/import/'
         requests.append(json.loads(request.content))
-        return httpx.Response(200, json=[FAKE_CASE])
+        return httpx.Response(200, json=[FAKE_CASE, FAKE_CASE])
 
     transport = httpx.MockTransport(handler)
     if use_async:
         async with AsyncLogfireAPIClient(
             client=httpx.AsyncClient(transport=transport, base_url='https://test.logfire.dev')
         ) as async_client:
-            results = await async_client.add_cases('test-dataset', [case])
+            results = await async_client.add_cases('test-dataset', [case, typed_case])
     else:
         with LogfireAPIClient(
             client=httpx.Client(transport=transport, base_url='https://test.logfire.dev')
         ) as sync_client:
-            results = sync_client.add_cases('test-dataset', [case])
+            results = sync_client.add_cases('test-dataset', [case, typed_case])
 
-    assert results == [EXPECTED_CASE]
+    assert results == [EXPECTED_CASE, EXPECTED_CASE]
     assert len(requests) == 1
     assert requests[0]['cases'][0]['name'] == 'example'
+    assert requests[0]['cases'][1][field_name] == {'label': 'HELLO'}
     assert requests[0]['cases'][0][field_name] == {
         'nested': {'timestamp': '2026-01-02T03:04:00Z', 'id': FAKE_CASE['id']}
     }
@@ -1746,7 +1755,10 @@ async def test_add_cases_serializes_nested_dictionary_values_in_dict_cases(field
 @pytest.mark.parametrize('use_async', [False, True], ids=['sync', 'async'])
 async def test_update_case_serializes_nested_dictionary_values(use_async: bool) -> None:
     def make_value() -> dict[str, Any]:
-        return {'nested': {'timestamp': datetime(2026, 1, 2, 3, 4, tzinfo=UTC), 'id': UUID(FAKE_CASE['id'])}}
+        return CustomDict(
+            nested={'timestamp': datetime(2026, 1, 2, 3, 4, tzinfo=UTC), 'id': UUID(FAKE_CASE['id'])},
+            items=[PrivateInput('hello', 'private')],
+        )
 
     fields: dict[str, Any] = {name: make_value() for name in ('inputs', 'expected_output', 'metadata')}
     requests: list[dict[str, Any]] = []
@@ -1771,7 +1783,7 @@ async def test_update_case_serializes_nested_dictionary_values(use_async: bool) 
 
     assert result == EXPECTED_CASE
     assert len(requests) == 1
-    expected = {'nested': {'timestamp': '2026-01-02T03:04:00Z', 'id': FAKE_CASE['id']}}
+    expected = {'nested': {'timestamp': '2026-01-02T03:04:00Z', 'id': FAKE_CASE['id']}, 'items': [{'label': 'HELLO'}]}
     for name, value in fields.items():
         assert requests[0][name] == expected
         assert isinstance(value['nested']['timestamp'], datetime)
