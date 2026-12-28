@@ -943,11 +943,7 @@ class LogfireAPIClient(_BaseLogfireAPIClient[Client]):
         if cases and hasattr(cases[0], 'inputs') and not isinstance(cases[0], dict):
             serialized_cases = [_serialize_case(case) for case in cases]  # type: ignore[arg-type]
         else:
-            # Already dicts — copy and serialize each value without mutating caller's data
-            serialized_cases: list[dict[str, Any]] = [
-                {k: _serialize_value(v) for k, v in dict(c).items()}  # type: ignore[arg-type]
-                for c in cases
-            ]
+            serialized_cases = _serialize_value(list(cases))
 
         response = self.client.post(
             f'/v1/datasets/{dataset_id_or_name}/import/',
@@ -1314,11 +1310,7 @@ class AsyncLogfireAPIClient(_BaseLogfireAPIClient[AsyncClient]):
         if cases and hasattr(cases[0], 'inputs') and not isinstance(cases[0], dict):
             serialized_cases = [_serialize_case(case) for case in cases]  # type: ignore[arg-type]
         else:
-            # Already dicts — copy and serialize each value without mutating caller's data
-            serialized_cases: list[dict[str, Any]] = [
-                {k: _serialize_value(v) for k, v in dict(c).items()}  # type: ignore[arg-type]
-                for c in cases
-            ]
+            serialized_cases = _serialize_value(list(cases))
 
         response = await self.client.post(
             f'/v1/datasets/{dataset_id_or_name}/import/',

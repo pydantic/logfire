@@ -1706,8 +1706,11 @@ async def test_add_cases_serializes_nested_dictionary_values(
 @pytest.mark.parametrize('field_name', ['inputs', 'expected_output', 'metadata'])
 @pytest.mark.parametrize('use_async', [False, True], ids=['sync', 'async'])
 async def test_add_cases_serializes_nested_dictionary_values_in_dict_cases(field_name: str, use_async: bool) -> None:
+    class CaseName(str):
+        pass
+
     value = {'nested': {'timestamp': datetime(2026, 1, 2, 3, 4, tzinfo=UTC), 'id': UUID(FAKE_CASE['id'])}}
-    case: dict[str, Any] = {'inputs': {'question': 'hello'}, field_name: value}
+    case: dict[str, Any] = {'name': CaseName('example'), 'inputs': {'question': 'hello'}, field_name: value}
     requests: list[dict[str, Any]] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -1730,6 +1733,7 @@ async def test_add_cases_serializes_nested_dictionary_values_in_dict_cases(field
 
     assert results == [EXPECTED_CASE]
     assert len(requests) == 1
+    assert requests[0]['cases'][0]['name'] == 'example'
     assert requests[0]['cases'][0][field_name] == {
         'nested': {'timestamp': '2026-01-02T03:04:00Z', 'id': FAKE_CASE['id']}
     }
