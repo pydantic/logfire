@@ -159,6 +159,10 @@ def parse_run(args: argparse.Namespace) -> None:
 
     # Get arguments from the script_and_args parameter
     script_and_args = args.script_and_args
+    # argparse keeps the `--` option terminator in REMAINDER values, so it must not become the script path.
+    # In module mode, and after the command name, it belongs to the application's arguments.
+    if not args.module and script_and_args and script_and_args[0] == '--':
+        script_and_args = script_and_args[1:]
 
     console_entry_point: Callable[[], object] | None = None
     if not args.module and script_and_args:
@@ -649,6 +653,7 @@ def _installed_package_versions(package_names: set[str]) -> dict[str, str]:
 
 def collect_instrumentation_context(exclude: Collection[str]) -> InstrumentationContext:
     """Collects all relevant context for instrumentation and recommendations."""
+    exclude = {name.strip().lower() for name in exclude if name.strip()}
     instrument_pkg_map = {
         otel_pkg: pkg
         for otel_pkg, pkg in OTEL_INSTRUMENTATION_MAP.items()

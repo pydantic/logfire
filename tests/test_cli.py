@@ -435,6 +435,19 @@ def test_httpx_exclude_aliases(excluded_client: str, monkeypatch: pytest.MonkeyP
     assert all(HTTPX_OTEL_PACKAGE != recommendation.package_name for recommendation in context.recommendations)
 
 
+@pytest.mark.parametrize('exclude', ['FastAPI', ' fastapi '])
+def test_exclude_normalizes_package_names(exclude: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(logfire._internal.cli.run, 'installed_packages', lambda: {'fastapi'})
+
+    context = collect_instrumentation_context({exclude})
+
+    assert 'opentelemetry-instrumentation-fastapi' not in context.instrument_pkg_map
+    assert all(
+        'opentelemetry-instrumentation-fastapi' != recommendation.package_name
+        for recommendation in context.recommendations
+    )
+
+
 @pytest.mark.parametrize(
     ('installed_clients', 'expected'),
     [
@@ -1300,6 +1313,33 @@ def test_parse_run_script_relative_path(
     assert capsys.readouterr().out == f'{script_path} {script_path}\n'
 
 
+def test_parse_run_script_with_option_terminator(
+    tmp_dir_cwd: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_dir_cwd / 'main.py').write_text('import sys\nprint(sys.argv)\n')
+    monkeypatch.setattr('logfire.configure', Mock())
+    monkeypatch.setattr('logfire._internal.cli.run.instrument_package', Mock())
+    monkeypatch.setattr('logfire._internal.cli.run.OTEL_INSTRUMENTATION_MAP', {})
+
+    main(['run', '--no-summary', '--', 'main.py'])
+
+    script_path = os.path.abspath('main.py')
+    assert capsys.readouterr().out == f'{[script_path]}\n'
+
+
+def test_parse_run_script_forwards_later_option_terminator(
+    tmp_dir_cwd: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_dir_cwd / 'main.py').write_text('import sys\nprint(sys.argv[1:])\n')
+    monkeypatch.setattr('logfire.configure', Mock())
+    monkeypatch.setattr('logfire._internal.cli.run.instrument_package', Mock())
+    monkeypatch.setattr('logfire._internal.cli.run.OTEL_INSTRUMENTATION_MAP', {})
+
+    main(['run', '--no-summary', 'main.py', '--', '-x'])
+
+    assert capsys.readouterr().out == "['--', '-x']\n"
+
+
 def test_parse_run_module(
     tmp_dir_cwd: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -1313,6 +1353,19 @@ def test_parse_run_module(
     assert configure_mock.call_count == 1
     assert capsys.readouterr().out == snapshot('hi from run_script_test.py\n')
     assert instrument_package_mock.call_args_list == [(('openai',),)]
+
+
+def test_parse_run_module_forwards_option_terminator(
+    tmp_dir_cwd: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_dir_cwd / 'main.py').write_text('import sys\nprint(sys.argv[1:])\n')
+    monkeypatch.setattr('logfire.configure', Mock())
+    monkeypatch.setattr('logfire._internal.cli.run.instrument_package', Mock())
+    monkeypatch.setattr('logfire._internal.cli.run.OTEL_INSTRUMENTATION_MAP', {})
+
+    main(['run', '--no-summary', '-m', 'main', '--', '-x'])
+
+    assert capsys.readouterr().out == "['--', '-x']\n"
 
 
 def test_parse_run_console_entry_point(monkeypatch: pytest.MonkeyPatch) -> None:
