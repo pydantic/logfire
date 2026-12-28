@@ -50,7 +50,9 @@ from __future__ import annotations
 
 import inspect
 import re
-from collections.abc import Sequence
+from collections import deque
+from collections.abc import Iterable, Sequence
+from dataclasses import is_dataclass
 from datetime import datetime
 from functools import cache
 from types import TracebackType
@@ -58,6 +60,7 @@ from typing import TYPE_CHECKING, Any, Generic, Literal, NotRequired, Self, cast
 from uuid import UUID
 
 from pydantic import TypeAdapter, ValidationError
+from pydantic_core import to_jsonable_python
 from typing_extensions import TypedDict, TypeForm, TypeVar
 
 from logfire._internal.config import get_base_url_from_token
@@ -330,13 +333,27 @@ def _type_to_schema(type_: type[Any] | None) -> dict[str, Any] | None:
     return adapter.json_schema()
 
 
+def _prepare_value(value: object) -> object:
+    """Apply schema-based serializers before runtime inference walks untyped containers."""
+    # Runtime inference ignores annotations on stdlib dataclasses and named tuples.
+    value_type = type(value)
+    if (
+        is_dataclass(value_type)
+        or hasattr(value_type, '__get_pydantic_core_schema__')
+        or (isinstance(value, tuple) and hasattr(value_type, '_fields'))
+    ):
+        adapter: TypeAdapter[Any] = TypeAdapter(value_type)
+        return adapter.dump_python(value, mode='json')
+    if isinstance(value, dict):
+        return {k: _prepare_value(v) for k, v in cast(dict[Any, Any], value).items()}
+    if isinstance(value, (list, tuple, set, frozenset, deque)):
+        return [_prepare_value(v) for v in cast(Iterable[Any], value)]
+    return value
+
+
 def _serialize_value(value: Any) -> Any:
     """Serialize a value to JSON-compatible format."""
-    if value is None:
-        return None
-    value_type: type[Any] = dict if isinstance(value, dict) else type(value)  # pyright: ignore[reportUnknownVariableType]
-    adapter: TypeAdapter[Any] = TypeAdapter(value_type)
-    return adapter.dump_python(value, mode='json')
+    return to_jsonable_python(_prepare_value(value))
 
 
 def _serialize_evaluators(evaluators: Sequence[Any]) -> list[dict[str, Any]]:
@@ -943,8 +960,7 @@ class LogfireAPIClient(_BaseLogfireAPIClient[Client]):
         if cases and hasattr(cases[0], 'inputs') and not isinstance(cases[0], dict):
             serialized_cases = [_serialize_case(case) for case in cases]  # type: ignore[arg-type]
         else:
-            # Already dicts — shallow copy to avoid mutating caller's data
-            serialized_cases: list[dict[str, Any]] = [dict(c) for c in cases]  # type: ignore[arg-type]
+            serialized_cases = _serialize_value(list(cases))
 
         response = self.client.post(
             f'/v1/datasets/{dataset_id_or_name}/import/',
@@ -986,19 +1002,11 @@ class LogfireAPIClient(_BaseLogfireAPIClient[Client]):
         if name is not _UNSET:
             data['name'] = name
         if inputs is not None:
-            data['inputs'] = _serialize_value(inputs) if not isinstance(inputs, dict) else inputs
+            data['inputs'] = _serialize_value(inputs)
         if expected_output is not _UNSET:
-            data['expected_output'] = (
-                (_serialize_value(expected_output) if not isinstance(expected_output, dict) else expected_output)
-                if expected_output is not None
-                else None
-            )
+            data['expected_output'] = _serialize_value(expected_output)
         if metadata is not _UNSET:
-            data['metadata'] = (
-                (_serialize_value(metadata) if not isinstance(metadata, dict) else metadata)
-                if metadata is not None
-                else None
-            )
+            data['metadata'] = _serialize_value(metadata)
         if evaluators is not _UNSET:
             data['evaluators'] = _serialize_evaluators(evaluators) if evaluators is not None else None
 
@@ -1319,8 +1327,7 @@ class AsyncLogfireAPIClient(_BaseLogfireAPIClient[AsyncClient]):
         if cases and hasattr(cases[0], 'inputs') and not isinstance(cases[0], dict):
             serialized_cases = [_serialize_case(case) for case in cases]  # type: ignore[arg-type]
         else:
-            # Already dicts — shallow copy to avoid mutating caller's data
-            serialized_cases: list[dict[str, Any]] = [dict(c) for c in cases]  # type: ignore[arg-type]
+            serialized_cases = _serialize_value(list(cases))
 
         response = await self.client.post(
             f'/v1/datasets/{dataset_id_or_name}/import/',
@@ -1345,19 +1352,11 @@ class AsyncLogfireAPIClient(_BaseLogfireAPIClient[AsyncClient]):
         if name is not _UNSET:
             data['name'] = name
         if inputs is not None:
-            data['inputs'] = _serialize_value(inputs) if not isinstance(inputs, dict) else inputs
+            data['inputs'] = _serialize_value(inputs)
         if expected_output is not _UNSET:
-            data['expected_output'] = (
-                (_serialize_value(expected_output) if not isinstance(expected_output, dict) else expected_output)
-                if expected_output is not None
-                else None
-            )
+            data['expected_output'] = _serialize_value(expected_output)
         if metadata is not _UNSET:
-            data['metadata'] = (
-                (_serialize_value(metadata) if not isinstance(metadata, dict) else metadata)
-                if metadata is not None
-                else None
-            )
+            data['metadata'] = _serialize_value(metadata)
         if evaluators is not _UNSET:
             data['evaluators'] = _serialize_evaluators(evaluators) if evaluators is not None else None
 
