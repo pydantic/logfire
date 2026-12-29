@@ -13,7 +13,6 @@ import pydantic
 import pytest
 from inline_snapshot.plugin import Builder, Import, customize
 from opentelemetry import trace
-from opentelemetry.sdk._logs.export import SimpleLogRecordProcessor
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.id_generator import IdGenerator
@@ -22,10 +21,14 @@ import logfire
 from logfire import configure
 from logfire._internal.config import METRICS_PREFERRED_TEMPORALITY
 from logfire._internal.exporters.test import TestLogExporter
+from logfire._internal.otel_logs import SimpleLogRecordProcessor
 from logfire._internal.tracer import OPEN_SPANS
 from logfire._internal.utils import get_version
 from logfire.integrations.pydantic import set_pydantic_plugin_config
 from logfire.testing import IncrementalIdGenerator, TestExporter, TimeGenerator
+
+if sys.version_info < (3, 14):
+    collect_ignore = ['test_t_strings.py']
 
 # Emit both new and old semantic convention attribute names
 os.environ['OTEL_SEMCONV_STABILITY_OPT_IN'] = 'http/dup'
@@ -125,7 +128,7 @@ class ReusableSimpleSpanProcessor(SimpleSpanProcessor):
 
 
 class ReusableSimpleLogRecordProcessor(SimpleLogRecordProcessor):
-    def shutdown(self, **_kwargs: Never) -> None:
+    def shutdown(self, timeout_millis: float = 30_000, **_kwargs: Never) -> None:
         # Tests reconfigure Logfire with the same exporter, so keep it available.
         pass
 

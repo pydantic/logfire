@@ -19,6 +19,8 @@ from pydantic import __version__ as pydantic_version
 from logfire._internal.auto_trace.import_hook import LogfireFinder
 from logfire._internal.utils import get_version
 
+from .otel_integrations import mysql_connector_incompatible
+
 pydantic_pre_2_5 = get_version(pydantic_version) < get_version('2.5.0')
 pydantic_pre_2_11 = get_version(pydantic_version) < get_version('2.11.0')
 
@@ -381,7 +383,8 @@ def test_runtime(logfire_api_factory: Callable[[], ModuleType], module_name: str
             conn = MagicMock()
             assert getattr(logfire_api, member)(conn) is conn
             assert getattr(logfire_api, member)(conn=conn) is conn
-        assert getattr(logfire_api, member)() is None
+        if not (member == 'instrument_mysql' and module_name == 'logfire.' and mysql_connector_incompatible):
+            assert getattr(logfire_api, member)() is None
         logfire__all__.remove(member)
 
     for member in [m for m in logfire__all__ if m.startswith('instrument_')]:

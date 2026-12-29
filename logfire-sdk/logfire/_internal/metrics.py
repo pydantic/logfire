@@ -4,7 +4,7 @@ import dataclasses
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from threading import Lock
-from typing import Any, Generic, TypeVar
+from typing import Any, Generic, Never, TypeVar
 from weakref import WeakSet
 
 from opentelemetry.context import Context
@@ -44,6 +44,7 @@ class ProxyMeterProvider(MeterProvider):
         version: str | None = None,
         schema_url: str | None = None,
         attributes: Attributes | None = None,
+        **_kwargs: Never,
     ) -> Meter:
         with self.lock:
             if name in self.suppressed_scopes:
@@ -118,16 +119,18 @@ class _ProxyMeter(Meter):
         name: str,
         unit: str = '',
         description: str = '',
+        **kwargs: Any,
     ) -> Counter:
-        return self._add_proxy_instrument(_ProxyCounter, name=name, unit=unit, description=description)
+        return self._add_proxy_instrument(_ProxyCounter, name=name, unit=unit, description=description, **kwargs)
 
     def create_up_down_counter(
         self,
         name: str,
         unit: str = '',
         description: str = '',
+        **kwargs: Any,
     ) -> UpDownCounter:
-        return self._add_proxy_instrument(_ProxyUpDownCounter, name=name, unit=unit, description=description)
+        return self._add_proxy_instrument(_ProxyUpDownCounter, name=name, unit=unit, description=description, **kwargs)
 
     def create_observable_counter(
         self,
@@ -135,9 +138,10 @@ class _ProxyMeter(Meter):
         callbacks: Sequence[CallbackT] | None = None,
         unit: str = '',
         description: str = '',
+        **kwargs: Any,
     ) -> ObservableCounter:
         return self._add_proxy_instrument(
-            _ProxyObservableCounter, name=name, unit=unit, description=description, callbacks=callbacks
+            _ProxyObservableCounter, name=name, unit=unit, description=description, callbacks=callbacks, **kwargs
         )
 
     def create_histogram(
@@ -154,8 +158,9 @@ class _ProxyMeter(Meter):
         name: str,
         unit: str = '',
         description: str = '',
+        **kwargs: Any,
     ) -> Gauge:
-        return self._add_proxy_instrument(_ProxyGauge, name=name, unit=unit, description=description)
+        return self._add_proxy_instrument(_ProxyGauge, name=name, unit=unit, description=description, **kwargs)
 
     def create_observable_gauge(
         self,
@@ -163,9 +168,10 @@ class _ProxyMeter(Meter):
         callbacks: Sequence[CallbackT] | None = None,
         unit: str = '',
         description: str = '',
+        **kwargs: Any,
     ) -> ObservableGauge:
         return self._add_proxy_instrument(
-            _ProxyObservableGauge, name=name, unit=unit, description=description, callbacks=callbacks
+            _ProxyObservableGauge, name=name, unit=unit, description=description, callbacks=callbacks, **kwargs
         )
 
     def create_observable_up_down_counter(
@@ -174,9 +180,10 @@ class _ProxyMeter(Meter):
         callbacks: Sequence[CallbackT] | None = None,
         unit: str = '',
         description: str = '',
+        **kwargs: Any,
     ) -> ObservableUpDownCounter:
         return self._add_proxy_instrument(
-            _ProxyObservableUpDownCounter, name=name, unit=unit, description=description, callbacks=callbacks
+            _ProxyObservableUpDownCounter, name=name, unit=unit, description=description, callbacks=callbacks, **kwargs
         )
 
 

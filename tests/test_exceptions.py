@@ -10,7 +10,7 @@ from opentelemetry.trace import StatusCode
 from pydantic import BaseModel, Field
 
 import logfire
-from logfire._internal.constants import ATTRIBUTES_EXCEPTION_FINGERPRINT_KEY
+from logfire._internal.constants import ATTRIBUTES_EXCEPTION_FINGERPRINT_KEY, ATTRIBUTES_EXCEPTION_ISSUE_KEY
 from logfire._internal.exporters.test import TestExporter
 from logfire._internal.utils import canonicalize_exception_traceback
 from logfire.types import ExceptionCallbackHelper, LevelName
@@ -296,6 +296,7 @@ def test_set_create_issue_false(exporter: TestExporter, config_kwargs: dict[str,
                     'logfire.msg': 'foo',
                     'logfire.span_type': 'span',
                     'logfire.level_num': 17,
+                    'logfire.exception.issue': False,
                 },
                 'events': [
                     {
@@ -312,6 +313,26 @@ def test_set_create_issue_false(exporter: TestExporter, config_kwargs: dict[str,
             }
         ]
     )
+
+
+def test_create_issue_false_does_not_affect_another_exception(exporter: TestExporter, config_kwargs: dict[str, Any]):
+    def exception_callback(helper: ExceptionCallbackHelper) -> None:
+        if isinstance(helper.exception, KeyError):
+            helper.create_issue = False
+
+    config_kwargs['advanced'].exception_callback = exception_callback
+    logfire.configure(**config_kwargs)
+
+    with pytest.raises(ValueError):
+        with logfire.span('foo') as span:
+            span.record_exception(KeyError('ignored'))
+            raise ValueError('test')
+
+    (_pending, exported) = exporter.exported_spans
+    assert exported.attributes
+    # The fingerprint is what creates the issue. It wins over the marker of the first exception.
+    assert exported.attributes[ATTRIBUTES_EXCEPTION_ISSUE_KEY] is False
+    assert ATTRIBUTES_EXCEPTION_FINGERPRINT_KEY in exported.attributes
 
 
 def test_set_fingerprint(exporter: TestExporter, config_kwargs: dict[str, Any]):

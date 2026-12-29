@@ -1,7 +1,7 @@
 from __future__ import annotations
 
+import inspect
 import logging
-import warnings
 from collections.abc import Sequence
 from typing import Any, Never, cast
 from unittest.mock import Mock
@@ -10,21 +10,28 @@ import pytest
 import requests.exceptions
 from dirty_equals import IsPartialDict, IsStr
 from inline_snapshot import snapshot
-from opentelemetry._logs import Logger, LogRecord, SeverityNumber, get_logger, get_logger_provider
 from opentelemetry.context import Context
-from opentelemetry.sdk._logs import LoggingHandler, LogRecordProcessor, ReadableLogRecord, ReadWriteLogRecord
-from opentelemetry.sdk._logs.export import (
-    InMemoryLogRecordExporter,
-    LogRecordExporter,
-    LogRecordExportResult,
-    SimpleLogRecordProcessor,
-)
 from opentelemetry.sdk.resources import Resource
 
 import logfire
 from logfire import VERSION, suppress_instrumentation
 from logfire._internal.exporters.otlp import QuietLogExporter
+from logfire._internal.exporters.wrapper import WrapperLogExporter, WrapperLogProcessor
 from logfire._internal.logs import ProxyLogger
+from logfire._internal.otel_logs import (
+    InMemoryLogRecordExporter,
+    Logger,
+    LogRecord,
+    LogRecordExporter,
+    LogRecordExportResult,
+    LogRecordProcessor,
+    ReadableLogRecord,
+    ReadWriteLogRecord,
+    SeverityNumber,
+    SimpleLogRecordProcessor,
+    get_logger,
+    get_logger_provider,
+)
 from logfire.testing import TestLogExporter
 
 
@@ -175,7 +182,7 @@ def test_quiet_log_exporter(caplog: pytest.LogCaptureFixture):
     class ConnectionErrorExporter(LogRecordExporter):
         shutdown_called = False
 
-        def shutdown(self, **_kwargs: Never) -> None:
+        def shutdown(self, timeout_millis: float = 30_000, **_kwargs: Never) -> None:
             self.shutdown_called = True
 
         def export(self, batch: Sequence[ReadableLogRecord]):
@@ -253,7 +260,7 @@ def test_otel_logging_handler_during_force_flush_does_not_deadlock(config_kwargs
         def on_emit(self, log_record: ReadWriteLogRecord) -> None:
             emitted.append(log_record)
 
-        def shutdown(self, **_kwargs: Never) -> None:
+        def shutdown(self, timeout_millis: float = 30_000, **_kwargs: Never) -> None:
             pass
 
         def force_flush(self, timeout_millis: int = 30_000) -> bool:
@@ -265,10 +272,11 @@ def test_otel_logging_handler_during_force_flush_does_not_deadlock(config_kwargs
     config_kwargs['advanced'].log_record_processors = [ExportFailureProcessor()]
     logfire.configure(**config_kwargs)
 
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore', DeprecationWarning)
-        handler = LoggingHandler(logger_provider=get_logger_provider())
+    class LoggingHandler(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            get_logger(record.name).emit(LogRecord(body=record.getMessage()))
 
+    handler = LoggingHandler()
     logger = logging.getLogger('opentelemetry.exporter.otlp.proto.http._log_exporter')
     propagate = logger.propagate
     logger.addHandler(handler)
@@ -281,3 +289,15 @@ def test_otel_logging_handler_during_force_flush_does_not_deadlock(config_kwargs
     finally:
         logger.removeHandler(handler)
         logger.propagate = propagate
+
+
+def test_log_shutdown_timeout() -> None:
+    exporter = Mock(spec=LogRecordExporter)
+    processor = Mock(spec=LogRecordProcessor)
+    WrapperLogExporter(exporter).shutdown(timeout_millis=123)
+    WrapperLogProcessor(processor).shutdown(timeout_millis=123)
+    for wrapped, base in [(exporter, LogRecordExporter), (processor, LogRecordProcessor)]:
+        if 'timeout_millis' in inspect.signature(base.shutdown).parameters:
+            wrapped.shutdown.assert_called_once_with(timeout_millis=123)
+        else:
+            wrapped.shutdown.assert_called_once_with()

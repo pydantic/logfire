@@ -1,8 +1,7 @@
 from .wrapper import WrapperLogExporter as WrapperLogExporter, WrapperMetricExporter as WrapperMetricExporter, WrapperSpanExporter as WrapperSpanExporter
 from _typeshed import Incomplete
 from collections.abc import Sequence
-from opentelemetry.sdk._logs import ReadableLogRecord as ReadableLogRecord
-from opentelemetry.sdk._logs.export import LogRecordExportResult, LogRecordExporter
+from logfire._internal.otel_logs import LogRecordExportResult as LogRecordExportResult, LogRecordExporter as LogRecordExporter, ReadableLogRecord as ReadableLogRecord
 from opentelemetry.sdk.metrics.export import MetricExportResult, MetricExporter, MetricsData
 from opentelemetry.sdk.trace import ReadableSpan as ReadableSpan
 from opentelemetry.sdk.trace.export import SpanExportResult, SpanExporter

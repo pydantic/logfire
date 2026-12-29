@@ -109,9 +109,7 @@ The cache has these limits:
 
 1. Open [**AI Inference → Gateway → API keys**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/api-keys).
 2. Open the key and edit it.
-3. Set **Response caching** to **Disabled**.
-
-**Default** also means off today. Choose **Disabled** when the key must stay uncached even if the default changes.
+3. Under **Caching**, turn off **Response caching**.
 
 The Gateway stops reading and writing the cache for that key. Entries that the key already stored are no longer served, and they expire within 24 hours.
 

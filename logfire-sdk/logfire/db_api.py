@@ -146,11 +146,21 @@ class Connection:
         self.client = client
         self.client.__enter__()
         self.closed = False
-        if isinstance(min_timestamp, timedelta):
-            min_timestamp = datetime.now(UTC) - min_timestamp
         self.min_timestamp = min_timestamp
         self.max_timestamp = max_timestamp
         self.limit = limit
+
+    @property
+    def min_timestamp(self) -> datetime:
+        """Default lower `start_timestamp` bound. A `timedelta` is subtracted from the time of each query."""
+        min_timestamp = self._min_timestamp
+        if isinstance(min_timestamp, timedelta):
+            return datetime.now(UTC) - min_timestamp
+        return min_timestamp
+
+    @min_timestamp.setter
+    def min_timestamp(self, value: datetime | timedelta) -> None:
+        self._min_timestamp = value
 
     # -- PEP 249 methods ---------------------------------------------------
 
@@ -367,7 +377,8 @@ def connect(
         timeout: HTTP request timeout in seconds.
         min_timestamp: Default lower bound for `start_timestamp` filtering.
             Accepts a `datetime` for an exact bound, a `timedelta` for a
-            relative window (computed as `now - timedelta`). Defaults to 1 day ago.
+            relative window (computed as `now - timedelta` when each query runs).
+            Defaults to 1 day ago.
         max_timestamp: Default upper bound for `start_timestamp` filtering.
         limit: Default row limit per query (max 10,000). When the number of
             returned rows equals the limit a warning is emitted.

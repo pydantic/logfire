@@ -910,10 +910,21 @@ def test_codes_for_methods_with_data_param():
     ]
 
 
-def test_httpx_client_capture_request_form_data(exporter: TestExporter, httpx_family: HTTPXFamilyType):
+@pytest.mark.parametrize(
+    'content_type',
+    [
+        None,
+        'application/x-www-form-urlencoded; charset=utf-8',
+        'APPLICATION/X-WWW-FORM-URLENCODED',
+    ],
+)
+def test_httpx_client_capture_request_form_data(
+    exporter: TestExporter, httpx_family: HTTPXFamilyType, content_type: str | None
+):
     with httpx_family.client() as client:
         logfire.instrument_httpx(client, capture_request_body=True)
-        client.post('https://example.org:8080/foo', data={'form': 'values'})
+        headers = {'Content-Type': content_type} if content_type else {}
+        client.post('https://example.org:8080/foo', data={'form': 'values'}, headers=headers)
 
     assert without_metrics(exporter.exported_spans_as_dict(parse_json_attributes=True)) == snapshot(
         [

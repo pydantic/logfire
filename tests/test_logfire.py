@@ -62,9 +62,10 @@ def test_log_methods_without_kwargs(method: str):
     assert warning.filename.endswith('test_logfire.py')
     assert str(warning.message) == snapshot("""\
 
-    Ensure you are either:
-      (1) passing an f-string directly, with inspect_arguments enabled and working, or
-      (2) passing a literal `str.format`-style template, not a preformatted string.
+    Pass a supported message template:
+      (1) a t-string on Python 3.14 or later,
+      (2) an f-string passed directly with inspect_arguments enabled and working, or
+      (3) a literal `str.format`-style template, not a preformatted string.
     See https://pydantic.dev/docs/logfire/instrument/python/add-manual-tracing/#messages-and-span-names.
     The problem was: The field {foo} is not defined.\
 """)
@@ -492,7 +493,8 @@ def test_span_missing_template_field() -> None:
 
 def test_non_string_message_is_literal_and_otlp_encodable(exporter: TestExporter) -> None:
     message: Any = ObjectProxy('literal {value}')
-    with pytest.warns(FormattingFailedWarning):
+    expected = 't-string or string' if sys.version_info >= (3, 14) else 'string'
+    with pytest.warns(FormattingFailedWarning, match=f'The message template must be a {expected},'):
         logfire.info(message, value='must not interpolate')
 
     encoded = encode_spans(exporter.exported_spans)
@@ -3025,7 +3027,7 @@ def test_readable_span_signature():
     # i.e. if this test fails it means that the OTEL SDK has been updated
     # and places in our code constructing ReadableSpans needs to be updated to add the new arguments.
     signature = inspect.signature(ReadableSpan.__init__)
-    assert set(signature.parameters.keys()) == {
+    expected = {
         'self',
         'name',
         'context',
@@ -3046,6 +3048,15 @@ def test_readable_span_signature():
         # it'll still make it in the final span.
         'instrumentation_info',
     }
+    if hasattr(ReadableSpan, '_type'):  # OpenTelemetry >= 1.46
+        expected.add('_type')
+    assert set(signature.parameters) == expected
+
+
+@pytest.mark.skipif('_type' not in inspect.signature(ReadableSpan).parameters, reason='OpenTelemetry < 1.46')
+def test_preserve_otel_span_type(exporter: TestExporter) -> None:
+    get_tracer(__name__).start_span('request', _type='http.server').end()
+    assert [getattr(span, '_type') for span in exporter.exported_spans] == ['http.server', 'http.server']
 
 
 def test_tags(exporter: TestExporter) -> None:
@@ -4572,6 +4583,21 @@ def test_http_spans_stable_semconv(exporter: TestExporter):
             ('GET', "GET /old ? b='2'", True),
         ]
     )
+
+
+def test_http_span_blank_query_params(exporter: TestExporter):
+    """Query params with blank values should still be shown in the span message."""
+    tracer = get_tracer(__name__)
+    span = tracer.start_span(
+        'GET',
+        kind=SpanKind.SERVER,
+        attributes={'http.request.method': 'GET', 'url.path': '/items/1', 'url.query': 'flag&foo='},
+    )
+    span.set_attribute('http.route', '/items/{item_id}')
+    span.update_name('GET /items/{item_id}')
+    span.end()
+
+    assert exporter.exported_spans_as_dict()[0]['attributes']['logfire.msg'] == "GET /items/1 ? foo='' & flag=''"
 
 
 _ns_currnet_ts = 0

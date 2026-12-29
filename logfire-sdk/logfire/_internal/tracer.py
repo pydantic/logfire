@@ -30,6 +30,7 @@ from opentelemetry.util import types as otel_types
 
 from .constants import (
     ATTRIBUTES_EXCEPTION_FINGERPRINT_KEY,
+    ATTRIBUTES_EXCEPTION_ISSUE_KEY,
     ATTRIBUTES_MESSAGE_KEY,
     ATTRIBUTES_MESSAGE_TEMPLATE_KEY,
     ATTRIBUTES_PENDING_SPAN_REAL_PARENT_KEY,
@@ -338,6 +339,7 @@ class _ProxyTracer(Tracer):
         start_time: int | None = None,
         record_exception: bool = True,
         set_status_on_exception: bool = True,
+        **kwargs: Any,
     ) -> _LogfireWrappedSpan:
         config = self.provider.config
         ns_timestamp_generator = config.advanced.ns_timestamp_generator
@@ -367,7 +369,7 @@ class _ProxyTracer(Tracer):
         attributes.setdefault(ATTRIBUTES_MESSAGE_KEY, name)
 
         span = self.tracer.start_span(
-            name, context, kind, attributes, links, start_time, record_exception, set_status_on_exception
+            name, context, kind, attributes, links, start_time, record_exception, set_status_on_exception, **kwargs
         )
         if not should_sample(span.get_span_context(), attributes):  # pragma: no cover
             span = trace_api.NonRecordingSpan(
@@ -456,6 +458,7 @@ class PendingSpanProcessor(SpanProcessor):
             ),
         }
         start_and_end_time = span.start_time
+        span_type = getattr(span, '_type', None)  # OpenTelemetry >= 1.46
         pending_span = ReadableSpan(
             name=span.name,
             context=span_context,
@@ -469,6 +472,7 @@ class PendingSpanProcessor(SpanProcessor):
             start_time=start_and_end_time,
             end_time=start_and_end_time,
             instrumentation_scope=span.instrumentation_scope,
+            **({'_type': span_type} if span_type else {}),
         )
         self.processor.on_end(pending_span)
 
@@ -543,7 +547,10 @@ def record_exception(
         span.set_attribute(ATTRIBUTES_VALIDATION_ERROR_KEY, err_json)
         attributes[ATTRIBUTES_VALIDATION_ERROR_KEY] = err_json
 
-    if helper.create_issue:
+    if helper._create_issue is False:  # pyright: ignore[reportPrivateUsage]
+        # The backend can fingerprint exceptions itself, so tell it that the callback chose no issue.
+        span.set_attribute(ATTRIBUTES_EXCEPTION_ISSUE_KEY, False)
+    elif helper.create_issue:
         fingerprint = sha256_string(helper.issue_fingerprint_source)
         if attributes.get('recorded_by_logfire_fastapi'):
             # Put the fingerprint in the event instead of the span.

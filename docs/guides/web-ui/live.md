@@ -10,51 +10,53 @@ The live view is useful for watching what's going on within your application in 
 
 ## SQL search pane
 
-To search the live view, click `Search your spans` (keyboard shortcut `/`), this opens the search pane:
+To search the live view, click **Search & filter with SQL…** (keyboard shortcut `/`) to open the search pane:
 
 ![Search box](../../images/guide/live-view-search.png)
 
 ### SQL Search
 
 For confident SQL users, write your queries directly here. For devs who want a bit of help,
-you can [generate a SQL query from a natural-language prompt](#ask-in-language-get-sql) instead.
-You can also review the fields available and populate your SQL automatically using the `Reference` list, see more on this below.
+you can [describe what you want in your own words](#ask-in-language-get-sql) instead.
+You can also start from a ready-made filter in the **Quick** tab or the **Examples** list, see more on this below.
 
 **WHERE clause**
-As the greyed out `SELECT * FROM RECORDS WHERE` implies, you're searching inside the `WHERE` clause of a SQL query.
-It has auto-complete & schema hints, so try typing something to get a reminder. To run your query click `Run` or
+You're searching inside the `WHERE` clause of a SQL query on the `records` table.
+It has auto-complete & schema hints, so try typing something to get a reminder. The query runs shortly after you stop typing. To run it immediately, click **Run query** or use the
 keyboard shortcut `cmd+enter` (or `ctrl+enter` on Windows/Linux).
 
 Note: you can run more complex queries in [SQL Workbench](explore.md).
 
 The records table fields are documented in the [SQL reference](../../reference/sql.md).
 
-You can search for any of them in the `Reference` list:
+To filter on a common field without typing it, select a pill under **Add filter…** below the editor:
 
 ![Search box reference](../../images/guide/live-view-reference.png)
 
-If you're not sure where to start, scroll down to the `Start here` for beginner-friendly suggestions.
+If you're not sure where to start, select **Examples** for ready-made queries.
 
 ![Search box start here](../../images/guide/live-view-start-here.png)
 
 ### Ask in Language, Get SQL
 
-Write your question in your native language, and the model will convert that question to a SQL query.
+When your organization has turned on **Proactive AI enabled** in its settings, type what you want in the query editor, in your own words, and Logfire suggests the SQL as you type. Press `Tab` to accept a suggestion, or `Escape` to dismiss it.
 
 ![Search box natural language](../../images/guide/live-view-natural-language.png)
 
-This is useful if you're not confident with SQL and/or can't quite remember how to format more complicated clauses. You have the option to create a completely new query with `Get new SQL`, or (if you have some SQL already) modify the existing query with `Modify existing SQL`.
+This is useful if you're not confident with SQL and/or can't quite remember how to format more complicated clauses. If you have some SQL already, select **Suggest an update** and describe the change you want, or select **Explain query** for a summary of what the query does. These options appear when AI features are enabled for your organization.
 
 Under the hood this feature uses an LLM running with [Pydantic AI](https://github.com/pydantic/pydantic-ai).
 
-### Reference
+### Quick, Recent, and Saved
 
-Reference: A list of pre-populated query clauses. Clicking any of the clauses will populate the SQL editor, and (where applicable) you can choose a value from the autopopulated dropdown.
+Three tabs below the editor help you build and reuse queries:
 
-This list gives you a powerful way to rapidly generate the query you need, while simultaneously
-learning more about all the ways you can search your data. Clicking multiple clauses will add them
-to your query with a SQL `AND` statement. If you'd like something other than an `AND` statement, you
-can replace this with alternative SQL operators like `OR`, or `NOT`.
+- **Quick**: suggested filters based on the records in view. Clicking one adds it to the SQL editor.
+- **Recent**: the queries you ran recently.
+- **Saved**: your [saved searches](saved-searches.md).
+
+Clicking several filters adds them to your query with a SQL `AND`. If you'd like something other than an `AND`, you
+can replace it with alternative SQL operators like `OR`, or `NOT`.
 
 ## Details panel closed
 
@@ -71,7 +73,7 @@ This is what you'll see when you come to the live view of a project with some da
 
 3. **Timeline:** This shows a histogram of the counts of spans matching your query over time. The blue-highlighted section corresponds to the time range currently visible in the scrollable list of traces below. You can click at points on this line to move to viewing logs from that point in time.
 
-4. **Status label:** This should show "Connected" if your query is successful and you are receiving live data. If you have a syntax error in your query or run into other issues, you should see details about the problem here.
+4. **Status label:** This shows **Live** while you are receiving live data, and **Paused** when you pause the live tail. Other states include **Connecting**, **Reconnecting**, **Disconnected**, and **Error**. If you have a syntax error in your query, the search button shows **Search error**.
 
 5. **Level, Service, scope, and tags visibility filters:** Here you can control whether certain spans are displayed based on their level, service, scope, or tags. Important note: this only filters data **currently on the screen**.
 
@@ -110,8 +112,8 @@ When a span looks slow or failed, find out whether only this request had the pro
 The panel covers the time range of the Live View and shows:
 
 - **Requests, Error rate, Latency p50, and Latency p95** for the service, each with a trend line. p50 is the median latency. p95 is the latency that 95% of requests stay under. A dashed line on each trend marks when this span ran.
-- **Error traces** and **Slow traces (≥ p95)**. These links filter Live View to the failed spans or the slowest spans of the service.
-- **Top operations**: the operations of the service, sorted by **Most calls**, **Failing**, or **Slowest**. The operation of this span has a highlight. Each row has links to an example span and to the slowest span or the latest error.
+- Links to the traces behind the numbers. Select the **Error rate** value to filter Live View to the failed spans of the service, or the **Latency p95** value to filter to its slowest spans.
+- **Top operations**: the operations of the service, sorted by **Calls**, **Error rate**, or **p95**. The operation of this span has a highlight. Each row has links to an example span and to the slowest span or the latest error.
 - **Open service**. This link opens the service on the [Services](services.md) page.
 
 Click the service name to collapse the panel to one line with its request count, error rate, and p95 latency. Logfire remembers your choice in this browser.

@@ -4,9 +4,7 @@ from ..maybe_rich import ConsoleColorsValues as ConsoleColorsValues, ConsoleWrit
 from ..utils import truncate_string as truncate_string
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from opentelemetry._logs import LogRecord
-from opentelemetry.sdk._logs import ReadableLogRecord as ReadableLogRecord
-from opentelemetry.sdk._logs.export import LogRecordExportResult, LogRecordExporter
+from logfire._internal.otel_logs import LogRecord as LogRecord, LogRecordExportResult as LogRecordExportResult, LogRecordExporter as LogRecordExporter, ReadableLogRecord as ReadableLogRecord
 from opentelemetry.sdk.trace import Event, ReadableSpan
 from opentelemetry.sdk.trace.export import SpanExportResult, SpanExporter
 from typing import Never, TextIO
@@ -69,4 +67,4 @@ class ConsoleLogExporter(LogRecordExporter):
     span_exporter: SimpleConsoleSpanExporter
     def export(self, batch: Sequence[ReadableLogRecord]) -> LogRecordExportResult: ...
     def force_flush(self, timeout_millis: int = 10000) -> bool: ...
-    def shutdown(self, **_kwargs: Never) -> None: ...
+    def shutdown(self, timeout_millis: float = 30000, **_kwargs: Never) -> None: ...

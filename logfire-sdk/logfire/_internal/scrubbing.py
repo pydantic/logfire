@@ -9,11 +9,11 @@ from dataclasses import dataclass
 from typing import Any, TypedDict, cast
 
 import typing_extensions
-from opentelemetry._logs import LogRecord
 from opentelemetry.attributes import BoundedAttributes
 from opentelemetry.sdk.trace import Event
 from opentelemetry.trace import Link, Status
 
+from logfire._internal.otel_logs import LogRecord
 from logfire.types import StringValue
 
 from .constants import (

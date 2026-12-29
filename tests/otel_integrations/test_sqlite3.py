@@ -3,6 +3,7 @@ import sqlite3
 from unittest import mock
 
 import pytest
+from dirty_equals import IsFloat, IsPartialDict
 from inline_snapshot import snapshot
 from opentelemetry.instrumentation.sqlite3 import SQLite3Instrumentor
 
@@ -48,6 +49,9 @@ def test_sqlite3_instrumentation(exporter: TestExporter):
                         'logfire.msg': 'DROP TABLE IF EXISTS test',
                         'db.system': 'sqlite',
                         'db.statement': 'DROP TABLE IF EXISTS test',
+                        'logfire.metrics': {
+                            'db.client.operation.duration': IsPartialDict(total=IsFloat()),
+                        },
                     },
                 },
                 {
@@ -61,6 +65,9 @@ def test_sqlite3_instrumentation(exporter: TestExporter):
                         'logfire.msg': 'CREATE TABLE test (id INT PRIMARY KEY, name VARCHAR(255))',
                         'db.system': 'sqlite',
                         'db.statement': 'CREATE TABLE test (id INT PRIMARY KEY, name VARCHAR(255))',
+                        'logfire.metrics': {
+                            'db.client.operation.duration': IsPartialDict(total=IsFloat()),
+                        },
                     },
                 },
                 {
@@ -74,6 +81,10 @@ def test_sqlite3_instrumentation(exporter: TestExporter):
                         'logfire.msg': 'INSERT INTO test (id, name) VALUES (1, "test")',
                         'db.system': 'sqlite',
                         'db.statement': 'INSERT INTO test (id, name) VALUES (1, "test")',
+                        'logfire.metrics': {
+                            'db.client.operation.duration': IsPartialDict(total=IsFloat()),
+                            'db.client.response.returned_rows': IsPartialDict(total=1),
+                        },
                     },
                 },
                 {
@@ -87,6 +98,9 @@ def test_sqlite3_instrumentation(exporter: TestExporter):
                         'logfire.msg': 'SELECT * FROM test',
                         'db.system': 'sqlite',
                         'db.statement': 'SELECT * FROM test',
+                        'logfire.metrics': {
+                            'db.client.operation.duration': IsPartialDict(total=IsFloat()),
+                        },
                     },
                 },
             ]
@@ -120,6 +134,10 @@ def test_instrument_sqlite3_connection(exporter: TestExporter):
                         'logfire.msg': 'INSERT INTO test (id, name) VALUES (1, "test")',
                         'db.system': 'sqlite',
                         'db.statement': 'INSERT INTO test (id, name) VALUES (1, "test")',
+                        'logfire.metrics': {
+                            'db.client.operation.duration': IsPartialDict(total=IsFloat()),
+                            'db.client.response.returned_rows': IsPartialDict(total=1),
+                        },
                     },
                 },
                 {
@@ -133,6 +151,9 @@ def test_instrument_sqlite3_connection(exporter: TestExporter):
                         'logfire.msg': 'SELECT * FROM test',
                         'db.system': 'sqlite',
                         'db.statement': 'SELECT * FROM test',
+                        'logfire.metrics': {
+                            'db.client.operation.duration': IsPartialDict(total=IsFloat()),
+                        },
                     },
                 },
             ]

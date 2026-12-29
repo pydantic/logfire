@@ -6,7 +6,7 @@ description: "Let a Pydantic AI agent call its tools from Python scripts that ru
 # Use Agent Sandboxes with Pydantic AI
 
 !!! info "Beta"
-    Agent Sandboxes is in beta on Logfire Cloud. If you do not see **Agent Sandboxes** in your project, see
+    Agent Sandboxes is in beta on Logfire Cloud. If your project shows **Enable Agent Sandboxes**, see
     [Enable Agent Sandboxes](python.md#enable-agent-sandboxes).
 
 Let a [Pydantic AI](https://pydantic.dev/docs/ai/overview/) agent answer a question with one Python script instead of many tool calls.

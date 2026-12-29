@@ -14,7 +14,7 @@ Each application has its own **SDK policy**, edited directly inside the applicat
 
 ## Before you start
 
-- Your application sends data to Logfire with a [write token](../../../how-to-guides/create-write-tokens.md) (the credential your deployed app uses to send data to a Logfire project) from **Project settings → Write tokens**. If it does not send telemetry yet, you can create a write token and copy its export variables during setup under **Set up telemetry to Logfire**. Fleet manages SDK settings; it does not replace your write token.
+- Your application sends data to Logfire with a [write token](../../../how-to-guides/create-write-tokens.md) (the credential your deployed app uses to send data to a Logfire project) from **Project settings → Security & access → Write tokens**. If it does not send telemetry yet, you can create a write token and copy its export variables during setup under **Set up telemetry to Logfire**. Fleet manages SDK settings; it does not replace your write token.
 - You can add a Fleet package to the application, as shown below for each language.
 
 ## Connect an application
@@ -101,7 +101,7 @@ Install the Fleet package for your language. Under **Application setup summary**
     node --import @pydantic/logfire-fleet-otel/register app.js
     ```
 
-    **Set up in code instead?** If your application starts its own `NodeSDK`, or the Logfire SDK (`@pydantic/logfire-node`), keep that setup and call `manage()` after it, in place of `--import`. Start the application as usual (`node app.js`):
+    **Set up in code instead?** If your application starts its own `NodeSDK`, keep that setup and call `manage()` after it, in place of `--import`. Start the application as usual (`node app.js`):
 
     ```js
     import { manage } from '@pydantic/logfire-fleet-otel'
@@ -112,7 +112,9 @@ Install the Fleet package for your language. Under **Application setup summary**
     // On shutdown, await fleet.shutdown() before sdk.shutdown().
     ```
 
-    With the Logfire SDK, call `manage()` right after `logfire.configure()`, and on shutdown await `fleet.shutdown()` before `logfire.shutdown()`. See [In code](#in-code) for what changes.
+    See [In code](#in-code) for what changes.
+
+    With the Logfire SDK (`@pydantic/logfire-node` 0.22.0 or later), choose **Node.js • Logfire SDK** in setup. Install `@pydantic/logfire-fleet-otel`, then add `fleet: true` to your `logfire.configure()` call in place of `--import` and `manage()`. Setting `LOGFIRE_FLEET=true` in the environment does the same without a code change.
 
 === "Java"
 

@@ -44,6 +44,13 @@ SELECT apple, banana, carrot, durian, egg, fig FROM table
     )
 
 
+def test_single_newlines_and_tabs():
+    q = "SELECT id, name, email\nFROM users\nWHERE created_at > '2024-01-01'\tAND deleted_at IS NULL\nLIMIT 10"
+    assert message_from_db_statement({'db.statement': q}, None, 'x') == snapshot(
+        'SELECT id, name, email FROM users WHERE … LIMIT 10'
+    )
+
+
 def attrs(q: str):
     return {'db.statement': q, 'db.system': 'postgresql'}
 

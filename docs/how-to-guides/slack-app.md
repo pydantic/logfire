@@ -7,6 +7,9 @@ description: "Connect a Slack workspace to Logfire once, then send alerts and is
 
 The Logfire Slack app brings your observability notifications into Slack. Install it into your workspace once, connect it to your Logfire organization, and then send alerts and issues to an eligible channel by picking it from a list.
 
+!!! note "Requires the Team plan or above"
+    On Logfire Cloud, the Personal plan cannot add this channel type. See [Notification channels for each plan](../guides/web-ui/alerts.md#notification-channels-for-each-plan).
+
 ## What the app does in Slack
 
 - **Posts notifications** to the channels you choose: a firing alert or a new issue, rendered as a Slack message with a link back to Logfire.
@@ -50,7 +53,7 @@ Connections are organization-level: one workspace install serves every project i
 
 ## 1. Connect the workspace
 
-1. Open your organization's **Settings**, then **Connections** under **Developer**.
+1. Open **Org settings**, then select **Connections**.
 2. Find the **Slack** row and click **Connect**.
 3. Slack asks which workspace to install into and lists the permissions the app requests. Approve it.
 
@@ -91,6 +94,8 @@ Select the channel anywhere Logfire sends notifications:
 
 One channel can serve many alerts, and one alert can notify several channels.
 
+To notify a specific person when an alert fires, see [Mention people in Slack](../guides/web-ui/alerts.md#mention-people-in-slack).
+
 ## Troubleshooting
 
 **The channel I want is not in the list.** The app is not in it. Run `/invite @Logfire` in Slack, then reopen the list.
@@ -105,7 +110,7 @@ One channel can serve many alerts, and one alert can notify several channels.
 
 ## Removing access
 
-- **Disconnect in Logfire** (**Settings** → **Connections**) to revoke the grant. Channels using that workspace stop delivering.
+- **Disconnect in Logfire** (**Org settings** → **Connections**) to revoke the grant. Channels using that workspace stop delivering.
 - **Uninstall in Slack** to do the same from the other side. Logfire marks the install revoked and its channels stop working until you connect again.
 
 A Slack install belongs to the workspace, so if several Logfire organizations connected the same workspace, revoking affects all of them. Reconnecting is a fresh install rather than a repair: the old grant is gone.

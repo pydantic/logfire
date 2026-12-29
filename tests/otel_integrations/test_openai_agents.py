@@ -2915,6 +2915,37 @@ def test_response_span_gateway_cost() -> None:
     assert attributes['operation.cost'] == 0.5
 
 
+def test_response_span_usage_without_response() -> None:
+    """With `trace_include_sensitive_data=False`, the Agents SDK sets `usage` on the span data but not `response`."""
+    span_data = ResponseSpanData(
+        usage={
+            'requests': 1,
+            'input_tokens': 11,
+            'output_tokens': 8,
+            'total_tokens': 19,
+            'input_tokens_details': {'cached_tokens': 3, 'cache_write_tokens': 0},
+            'output_tokens_details': {'reasoning_tokens': 5},
+        }
+    )
+    attributes = openai_agents.attributes_from_span_data(span_data, 'Responses API')
+    assert attributes['gen_ai.operation.name'] == 'chat'
+    assert {k: v for k, v in attributes.items() if k.startswith('gen_ai.usage.')} == snapshot(
+        {
+            'gen_ai.usage.input_tokens': 11,
+            'gen_ai.usage.output_tokens': 8,
+            'gen_ai.usage.cache_read.input_tokens': 3,
+            'gen_ai.usage.reasoning.output_tokens': 5,
+        }
+    )
+
+
+def test_response_span_zero_usage_without_response() -> None:
+    span_data = ResponseSpanData(usage={'requests': 0, 'input_tokens': 0, 'output_tokens': 0, 'total_tokens': 0})
+    attributes = openai_agents.attributes_from_span_data(span_data, 'Responses API')
+    assert attributes['gen_ai.operation.name'] == 'chat'
+    assert not [k for k in attributes if k.startswith('gen_ai.usage.')]
+
+
 def test_generation_span_operation_name_and_cache_read_tokens() -> None:
     attributes = openai_agents.attributes_from_span_data(
         GenerationSpanData(
@@ -2959,6 +2990,35 @@ def test_openai_generation_span_provider() -> None:
         )
         assert attributes['gen_ai.system'] == 'openai'
         assert attributes['gen_ai.provider.name'] == 'openai'
+
+
+def test_generation_span_request_parameters() -> None:
+    attributes = openai_agents.attributes_from_span_data(
+        GenerationSpanData(
+            model='gpt-4o',
+            model_config={
+                'temperature': 0.2,
+                'top_p': 0.9,
+                'max_tokens': 100,
+                'frequency_penalty': 0,
+                'presence_penalty': 0.5,
+            },
+        ),
+        'Chat completion',
+    )
+    assert attributes['gen_ai.request.temperature'] == 0.2
+    assert attributes['gen_ai.request.top_p'] == 0.9
+    assert attributes['gen_ai.request.max_tokens'] == 100
+    assert attributes['gen_ai.request.frequency_penalty'] == 0
+    assert attributes['gen_ai.request.presence_penalty'] == 0.5
+
+
+def test_generation_span_request_parameters_absent() -> None:
+    for model_config in (None, {'temperature': None, 'top_p': None}):
+        attributes = openai_agents.attributes_from_span_data(
+            GenerationSpanData(model='gpt-4o', model_config=model_config), 'Chat completion'
+        )
+        assert not [key for key in attributes if key.startswith('gen_ai.request.') and key != 'gen_ai.request.model']
 
 
 def test_generation_span_zero_cached_tokens_omitted() -> None:

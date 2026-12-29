@@ -7,7 +7,6 @@ import inline_snapshot.extra
 import pytest
 from inline_snapshot import snapshot
 from opentelemetry.context import Context
-from opentelemetry.sdk._logs.export import SimpleLogRecordProcessor
 from opentelemetry.sdk.trace import ReadableSpan, Span, SpanProcessor, TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.sampling import ALWAYS_OFF, ALWAYS_ON, Sampler, SamplingResult
@@ -15,6 +14,7 @@ from opentelemetry.sdk.trace.sampling import ALWAYS_OFF, ALWAYS_ON, Sampler, Sam
 import logfire
 from logfire._internal.constants import LEVEL_NUMBERS
 from logfire._internal.exporters.test import TestLogExporter
+from logfire._internal.otel_logs import SimpleLogRecordProcessor
 from logfire.sampling import SpanLevel, TailSamplingSpanInfo
 from logfire.sampling._tail_sampling import TailSamplingProcessor
 from logfire.testing import SeededRandomIdGenerator, TestExporter, TimeGenerator

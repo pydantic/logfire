@@ -8,18 +8,19 @@ import builtins
 import json
 import sys
 import warnings
+from collections import deque
 from dataclasses import dataclass
-from datetime import UTC, datetime
-from typing import Any, cast
+from datetime import UTC, datetime, timedelta
+from typing import Annotated, Any, NamedTuple, cast
 from uuid import UUID
 
 import httpx
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, PlainSerializer
 
 try:
     from pydantic_evals import Case, Dataset
-    from pydantic_evals.evaluators import Evaluator, EvaluatorContext
+    from pydantic_evals.evaluators import Evaluator, EvaluatorContext, MaxDuration
 except Exception:
     pytest.skip('pydantic_evals not compatible with this environment', allow_module_level=True)
 
@@ -181,6 +182,14 @@ class TestTypeToSchema:
 
 
 class TestSerializeValue:
+    def test_nested_named_tuple(self):
+        class Credentials(NamedTuple):
+            token: Annotated[str, PlainSerializer(lambda _: '***', return_type=str)]
+
+        record = Credentials('private')
+        for container in ((record,), {record}, frozenset([record]), deque([record])):
+            assert _serialize_value({'credentials': container}) == {'credentials': [['***']]}
+
     def test_none_returns_none(self):
         assert _serialize_value(None) is None
 
@@ -251,6 +260,21 @@ class TestSerializeEvaluators:
 
         result = _serialize_evaluators([FallbackEval()])
         assert result == [{'name': 'FallbackEval', 'arguments': {'score': 1.0}}]
+
+    def test_dataclass_evaluator_with_non_json_fields(self):
+        result = _serialize_evaluators([MaxDuration(seconds=timedelta(seconds=5))])
+        assert result == [{'name': 'MaxDuration', 'arguments': {'seconds': 'PT5S'}}]
+        assert json.loads(json.dumps(result)) == result
+
+    def test_pydantic_model_evaluator_with_non_json_fields(self):
+        class TimedEvaluator(BaseModel):
+            max_wait: timedelta
+            ref_id: UUID
+
+        ref_id = UUID('12345678-1234-5678-1234-567812345678')
+        result = _serialize_evaluators([TimedEvaluator(max_wait=timedelta(seconds=3), ref_id=ref_id)])
+        assert result == [{'name': 'TimedEvaluator', 'arguments': {'max_wait': 'PT3S', 'ref_id': str(ref_id)}}]
+        assert json.loads(json.dumps(result)) == result
 
 
 class TestSerializeCase:
@@ -414,6 +438,10 @@ class TestValidateDatasetName:
             _validate_dataset_name('has spaces')
         with pytest.raises(ValueError, match='Invalid dataset name'):
             _validate_dataset_name('special/chars')
+
+    def test_invalid_name_with_trailing_newline(self):
+        with pytest.raises(ValueError, match='Invalid dataset name'):
+            _validate_dataset_name('my-dataset\n')
 
 
 class TestPushDatasetHelpers:
@@ -656,6 +684,24 @@ class TestLogfireAPIClient:
         assert 'input_schema' in body
         assert 'output_schema' in body
         assert 'metadata_schema' in body
+
+    def test_create_dataset_with_timedelta_evaluator(self):
+        requests_seen: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            requests_seen.append(request)
+            return httpx.Response(200, json=FAKE_DATASET)
+
+        client = LogfireAPIClient(
+            client=httpx.Client(transport=httpx.MockTransport(handler), base_url='https://test.logfire.dev')
+        )
+        result = client.create_dataset(
+            name='test-dataset',
+            evaluators=[MaxDuration(seconds=timedelta(seconds=5))],
+        )
+        assert result == EXPECTED_DATASET
+        body = json.loads(requests_seen[0].content)
+        assert body['evaluators'] == [{'name': 'MaxDuration', 'arguments': {'seconds': 'PT5S'}}]
 
     def test_update_dataset_minimal(self):
         """When no params change, only empty data is sent."""
@@ -1623,6 +1669,12 @@ class CustomDict(dict[str, Any]):
     pass
 
 
+@dataclass
+class PrivateInput:
+    label: Annotated[str, PlainSerializer(str.upper, return_type=str)]
+    secret: Annotated[str, Field(exclude=True)]
+
+
 @pytest.mark.anyio
 @pytest.mark.parametrize('mapping_type', [dict, CustomDict])
 @pytest.mark.parametrize('field_name', ['inputs', 'expected_output', 'metadata'])
@@ -1663,3 +1715,85 @@ async def test_add_cases_serializes_nested_dictionary_values(
     assert getattr(case, field_name) == value
     assert isinstance(value['nested'][0]['timestamp'], datetime)
     assert isinstance(value['nested'][0]['id'], UUID)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('field_name', ['inputs', 'expected_output', 'metadata'])
+@pytest.mark.parametrize('use_async', [False, True], ids=['sync', 'async'])
+async def test_add_cases_serializes_nested_dictionary_values_in_dict_cases(field_name: str, use_async: bool) -> None:
+    class CaseName(str):
+        pass
+
+    value = {'nested': {'timestamp': datetime(2026, 1, 2, 3, 4, tzinfo=UTC), 'id': UUID(FAKE_CASE['id'])}}
+    case: dict[str, Any] = {'name': CaseName('example'), 'inputs': {'question': 'hello'}, field_name: value}
+    private = PrivateInput('hello', 'private')
+    typed_case = CustomDict({'inputs': private, field_name: private})
+    requests: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == 'POST'
+        assert request.url.path == '/v1/datasets/test-dataset/import/'
+        requests.append(json.loads(request.content))
+        return httpx.Response(200, json=[FAKE_CASE, FAKE_CASE])
+
+    transport = httpx.MockTransport(handler)
+    if use_async:
+        async with AsyncLogfireAPIClient(
+            client=httpx.AsyncClient(transport=transport, base_url='https://test.logfire.dev')
+        ) as async_client:
+            results = await async_client.add_cases('test-dataset', [case, typed_case])
+    else:
+        with LogfireAPIClient(
+            client=httpx.Client(transport=transport, base_url='https://test.logfire.dev')
+        ) as sync_client:
+            results = sync_client.add_cases('test-dataset', [case, typed_case])
+
+    assert results == [EXPECTED_CASE, EXPECTED_CASE]
+    assert len(requests) == 1
+    assert requests[0]['cases'][0]['name'] == 'example'
+    assert requests[0]['cases'][1][field_name] == {'label': 'HELLO'}
+    assert requests[0]['cases'][0][field_name] == {
+        'nested': {'timestamp': '2026-01-02T03:04:00Z', 'id': FAKE_CASE['id']}
+    }
+    assert case[field_name] is value
+    assert isinstance(value['nested']['timestamp'], datetime)
+    assert isinstance(value['nested']['id'], UUID)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('use_async', [False, True], ids=['sync', 'async'])
+async def test_update_case_serializes_nested_dictionary_values(use_async: bool) -> None:
+    def make_value() -> dict[str, Any]:
+        return CustomDict(
+            nested={'timestamp': datetime(2026, 1, 2, 3, 4, tzinfo=UTC), 'id': UUID(FAKE_CASE['id'])},
+            items=[PrivateInput('hello', 'private')],
+        )
+
+    fields: dict[str, Any] = {name: make_value() for name in ('inputs', 'expected_output', 'metadata')}
+    requests: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.method == 'PATCH'
+        assert request.url.path == '/v1/datasets/test-dataset/cases/case-456/'
+        requests.append(json.loads(request.content))
+        return httpx.Response(200, json=FAKE_CASE)
+
+    transport = httpx.MockTransport(handler)
+    if use_async:
+        async with AsyncLogfireAPIClient(
+            client=httpx.AsyncClient(transport=transport, base_url='https://test.logfire.dev')
+        ) as async_client:
+            result = await async_client.update_case('test-dataset', 'case-456', **fields)
+    else:
+        with LogfireAPIClient(
+            client=httpx.Client(transport=transport, base_url='https://test.logfire.dev')
+        ) as sync_client:
+            result = sync_client.update_case('test-dataset', 'case-456', **fields)
+
+    assert result == EXPECTED_CASE
+    assert len(requests) == 1
+    expected = {'nested': {'timestamp': '2026-01-02T03:04:00Z', 'id': FAKE_CASE['id']}, 'items': [{'label': 'HELLO'}]}
+    for name, value in fields.items():
+        assert requests[0][name] == expected
+        assert isinstance(value['nested']['timestamp'], datetime)
+        assert isinstance(value['nested']['id'], UUID)

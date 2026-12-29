@@ -31,6 +31,7 @@ from ..db_statement_summary import message_from_db_statement
 from ..integrations.llm_providers.semconv import (
     CACHE_CREATION_INPUT_TOKENS,
     CACHE_READ_INPUT_TOKENS,
+    OPERATION_NAME,
     PROVIDER_NAME,
     RESPONSE_FINISH_REASONS,
 )
@@ -358,7 +359,7 @@ def _tweak_http_spans(span: ReadableSpanDict):
     # 4. The target doesn't already end with the query string
     #       (`http.target` is supposed to include it according to the spec, but the OTEL libraries don't include it)
     if target and isinstance(target, str) and message.endswith(target) and isinstance(query_string, str):
-        query_params = parse_qs(query_string)
+        query_params = parse_qs(query_string, keep_blank_values=True)
         if query_params and not target.endswith(query_string):
             pairs = [(k, v) for k, vs in query_params.items() for v in vs]
             # Put shorter query params first so that they'll be visible in the UI even if the whole message isn't.
@@ -666,10 +667,20 @@ def _transform_google_genai_span(span: ReadableSpanDict):
     )
 
 
+_LITELLM_OPERATION_NAMES = {
+    'completion': 'chat',
+    'completion_with_retries': 'chat',
+}
+
+
 def _transform_litellm_span(span: ReadableSpanDict):
     scope = span['instrumentation_scope']
     if not (scope and scope.name == 'openinference.instrumentation.litellm'):
         return
+
+    operation_name = _LITELLM_OPERATION_NAMES.get(span['name'])
+    if operation_name:
+        span['attributes'] = {**span['attributes'], OPERATION_NAME: operation_name}
 
     attributes = span['attributes']
     try:
@@ -689,7 +700,7 @@ def _transform_litellm_span(span: ReadableSpanDict):
                 new_attrs['gen_ai.response.model'] = parsed_output_value['model']
 
         new_attrs['response_data'] = json.dumps({'message': message})
-    except Exception:  # pragma: no cover
+    except Exception:
         return
 
     request_model = cast('str | None', attributes.get('llm.model_name'))

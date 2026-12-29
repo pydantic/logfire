@@ -7,8 +7,9 @@ from typing import Any, cast
 
 from opentelemetry import baggage, context
 from opentelemetry.attributes import BoundedAttributes
-from opentelemetry.sdk._logs import ReadWriteLogRecord
 from opentelemetry.sdk.trace import Span, SpanProcessor
+
+from logfire._internal.otel_logs import ReadWriteLogRecord
 
 from .exporters.wrapper import WrapperLogProcessor
 from .json_encoder import logfire_json_dumps

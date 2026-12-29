@@ -10,7 +10,7 @@ description: "Use Logfire Agent Sandboxes to let an agent test and improve execu
 **An agent searches over executable hypotheses, while the application independently measures their quality.**
 
 !!! info "Beta"
-    Agent Sandboxes is in beta on Logfire Cloud. If you do not see **Agent Sandboxes** in your project, see
+    Agent Sandboxes is in beta on Logfire Cloud. If your project shows **Enable Agent Sandboxes**, see
     [Enable Agent Sandboxes](python.md#enable-agent-sandboxes).
 
 In this example, a hypothesis is a Python function that predicts a material's stress from its strain.

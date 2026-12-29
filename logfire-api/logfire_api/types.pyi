@@ -8,7 +8,10 @@ from logfire._internal.utils import canonicalize_exception_traceback as canonica
 from logfire.exceptions import LogfireServerWarning as LogfireServerWarning
 from opentelemetry.sdk.trace import ReadableSpan, Span
 from opentelemetry.util import types as otel_types
+from string.templatelib import Template
 from typing import Any
+
+MessageTemplate = str | Template
 
 @dataclass
 class StringValue:

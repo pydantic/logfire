@@ -54,7 +54,7 @@ All four timeouts share the release, region, and provider. None of the six succe
 
 These fields come from [attributes recorded by the sample app](../onboarding-checklist/add-manual-tracing.md#attributes). Record context such as the release or provider on your app's spans so Logfire can compare those values. The cards can also show status or duration signals.
 
-1. Select **Open matching spans** on a card to inspect the records behind it.
+1. Select **Open in Live view** on a card to inspect the records behind it.
 2. Expand **Things we checked** to see values that did not stand out and why.
 3. Select **Traces** to inspect individual occurrences and their surrounding trace.
 4. Select **Detail** for the first recorded exception message and traceback.
@@ -94,6 +94,8 @@ To create a channel:
 3. Fill in the destination fields. For **Webhook**, enter the **Webhook URL**.
 4. If the type requires a connectivity test, select **Send test message**. This sends a notification to that destination.
 5. Select **Create channel**, then select the channel in the issue configuration and select **Save changes**.
+
+The channel types you can add depend on your plan. On the Personal plan, issue notifications can email the members of your organization. Slack, webhook, Opsgenie, PagerDuty, and push channels need the Team plan or above. Custom email addresses need the Growth plan or above. See [Notification channels for each plan](alerts.md#notification-channels-for-each-plan).
 
 ## Investigate with an AI assistant
 

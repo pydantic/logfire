@@ -230,6 +230,41 @@ client = httpx.Client()
 client.post('https://httpbin.org/post', data='Hello, World!')
 ```
 
+### Pass trace context without an HTTPX span
+
+If you already have a span for an operation like placing an order, you may want the receiving
+service's span to appear directly under it. Pass OpenTelemetry's `NoOpTracerProvider` to
+`instrument_httpx` for that client. HTTPX still sends the current span's trace ID and span ID
+in the `traceparent` header and continues to record request duration metrics.
+
+This example uses `MockTransport` to simulate an inventory service that reads the incoming
+[trace context](../../how-to-guides/distributed-tracing.md).
+
+```py hl_lines="15"
+import httpx
+from opentelemetry.trace import NoOpTracerProvider
+
+import logfire
+
+logfire.configure()
+
+
+def inventory(request):
+    with logfire.attach_context(request.headers), logfire.span('Check stock'):
+        return httpx.Response(200)
+
+
+with httpx.Client(transport=httpx.MockTransport(inventory)) as client:
+    logfire.instrument_httpx(client, tracer_provider=NoOpTracerProvider())
+    with logfire.span('Place order'):
+        response = client.get('https://inventory.example/stock')
+        assert response.request.headers['traceparent'] == logfire.get_context()['traceparent']
+```
+
+In the **Live** view, you'll see `Check stock` directly under `Place order`, with no `GET` span
+in between. Avoid wrapping the request in `logfire.suppress_instrumentation()` because that also
+stops HTTPX from adding the header.
+
 ## Reference
 
 - API reference: [`logfire.instrument_httpx()`][logfire.Logfire.instrument_httpx]

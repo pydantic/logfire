@@ -3,9 +3,10 @@ from __future__ import annotations
 import ast
 import os
 import re
+import sys
 import types
 from _string import formatter_field_name_split  # pyright: ignore[reportMissingImports, reportUnknownVariableType]
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from functools import lru_cache
 from pathlib import Path
 from string import Formatter
@@ -17,10 +18,16 @@ from typing_extensions import TypedDict
 
 import logfire
 
+from ..types import MessageTemplate
 from .ast_utils import CallNodeFinder, get_node_source_text
 from .scrubbing import NOOP_SCRUBBER, BaseScrubber, MessageValueCleaner
 from .stack_info import warn_at_user_stacklevel
 from .utils import log_internal_error
+
+if sys.version_info >= (3, 14):
+    from string.templatelib import Template as Template
+else:
+    Template = None
 
 
 class LiteralChunk(TypedDict):
@@ -34,15 +41,27 @@ class ArgChunk(TypedDict):
     spec: NotRequired[str]
 
 
+class ValueChunk(TypedDict):
+    t: Literal['value']
+    source: str
+    value: Any
+    formatted: str | None
+
+
 class ChunksFormatter(Formatter):
     def chunks(
         self,
-        format_string: str,
+        format_string: MessageTemplate,
         kwargs: dict[str, Any],
         *,
         scrubber: BaseScrubber,
         fstring_frame: types.FrameType | None = None,
     ) -> tuple[list[LiteralChunk | ArgChunk], dict[str, Any], str]:
+        if not isinstance(format_string, str):
+            from .t_strings import template_chunks
+
+            return self._convert_special_string_chunks(template_chunks(format_string), scrubber, explicit_keys=kwargs)
+
         # Returns
         # 1. A list of chunks
         # 2. A dictionary of extra attributes to add to the span/log.
@@ -61,6 +80,31 @@ class ChunksFormatter(Formatter):
         )
         # When there's no f-string magic, there's no changes in the template string.
         return chunks, extra_attrs, format_string
+
+    def _convert_special_string_chunks(
+        self, chunks: list[LiteralChunk | ValueChunk], scrubber: BaseScrubber, *, explicit_keys: Collection[str] = ()
+    ) -> tuple[list[LiteralChunk | ArgChunk], dict[str, Any], str]:
+        """Converts f/t-string chunks into literal and arg chunks."""
+        result: list[LiteralChunk | ArgChunk] = []
+        new_template = ''
+        extra_attrs: dict[str, Any] = {}
+        value_cleaner = MessageValueCleaner(scrubber, check_keys=False)
+        for chunk in chunks:
+            if chunk['t'] == 'lit':
+                result.append(chunk)
+                new_template += chunk['v']
+            else:
+                value = chunk['value']
+                formatted = chunk['formatted']
+                source = chunk['source']
+                placeholder = '{' + source + '}'
+                text = placeholder if formatted is None else value_cleaner.clean_value(source, formatted)
+                result.append({'v': text, 't': 'arg'})
+                new_template += placeholder
+                if source and source not in explicit_keys:
+                    extra_attrs[source] = value
+        extra_attrs.update(value_cleaner.extra_attrs())
+        return result, extra_attrs, new_template
 
     def _fstring_chunks(
         self,
@@ -112,21 +156,12 @@ class ChunksFormatter(Formatter):
         local_vars = {**frame.f_locals, **kwargs}
 
         # Now for the actual formatting!
-        result: list[LiteralChunk | ArgChunk] = []
-
-        # We construct the message template (i.e. the span name) from the AST.
-        # We don't use the source code of the f-string because that gets messy
-        # if there's escaped quotes or implicit joining of adjacent strings.
-        new_template = ''
-
-        extra_attrs: dict[str, Any] = {}
-        value_cleaner = MessageValueCleaner(scrubber, check_keys=False)
+        special_chunks: list[LiteralChunk | ValueChunk] = []
         for node_value in arg_node.values:
             if isinstance(node_value, ast.Constant):
                 # These are the parts of the f-string not enclosed by `{}`, e.g. 'foo ' in f'foo {bar}'
                 value: str = node_value.value  # pyright: ignore[reportAssignmentType]
-                result.append({'v': value, 't': 'lit'})
-                new_template += value
+                special_chunks.append({'v': value, 't': 'lit'})
             else:
                 # These are the parts of the f-string enclosed by `{}`, e.g. 'bar' in f'foo {bar}'
                 assert isinstance(node_value, ast.FormattedValue)
@@ -134,24 +169,14 @@ class ChunksFormatter(Formatter):
                 # This is cached.
                 source, value_code, formatted_code = compile_formatted_value(node_value, node_finder.source)
 
-                # Note that this doesn't include:
-                # - The format spec, e.g. `:0.2f`
-                # - The conversion, e.g. `!r`
-                # - The '=' sign within the braces, e.g. `{bar=}`.
-                #     The AST represents f'{bar = }' as f'bar = {bar}' which is how the template will look.
-                new_template += '{' + source + '}'
-
                 # The actual value of the expression.
                 value = eval(value_code, global_vars, local_vars)
-                extra_attrs[source] = value
 
                 # Format the value according to the format spec, converting to a string.
                 formatted = eval(formatted_code, global_vars, {**local_vars, '@fvalue': value})
-                formatted = value_cleaner.clean_value(source, formatted)
-                result.append({'v': formatted, 't': 'arg'})
+                special_chunks.append({'t': 'value', 'source': source, 'value': value, 'formatted': formatted})
 
-        extra_attrs.update(value_cleaner.extra_attrs())
-        return result, extra_attrs, new_template
+        return self._convert_special_string_chunks(special_chunks, scrubber)
 
     def _vformat_chunks(
         self,
@@ -257,7 +282,7 @@ class ChunksFormatter(Formatter):
 chunks_formatter = ChunksFormatter()
 
 
-def logfire_format(format_string: str, kwargs: dict[str, Any], scrubber: BaseScrubber) -> str:
+def logfire_format(format_string: MessageTemplate, kwargs: dict[str, Any], scrubber: BaseScrubber) -> str:
     result, _extra_attrs, _new_template = logfire_format_with_magic(
         format_string,
         kwargs,
@@ -267,7 +292,7 @@ def logfire_format(format_string: str, kwargs: dict[str, Any], scrubber: BaseScr
 
 
 def logfire_format_with_magic(
-    format_string: Any,
+    format_string: MessageTemplate,
     kwargs: dict[str, Any],
     scrubber: BaseScrubber,
     fstring_frame: types.FrameType | None = None,
@@ -277,13 +302,16 @@ def logfire_format_with_magic(
     # 2. A dictionary of extra attributes to add to the span/log.
     #      These can come from evaluating values in f-strings.
     # 3. The final message template, which may differ from `format_string` if it was an f-string.
+    if type(format_string) is Template:
+        fstring_frame = None
     # Lazy proxies can report __class__ as str without being real strings.
-    if not issubclass(type(format_string), str):
-        warn_formatting(f'The message template must be a string, not {type(format_string).__name__}.')
+    elif not issubclass(type(format_string), str):  # pyright: ignore[reportUnnecessaryIsInstance]
+        expected = 't-string or string' if sys.version_info >= (3, 14) else 'string'
+        warn_formatting(f'The message template must be a {expected}, not {type(format_string).__name__}.')
         message = str(format_string)
         return message, {}, message
 
-    if fstring_frame and fstring_frame.f_back and is_logfire_code(fstring_frame.f_back.f_code):
+    elif fstring_frame and fstring_frame.f_back and is_logfire_code(fstring_frame.f_back.f_code):
         # Spans and logs opened by logfire itself (variables, integrations, etc.) never pass an f-string,
         # so skip the magic. Otherwise `executing` parses the calling module on its first call.
         if os.environ.get('PYTEST_CURRENT_TEST'):
@@ -308,6 +336,16 @@ def logfire_format_with_magic(
         log_internal_error()
 
     # Formatting failed, so just use the original format string as the message.
+    if type(format_string) is Template:
+        from .t_strings import template_to_format_string
+
+        template = template_to_format_string(format_string)
+        attrs = {
+            name: item.value
+            for item in format_string.interpolations
+            if (name := item.expression.strip()) and name not in kwargs
+        }
+        return template, attrs, template
     return format_string, {}, format_string
 
 
@@ -441,9 +479,10 @@ class FormattingFailedWarning(UserWarning):
 def warn_formatting(msg: str):
     warn_at_user_stacklevel(
         f'\n'
-        f'    Ensure you are either:\n'
-        '      (1) passing an f-string directly, with inspect_arguments enabled and working, or\n'
-        '      (2) passing a literal `str.format`-style template, not a preformatted string.\n'
+        f'    Pass a supported message template:\n'
+        '      (1) a t-string on Python 3.14 or later,\n'
+        '      (2) an f-string passed directly with inspect_arguments enabled and working, or\n'
+        '      (3) a literal `str.format`-style template, not a preformatted string.\n'
         '    See https://pydantic.dev/docs/logfire/instrument/python/add-manual-tracing/#messages-and-span-names.\n'
         f'    The problem was: {msg}',
         category=FormattingFailedWarning,

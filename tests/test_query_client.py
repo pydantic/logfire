@@ -319,14 +319,13 @@ false,37
 
 
 def test_query_body_params_sync():
-    """Exercise every optional body parameter (naive timestamps, timezone, environment) on `/v2/query`."""
+    """Exercise every optional body parameter (naive timestamps, environment) on `/v2/query`."""
     sql = 'SELECT count(*) AS n FROM records'
     with LogfireQueryClient(read_token=CLIENT_READ_TOKEN, base_url=CLIENT_BASE_URL, **CLIENT_KWARGS) as client:
         result = client.query_json_rows(
             sql,
             min_timestamp=datetime(2020, 1, 1),
             max_timestamp=datetime(2099, 1, 1),
-            timezone='UTC',
             environment='production',
         )
         assert result == snapshot(
@@ -369,3 +368,10 @@ def test_query_json_rows_methods_share_returns_docstring():
     reference_doc = inspect.cleandoc(cast(str, LogfireQueryClient.query_json_rows.__doc__))
     returns = reference_doc[reference_doc.index('Returns:') :]
     assert returns in inspect.cleandoc(cast(str, AsyncLogfireQueryClient.query_json_rows.__doc__))
+
+
+@pytest.mark.parametrize('client_class', [AsyncLogfireQueryClient, LogfireQueryClient])
+def test_constructor_does_not_mutate_caller_headers(client_class: type[AsyncLogfireQueryClient | LogfireQueryClient]):
+    headers: dict[str, Any] = {'accept-encoding': 'identity'}
+    client_class(read_token='pylf_v1_us_fake', headers=headers)
+    assert headers == {'accept-encoding': 'identity'}

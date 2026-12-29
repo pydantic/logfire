@@ -375,6 +375,13 @@ def _convert_content_part_or_parts(content: object) -> list[MessagePart]:
         return [_convert_content_part(content)]
 
 
+def _convert_tool_output(output: Any) -> Any:
+    """Convert a list of content parts returned by a tool (text, images, files) to semconv parts."""
+    if isinstance(output, list):
+        return [_convert_content_part(part) for part in cast('list[Any]', output)]
+    return output
+
+
 def _convert_content_part(part: object) -> MessagePart:
     """Convert a single content part to semconv format."""
     if not isinstance(part, dict):  # pragma: no cover
@@ -480,7 +487,7 @@ def convert_responses_inputs_to_semconv(
                             ToolCallResponsePart(
                                 type='tool_call_response',
                                 id=inp.get('call_id', ''),
-                                response=inp.get('output'),
+                                response=_convert_tool_output(inp.get('output')),
                             )
                         ],
                     }
@@ -632,6 +639,11 @@ def convert_responses_outputs_to_semconv(response: Response) -> OutputMessages:
             pending_reasoning = []
     if pending_reasoning:
         output_messages.append(OutputMessage(role='assistant', parts=pending_reasoning))
+    # The semantic conventions require a `finish_reason` on every output message.
+    # A response has one for all its output items, as `gen_ai.response.finish_reasons` records.
+    if finish_reasons := responses_finish_reasons(response):
+        for message in output_messages:
+            message['finish_reason'] = finish_reasons[0]
     return output_messages
 
 
@@ -928,7 +940,7 @@ def on_response(
             span.set_attribute(OUTPUT_MESSAGES, response_output_messages)
         if 1 in versions:
             try:
-                events = json.loads(span.attributes['events'])  # pyright: ignore[reportArgumentType, reportOptionalSubscript]
+                events = json.loads(span.attributes['events'])  # pyright: ignore[reportArgumentType]
             except Exception:
                 pass
             else:

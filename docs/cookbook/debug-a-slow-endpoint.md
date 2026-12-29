@@ -11,7 +11,7 @@ Logfire to look *inside* the request rather than just clocking it from the outsi
 You'll instrument a [FastAPI](../integrations/web-frameworks/fastapi.md) app and its
 [PostgreSQL](../integrations/databases/psycopg.md) database, watch a slow request arrive in the
 [Live view](../guides/web-ui/live.md), expand it to see the SQL query that's eating the time, confirm the
-pattern across all your traffic in [Explore](../guides/web-ui/explore.md), and then fix it and watch the
+pattern across all your traffic in [SQL Workbench](../guides/web-ui/explore.md), and then fix it and watch the
 duration drop.
 
 **Who this is for:** backend and site-reliability engineers who own a web service and its database, and
@@ -27,7 +27,7 @@ walkthrough: when the request span *contains* the query span, you can see which 
 ## Prerequisites
 
 - **A Logfire project and its write token.** The write token is the credential your app uses to send data to
-  Logfire. Create a project and copy its token from **Project → Settings → Write tokens** in the
+  Logfire. Create a project and copy its token from **Project settings → Security & access → Write tokens** in the
   [Logfire web app](https://logfire.pydantic.dev/), and set it as `LOGFIRE_TOKEN` in your environment before
   running the app. New to Logfire? [Getting Started](../index.md) walks
   through creating a project and linking your machine.
@@ -170,7 +170,7 @@ little traffic so there's more than one request to aggregate:
 for i in $(seq 1 20); do curl -s "http://localhost:8000/checkout?user_id=$i" > /dev/null; done
 ```
 
-Then open [Explore](../guides/web-ui/explore.md), where you write SQL over the `records` table: one row per
+Then open [SQL Workbench](../guides/web-ui/explore.md), where you write SQL over the `records` table: one row per
 span or log.
 
 **Which endpoints are slowest?** This ranks your endpoints by their typical (median) and slow-tail (95th
@@ -229,7 +229,7 @@ curl 'http://localhost:8000/checkout?user_id=42'
 **What you'll see in Logfire:** back in the [Live view](../guides/web-ui/live.md), the new `GET /checkout`
 trace arrives, and the query span inside it now takes a fraction of what it did before. PostgreSQL jumps
 straight to the matching rows instead of reading the whole table. To confirm it in aggregate, send a fresh
-batch of requests (the same `curl` loop from step 4) and re-run the step-4 Explore query over just the last
+batch of requests (the same `curl` loop from step 4) and re-run the step-4 SQL Workbench query over just the last
 minute, so it excludes the earlier slow requests: the `order_items` query's p95 has dropped.
 
 ## The payoff
@@ -253,6 +253,6 @@ query is slow," which is the difference between guessing and knowing.
   context to your query spans.
 - **[Debug a slow tool call](debug-a-slow-tool-call.md)**: the same trace-driven technique when the slow
   layer is an agent's tool, not the database.
-- **[Explore](../guides/web-ui/explore.md)**: the full SQL surface over your telemetry, including metrics.
+- **[SQL Workbench](../guides/web-ui/explore.md)**: the full SQL surface over your telemetry, including metrics.
 - **[Alerts](../guides/web-ui/alerts.md)**: turn the "slowest endpoints" query into a scheduled check that
   notifies you when latency creeps back up, so you don't have to watch the Live view yourself.

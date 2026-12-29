@@ -2,10 +2,9 @@ from __future__ import annotations
 
 import argparse
 
-from opentelemetry._logs import SeverityNumber, get_logger
-
 import logfire
 from logfire._internal.config import LogfireConfig
+from logfire._internal.otel_logs import SeverityNumber, get_logger
 
 
 def _skip_credentials_check(self: LogfireConfig, token: str) -> None:

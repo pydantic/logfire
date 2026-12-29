@@ -11,11 +11,10 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Never, TextIO, cast
 
-from opentelemetry._logs import LogRecord
-from opentelemetry.sdk._logs import ReadableLogRecord
-from opentelemetry.sdk._logs.export import LogRecordExporter, LogRecordExportResult
 from opentelemetry.sdk.trace import Event, ReadableSpan
 from opentelemetry.sdk.trace.export import SpanExporter, SpanExportResult
+
+from logfire._internal.otel_logs import LogRecord, LogRecordExporter, LogRecordExportResult, ReadableLogRecord
 
 from ..constants import (
     ATTRIBUTES_JSON_SCHEMA_KEY,
@@ -140,7 +139,7 @@ class SimpleConsoleSpanExporter(SpanExporter):
 
     def _print_span(self, span: Record, indent: int = 0):
         """Build up a summary of the span, including formatting for rich, then print it."""
-        _msg, parts = self._span_text_parts(span, indent)
+        _msg, parts, indent = self._span_text_parts(span, indent)
 
         # only print for "pending_span" (received at the start of a span) and "log" (spans with no duration)
         if span.kind == 'span' or span.attributes.get(DISABLE_CONSOLE_KEY):
@@ -160,8 +159,8 @@ class SimpleConsoleSpanExporter(SpanExporter):
         exc_event = next((event for event in span.events or [] if event.name == 'exception'), None)
         self._print_exc_info(exc_event, indent_str)
 
-    def _span_text_parts(self, span: Record, indent: int) -> tuple[str, TextParts]:
-        """Return the formatted message or span name and parts containing basic span information.
+    def _span_text_parts(self, span: Record, indent: int) -> tuple[str, TextParts, int]:
+        """Return the formatted message or span name, parts containing basic span information, and the indent used.
 
         The following information is included:
         * timestamp
@@ -196,7 +195,7 @@ class SimpleConsoleSpanExporter(SpanExporter):
                 tags_str = ','.join(cast('list[str]', tags))
                 parts += [(' ', ''), (f'[{tags_str}]', 'cyan')]
 
-        return msg, parts
+        return msg, parts, indent
 
     def _details_parts(self, span: Record, indent_str: str) -> TextParts:
         """Return parts containing details for the span if `self._verbose` is True.
@@ -347,7 +346,7 @@ class ShowParentsConsoleSpanExporter(SimpleConsoleSpanExporter):
 
         self._print_span(span)
 
-    def _span_text_parts(self, span: Record, indent: int) -> tuple[str, TextParts]:
+    def _span_text_parts(self, span: Record, indent: int) -> tuple[str, TextParts, int]:
         """Parts for any parent spans which aren't in the current stack of displayed spans, then parts for this span."""
         parts: TextParts = []
         block_span_id = span.parent_span_id
@@ -356,7 +355,7 @@ class ShowParentsConsoleSpanExporter(SimpleConsoleSpanExporter):
             parts += self._parent_stack_text_parts(parent_id)
 
             indent = len(self._span_stack)
-            msg, span_parts = super()._span_text_parts(span, indent)
+            msg, span_parts, indent = super()._span_text_parts(span, indent)
             parts += span_parts
 
             if block_span_id is not None:  # pragma: no branch
@@ -365,9 +364,9 @@ class ShowParentsConsoleSpanExporter(SimpleConsoleSpanExporter):
         else:
             # this is a log
             parts += self._parent_stack_text_parts(block_span_id)
-            msg, span_parts = super()._span_text_parts(span, indent=len(self._span_stack))
+            msg, span_parts, indent = super()._span_text_parts(span, indent=len(self._span_stack))
             parts += span_parts
-        return msg, parts
+        return msg, parts, indent
 
     def _parent_stack_text_parts(self, parent_id: int | None) -> TextParts:
         """Parts for "intermediate" parent spans - e.g., spans which are not parents of the currently displayed span.
@@ -435,5 +434,5 @@ class ConsoleLogExporter(LogRecordExporter):
     def force_flush(self, timeout_millis: int = 10_000) -> bool:
         return self.span_exporter.force_flush(timeout_millis)
 
-    def shutdown(self, **_kwargs: Never) -> None:
+    def shutdown(self, timeout_millis: float = 30_000, **_kwargs: Never) -> None:
         self.span_exporter.shutdown()

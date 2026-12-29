@@ -14,9 +14,6 @@ from uuid import UUID
 import pytest
 from dirty_equals import IsJson, IsPartialDict
 from inline_snapshot import snapshot
-from opentelemetry._logs import LogRecord, get_logger
-from opentelemetry.sdk._logs import ReadWriteLogRecord
-from opentelemetry.sdk._logs.export import SimpleLogRecordProcessor
 from opentelemetry.sdk.environment_variables import OTEL_RESOURCE_ATTRIBUTES
 from opentelemetry.sdk.trace import ConcurrentMultiSpanProcessor, Event as SpanEvent, ReadableSpan, Span, SpanProcessor
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, SimpleSpanProcessor
@@ -35,6 +32,7 @@ from logfire._internal.exporters.processor_wrapper import (
     ScrubbingSpanProcessor,
     SpanProcessorGroup,
 )
+from logfire._internal.otel_logs import LogRecord, ReadWriteLogRecord, SimpleLogRecordProcessor, get_logger
 from logfire._internal.scrubbing import DEFAULT_PATTERNS, NoopScrubber, Scrubber
 from logfire._internal.utils import ReadableSpanDict
 from logfire.sampling import TailSamplingSpanInfo

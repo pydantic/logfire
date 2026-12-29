@@ -16,7 +16,6 @@ import pytest
 from dirty_equals import IsStr
 from inline_snapshot import snapshot
 from opentelemetry import trace
-from opentelemetry._logs import LogRecord, SeverityNumber, get_logger
 from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.trace import get_tracer
 
@@ -29,6 +28,7 @@ from logfire._internal.exporters.console import (
     ShowParentsConsoleSpanExporter,
     SimpleConsoleSpanExporter,
 )
+from logfire._internal.otel_logs import LogRecord, SeverityNumber, get_logger
 from logfire.testing import TestExporter
 from tests.utils import ReadableSpanModel, SpanContextModel, exported_spans_as_models
 
@@ -1022,6 +1022,34 @@ def test_exception(exporter: TestExporter) -> None:
     ]
 
 
+def test_output_encoding_cannot_represent_text(exporter: TestExporter) -> None:
+    try:
+        1 / 0  # type: ignore
+    except ZeroDivisionError:
+        logfire.exception('error ✓ {a}', a='test')
+
+    # Like stdout redirected to a file on Windows, which uses a legacy code page by default.
+    buffer = io.BytesIO()
+    out = io.TextIOWrapper(buffer, encoding='cp1252')
+    SimpleConsoleSpanExporter(output=out, colors='never', include_timestamp=False, include_attributes=True).export(
+        exporter.exported_spans
+    )
+    out.flush()
+    assert buffer.getvalue().decode('cp1252').splitlines() == snapshot(
+        [
+            'error \\u2713 test',
+            "| a='test'",
+            '| ZeroDivisionError: division by zero',
+            '| Traceback (most recent call last):',
+            IsStr(regex=r'\|   File ".+", line \d+, in test_output_encoding_cannot_represent_text'),
+            '|     1 / 0  # type: ignore',
+            '|     ~~^~~',
+            '| ZeroDivisionError: division by zero',
+            '',
+        ]
+    )
+
+
 def test_console_exporter_invalid_text(capsys: pytest.CaptureFixture[str]) -> None:
     logfire.configure(
         send_to_logfire=False,
@@ -1073,6 +1101,45 @@ def test_console_exporter_hidden_debug_span(capsys: pytest.CaptureFixture[str], 
             '00:00:01.000 1',
             '00:00:03.000     3',
             '00:00:05.000   4',
+        ]
+    )
+
+
+@pytest.mark.parametrize('span_style', ['indented', 'show-parents'])
+def test_console_exporter_nested_details_indented(
+    capsys: pytest.CaptureFixture[str], config_kwargs: dict[str, Any], span_style: Literal['indented', 'show-parents']
+) -> None:
+    config_kwargs.update(
+        console=ConsoleOptions(
+            colors='never', include_timestamps=False, span_style=span_style, include_attributes=True, verbose=True
+        )
+    )
+    logfire.configure(**config_kwargs)
+
+    with logfire.span('outer'):
+        with logfire.span('inner'):
+            try:
+                raise ValueError('bad')
+            except ValueError:
+                logfire.exception('failed {x}', x=1)
+
+    assert capsys.readouterr().out.splitlines() == snapshot(
+        [
+            'outer',
+            IsStr(regex=r'│ tests/test_console_exporter\.py:\d+'),
+            '  inner',
+            IsStr(regex=r'  │ tests/test_console_exporter\.py:\d+'),
+            '    failed 1',
+            IsStr(regex=r'    │ tests/test_console_exporter\.py:\d+ error'),
+            '    │ x=1',
+            '    │ ValueError: bad',
+            '    │ Traceback (most recent call last):',
+            IsStr(
+                regex=rf'    │   File "{re.escape(__file__)}", line \d+, in test_console_exporter_nested_details_indented'
+            ),
+            "    │     raise ValueError('bad')",
+            '    │ ValueError: bad',
+            '',
         ]
     )
 

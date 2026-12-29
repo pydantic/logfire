@@ -35,7 +35,7 @@ class FleetOptions:
     endpoint: str | None = None
     """The Fleet server's OpAMP endpoint. Defaults to the `OTEL_OPAMP_ENDPOINT` environment variable."""
 
-    headers: Mapping[str, str] | None = None
+    headers: Mapping[str, str] | None = dataclasses.field(default=None, repr=False)
     """Headers sent to the Fleet server, such as the enrollment key's `Authorization` header.
     Defaults to the `OTEL_OPAMP_HEADERS` environment variable."""
 

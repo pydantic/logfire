@@ -34,10 +34,14 @@ class Connection:
     """PEP 249 Connection wrapping a `LogfireQueryClient`."""
     client: Incomplete
     closed: bool
-    min_timestamp: Incomplete
     max_timestamp: Incomplete
     limit: Incomplete
     def __init__(self, client: LogfireQueryClient, *, min_timestamp: datetime | timedelta = ..., max_timestamp: datetime | None = None, limit: int = ...) -> None: ...
+    @property
+    def min_timestamp(self) -> datetime:
+        """Default lower `start_timestamp` bound. A `timedelta` is subtracted from the time of each query."""
+    @min_timestamp.setter
+    def min_timestamp(self, value: datetime | timedelta) -> None: ...
     def close(self) -> None:
         """Close the connection and the underlying HTTP client."""
     def commit(self) -> None:
@@ -113,7 +117,8 @@ def connect(read_token: str, base_url: str | None = None, timeout: float = 30.0,
         timeout: HTTP request timeout in seconds.
         min_timestamp: Default lower bound for `start_timestamp` filtering.
             Accepts a `datetime` for an exact bound, a `timedelta` for a
-            relative window (computed as `now - timedelta`). Defaults to 1 day ago.
+            relative window (computed as `now - timedelta` when each query runs).
+            Defaults to 1 day ago.
         max_timestamp: Default upper bound for `start_timestamp` filtering.
         limit: Default row limit per query (max 10,000). When the number of
             returned rows equals the limit a warning is emitted.

@@ -44,6 +44,11 @@ from logfire._internal.integrations.llm_providers.openai import (
 from logfire._internal.integrations.llm_providers.semconv import (
     CACHE_READ_INPUT_TOKENS,
     REASONING_OUTPUT_TOKENS,
+    REQUEST_FREQUENCY_PENALTY,
+    REQUEST_MAX_TOKENS,
+    REQUEST_PRESENCE_PENALTY,
+    REQUEST_TEMPERATURE,
+    REQUEST_TOP_P,
     RESPONSE_FINISH_REASONS,
     RESPONSE_ID,
     provider_attrs,
@@ -392,34 +397,34 @@ def attributes_from_span_data(
         if isinstance(span_data, ResponseSpanData):
             if span_data.response:
                 attributes.update(get_basic_response_attributes(span_data.response))
+            else:
+                attributes['gen_ai.operation.name'] = 'chat'
             if span_data.input:
                 attributes['raw_input'] = span_data.input
             if events := get_response_span_events(span_data):
                 attributes['events'] = events
             if (usage := getattr(span_data.response, 'usage', None)) and getattr(usage, 'total_tokens', None):
                 attributes.update(get_openai_usage_attributes(span_data.response, openai_cost_provider_url))
+            elif span_data.response is None and (usage := span_data.usage) and usage.get('total_tokens'):
+                # With `trace_include_sensitive_data=False`, the SDK leaves out the response but still records usage.
+                attributes.update(usage_dict_attributes(usage))
         elif isinstance(span_data, GenerationSpanData):
             attributes['gen_ai.operation.name'] = 'chat'
+            model_config = span_data.model_config or {}
+            attributes.update(
+                _request_parameter_attributes(
+                    temperature=model_config.get('temperature'),
+                    top_p=model_config.get('top_p'),
+                    max_tokens=model_config.get('max_tokens'),
+                    frequency_penalty=model_config.get('frequency_penalty'),
+                    presence_penalty=model_config.get('presence_penalty'),
+                )
+            )
             attributes['request_data'] = dict(
                 messages=list(span_data.input or []) + list(span_data.output or []), model=span_data.model
             )
             if usage := span_data.usage:
-                attributes['gen_ai.usage.input_tokens'] = usage['input_tokens']
-                attributes['gen_ai.usage.output_tokens'] = usage['output_tokens']
-                details = usage.get('input_tokens_details')
-                cached_tokens = (
-                    cast('dict[str, Any]', details).get('cached_tokens') if isinstance(details, dict) else None
-                )
-                if isinstance(cached_tokens, int) and cached_tokens:
-                    attributes[CACHE_READ_INPUT_TOKENS] = cached_tokens
-                output_details = usage.get('output_tokens_details')
-                reasoning_tokens = (
-                    cast('dict[str, Any]', output_details).get('reasoning_tokens')
-                    if isinstance(output_details, dict)
-                    else None
-                )
-                if isinstance(reasoning_tokens, int) and reasoning_tokens:
-                    attributes[REASONING_OUTPUT_TOKENS] = reasoning_tokens
+                attributes.update(usage_dict_attributes(usage))
         elif isinstance(span_data, TranscriptionSpanData):
             if 'input' in attributes:  # pragma: no branch
                 attributes['input'] = {k: v for k, v in attributes['input'].items() if k != 'data'}
@@ -438,6 +443,25 @@ def attributes_from_span_data(
         return {}
 
 
+def usage_dict_attributes(usage: dict[str, Any]) -> dict[str, Any]:
+    """Token usage attributes from the usage dict that the Agents SDK records on generation and response spans."""
+    attributes: dict[str, Any] = {
+        'gen_ai.usage.input_tokens': usage['input_tokens'],
+        'gen_ai.usage.output_tokens': usage['output_tokens'],
+    }
+    details = usage.get('input_tokens_details')
+    cached_tokens = cast('dict[str, Any]', details).get('cached_tokens') if isinstance(details, dict) else None
+    if isinstance(cached_tokens, int) and cached_tokens:
+        attributes[CACHE_READ_INPUT_TOKENS] = cached_tokens
+    output_details = usage.get('output_tokens_details')
+    reasoning_tokens = (
+        cast('dict[str, Any]', output_details).get('reasoning_tokens') if isinstance(output_details, dict) else None
+    )
+    if isinstance(reasoning_tokens, int) and reasoning_tokens:
+        attributes[REASONING_OUTPUT_TOKENS] = reasoning_tokens
+    return attributes
+
+
 def get_basic_response_attributes(response: Response):
     attributes: dict[str, Any] = {
         RESPONSE_ID: response.id,
@@ -449,6 +473,24 @@ def get_basic_response_attributes(response: Response):
     if finish_reasons := responses_finish_reasons(response):
         attributes[RESPONSE_FINISH_REASONS] = finish_reasons
     return attributes
+
+
+def _request_parameter_attributes(
+    *,
+    temperature: Any = None,
+    top_p: Any = None,
+    max_tokens: Any = None,
+    frequency_penalty: Any = None,
+    presence_penalty: Any = None,
+) -> dict[str, Any]:
+    values = {
+        REQUEST_TEMPERATURE: temperature,
+        REQUEST_TOP_P: top_p,
+        REQUEST_MAX_TOKENS: max_tokens,
+        REQUEST_FREQUENCY_PENALTY: frequency_penalty,
+        REQUEST_PRESENCE_PENALTY: presence_penalty,
+    }
+    return {key: value for key, value in values.items() if value is not None}
 
 
 def get_magic_response_attributes() -> tuple[dict[str, Any], str | None]:

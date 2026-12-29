@@ -34,7 +34,7 @@ its extra too. Choose the relevant framework from the
 ## Usage
 
 Call `logfire.configure()` in Gunicorn's
-[`post_fork` hook](https://docs.gunicorn.org/en/latest/settings.html#post-fork) (the function Gunicorn
+[`post_fork` hook](https://gunicorn.org/reference/settings/#post_fork) (the function Gunicorn
 runs in each worker process right after it forks) so every worker sends data:
 
 ```py title="gunicorn_config.py"
@@ -109,7 +109,7 @@ Logfire now records a span for every request the Flask app handles, in every wor
 
 ## Reference
 
-- [Gunicorn server hooks](https://docs.gunicorn.org/en/latest/settings.html#server-hooks): where
+- [Gunicorn server hooks](https://gunicorn.org/reference/settings/#server-hooks): where
   configuration and application instrumentation run.
 - [`logfire.instrument_flask()`][logfire.Logfire.instrument_flask]: to instrument a Flask app, as
   shown above.

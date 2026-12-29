@@ -6,7 +6,7 @@ description: "Create, select, rename, and delete project profiles for Agent Sand
 # Manage sandbox profiles
 
 !!! info "Beta"
-    Agent Sandboxes is in beta on Logfire Cloud. If you do not see **Agent Sandboxes** in your project, see
+    Agent Sandboxes is in beta on Logfire Cloud. If your project shows **Enable Agent Sandboxes**, see
     [Enable Agent Sandboxes](python.md#enable-agent-sandboxes).
 
 Give sandbox sessions a reusable configuration that you can select when you run code.

@@ -2,8 +2,8 @@ from .exporters.wrapper import WrapperLogProcessor
 from _typeshed import Incomplete
 from collections.abc import Generator
 from contextlib import contextmanager
+from logfire._internal.otel_logs import ReadWriteLogRecord
 from opentelemetry import context
-from opentelemetry.sdk._logs import ReadWriteLogRecord
 from opentelemetry.sdk.trace import Span, SpanProcessor
 
 __all__ = ['get_baggage', 'set_baggage']

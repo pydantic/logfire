@@ -14,13 +14,14 @@ from ..integrations.psycopg import CommenterOptions as PsycopgCommenterOptions
 from ..integrations.redis import RequestHook as RedisRequestHook, ResponseHook as RedisResponseHook
 from ..integrations.sqlalchemy import CommenterOptions as SQLAlchemyCommenterOptions
 from ..integrations.wsgi import RequestHook as WSGIRequestHook, ResponseHook as WSGIResponseHook
+from ..types import MessageTemplate as MessageTemplate
 from ..variables import ResolveFunction as ResolveFunction, TemplateVariable as TemplateVariable, ValidationReport as ValidationReport, Variable as Variable, VariablesConfig as VariablesConfig
 from ..version import VERSION as VERSION
 from .auto_trace import AutoTraceModule as AutoTraceModule, install_auto_tracing as install_auto_tracing
 from .config import GLOBAL_CONFIG as GLOBAL_CONFIG, LogfireConfig as LogfireConfig, TemplateMismatchPolicy as TemplateMismatchPolicy
 from .config_params import PydanticPluginRecordValues as PydanticPluginRecordValues
 from .constants import ATTRIBUTES_JSON_SCHEMA_KEY as ATTRIBUTES_JSON_SCHEMA_KEY, ATTRIBUTES_LOG_LEVEL_NUM_KEY as ATTRIBUTES_LOG_LEVEL_NUM_KEY, ATTRIBUTES_MESSAGE_KEY as ATTRIBUTES_MESSAGE_KEY, ATTRIBUTES_MESSAGE_TEMPLATE_KEY as ATTRIBUTES_MESSAGE_TEMPLATE_KEY, ATTRIBUTES_SAMPLE_RATE_KEY as ATTRIBUTES_SAMPLE_RATE_KEY, ATTRIBUTES_SPAN_TYPE_KEY as ATTRIBUTES_SPAN_TYPE_KEY, ATTRIBUTES_TAGS_KEY as ATTRIBUTES_TAGS_KEY, DISABLE_CONSOLE_KEY as DISABLE_CONSOLE_KEY, LevelName as LevelName, OTLP_MAX_INT_SIZE as OTLP_MAX_INT_SIZE, log_level_attributes as log_level_attributes
-from .formatter import logfire_format as logfire_format, logfire_format_with_magic as logfire_format_with_magic
+from .formatter import Template as Template, logfire_format as logfire_format, logfire_format_with_magic as logfire_format_with_magic
 from .forwarding import ForwardExportRequestResponse as ForwardExportRequestResponse
 from .instrument import instrument as instrument
 from .integrations.asgi import ASGIApp as ASGIApp, ASGIInstrumentKwargs as ASGIInstrumentKwargs
@@ -85,7 +86,7 @@ class Logfire:
     def config(self) -> LogfireConfig: ...
     @property
     def resource_attributes(self) -> Mapping[str, Any]: ...
-    def trace(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
+    def trace(self, msg_template: MessageTemplate, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
         """Log a trace message.
 
         ```py
@@ -97,7 +98,7 @@ class Logfire:
         ```
 
         Args:
-            msg_template: The message to log.
+            msg_template: The [message template][logfire.types.MessageTemplate] to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
             _span_name: The span name. If not provided, the `msg_template` will be used.
@@ -106,7 +107,7 @@ class Logfire:
 
                 Set to `True` to use the currently handled exception.
         """
-    def debug(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
+    def debug(self, msg_template: MessageTemplate, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
         """Log a debug message.
 
         ```py
@@ -118,7 +119,7 @@ class Logfire:
         ```
 
         Args:
-            msg_template: The message to log.
+            msg_template: The [message template][logfire.types.MessageTemplate] to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
             _span_name: The span name. If not provided, the `msg_template` will be used.
@@ -127,7 +128,7 @@ class Logfire:
 
                 Set to `True` to use the currently handled exception.
         """
-    def info(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
+    def info(self, msg_template: MessageTemplate, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
         """Log an info message.
 
         ```py
@@ -139,7 +140,7 @@ class Logfire:
         ```
 
         Args:
-            msg_template: The message to log.
+            msg_template: The [message template][logfire.types.MessageTemplate] to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
             _span_name: The span name. If not provided, the `msg_template` will be used.
@@ -148,7 +149,7 @@ class Logfire:
 
                 Set to `True` to use the currently handled exception.
         """
-    def notice(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
+    def notice(self, msg_template: MessageTemplate, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
         """Log a notice message.
 
         ```py
@@ -160,7 +161,7 @@ class Logfire:
         ```
 
         Args:
-            msg_template: The message to log.
+            msg_template: The [message template][logfire.types.MessageTemplate] to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
             _span_name: The span name. If not provided, the `msg_template` will be used.
@@ -169,7 +170,7 @@ class Logfire:
 
                 Set to `True` to use the currently handled exception.
         """
-    def warning(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
+    def warning(self, msg_template: MessageTemplate, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
         """Log a warning message.
 
         ```py
@@ -183,7 +184,7 @@ class Logfire:
         `logfire.warn` is an alias of `logfire.warning`.
 
         Args:
-            msg_template: The message to log.
+            msg_template: The [message template][logfire.types.MessageTemplate] to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
             _span_name: The span name. If not provided, the `msg_template` will be used.
@@ -193,7 +194,7 @@ class Logfire:
                 Set to `True` to use the currently handled exception.
         """
     warn = warning
-    def error(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
+    def error(self, msg_template: MessageTemplate, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
         """Log an error message.
 
         ```py
@@ -205,7 +206,7 @@ class Logfire:
         ```
 
         Args:
-            msg_template: The message to log.
+            msg_template: The [message template][logfire.types.MessageTemplate] to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
             _span_name: The span name. If not provided, the `msg_template` will be used.
@@ -214,7 +215,7 @@ class Logfire:
 
                 Set to `True` to use the currently handled exception.
         """
-    def fatal(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
+    def fatal(self, msg_template: MessageTemplate, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _exc_info: ExcInfo = False, **attributes: Any) -> None:
         """Log a fatal message.
 
         ```py
@@ -226,7 +227,7 @@ class Logfire:
         ```
 
         Args:
-            msg_template: The message to log.
+            msg_template: The [message template][logfire.types.MessageTemplate] to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
             _span_name: The span name. If not provided, the `msg_template` will be used.
@@ -235,20 +236,20 @@ class Logfire:
 
                 Set to `True` to use the currently handled exception.
         """
-    def exception(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _exc_info: ExcInfo = True, **attributes: Any) -> None:
+    def exception(self, msg_template: MessageTemplate, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _exc_info: ExcInfo = True, **attributes: Any) -> None:
         """The same as `error` but with `_exc_info=True` by default.
 
         This means that a traceback will be logged for any currently handled exception.
 
         Args:
-            msg_template: The message to log.
+            msg_template: The [message template][logfire.types.MessageTemplate] to log.
             attributes: The attributes to bind to the log.
             _tags: An optional sequence of tags to include in the log.
             _span_name: The span name. If not provided, the `msg_template` will be used.
             _exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]
                 to record a traceback with the log message.
         """
-    def span(self, msg_template: str, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _level: LevelName | None = None, _links: Sequence[tuple[SpanContext, otel_types.Attributes]] = (), _span_kind: SpanKind = ..., **attributes: Any) -> LogfireSpan:
+    def span(self, msg_template: MessageTemplate, /, *, _tags: Sequence[str] | None = None, _span_name: str | None = None, _level: LevelName | None = None, _links: Sequence[tuple[SpanContext, otel_types.Attributes]] = (), _span_kind: SpanKind = ..., **attributes: Any) -> LogfireSpan:
         """Context manager for creating a span.
 
         ```py
@@ -261,8 +262,9 @@ class Logfire:
         ```
 
         Args:
-            msg_template: A string template for the span message. Passing another type emits a formatting
-                warning and uses its `str()` representation without interpolating it.
+            msg_template: A [string or t-string][logfire.types.MessageTemplate] (t-strings require Python 3.14+).
+                Passing another type emits a formatting warning and uses its `str()` representation
+                without interpolating it.
             _span_name: The span name. If not provided, the `msg_template` will be used.
             _tags: An optional sequence of tags to include in the span.
             _level: An optional log level name.
@@ -318,7 +320,7 @@ class Logfire:
             logfire.info('new log {a=}', a=a)
         ```
         """
-    def log(self, level: LevelName | int, msg_template: str, attributes: dict[str, Any] | None = None, tags: Sequence[str] | None = None, exc_info: ExcInfo = False, console_log: bool | None = None, _span_name: str | None = None) -> None:
+    def log(self, level: LevelName | int, msg_template: MessageTemplate, attributes: dict[str, Any] | None = None, tags: Sequence[str] | None = None, exc_info: ExcInfo = False, console_log: bool | None = None, _span_name: str | None = None) -> None:
         """Log a message.
 
         ```py
@@ -331,8 +333,9 @@ class Logfire:
 
         Args:
             level: The level of the log.
-            msg_template: A string message or template. Passing another type emits a formatting warning
-                and uses its `str()` representation without interpolating it.
+            msg_template: A [string or t-string][logfire.types.MessageTemplate] (t-strings require Python 3.14+).
+                Passing another type emits a formatting warning and uses its `str()` representation
+                without interpolating it.
             attributes: The attributes to bind to the log.
             tags: An optional sequence of tags to include in the log.
             exc_info: Set to an exception or a tuple as returned by [`sys.exc_info()`][sys.exc_info]

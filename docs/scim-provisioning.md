@@ -36,7 +36,7 @@ Before configuring your identity provider:
     with `403`. Replace it with an `instance:scim` key created from the organization that
     has the admin panel.
 
-For an Enterprise Cloud deployment, go to **Organization settings → Single sign-on** to find the provider name and manage its group mappings. The identity provider must already exist before its SCIM endpoint is available. The group identifier must exactly match the group name or ID sent by your identity provider.
+For an Enterprise Cloud deployment, go to **Org settings → Security & access → SSO** to find the provider name and manage its group mappings. The identity provider must already exist before its SCIM endpoint is available. The group identifier must exactly match the group name or ID sent by your identity provider.
 
 For a self-hosted deployment, configure group-to-role mappings in the deployment before enabling SCIM. Contact [Logfire support](mailto:support@pydantic.dev) if you need help with the deployment configuration.
 
@@ -50,7 +50,7 @@ Use the base URL for your deployment:
 | Enterprise Cloud, EU region | `https://api-eu.pydantic.dev/api/scim/{provider_name}` |
 | Enterprise Self-Hosted | `{api_origin}/api/scim` |
 
-For an Enterprise Cloud deployment, replace `{provider_name}` with the exact provider name shown under **Organization settings → Single sign-on**. The provider must belong to the same organization as the API key. For self-hosted deployments, replace `{api_origin}` with the API origin for that deployment.
+For an Enterprise Cloud deployment, replace `{provider_name}` with the exact provider name shown under **Org settings → Security & access → SSO**. The provider must belong to the same organization as the API key. For self-hosted deployments, replace `{api_origin}` with the API origin for that deployment.
 
 Send the organization API key as a bearer token with every request:
 
@@ -123,7 +123,7 @@ Use `"op": "remove"` with the same `members` path and value shape to remove mapp
 
 Logfire validates the whole patch before applying any of it. An unsupported `op`, an unsupported or missing `path`, or a `value` that is not a list returns `400 Bad Request` with a message naming the offending operation, and no part of the patch is applied.
 
-After a `204 No Content` response, open **Organization settings → Members** and the relevant project member pages to verify the user's assigned roles. Confirming the roles during setup shows that the member values your provider sends resolve to the Logfire accounts you expect.
+After a `204 No Content` response, open **Org settings → Members** and the relevant project member pages to verify the user's assigned roles. Confirming the roles during setup shows that the member values your provider sends resolve to the Logfire accounts you expect.
 
 ## Troubleshooting
 
@@ -133,7 +133,7 @@ Check that you used an API key carrying the SCIM provisioning scope for your dep
 
 ### An Enterprise Cloud endpoint returns `404` for the identity provider
 
-Check that `{provider_name}` exactly matches the provider name in **Organization settings → Single sign-on**. The identity provider must already exist, and it and the API key must belong to the same organization.
+Check that `{provider_name}` exactly matches the provider name in **Org settings → Security & access → SSO**. The identity provider must already exist, and it and the API key must belong to the same organization.
 
 ### A user or group query returns no results
 

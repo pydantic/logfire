@@ -5,14 +5,20 @@ from dataclasses import dataclass
 from typing import Any, Never
 
 from opentelemetry import context
-from opentelemetry.sdk._logs import LogRecordProcessor, ReadableLogRecord, ReadWriteLogRecord
-from opentelemetry.sdk._logs.export import LogRecordExporter, LogRecordExportResult
 from opentelemetry.sdk.metrics.export import AggregationTemporality, MetricExporter, MetricExportResult, MetricsData
 from opentelemetry.sdk.metrics.view import Aggregation
 from opentelemetry.sdk.trace import ReadableSpan, Span, SpanProcessor
 from opentelemetry.sdk.trace.export import SpanExporter, SpanExportResult
 
 import logfire
+from logfire._internal.otel_logs import (
+    LogRecordExporter,
+    LogRecordExportResult,
+    LogRecordProcessor,
+    ReadableLogRecord,
+    ReadWriteLogRecord,
+    log_shutdown_supports_timeout,
+)
 
 
 class WrapperSpanExporter(SpanExporter):
@@ -86,7 +92,9 @@ class WrapperLogExporter(LogRecordExporter):
     def force_flush(self, timeout_millis: int = 10_000) -> bool:
         return self.exporter.force_flush(timeout_millis)
 
-    def shutdown(self, **_kwargs: Never) -> None:
+    def shutdown(self, timeout_millis: float = 30_000, **_kwargs: Never) -> None:
+        if log_shutdown_supports_timeout:
+            return self.exporter.shutdown(timeout_millis=timeout_millis)
         return self.exporter.shutdown()
 
 
@@ -99,7 +107,9 @@ class WrapperLogProcessor(LogRecordProcessor):
     def on_emit(self, log_record: ReadWriteLogRecord) -> None:
         return self.processor.on_emit(log_record)
 
-    def shutdown(self, **_kwargs: Never) -> None:
+    def shutdown(self, timeout_millis: float = 30_000, **_kwargs: Never) -> None:
+        if log_shutdown_supports_timeout:
+            return self.processor.shutdown(timeout_millis=timeout_millis)
         return self.processor.shutdown()
 
     def force_flush(self, timeout_millis: int = 30000):

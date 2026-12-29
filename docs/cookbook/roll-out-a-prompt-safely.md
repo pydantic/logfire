@@ -24,8 +24,8 @@ For the full model behind these terms, see [Prompt management concepts](../refer
 ## Prerequisites
 
 - **A Logfire project.** If you don't have one, create it in the Logfire web app.
-- **A write token**, so your application can send **traces** (the recorded journey of each request, made of nested timed operations called **spans**). Create one in Logfire under **Project → Settings → Write tokens**, and set it in your application's environment as `LOGFIRE_TOKEN`.
-- **An API key with the `project:read_variables` scope**, which is what lets your application *fetch* prompts (a write token can't). Create one under **Project → Settings → API keys**, and set it as `LOGFIRE_API_KEY`.
+- **A write token**, so your application can send **traces** (the recorded journey of each request, made of nested timed operations called **spans**). Create one in Logfire under **Project settings → Security & access → Write tokens**, and set it in your application's environment as `LOGFIRE_TOKEN`.
+- **An API key with the `project:read_variables` scope**, which is what lets your application *fetch* prompts (a write token can't). Create one under **Project settings → Security & access → API keys**, and set it as `LOGFIRE_API_KEY`.
 - **An API key for your language model provider**, from that provider's own dashboard. This walkthrough uses an OpenAI-style call, but the prompt-management workflow is the same for any provider.
 - **The Logfire SDK with the variables extra**, which installs the prompt-fetching support:
 
