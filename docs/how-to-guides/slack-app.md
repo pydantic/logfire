@@ -96,6 +96,38 @@ One channel can serve many alerts, and one alert can notify several channels.
 
 To notify a specific person when an alert fires, see [Mention people in Slack](../guides/web-ui/alerts.md#mention-people-in-slack).
 
+## Switch a Slack webhook channel to the Slack App
+
+If you already send alerts to Slack through an [incoming webhook](setup-slack-alerts.md), you can move that notification channel to the Slack App without rebuilding anything. The channel stays the same one in Logfire, so every alert and issue notification that uses it keeps using it.
+
+### Why switch
+
+- **Messages show when an alert recovers.** For an alert that notifies [when its query starts or stops having results](../guides/web-ui/alerts.md#the-query-starts-or-stops-having-results), Logfire changes the original message to **Resolved** and replies in its thread. Slack does not let Logfire edit or reply to a message that a webhook sent, so with a webhook the recovery is always a separate message. If Logfire cannot edit the original message, for example because someone edited the alert while it was firing, the recovery posts as a new message.
+- **There is no secret to look after.** Logfire removes the webhook URL from the channel when you save the switch.
+- **You can change the destination in Logfire.** Pick another Slack channel from the list instead of creating another webhook in Slack.
+
+### Make the switch
+
+You need permission to manage notification channels in your Logfire organization. On Logfire Cloud, you also need the Team plan or above.
+
+1. Open **Project settings**, then select **Delivery** under **Notifications**. On the **Channels** tab, open the webhook channel.
+2. If you see **Connect Slack**, no workspace is connected yet. Click it and approve the app in Slack, which returns you to the same page. You need permission to change organization settings for this step. Without it, the page tells you to ask an organization admin.
+3. In Slack, [invite the app](#2-invite-the-app-to-the-channel) to the channel you want notifications in.
+4. Click **Switch to the Slack App**.
+5. Pick the **Slack channel**. Logfire cannot read the old destination from the webhook URL, so you pick it again. If your organization has more than one workspace connected, pick the **Slack workspace** first.
+6. Click **Send test message**, and check that it arrives in Slack.
+7. Click **Update channel**. Nothing changes until you do: before this, alerts still go through the webhook.
+
+To verify the switch, open an alert that used the channel. The same channel is still selected under **Send notifications to**, and the next notification comes from the Logfire app.
+
+!!! note "One channel can serve several projects"
+    Notification channels belong to the organization. The switch applies to every project whose alerts or issue notifications use the channel.
+
+### What does not carry over
+
+- **Messages that the webhook already sent stay as they are.** They never change to **Resolved**, and Logfire cannot reply in their threads. If an alert is firing while you switch and it notifies on recovery, the recovery posts in the channel as a new message.
+- **The webhook still exists in Slack.** Logfire forgets the URL, but Slack keeps accepting messages sent to it. If nothing else uses the webhook, remove it from your own Slack app under **Incoming Webhooks** in the [Slack app dashboard](https://api.slack.com/apps).
+
 ## Troubleshooting
 
 **The channel I want is not in the list.** The app is not in it. Run `/invite @Logfire` in Slack, then reopen the list.
@@ -105,6 +137,13 @@ To notify a specific person when an alert fires, see [Mention people in Slack](.
 **The workspace has more channels than the list shows.** Very large workspaces are listed up to a limit, and the picker's search covers only what it listed. Invite the app to the channel you want, then look again.
 
 **Notifications stopped arriving.** Check the alert's run history: a failed delivery is recorded against the channel. The usual causes are the app being removed from the channel, the channel being archived, and the app being uninstalled from the workspace. Reopen the channel and use **Send test message** to confirm a fix.
+
+**A webhook channel has no Switch to the Slack App button.** Open the channel from **Delivery** → **Channels**: the channel dialog inside the alert form does not offer the switch. The button also does not appear when:
+
+- the webhook posts to another service, such as Discord, or the channel type is **Webhook**, which sends raw data
+- you do not have permission to edit notification channels
+- your organization is on the Personal plan
+- you host Logfire yourself and the operator has not set up the Slack App
 
 **A test message fails with an invite instruction.** The app was removed from the channel after you selected it. Re-invite it and test again.
 
