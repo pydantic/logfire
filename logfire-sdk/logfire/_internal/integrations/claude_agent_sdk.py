@@ -156,6 +156,22 @@ def _content_blocks_to_output_messages(content: Any) -> list[OutputMessage]:
     return [msg]
 
 
+def _user_message_to_input_messages(message: UserMessage) -> list[ChatMessage]:
+    """Extract the user prompt from a subagent's opening UserMessage."""
+    content = getattr(message, 'content', None)
+    if isinstance(content, str):
+        return [ChatMessage(role='user', parts=[TextPart(type='text', content=content)])] if content else []
+    if isinstance(content, list):
+        parts: list[MessagePart] = [
+            TextPart(type='text', content=block.text)
+            for block in cast('list[Any]', content)
+            if isinstance(block, TextBlock)
+        ]
+        if parts:
+            return [ChatMessage(role='user', parts=parts)]
+    return []
+
+
 def _extract_usage(usage: Any, *, partial: bool = False) -> dict[str, int]:
     """Extract usage metrics from a Claude usage object or dict.
 
@@ -275,6 +291,10 @@ async def post_tool_use_hook(
         if state is None:
             return {}
 
+        # Close any subagent spawned by this tool call before ending the tool span
+        # so subagent spans never outlive their parent execute_tool span.
+        state.close_subagent(tool_use_id)
+
         span = state.active_tool_spans.pop(tool_use_id)
         tool_response = input_data.get('tool_response')
         if tool_response is not None:
@@ -301,6 +321,8 @@ async def post_tool_use_failure_hook(
         state = _state_for_running_tool(tool_use_id)
         if state is None:
             return {}
+
+        state.close_subagent(tool_use_id)
 
         span = state.active_tool_spans.pop(tool_use_id)
         error = str(input_data.get('error', 'Unknown error'))
@@ -405,10 +427,18 @@ def instrument_claude_agent_sdk(logfire_instance: Logfire) -> AbstractContextMan
             try:
                 async for msg in original_receive_response(self):
                     with handle_internal_errors:
-                        if isinstance(msg, AssistantMessage):
-                            state.handle_assistant_message(msg)
-                        elif isinstance(msg, UserMessage):
-                            state.handle_user_message()
+                        if isinstance(msg, (AssistantMessage, UserMessage)):
+                            parent_tool_use_id = getattr(msg, 'parent_tool_use_id', None)
+                            if parent_tool_use_id is None:
+                                target: _ConversationState | None = state
+                            else:
+                                initial = _user_message_to_input_messages(msg) if isinstance(msg, UserMessage) else []
+                                target = state.get_or_create_subagent(parent_tool_use_id, initial_messages=initial)
+                            if target is not None:
+                                if isinstance(msg, AssistantMessage):
+                                    target.handle_assistant_message(msg)
+                                else:
+                                    target.handle_user_message()
                         elif isinstance(msg, ResultMessage):  # pragma: no branch
                             _record_result(root_span, msg)
                             state.set_finish_reason(msg.stop_reason)
@@ -480,10 +510,16 @@ class _ConversationState:
         root_span: LogfireSpan,
         input_messages: list[ChatMessage],
         system_instructions: list[TextPart] | None = None,
+        defer_chat_span: bool = False,
+        closed_subagent_ids: set[str] | None = None,
     ) -> None:
         self.logfire = logfire
         self.root_span = root_span
         self.active_tool_spans: dict[str, LogfireSpan] = {}
+        self._subagents: dict[str, _ConversationState] = {}
+        self._closed_subagent_ids: set[str] = closed_subagent_ids if closed_subagent_ids is not None else set()
+        self._defer_chat_span = defer_chat_span
+        self._pending_chat_start: int | None = None
         self._current_span: LogfireSpan | None = None
         # Running conversation history — each chat span gets the full history as input.
         self._history: list[ChatMessage] = list(input_messages)
@@ -500,6 +536,66 @@ class _ConversationState:
         # at all). Capture the user's frame here, where it's still on the stack.
         self.code_attrs = get_user_stack_info()
 
+    def _find_subagent(self, tool_use_id: str) -> _ConversationState | None:
+        if tool_use_id in self._subagents:
+            return self._subagents[tool_use_id]
+        for subagent in self._subagents.values():
+            found = subagent._find_subagent(tool_use_id)
+            if found is not None:
+                return found
+        return None
+
+    def _find_tool_owner(self, tool_use_id: str) -> _ConversationState | None:
+        if tool_use_id in self.active_tool_spans:
+            return self
+        for subagent in self._subagents.values():
+            owner = subagent._find_tool_owner(tool_use_id)
+            if owner is not None:
+                return owner
+        return None
+
+    def get_or_create_subagent(
+        self,
+        parent_tool_use_id: str,
+        *,
+        initial_messages: list[ChatMessage],
+    ) -> _ConversationState | None:
+        """Return the subagent state for `parent_tool_use_id`, creating it on first message.
+
+        Returns `None` if that subagent has already finished.
+        """
+        if parent_tool_use_id in self._closed_subagent_ids:
+            return None
+        existing = self._find_subagent(parent_tool_use_id)
+        if existing is not None:
+            return existing
+
+        owner = self._find_tool_owner(parent_tool_use_id)
+        if owner is not None:
+            root_span = owner.active_tool_spans[parent_tool_use_id]
+        else:
+            owner = self
+            root_span = self.root_span
+
+        subagent = _ConversationState(
+            logfire=self.logfire,
+            root_span=root_span,
+            input_messages=initial_messages,
+            defer_chat_span=True,
+            closed_subagent_ids=self._closed_subagent_ids,
+        )
+        owner._subagents[parent_tool_use_id] = subagent
+        _set_state(subagent)
+        return subagent
+
+    def close_subagent(self, tool_use_id: str) -> None:
+        """Close and unregister the subagent spawned by `tool_use_id`, if any."""
+        subagent = self._subagents.pop(tool_use_id, None)
+        if subagent is not None:
+            self._closed_subagent_ids.add(tool_use_id)
+            subagent.close()
+            _clear_state(subagent)
+
     def add_tool_result(self, tool_use_id: str, tool_name: str, result: Any) -> None:
         """Record a tool result to include in the next chat span's input messages."""
         msg = ChatMessage(
@@ -508,7 +604,7 @@ class _ConversationState:
         )
         self._history.append(msg)
 
-    def open_chat_span(self) -> None:
+    def open_chat_span(self, *, start_time: int | None = None) -> None:
         """Open a new chat span — call when the LLM starts processing."""
         self.close_chat_span()
 
@@ -517,16 +613,23 @@ class _ConversationState:
             PROVIDER_NAME: 'anthropic',
             SYSTEM: 'anthropic',
         }
-        if self._history:  # pragma: no branch
+        if self._history:
             span_data[INPUT_MESSAGES] = list(self._history)
-        if self._system_instructions:  # pragma: no branch
+        if self._system_instructions:
             span_data[SYSTEM_INSTRUCTIONS] = self._system_instructions
 
-        self._current_span = self.logfire.span('chat', **span_data)
-        # Start without entering context — chat spans don't need to be on the
-        # context stack, and this allows close_chat_span() to be called safely
-        # from hooks running in different async contexts.
-        self._current_span._start()  # pyright: ignore[reportPrivateUsage]
+        otel_span = self.root_span._span  # pyright: ignore[reportPrivateUsage]
+        if otel_span is None:  # pragma: no cover
+            return
+        token = context_api.attach(trace_api.set_span_in_context(otel_span))
+        try:
+            self._current_span = self.logfire.span('chat', **span_data)
+            # Start without entering context — chat spans don't need to be on the
+            # context stack, and this allows close_chat_span() to be called safely
+            # from hooks running in different async contexts.
+            self._current_span._start(start_time=start_time)  # pyright: ignore[reportPrivateUsage]
+        finally:
+            context_api.detach(token)
         self._current_output_parts = []
 
     def close_chat_span(self) -> None:
@@ -544,6 +647,11 @@ class _ConversationState:
 
     def handle_user_message(self) -> None:
         """Handle UserMessage: open a new chat span for the next LLM call."""
+        if self._defer_chat_span:
+            self.close_chat_span()
+            if self._pending_chat_start is None:
+                self._pending_chat_start = self.logfire.config.advanced.ns_timestamp_generator()
+            return
         # The CLI sends each result of parallel tool calls in its own UserMessage,
         # all before the single LLM call that follows them.
         if self._current_span is not None and not self._current_output_parts:
@@ -563,6 +671,10 @@ class _ConversationState:
             for event in waiters:
                 event.set()
             waiters.clear()
+
+        if self._current_span is None and self._defer_chat_span:
+            self.open_chat_span(start_time=self._pending_chat_start)
+            self._pending_chat_start = None
 
         if self._current_span is None:  # pragma: no cover
             return
@@ -609,7 +721,9 @@ class _ConversationState:
             self._current_span.set_attribute(RESPONSE_FINISH_REASONS, [stop_reason])
 
     def close(self) -> None:
-        """Close chat span and end any orphaned tool spans."""
+        """Close subagents, chat span, and any orphaned tool spans."""
+        for tool_use_id in list(self._subagents):
+            self.close_subagent(tool_use_id)
         self.close_chat_span()
         for span in self.active_tool_spans.values():
             span._end()  # pyright: ignore[reportPrivateUsage]
