@@ -4,6 +4,7 @@ import functools
 import threading
 from collections.abc import AsyncGenerator, AsyncIterable
 from contextlib import AbstractContextManager, contextmanager, nullcontext
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, cast
 
 import anyio
@@ -12,6 +13,7 @@ from claude_agent_sdk import (
     AssistantMessage,
     HookMatcher,
     ResultMessage,
+    SystemMessage,
     TextBlock,
     ThinkingBlock,
     ToolResultBlock,
@@ -172,6 +174,14 @@ def _user_message_to_input_messages(message: UserMessage) -> list[ChatMessage]:
     return []
 
 
+def _is_background_launch(response: Any) -> bool:
+    """Whether an Agent tool returned after launching a subagent in the background."""
+    if isinstance(response, dict):
+        data = cast('dict[str, Any]', response)
+        return data.get('isAsync') is True or data.get('status') == 'async_launched'
+    return False
+
+
 def _extract_usage(usage: Any, *, partial: bool = False) -> dict[str, int]:
     """Extract usage metrics from a Claude usage object or dict.
 
@@ -291,9 +301,9 @@ async def post_tool_use_hook(
         if state is None:
             return {}
 
-        # Close any subagent spawned by this tool call before ending the tool span
-        # so subagent spans never outlive their parent execute_tool span.
-        state.close_subagent(tool_use_id)
+        # End the spans of any subagent spawned by this tool call before ending the tool span.
+        # A background subagent keeps running after the launching tool returns.
+        state.finish_tool(tool_use_id, background=_is_background_launch(input_data.get('tool_response')))
 
         span = state.active_tool_spans.pop(tool_use_id)
         tool_response = input_data.get('tool_response')
@@ -322,7 +332,7 @@ async def post_tool_use_failure_hook(
         if state is None:
             return {}
 
-        state.close_subagent(tool_use_id)
+        state.finish_tool(tool_use_id)
 
         span = state.active_tool_spans.pop(tool_use_id)
         error = str(input_data.get('error', 'Unknown error'))
@@ -438,7 +448,10 @@ def instrument_claude_agent_sdk(logfire_instance: Logfire) -> AbstractContextMan
                                 if isinstance(msg, AssistantMessage):
                                     target.handle_assistant_message(msg)
                                 else:
+                                    state.handle_tool_results(msg)
                                     target.handle_user_message()
+                        elif isinstance(msg, SystemMessage):
+                            state.handle_task_message(msg)
                         elif isinstance(msg, ResultMessage):  # pragma: no branch
                             _record_result(root_span, msg)
                             state.set_finish_reason(msg.stop_reason)
@@ -495,6 +508,22 @@ def _inject_tracing_hooks(options: Any) -> None:
                 matchers.insert(0, matcher)
 
 
+@dataclass
+class _EndedTool:
+    owner: _ConversationState
+    span: LogfireSpan
+    background: bool
+
+
+@dataclass
+class _SubagentTracking:
+    """Subagent lifecycle shared by the main conversation and all of its subagents."""
+
+    closed: set[str] = field(default_factory=set[str])
+    ended_tools: dict[str, _EndedTool] = field(default_factory=lambda: {})
+    task_tools: dict[str, str] = field(default_factory=lambda: {})
+
+
 class _ConversationState:
     """Per-conversation state stored in thread-local during a receive_response iteration.
 
@@ -511,13 +540,15 @@ class _ConversationState:
         input_messages: list[ChatMessage],
         system_instructions: list[TextPart] | None = None,
         defer_chat_span: bool = False,
-        closed_subagent_ids: set[str] | None = None,
+        tracking: _SubagentTracking | None = None,
+        owner: _ConversationState | None = None,
     ) -> None:
         self.logfire = logfire
         self.root_span = root_span
         self.active_tool_spans: dict[str, LogfireSpan] = {}
         self._subagents: dict[str, _ConversationState] = {}
-        self._closed_subagent_ids: set[str] = closed_subagent_ids if closed_subagent_ids is not None else set()
+        self._tracking = tracking if tracking is not None else _SubagentTracking()
+        self._owner = owner
         self._defer_chat_span = defer_chat_span
         self._pending_chat_start: int | None = None
         self._current_span: LogfireSpan | None = None
@@ -564,15 +595,20 @@ class _ConversationState:
 
         Returns `None` if that subagent has already finished.
         """
-        if parent_tool_use_id in self._closed_subagent_ids:
+        if parent_tool_use_id in self._tracking.closed:
             return None
         existing = self._find_subagent(parent_tool_use_id)
         if existing is not None:
             return existing
 
         owner = self._find_tool_owner(parent_tool_use_id)
+        ended = self._tracking.ended_tools.get(parent_tool_use_id)
         if owner is not None:
             root_span = owner.active_tool_spans[parent_tool_use_id]
+        elif ended is not None:
+            # The hook ran before the consumer read these messages, or the subagent runs in the background.
+            owner = ended.owner
+            root_span = ended.span
         else:
             owner = self
             root_span = self.root_span
@@ -582,19 +618,101 @@ class _ConversationState:
             root_span=root_span,
             input_messages=initial_messages,
             defer_chat_span=True,
-            closed_subagent_ids=self._closed_subagent_ids,
+            tracking=self._tracking,
+            owner=owner,
         )
         owner._subagents[parent_tool_use_id] = subagent
         _set_state(subagent)
         return subagent
 
+    def finish_tool(self, tool_use_id: str, *, background: bool = False) -> None:
+        """Record that a tool's post hook ran.
+
+        Hooks run independently of message consumption, so the consumer may not
+        have read the subagent's messages yet. The subagent is finally closed
+        when the consumer reaches the tool result in the ordered message stream.
+        """
+        tracking = self._tracking
+        if tool_use_id in tracking.closed:
+            self.close_subagent(tool_use_id)
+            return
+        previous = tracking.ended_tools.get(tool_use_id)
+        background = background or (previous is not None and previous.background)
+        tracking.ended_tools[tool_use_id] = _EndedTool(self, self.active_tool_spans[tool_use_id], background)
+        subagent = self._subagents.get(tool_use_id)
+        if subagent is not None and not background:
+            subagent._end_open_spans()
+
+    def _end_open_spans(self) -> None:
+        """End this subagent's spans and those of its descendants, keeping the states for unread messages."""
+        for subagent in self._subagents.values():
+            subagent._end_open_spans()
+        self.close_chat_span()
+        for span in self.active_tool_spans.values():
+            span._end()  # pyright: ignore[reportPrivateUsage]
+        self.active_tool_spans.clear()
+
     def close_subagent(self, tool_use_id: str) -> None:
         """Close and unregister the subagent spawned by `tool_use_id`, if any."""
         subagent = self._subagents.pop(tool_use_id, None)
         if subagent is not None:
-            self._closed_subagent_ids.add(tool_use_id)
+            self._tracking.closed.add(tool_use_id)
+            self._tracking.ended_tools.pop(tool_use_id, None)
             subagent.close()
             _clear_state(subagent)
+
+    def _finish_subagent(self, tool_use_id: str) -> None:
+        """Close a subagent at the end of its messages, including one whose messages never arrived."""
+        tracking = self._tracking
+        tracking.closed.add(tool_use_id)
+        tracking.ended_tools.pop(tool_use_id, None)
+        subagent = self._find_subagent(tool_use_id)
+        if subagent is not None:
+            cast('_ConversationState', subagent._owner).close_subagent(tool_use_id)
+
+    def handle_tool_results(self, message: UserMessage) -> None:
+        """End subagents when their results appear in the parent conversation's message stream."""
+        content = message.content
+        if not isinstance(content, list):
+            return
+        results = [block for block in content if isinstance(block, ToolResultBlock)]
+        background_result = len(results) == 1 and _is_background_launch(getattr(message, 'tool_use_result', None))
+        for block in results:
+            tool_use_id = block.tool_use_id
+            ended = self._tracking.ended_tools.get(tool_use_id)
+            if ended is not None and ended.background:
+                continue
+            if background_result:
+                # The message can be consumed before the post hook itself has run.
+                owner = self._find_tool_owner(tool_use_id) or self
+                span = owner.active_tool_spans.get(tool_use_id, owner.root_span)
+                self._tracking.ended_tools[tool_use_id] = _EndedTool(owner, span, True)
+                continue
+            self._finish_subagent(tool_use_id)
+
+    def handle_task_message(self, message: SystemMessage) -> None:
+        """End background subagents when their task completes, fails, or stops."""
+        data = message.data
+        task_id = data.get('task_id')
+        if not isinstance(task_id, str):
+            return
+        tracking = self._tracking
+        tool_use_id = data.get('tool_use_id')
+        if isinstance(tool_use_id, str):
+            tracking.task_tools[task_id] = tool_use_id
+        else:
+            tool_use_id = tracking.task_tools.get(task_id)
+
+        patch = data.get('patch')
+        terminal = message.subtype == 'task_notification' or (
+            message.subtype == 'task_updated'
+            and isinstance(patch, dict)
+            and cast('dict[str, Any]', patch).get('status') in ('completed', 'failed', 'stopped', 'killed')
+        )
+        if terminal and isinstance(tool_use_id, str):
+            ended = tracking.ended_tools.get(tool_use_id)
+            if ended is not None and ended.background:
+                self._finish_subagent(tool_use_id)
 
     def add_tool_result(self, tool_use_id: str, tool_name: str, result: Any) -> None:
         """Record a tool result to include in the next chat span's input messages."""
@@ -722,6 +840,10 @@ class _ConversationState:
 
     def close(self) -> None:
         """Close subagents, chat span, and any orphaned tool spans."""
+        for tool_use_id, ended in list(self._tracking.ended_tools.items()):
+            if ended.owner is self:
+                self._tracking.closed.add(tool_use_id)
+                del self._tracking.ended_tools[tool_use_id]
         for tool_use_id in list(self._subagents):
             self.close_subagent(tool_use_id)
         self.close_chat_span()

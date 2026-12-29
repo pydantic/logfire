@@ -15,6 +15,7 @@ Replaying (default, no real CLI needed):
 from __future__ import annotations
 
 import dataclasses
+import json
 import os
 import shutil
 import stat
@@ -42,6 +43,7 @@ from claude_agent_sdk import (
     ClaudeSDKClient,
     HookMatcher,
     ResultMessage,
+    SystemMessage,
     TextBlock,
     ThinkingBlock,
     ToolResultBlock,
@@ -1495,11 +1497,11 @@ async def test_subagent_turns_and_tools_are_isolated(exporter: TestExporter) -> 
 
         # Agent tool completes.
         await post_tool_use_hook({'tool_name': 'Agent', 'tool_response': 'pumpkin'}, 'tool_agent', ctx)
-        # Late message for already-finished subagent is ignored.
-        yield UserMessage(content='late message', parent_tool_use_id='tool_agent')
 
         # Main agent receives Agent tool result and replies.
         yield UserMessage(content=[ToolResultBlock(tool_use_id='tool_agent', content='pumpkin')])
+        # Late message for already-finished subagent is ignored.
+        yield UserMessage(content='late message', parent_tool_use_id='tool_agent')
         yield AssistantMessage(
             content=[
                 ThinkingBlock(thinking='Got pumpkin', signature='sig2'),
@@ -2106,3 +2108,358 @@ def test_user_message_to_input_messages() -> None:
     ]
     assert _user_message_to_input_messages(UserMessage(content=[ToolResultBlock(tool_use_id='t1', content='ok')])) == []
     assert _user_message_to_input_messages(UserMessage(content=None)) == []  # type: ignore[arg-type]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('failure', [False, True], ids=['success', 'failure'])
+@pytest.mark.parametrize('late_kind', ['user', 'assistant'])
+async def test_late_subagent_messages_after_agent_ended_without_messages(
+    exporter: TestExporter, failure: bool, late_kind: str
+) -> None:
+    """A subagent message after the Agent tool has finished creates no new span, even if no earlier message arrived."""
+    late: Any = (
+        UserMessage(content='late prompt', parent_tool_use_id='agent')
+        if late_kind == 'user'
+        else AssistantMessage(
+            content=[TextBlock(text='late answer')], model='claude-haiku-4-5', parent_tool_use_id='agent'
+        )
+    )
+
+    async def stream(_client: ClaudeSDKClient, ctx: HookContext) -> AsyncIterator[Any]:
+        yield AssistantMessage(
+            content=[ToolUseBlock(id='agent', name='Agent', input={'prompt': 'Do task'})], model='claude-haiku-4-5'
+        )
+        await pre_tool_use_hook({'tool_name': 'Agent', 'tool_input': {'prompt': 'Do task'}}, 'agent', ctx)
+        if failure:
+            await post_tool_use_failure_hook({'tool_name': 'Agent', 'error': 'failed'}, 'agent', ctx)
+        else:
+            await post_tool_use_hook({'tool_name': 'Agent', 'tool_response': 'done'}, 'agent', ctx)
+        yield UserMessage(content=[ToolResultBlock(tool_use_id='agent', content='done', is_error=failure)])
+        yield late
+        if late_kind == 'user':
+            # A following assistant message must not turn the ignored user message into a chat span either.
+            yield AssistantMessage(
+                content=[TextBlock(text='later answer')], model='claude-haiku-4-5', parent_tool_use_id='agent'
+            )
+        assert len(_get_states()) == 1
+        yield AssistantMessage(content=[TextBlock(text='main answer')], model='claude-haiku-4-5')
+        yield _result_message(stop_reason='end_turn')
+
+    received = await _run_fake_conversation('Main prompt', stream)
+
+    assert any(msg is late for msg in received)
+    assert _get_states() == []
+    spans = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    by_id = {s['context']['span_id']: s for s in spans}
+    assert [(s['name'], _span_parent_name(s, by_id)) for s in sorted(spans, key=lambda s: s['start_time'])] == [
+        ('invoke_agent', None),
+        ('chat claude-haiku-4-5', 'invoke_agent'),
+        ('execute_tool Agent', 'invoke_agent'),
+        ('chat claude-haiku-4-5', 'invoke_agent'),
+    ]
+    outputs = [
+        part['content']
+        for s in sorted(spans, key=lambda s: s['start_time'])
+        if s['name'].startswith('chat')
+        for m in s['attributes'].get('gen_ai.output.messages', [])
+        for part in m['parts']
+        if part['type'] == 'text'
+    ]
+    assert outputs == ['main answer']
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('failure', [False, True], ids=['success', 'failure'])
+@pytest.mark.parametrize('processed_before_hook', [0, 1, 2])
+async def test_subagent_messages_processed_after_agent_hook_are_kept(
+    exporter: TestExporter, failure: bool, processed_before_hook: int
+) -> None:
+    """The post hook can run before a slow consumer reads the subagent's messages."""
+
+    async def stream(_client: ClaudeSDKClient, ctx: HookContext) -> AsyncIterator[Any]:
+        yield AssistantMessage(
+            content=[ToolUseBlock(id='agent', name='Agent', input={'prompt': 'Do task'})], model='claude-haiku-4-5'
+        )
+        await pre_tool_use_hook({'tool_name': 'Agent', 'tool_input': {'prompt': 'Do task'}}, 'agent', ctx)
+        messages: list[Any] = [
+            UserMessage(content='Subagent prompt', parent_tool_use_id='agent'),
+            AssistantMessage(
+                content=[ToolUseBlock(id='inner', name='Agent', input={'prompt': 'Inner'})],
+                model='claude-haiku-4-5',
+                parent_tool_use_id='agent',
+            ),
+        ]
+        for msg in messages[:processed_before_hook]:
+            yield msg
+        if processed_before_hook == 2:
+            await pre_tool_use_hook({'tool_name': 'Agent', 'tool_input': {'prompt': 'Inner'}}, 'inner', ctx)
+            yield AssistantMessage(
+                content=[TextBlock(text='Inner partial')], model='claude-haiku-4-5', parent_tool_use_id='inner'
+            )
+        if failure:
+            await post_tool_use_failure_hook({'tool_name': 'Agent', 'error': 'failed'}, 'agent', ctx)
+        else:
+            await post_tool_use_hook({'tool_name': 'Agent', 'tool_response': 'done'}, 'agent', ctx)
+        for msg in messages[processed_before_hook:]:
+            yield msg
+        yield UserMessage(
+            content=[ToolResultBlock(tool_use_id='inner', content='inner done')], parent_tool_use_id='agent'
+        )
+        yield AssistantMessage(
+            content=[TextBlock(text='Subagent answer')], model='claude-haiku-4-5', parent_tool_use_id='agent'
+        )
+        yield UserMessage(content=[ToolResultBlock(tool_use_id='agent', content='done', is_error=failure)])
+        assert len(_get_states()) == 1
+        yield AssistantMessage(
+            content=[TextBlock(text='Really late')], model='claude-haiku-4-5', parent_tool_use_id='agent'
+        )
+        yield AssistantMessage(content=[TextBlock(text='Main answer')], model='claude-haiku-4-5')
+        yield _result_message()
+
+    await _run_fake_conversation('Main prompt', stream)
+
+    assert _get_states() == []
+    spans = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    agent = next(
+        s for s in spans if s['name'] == 'execute_tool Agent' and s['attributes']['gen_ai.tool.call.id'] == 'agent'
+    )
+    chats = [
+        s
+        for s in sorted(spans, key=lambda s: s['start_time'])
+        if s['name'].startswith('chat') and s['parent'] and s['parent']['span_id'] == agent['context']['span_id']
+    ]
+    assert len(chats) == 2
+    assert chats[0]['attributes']['gen_ai.input.messages'] == [
+        {'role': 'user', 'parts': [{'type': 'text', 'content': 'Subagent prompt'}]}
+    ]
+    assert chats[1]['attributes']['gen_ai.input.messages'][0] == chats[0]['attributes']['gen_ai.input.messages'][0]
+    assert chats[1]['attributes']['gen_ai.output.messages'] == [
+        {'role': 'assistant', 'parts': [{'type': 'text', 'content': 'Subagent answer'}]}
+    ]
+    assert 'Really late' not in json.dumps([s['attributes'].get('gen_ai.output.messages') for s in spans])
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    'launch',
+    ['hook', 'result_before_hook', 'no_hooks', 'started_before_hook'],
+)
+@pytest.mark.parametrize('completion', ['task_notification', 'task_updated'])
+async def test_background_subagent_is_traced_until_task_finishes(
+    exporter: TestExporter, launch: str, completion: str
+) -> None:
+    """Background agents return from the Agent tool before the subagent does its work."""
+    launched: dict[str, Any] = {'isAsync': True, 'status': 'async_launched', 'agentId': 'a1'}
+
+    async def stream(_client: ClaudeSDKClient, ctx: HookContext) -> AsyncIterator[Any]:
+        yield SystemMessage(subtype='init', data={})
+        yield AssistantMessage(
+            content=[ToolUseBlock(id='agent', name='Agent', input={'prompt': 'Background task'})],
+            model='claude-haiku-4-5',
+        )
+        if launch != 'no_hooks':
+            await pre_tool_use_hook({'tool_name': 'Agent', 'tool_input': {'prompt': 'Background task'}}, 'agent', ctx)
+        yield SystemMessage(
+            subtype='task_started', data={'task_id': 'task1', 'tool_use_id': 'agent', 'is_backgrounded': True}
+        )
+        yield UserMessage(content='Main user message')
+        if launch == 'started_before_hook':
+            yield UserMessage(content='Background prompt', parent_tool_use_id='agent')
+        if launch in ('hook', 'started_before_hook'):
+            await post_tool_use_hook({'tool_name': 'Agent', 'tool_response': launched}, 'agent', ctx)
+        yield UserMessage(content=[ToolResultBlock(tool_use_id='agent', content='launched')], tool_use_result=launched)
+        if launch == 'result_before_hook':
+            await post_tool_use_hook({'tool_name': 'Agent', 'tool_response': launched}, 'agent', ctx)
+
+        if launch != 'started_before_hook':
+            yield UserMessage(content='Background prompt', parent_tool_use_id='agent')
+        yield AssistantMessage(
+            content=[ToolUseBlock(id='read', name='Read', input={'path': 'note.txt'})],
+            model='claude-haiku-4-5',
+            parent_tool_use_id='agent',
+        )
+        if launch != 'no_hooks':
+            await pre_tool_use_hook({'tool_name': 'Read', 'tool_input': {'path': 'note.txt'}}, 'read', ctx)
+            await post_tool_use_hook({'tool_name': 'Read', 'tool_response': 'note'}, 'read', ctx)
+        yield UserMessage(content=[ToolResultBlock(tool_use_id='read', content='note')], parent_tool_use_id='agent')
+        yield SystemMessage(subtype='task_updated', data={'task_id': 'task1', 'patch': {'status': 'running'}})
+        # A terminal notification for an unrelated task does not end this subagent.
+        yield SystemMessage(subtype='task_notification', data={'task_id': 'unknown', 'status': 'completed'})
+        yield SystemMessage(
+            subtype='task_notification', data={'task_id': 'foreground', 'tool_use_id': 'other', 'status': 'completed'}
+        )
+        yield AssistantMessage(
+            content=[TextBlock(text='Background answer')], model='claude-haiku-4-5', parent_tool_use_id='agent'
+        )
+
+        if completion == 'task_notification':
+            yield SystemMessage(
+                subtype='task_notification',
+                data={'task_id': 'task1', 'tool_use_id': 'agent', 'status': 'completed'},
+            )
+        else:
+            yield SystemMessage(subtype='task_updated', data={'task_id': 'task1', 'patch': {'status': 'completed'}})
+        assert len(_get_states()) == 1
+        yield AssistantMessage(
+            content=[TextBlock(text='Really late')], model='claude-haiku-4-5', parent_tool_use_id='agent'
+        )
+        yield AssistantMessage(content=[TextBlock(text='Main answer')], model='claude-haiku-4-5')
+        yield _result_message()
+
+    await _run_fake_conversation('Main prompt', stream)
+
+    assert _get_states() == []
+    spans = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    by_id = {s['context']['span_id']: s for s in spans}
+    parent = next(s for s in spans if s['name'] == ('invoke_agent' if launch == 'no_hooks' else 'execute_tool Agent'))
+    chats = [
+        s
+        for s in sorted(spans, key=lambda s: s['start_time'])
+        if s['name'].startswith('chat')
+        and (s['attributes'].get('gen_ai.input.messages') or [{}])[0]
+        == {'role': 'user', 'parts': [{'type': 'text', 'content': 'Background prompt'}]}
+    ]
+    assert len(chats) == 2
+    for chat in chats:
+        assert chat['parent']['span_id'] == parent['context']['span_id']
+    assert chats[1]['attributes']['gen_ai.output.messages'] == [
+        {'role': 'assistant', 'parts': [{'type': 'text', 'content': 'Background answer'}]}
+    ]
+    if launch != 'no_hooks':
+        read = next(s for s in spans if s['name'] == 'execute_tool Read')
+        assert _span_parent_name(read, by_id) == 'execute_tool Agent'
+    assert 'Really late' not in json.dumps([s['attributes'].get('gen_ai.output.messages') for s in spans])
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('failure', [False, True], ids=['success', 'failure'])
+async def test_agent_hook_after_parent_received_tool_result(exporter: TestExporter, failure: bool) -> None:
+    """If the consumer sees the tool result before the post hook runs, the subagent still stays closed."""
+
+    async def stream(_client: ClaudeSDKClient, ctx: HookContext) -> AsyncIterator[Any]:
+        yield AssistantMessage(
+            content=[
+                ToolUseBlock(id='agent1', name='Agent', input={}),
+                ToolUseBlock(id='agent2', name='Agent', input={}),
+            ],
+            model='claude-haiku-4-5',
+        )
+        for agent in ('agent1', 'agent2'):
+            await pre_tool_use_hook({'tool_name': 'Agent', 'tool_input': {}}, agent, ctx)
+        yield AssistantMessage(
+            content=[TextBlock(text='answer')], model='claude-haiku-4-5', parent_tool_use_id='agent1'
+        )
+        for agent in ('agent1', 'agent2'):
+            yield UserMessage(content=[ToolResultBlock(tool_use_id=agent, content='done')])
+            if failure:
+                await post_tool_use_failure_hook({'tool_name': 'Agent', 'error': 'failed'}, agent, ctx)
+            else:
+                await post_tool_use_hook({'tool_name': 'Agent', 'tool_response': 'done'}, agent, ctx)
+            yield AssistantMessage(
+                content=[TextBlock(text='Really late')], model='claude-haiku-4-5', parent_tool_use_id=agent
+            )
+        yield AssistantMessage(content=[TextBlock(text='Main answer')], model='claude-haiku-4-5')
+        yield _result_message()
+
+    await _run_fake_conversation('Main prompt', stream)
+    spans = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    outputs = json.dumps([s['attributes'].get('gen_ai.output.messages') for s in spans])
+    assert 'Really late' not in outputs
+    assert 'Main answer' in outputs
+    assert len([s for s in spans if s['name'] == 'execute_tool Agent']) == 2
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('consumer_delay', [0.0, 0.3])
+async def test_subagent_delayed_consumer_cassette(
+    monkeypatch: pytest.MonkeyPatch, exporter: TestExporter, tmp_path: Path, consumer_delay: float
+) -> None:
+    """Replay subagent messages and hooks through the real SDK transport with a slow consumer."""
+    cassette = json.loads((CASSETTES_DIR / 'tool_use_conversation.json').read_text())
+    messages: list[dict[str, Any]] = cassette['messages']
+
+    def recv(message: dict[str, Any]) -> dict[str, Any]:
+        return {'direction': 'recv', 'message': message}
+
+    def assistant(content: list[dict[str, Any]], parent: str | None = None) -> dict[str, Any]:
+        return recv(
+            {
+                'type': 'assistant',
+                'message': {'model': 'claude-haiku-4-5', 'role': 'assistant', 'content': content},
+                'parent_tool_use_id': parent,
+            }
+        )
+
+    def user(content: list[dict[str, Any]], parent: str | None = None) -> dict[str, Any]:
+        return recv({'type': 'user', 'message': {'role': 'user', 'content': content}, 'parent_tool_use_id': parent})
+
+    def hook(callback: str, event: str, **kwargs: Any) -> list[dict[str, Any]]:
+        request_id = f'request_{event}'
+        return [
+            recv(
+                {
+                    'type': 'control_request',
+                    'request_id': request_id,
+                    'request': {
+                        'subtype': 'hook_callback',
+                        'callback_id': callback,
+                        'input': {'hook_event_name': event, 'tool_name': 'Agent', 'tool_use_id': 'agent', **kwargs},
+                        'tool_use_id': 'agent',
+                    },
+                }
+            ),
+            {
+                'direction': 'send',
+                'message': {
+                    'type': 'control_response',
+                    'response': {'subtype': 'success', 'request_id': request_id, 'response': {}},
+                },
+            },
+        ]
+
+    cassette['messages'] = [
+        *messages[:3],
+        assistant([{'type': 'tool_use', 'id': 'agent', 'name': 'Agent', 'input': {'prompt': 'Subagent prompt'}}]),
+        *hook('hook_0', 'PreToolUse', tool_input={'prompt': 'Subagent prompt'}),
+        user([{'type': 'text', 'text': 'Subagent prompt'}], 'agent'),
+        assistant([{'type': 'text', 'text': 'Subagent answer'}], 'agent'),
+        *hook('hook_1', 'PostToolUse', tool_response='Subagent answer'),
+        user([{'type': 'tool_result', 'tool_use_id': 'agent', 'content': 'Subagent answer'}]),
+        assistant([{'type': 'text', 'text': 'Really late'}], 'agent'),
+        assistant([{'type': 'text', 'text': 'Main answer'}]),
+        messages[-1],
+    ]
+    path = tmp_path / 'subagent.json'
+    path.write_text(json.dumps(cassette))
+    client = _make_client('tool_use_conversation.json', monkeypatch=monkeypatch)
+    monkeypatch.setenv('CASSETTE_PATH', str(path))
+    try:
+        await client.connect()
+        await client.query('List files in the current directory')
+        async for msg in client.receive_response():
+            if (
+                consumer_delay
+                and isinstance(msg, AssistantMessage)
+                and any(isinstance(block, ToolUseBlock) for block in msg.content)
+            ):
+                with anyio.fail_after(5):
+                    while not any(s.name == 'execute_tool Agent' for s in exporter.exported_spans):
+                        await anyio.sleep(0.01)
+    finally:
+        await _close_sdk_streams(client)
+        await client.disconnect()
+
+    spans = exporter.exported_spans_as_dict(parse_json_attributes=True)
+    by_id = {s['context']['span_id']: s for s in spans}
+    subagent_chats = [
+        s
+        for s in spans
+        if s['attributes'].get('gen_ai.output.messages')
+        == [{'role': 'assistant', 'parts': [{'type': 'text', 'content': 'Subagent answer'}]}]
+    ]
+    assert len(subagent_chats) == 1
+    assert _span_parent_name(subagent_chats[0], by_id) == 'execute_tool Agent'
+    assert subagent_chats[0]['attributes']['gen_ai.input.messages'] == [
+        {'role': 'user', 'parts': [{'type': 'text', 'content': 'Subagent prompt'}]}
+    ]
+    assert 'Really late' not in json.dumps([s['attributes'].get('gen_ai.output.messages') for s in spans])
