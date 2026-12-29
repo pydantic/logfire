@@ -171,7 +171,7 @@ Pydantic has confirmed these built-in providers as ZDR:
 | Groq | Yes |
 | Every other built-in provider | Not confirmed |
 
-You can use the ZDR built-in providers on every plan. Send your request to a route whose only built-in providers are ZDR. A [Gateway endpoint](endpoints.md) that also includes another built-in provider can share traffic with it or fail over to it, so that route does not guarantee ZDR.
+You can use the ZDR built-in providers on every plan that includes built-in providers. See [Plan availability](index.md#plan-availability). Send your request to a route whose only built-in providers are ZDR. A [Gateway endpoint](endpoints.md) that also includes another built-in provider can share traffic with it or fail over to it, so that route does not guarantee ZDR.
 
 Two controls depend on your plan:
 
