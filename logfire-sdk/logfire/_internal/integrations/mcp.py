@@ -171,7 +171,8 @@ def instrument_mcp(logfire_instance: Logfire, propagate_otel_context: bool):
                     and (params := getattr(request, 'params', None))
                     and (meta := getattr(params, 'meta', None))
                 ):
-                    exit_stack.enter_context(attach_context(meta.model_dump()))
+                    carrier = meta if isinstance(meta, dict) else meta.model_dump()  # pyright: ignore[reportUnknownVariableType]
+                    exit_stack.enter_context(attach_context(carrier))  # pyright: ignore[reportUnknownArgumentType]
             yield
 
     def _attach_context_to_request(root: Any):

@@ -145,6 +145,34 @@ async def test_mcp_tool_error_marks_spans(exporter: TestExporter):
     )
 
 
+@pytest.mark.anyio
+async def test_dict_meta_context(exporter: TestExporter):
+    """A bare request type with `meta` as a plain dict still propagates the incoming trace context."""
+    Server = import_module('mcp.server').Server
+    traceparent = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01'
+    params = types.RequestParams()
+    params.meta = {'traceparent': traceparent}
+    request = types.PingRequest(method='ping', params=params)
+
+    class Responder:
+        message_metadata = None
+
+        async def respond(self, response: object) -> None:
+            pass
+
+    class ServerWithNoHandlers:
+        request_handlers: dict[type, object] = {}
+
+    await Server._handle_request(ServerWithNoHandlers(), Responder(), request, None, None, False)
+
+    [span] = [s for s in exporter.exported_spans_as_dict() if s['name'] == 'MCP server handle request: ping']
+    assert span['parent'] == {
+        'trace_id': 0x4BF92F3577B34DA6A3CE929D0E0E4736,
+        'span_id': 0x00F067AA0BA902B7,
+        'is_remote': True,
+    }
+
+
 @pytest.mark.vcr()
 @pytest.mark.anyio
 async def test_mcp(exporter: TestExporter):
