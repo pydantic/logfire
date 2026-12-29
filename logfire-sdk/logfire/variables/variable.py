@@ -10,7 +10,7 @@ from importlib.util import find_spec
 from typing import TYPE_CHECKING, Any, Generic, Protocol, TypeVar, cast
 
 from opentelemetry.trace import get_current_span
-from pydantic import TypeAdapter, ValidationError
+from pydantic import BaseModel, TypeAdapter, ValidationError
 from typing_extensions import TypeIs
 
 from logfire.variables.composition import (
@@ -1032,7 +1032,10 @@ class TemplateVariable(Variable[T_co], Generic[T_co, InputsT]):
     def get_template_inputs_schema(self) -> dict[str, Any]:
         """Return the schema of the serialized fields available to Handlebars."""
         # JSON schema defaults to aliases, while model_dump uses field names unless configured otherwise.
-        config = getattr(self.inputs_type, 'model_config', None) or getattr(self.inputs_type, '__pydantic_config__', {})
+        if inspect.isclass(self.inputs_type) and issubclass(self.inputs_type, BaseModel):
+            config = self.inputs_type.model_config
+        else:
+            config = getattr(self.inputs_type, '__pydantic_config__', {})
         return self._inputs_type_adapter.json_schema(
             mode='serialization', by_alias=config.get('serialize_by_alias', False)
         )

@@ -115,13 +115,14 @@ class TestTemplateVariable:
         class Inputs:
             name: Annotated[str, PlainSerializer(str.upper, return_type=str, when_used='json')]
             secret: Annotated[str, Field(exclude=True)]
+            model_config: str = 'default'
 
         lf = _make_lf(_simple_config('greeting', json.dumps('{{name}}:{{secret}}')), config_kwargs)
         var = lf.template_var(
             'greeting', type=str, default='default', inputs_type=Inputs, template_mismatch_policy='ignore'
         )
         assert var.get(Inputs('Alice', 'private')).value == 'ALICE:'
-        assert set(var.get_template_inputs_schema()['properties']) == {'name'}
+        assert set(var.get_template_inputs_schema()['properties']) == {'name', 'model_config'}
 
     def test_declared_input_type_limits_subclass_fields(self, config_kwargs: dict[str, Any]):
         class Inputs(BaseModel):
