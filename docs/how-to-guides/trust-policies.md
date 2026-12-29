@@ -58,6 +58,9 @@ In Logfire, open **Settings > Security & access > Trust policies** and select **
 | `repository_owner_id` | `12345` | Only jobs from this owner match. Add it to a `repository_id` policy to stop trusting a repository that moves to another owner. |
 | `ref` | `refs/heads/main` | Only runs on this branch match. |
 | `event_name` or `environment` | `push`, `production` | Only runs from this event, or jobs in this environment, match. |
+| `job_workflow_ref` | `my-org/ci/.github/workflows/release.yml@refs/heads/main` | Only jobs that call this reusable workflow, at this ref, match. |
+
+Do not pin `sub`. GitHub changes its format for new and renamed repositories to include the owner and repository IDs, so a policy that pins the old `sub` stops matching.
 
 Under **Access**, select what the job needs, such as **Send telemetry**. To pick single scopes, such as `project:write_otlp`, open **Advanced** and use **Scopes**. Under **Project**, choose the project. Keep **Token lifetime (seconds)** short: 900 (15 minutes) is enough for most jobs.
 
@@ -65,6 +68,8 @@ Under **Access**, select what the job needs, such as **Send telemetry**. To pick
     `ref` alone does not prove that someone you trust started the run. Some events, such as `issue_comment` and `workflow_run`, run on the default branch even when an outside contributor triggers them. Pin `event_name` (for example `push`) or a GitHub environment with required reviewers as well as `ref`.
 
 Logfire always refuses jobs started by `pull_request_target`, because they can run code from a fork with the base repository's identity.
+
+If your GitHub Enterprise Cloud account uses a custom issuer URL (`https://token.actions.githubusercontent.com/<enterprise>`), choose **Other OIDC issuer** instead, and pin `repository_id` and `event_name` yourself. Logfire applies the GitHub rules above only to the default issuer.
 
 ### 3. Use the action in your workflow
 
@@ -180,6 +185,50 @@ spec:
 
 The kubelet refreshes the token before it expires, so read the file again for each exchange. Send its contents as the `subject_token`, as in [Exchange a token](#exchange-a-token), and exchange again when the Logfire token expires. The token must carry a `jti` claim, which Kubernetes adds by default from version 1.30.
 
+## Set up AWS
+
+An AWS workload, such as a Lambda function or an EC2 instance, gets a signed token for its IAM role from AWS STS (Security Token Service) with [outbound identity federation](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_outbound_getting_started.html).
+
+1. Turn on outbound identity federation once for the account, and note the issuer URL that it prints:
+
+    ```bash
+    aws iam enable-outbound-web-identity-federation
+    ```
+
+2. In Logfire, create a policy with **AWS** as the provider. Set **Issuer URL** to the account's issuer, such as `https://abc123.tokens.sts.global.api.aws`. Under **Required claims**, pin `role_arn` to the role's ARN, such as `arn:aws:iam::123456789012:role/ingest`. AWS sends the role ARN, not the assumed-role session ARN. You can also pin `account_id`, `org_id`, `region`, `lambda_function_arn`, or `ec2_instance_arn`.
+3. Let the role call `sts:GetWebIdentityToken`, and limit the audience with the `sts:IdentityTokenAudience` condition key.
+4. Get a token from a regional STS endpoint, and exchange it as in [Exchange a token](#exchange-a-token):
+
+    ```bash
+    OIDC_JWT=$(aws sts get-web-identity-token \
+      --region us-east-1 --endpoint-url https://sts.us-east-1.amazonaws.com \
+      --audience https://logfire-us.pydantic.dev/my-org/my-project \
+      --signing-algorithm RS256 --duration-seconds 300 \
+      --query WebIdentityToken --output text)
+    ```
+
+A policy allows `RS256` by default. To sign with `ES384` instead, add `ES384` to the policy's allowed algorithms.
+
+## Set up Google Cloud
+
+Code on Compute Engine, Cloud Run, or Cloud Functions gets an ID token for its attached service account from the metadata server.
+
+1. Find the service account's unique ID. Unlike the email, it never moves to another account:
+
+    ```bash
+    gcloud iam service-accounts describe ingest@my-project.iam.gserviceaccount.com --format='value(uniqueId)'
+    ```
+
+2. In Logfire, create a policy with **Google Cloud Workload Identity** as the provider. Under **Account**, enter the ID as **Unique ID**.
+3. Get a token with `format=full`, so that it carries the `email_verified` claim that Logfire requires, and exchange it as in [Exchange a token](#exchange-a-token):
+
+    ```bash
+    OIDC_JWT=$(curl -sSf -H 'Metadata-Flavor: Google' \
+      'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity?audience=https://logfire-us.pydantic.dev/my-org/my-project&format=full')
+    ```
+
+For a GKE pod with its own Kubernetes service account, follow [Set up Kubernetes](#set-up-kubernetes).
+
 ## Other providers
 
 Claim values must match exactly. Every policy must pin at least one claim besides the issuer, and some providers need a specific one:
@@ -188,8 +237,8 @@ Claim values must match exactly. Every policy must pin at least one claim beside
 | --- | --- | --- |
 | GitHub (`github`) | `repository_owner_id`, `repository_id` | Logfire refuses `pull_request_target` runs. |
 | GitLab (`gitlab`) | `namespace_id`, `project_id` | The issuer is `https://gitlab.com`, or your own URL for self-managed GitLab. |
-| AWS (`aws`) | Any claim, such as `role_arn` or `account_id` | Uses AWS IAM outbound identity federation. The issuer URL is specific to your AWS account. |
-| Google Cloud (`gcp`) | `sub` | The token must have `email_verified: true`. |
+| AWS (`aws`) | Any claim, such as `role_arn` or `account_id` | See [Set up AWS](#set-up-aws). |
+| Google Cloud (`gcp`) | `sub` | The token must have `email_verified: true`. See [Set up Google Cloud](#set-up-google-cloud). |
 | SPIFFE (`spiffe`) | `sub`, a SPIFFE ID | The JWT-SVID (the SPIFFE identity token) may live at most 1 hour. A default SPIRE server signs with ES384. Through the API, set `allowed_algorithms` to `["ES256", "ES384"]`. |
 | Any OIDC issuer | Any claim | Logfire finds the signing keys through OpenID discovery, so the issuer must serve it over public HTTPS. Use this for Kubernetes clusters. |
 
@@ -287,7 +336,7 @@ Read routes need the `organization:read_trust_policy` scope. Write routes need `
 | `GET /trust-policies/exchanges/` | List exchanges, newest first. Filters: `trust_policy_id`, `success`, `scope`, `state`, `start_time`, `end_time`, `cursor`, `limit` (1 to 500). | read |
 | `POST /trust-policies/exchanges/{id}/revoke/` | Revoke one issued token. | write |
 
-A change to `provider`, `issuer`, `claims`, `allowed_algorithms`, or `scopes` revokes the policy's live tokens. So does deactivating (`"active": false`) or deleting the policy.
+A change to `provider`, `issuer`, `claims`, `allowed_algorithms`, or `scopes` revokes the policy's live tokens. So does deactivating (`"active": false`) or deleting the policy. Logfire refuses a revoked token at once. During a rare cache outage, the API can accept it for up to 5 more minutes.
 
 | Field | Type | Default |
 | --- | --- | --- |
