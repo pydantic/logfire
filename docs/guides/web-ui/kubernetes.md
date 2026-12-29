@@ -6,6 +6,10 @@ description: "Find Kubernetes resources that need attention, inspect their Event
 
 Find Kubernetes resources that need attention, then inspect their events, container logs, and application traces in the <OpenInLogfire path="kubernetes" variant="inline" label="Kubernetes view" />. A trace is the full journey of one request, made of nested spans. Each span is one unit of work: a single operation, with a name, a start, and a duration. Open the trace in [Live View](live.md) to investigate what the application did.
 
+!!! note "Beta"
+
+    The Kubernetes view, including its **Logs** and **Events** tabs, is in beta and available on every plan. Its features and settings can change between releases.
+
 You'll find **Kubernetes** in the project sidebar. Resource findings are available in the inventory, and the dedicated **Logs** and **Events** tabs show container logs and Kubernetes Events.
 
 Switch to the **Pods** tab to drop into individual pod state: restart counts, CPU and memory per pod, status pill, and the workload they belong to.
