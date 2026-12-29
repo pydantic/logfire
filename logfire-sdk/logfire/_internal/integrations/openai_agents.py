@@ -392,6 +392,8 @@ def attributes_from_span_data(
         if isinstance(span_data, ResponseSpanData):
             if span_data.response:
                 attributes.update(get_basic_response_attributes(span_data.response))
+            else:
+                attributes['gen_ai.operation.name'] = 'chat'
             if span_data.input:
                 attributes['raw_input'] = span_data.input
             if events := get_response_span_events(span_data):

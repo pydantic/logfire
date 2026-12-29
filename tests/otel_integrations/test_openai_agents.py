@@ -2928,6 +2928,7 @@ def test_response_span_usage_without_response() -> None:
         }
     )
     attributes = openai_agents.attributes_from_span_data(span_data, 'Responses API')
+    assert attributes['gen_ai.operation.name'] == 'chat'
     assert {k: v for k, v in attributes.items() if k.startswith('gen_ai.usage.')} == snapshot(
         {
             'gen_ai.usage.input_tokens': 11,
@@ -2941,6 +2942,7 @@ def test_response_span_usage_without_response() -> None:
 def test_response_span_zero_usage_without_response() -> None:
     span_data = ResponseSpanData(usage={'requests': 0, 'input_tokens': 0, 'output_tokens': 0, 'total_tokens': 0})
     attributes = openai_agents.attributes_from_span_data(span_data, 'Responses API')
+    assert attributes['gen_ai.operation.name'] == 'chat'
     assert not [k for k in attributes if k.startswith('gen_ai.usage.')]
 
 
