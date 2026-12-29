@@ -331,7 +331,7 @@ In rare cases, a retried delivery writes the same result twice. Both copies shar
 
 During Early Access, you pay only for the model calls of AI judges. Every judgment, including each repeat score, is a normal request through your organization's AI Gateway on the route you chose. It is billed and limited the same way as your other gateway spend, and it appears under **Hosted scorers** in your gateway usage. A SQL check makes no model calls.
 
-Logfire does not charge a fee for the scores themselves during Early Access. The **Estimate** in the editor can show a **Hosted-score fee** as part of the estimated cost. You are not billed for it.
+Logfire does not charge a fee for the scores themselves during Early Access. The **Estimate** in the editor can show a **Hosted-score fee** as part of the estimated cost. You are not billed for it. Pricing may change.
 
 ### Set a daily budget for AI judges
 
