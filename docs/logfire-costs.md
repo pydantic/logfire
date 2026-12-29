@@ -1,5 +1,5 @@
 ---
-description: "How Pydantic Logfire billing works: every span, log, and metric counts, 10 million are included each month, and Team and Growth pay $2 per million above that."
+description: "How Pydantic Logfire billing works: what counts, the 10 million a month Personal, Team, and Growth include, and the $2 per million Team and Growth pay after."
 ---
 
 # Logfire Billing & Usage Guide

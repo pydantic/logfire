@@ -1,5 +1,5 @@
 ---
-description: "Give each user or tenant a consistent version of a Pydantic Logfire managed variable with a targeting key, and use attributes to apply conditional rules."
+description: "Give each user or tenant a consistent label for a Pydantic Logfire managed variable with a targeting key, and use attributes to apply conditional rules."
 ---
 
 # Targeting Users and Segments
