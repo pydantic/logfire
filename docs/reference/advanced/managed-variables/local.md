@@ -1,3 +1,7 @@
+---
+description: "Configure Pydantic Logfire managed variables in code for development, tests, or self-hosted apps, and update them from your own optimization loops."
+---
+
 # Local Variables
 
 For development, testing, or self-hosted deployments, you can configure variables locally using `VariablesConfig`:

@@ -1,3 +1,7 @@
+---
+description: "Serve managed variables from Pydantic Logfire in production: set an API key, push variables from code, and let the SDK poll for changes in the background."
+---
+
 # Remote Variables
 
 When connected to Logfire, variables are managed through the Logfire UI or programmatically via the SDK. This is the recommended setup for production.

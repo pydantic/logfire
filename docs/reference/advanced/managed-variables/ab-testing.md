@@ -1,3 +1,7 @@
+---
+description: "A/B test two complete agent configurations with Pydantic Logfire managed variables, then filter traces by label to compare latency, token usage, and errors."
+---
+
 # A/B Testing Configurations
 
 Here's a complete example showing how to A/B test two complete agent configurations. In this example, we use local configuration for development; in production, you'd manage versions and labels through the Logfire UI or push them from code.

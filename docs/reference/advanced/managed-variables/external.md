@@ -1,3 +1,7 @@
+---
+description: "Read Pydantic Logfire managed variables from browsers, mobile apps, and edge services using external variables and OFREP, without exposing the full config."
+---
+
 # External Variables and OFREP
 
 When you need to access managed variables from less trusted environments (client-side web applications, mobile apps, edge services, or third-party integrations) Logfire provides **external variables** and **OFREP** (OpenFeature Remote Evaluation Protocol) endpoints.

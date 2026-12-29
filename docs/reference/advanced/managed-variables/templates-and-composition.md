@@ -1,3 +1,7 @@
+---
+description: "Build prompts from reusable parts in Pydantic Logfire: managed variables with Handlebars placeholders and references to other variables, filled in at runtime."
+---
+
 # Template Variables and Composition
 
 Managed variables can contain **Handlebars templates** (`{{placeholder}}`) and **composition references** (`@{other_variable}@`), enabling dynamic values that are assembled from multiple sources and rendered with runtime inputs.

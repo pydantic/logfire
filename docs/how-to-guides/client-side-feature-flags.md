@@ -1,5 +1,5 @@
 ---
-description: "Use Pydantic Logfire managed variables as client-side feature flags in web, mobile and edge apps, evaluated over OFREP by any OpenFeature SDK."
+description: "Use Pydantic Logfire managed variables as client-side feature flags in web, mobile, and edge apps, with an OpenFeature SDK and an OFREP provider."
 ---
 
 # Client-Side Feature Flags with OFREP
