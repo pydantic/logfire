@@ -168,6 +168,8 @@ Gateway API keys authenticate requests to the gateway. Keys are scoped to a proj
 
 Each key can have an expiry date and its own **spending limits**: daily, weekly, monthly, and total. The recommended setup creates a first project key named **Quick Start**.
 
+The **API keys** page shows when each key was last used. Open a key and select **Change history** to see who changed its settings, and when.
+
 ### Gateway endpoints
 
 A gateway endpoint routes requests across one or more providers under a single slug. Manage gateway endpoints on the **Endpoints** page. Higher-priority provider groups are tried first; weights share traffic within a group. Use the endpoint's slug in place of a provider slug in your request URL. See [Route across providers](endpoints.md) for the setup steps.
