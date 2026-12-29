@@ -1045,14 +1045,27 @@ def test_pydantic_ai_source_authority_checks_the_transformed_value():
     assert result[key][0]['parts'][0]['source_authority'] == "[Scrubbed due to 'auth']"
 
 
-def test_custom_pattern_can_scrub_pydantic_ai_source_authority():
+@pytest.mark.parametrize(
+    ('pattern', 'expected'), [('source_authority', "[Scrubbed due to 'source_authority']"), ('unrelated', 'operator')]
+)
+def test_custom_pattern_can_scrub_pydantic_ai_source_authority(pattern: str, expected: str):
     key = 'pydantic_ai.all_messages'
     messages = [{'parts': [{'type': 'text', 'source_authority': 'operator'}]}]
 
-    result, notes = Scrubber(['source_authority']).scrub_value(('attributes',), {key: messages})
+    result, _ = Scrubber([pattern]).scrub_value(('attributes',), {key: messages})
 
-    assert result[key][0]['parts'][0]['source_authority'] == "[Scrubbed due to 'source_authority']"
-    assert len(notes) == 1
+    assert result[key][0]['parts'][0]['source_authority'] == expected
+
+
+@pytest.mark.parametrize(('replacement', 'expected'), [(None, "[Scrubbed due to 'auth']"), ('masked', 'masked')])
+def test_pydantic_ai_source_authority_respects_callback(replacement: str | None, expected: str):
+    key = 'pydantic_ai.all_messages'
+    messages = [{'parts': [{'type': 'text', 'source_authority': 'user'}]}]
+    scrubber = Scrubber(None, callback=lambda match: replacement)
+
+    result, _ = scrubber.scrub_value(('attributes',), {key: messages})
+
+    assert result[key][0]['parts'][0]['source_authority'] == expected
 
 
 def test_custom_pattern_can_match_gen_ai_attribute_name():

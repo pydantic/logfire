@@ -325,6 +325,10 @@ class Scrubber(BaseScrubber):
         self._individual_patterns = tuple(
             re.compile(pattern, re.IGNORECASE | re.DOTALL) for pattern in [*DEFAULT_PATTERNS, *patterns[1:]]
         )
+        # The default "auth" rule matches this provenance label. Explicit rules and callbacks take precedence.
+        self._preserve_source_authority = callback is None and not any(
+            pattern.search('source_authority') for pattern in self._individual_patterns[len(DEFAULT_PATTERNS) :]
+        )
         self._callback = callback
         self._transform_string = transform_string
 
@@ -390,6 +394,7 @@ class SpanScrubber:
     def __init__(self, parent: Scrubber, *, scope_name: str | None = None):
         self._pattern = parent._pattern  # pyright: ignore[reportPrivateUsage]
         self._individual_patterns = parent._individual_patterns  # pyright: ignore[reportPrivateUsage]
+        self._preserve_source_authority = parent._preserve_source_authority  # pyright: ignore[reportPrivateUsage]
         self._callback = parent._callback  # pyright: ignore[reportPrivateUsage]
         self._transform_string = parent._transform_string  # pyright: ignore[reportPrivateUsage]
         self.scrubbed: list[ScrubbedNote] = []
@@ -655,16 +660,13 @@ class SpanScrubber:
         return value
 
     def _is_pydantic_ai_authority(self, path: JsonPath, part: Mapping[Any, Any], value: Any) -> bool:
-        # The default "auth" pattern matches this provenance label. Explicit user patterns still apply.
         match path:
             case ('attributes', 'pydantic_ai.all_messages', int(), 'parts', int()):
                 return (
-                    part.get('type') == 'text'
+                    self._preserve_source_authority
+                    and part.get('type') == 'text'
                     and type(value) is str
                     and value in ('operator', 'user', 'none')
-                    and not any(
-                        p.search('source_authority') for p in self._individual_patterns[len(DEFAULT_PATTERNS) :]
-                    )
                 )
             case _:
                 return False
