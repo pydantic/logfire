@@ -6,10 +6,10 @@ from __future__ import annotations
 
 import json
 import warnings
-from typing import Any
+from typing import Annotated, Any
 
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
 
 import logfire
 from logfire._internal.config import LocalVariablesOptions
@@ -107,6 +107,49 @@ class TestTemplateVariable:
         assert 'name' in var.get_template_inputs_schema()['properties']
         # ...and get(inputs) renders against a dataclass instance.
         assert var.get(Inputs(name='Alice')).value == 'Hello Alice!'
+
+    def test_dataclass_serialization(self, config_kwargs: dict[str, Any]):
+        from dataclasses import dataclass
+
+        @dataclass
+        class Inputs:
+            name: Annotated[str, PlainSerializer(str.upper, return_type=str, when_used='json')]
+            secret: Annotated[str, Field(exclude=True)]
+
+        lf = _make_lf(_simple_config('greeting', json.dumps('{{name}}:{{secret}}')), config_kwargs)
+        var = lf.template_var(
+            'greeting', type=str, default='default', inputs_type=Inputs, template_mismatch_policy='ignore'
+        )
+        assert var.get(Inputs('Alice', 'private')).value == 'ALICE:'
+        assert set(var.get_template_inputs_schema()['properties']) == {'name'}
+
+    def test_declared_input_type_limits_subclass_fields(self, config_kwargs: dict[str, Any]):
+        class Inputs(BaseModel):
+            name: str
+
+        class ExtendedInputs(Inputs):
+            secret: str
+
+        lf = _make_lf(_simple_config('greeting', json.dumps('{{name}}:{{secret}}')), config_kwargs)
+        var = lf.template_var(
+            'greeting', type=str, default='default', inputs_type=Inputs, template_mismatch_policy='ignore'
+        )
+        assert var.get(ExtendedInputs(name='Alice', secret='private')).value == 'Alice:'
+
+    @pytest.mark.parametrize('by_alias', [False, True])
+    def test_template_field_names(self, config_kwargs: dict[str, Any], by_alias: bool):
+        if by_alias and 'serialize_by_alias' not in ConfigDict.__annotations__:
+            pytest.skip('serialize_by_alias requires Pydantic 2.11')
+
+        class Inputs(BaseModel):
+            model_config = ConfigDict(serialize_by_alias=by_alias)
+            name: str = Field(serialization_alias='display_name')
+
+        key = 'display_name' if by_alias else 'name'
+        lf = _make_lf(_simple_config('greeting', json.dumps('{{' + key + '}}')), config_kwargs)
+        var = lf.template_var('greeting', type=str, default='default', inputs_type=Inputs)
+        assert set(var.get_template_inputs_schema()['properties']) == {key}
+        assert var.get(Inputs(name='Alice')).value == 'Alice'
 
     def test_invalid_name_error(self, config_kwargs: dict[str, Any]):
         """template_var() applies the same Python identifier name validation as var()."""
@@ -442,7 +485,6 @@ class TestTemplateVariableOverrideRender:
 
     def test_override_render_failure_falls_back(self, config_kwargs: dict[str, Any]):
         """A TemplateVariable override that renders to an invalid value records the exception."""
-        from typing import Annotated
 
         from pydantic import StringConstraints, ValidationError
 

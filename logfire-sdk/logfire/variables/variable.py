@@ -1030,8 +1030,12 @@ class TemplateVariable(Variable[T_co], Generic[T_co, InputsT]):
         self.template_mismatch_policy = template_mismatch_policy
 
     def get_template_inputs_schema(self) -> dict[str, Any]:
-        """Return the JSON schema derived from `inputs_type`."""
-        return self._inputs_type_adapter.json_schema()
+        """Return the schema of the serialized fields available to Handlebars."""
+        # JSON schema defaults to aliases, while model_dump uses field names unless configured otherwise.
+        config = getattr(self.inputs_type, 'model_config', None) or getattr(self.inputs_type, '__pydantic_config__', {})
+        return self._inputs_type_adapter.json_schema(
+            mode='serialization', by_alias=config.get('serialize_by_alias', False)
+        )
 
     def to_config(self) -> VariableConfig:
         """Create a VariableConfig, including `template_inputs_schema`."""
@@ -1078,7 +1082,8 @@ class TemplateVariable(Variable[T_co], Generic[T_co, InputsT]):
         def _render_fn(serialized_json: str) -> str:
             if policy != 'ignore':
                 self._check_template_fields(serialized_json, policy)
-            return render_serialized_string(serialized_json, inputs)
+            context = self._inputs_type_adapter.dump_python(inputs, mode='json')
+            return render_serialized_string(serialized_json, context)
 
         return self._get_result_and_record_span(targeting_key, attributes, label, render_fn=_render_fn)
 
