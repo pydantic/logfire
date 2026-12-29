@@ -47,7 +47,7 @@ A SQL check needs none of the AI requirements.
 5. Describe the judgment.
     - For an AI judge, fill in **What the judge looks for**. Say what a good run looks like, what fails, and when the judge should return not applicable.
     - For a SQL check, fill in **What the check computes** with a SQL expression. For **Pass / fail** it returns true or false, for **Rating** a number within the range you set, and for **Category** one of your labels.
-6. Pick the **Score type**: **Pass / fail**, **Rating** (with **Minimum**, **Maximum**, and an optional **Passing threshold**), or **Category** (2 to 20 labels, each of which can count as **Pass**, **Warning**, or **Fail**).
+6. Pick the **Score type**: **Pass / fail**, **Rating** (with **Minimum**, **Maximum**, and an optional **Passing threshold**), or **Category** (2 to 20 labels, which can also [count as a pass, a warning, or a fail](#grade-category-labels)).
 7. Choose how much the scorer reads, and for an AI judge, its model (see [Choose the judge model](#choose-the-judge-model)).
 8. Check the **Schedule** summary. Select **Edit** to change how long it waits for a conversation to end and how much it judges (see [Control what gets scored](#control-what-gets-scored)).
 9. Select **Create and start** to save the scorer and start scoring, or **Create paused** to save it without scoring. The first check for new records runs 1 to 6 minutes later (see [When scoring runs](#when-scoring-runs)).
@@ -61,12 +61,24 @@ The editor lets you try the current form on real records without saving anything
 
 1. In **Test on a recorded span** (or **Test on a recorded run**, for an agent), choose **Last hour** or **Last 24 hours**, then select **Find matching spans** (or **Find matching runs**). The table lists up to 20 recent matches. Open a record's name to see it in the Live view in a new tab.
 2. Select a record. For an AI judge, the **Judge input** tab shows what the model would read. Reading it does not call the model, so it costs nothing.
-3. Select **Run test**. The **Result** shows the verdict and the judge's explanation. For a SQL check you can select up to 20 records and test them together.
-4. Under **Volume and cost**, select **Estimate**. It counts the matches from the last 24 hours and shows the judgments a day that the schedule would make and an **Estimated cost**. The info icon beside **Estimated cost** shows the breakdown.
+3. Select **Run test**. The **Test result** shows the verdict and the judge's explanation. For a SQL check you can select up to 20 records and test them together.
+4. Under **Volume and cost**, select **Estimate**. It counts the matches from the last 24 hours and shows the judgments a day that the schedule would make and an **Estimated cost**. The estimate does not include your plan's [limit on judge requests](#limits), so on a busy target the scorer can make fewer judgments than it shows. The info icon beside **Estimated cost** shows the breakdown.
 
 Change the instructions or expression and test again until the verdicts match your own judgment of those records. Changing the judging settings clears the previous result but keeps your selected records.
 
 Testing an AI judge calls the model through your gateway route, and is billed like any other gateway request. An AI judge tests one record at a time.
+
+## Grade category labels
+
+A **Category** scorer can only sort results into labels, or it can also grade them. For each label, choose what it counts as:
+
+- **Pass**: a good result.
+- **Warning**: a result to look at. A warning is not a pass and not a fail.
+- **Fail**: a bad result.
+
+As soon as one label counts as **Pass** or **Warning**, the scorer grades its results, and every label that you did not change counts as **Fail**. Until then, the labels read **Not graded**, and the results show only the label.
+
+The pass rate of a graded scorer is the number of passes divided by all passes, warnings, and fails. A warning therefore lowers the pass rate, but it is counted separately from the fails.
 
 ## Choose the judge model
 
@@ -87,9 +99,9 @@ The judge's input contains recorded content from your telemetry, such as the use
 
 ### What the judge reads
 
-**What the judge reads** decides how much the judge sees: **This record** (the scored span or log on its own) or **Whole trace** (also the related spans in the same trace, such as tool calls; a trace is the full record of one request, made up of the spans for each step). Clear **Include recorded inputs** to judge only the AI response of the scored record.
+**What the judge reads** decides how much the judge sees: only the scored record (**Agent run span** when the scorer finds records by **Agent**, **Matching span** when it uses a **SQL filter**) or the **Whole trace** (also the related spans in the same trace, such as tool calls; a trace is the full record of one request, made up of the spans for each step). Clear **Include recorded inputs** to judge only the AI response of the scored record.
 
-The judge's input has a size budget, about 16,000 tokens (a token is the unit models read and bill by, a few characters of text). When the input is larger, Logfire shortens it to fit. It shortens the agent's instructions and long tool calls and results, and reduces the surrounding trace to a one-line outline per record. It keeps the final answer, the user's request, and error information, and shortens those only as a last resort. The **Judge input** tab of a test marks a shortened input with a **Condensed** badge, shows the estimated size of the full input, and puts a marker at each cut. On long agent runs, **Whole trace** can leave the judge with little more than that outline. If the judge needs a detail that was cut, choose **This record**.
+The judge's input has a size budget, about 16,000 tokens (a token is the unit models read and bill by, a few characters of text). When the input is larger, Logfire shortens it to fit. It shortens the agent's instructions and long tool calls and results, and reduces the surrounding trace to a one-line outline per record. It keeps the final answer, the user's request, and error information, and shortens those only as a last resort. The **Judge input** tab of a test marks a shortened input with a **Condensed** badge, shows the estimated size of the full input, and puts a marker at each cut. On long agent runs, **Whole trace** can leave the judge with little more than that outline. If the judge needs a detail that was cut, choose **Agent run span** or **Matching span**.
 
 ## Control what gets scored
 
@@ -110,9 +122,9 @@ What the scorer finds and what the judge reads decide what gets a score, and whe
 | Find records by | What the judge reads | What gets a score | When |
 | --- | --- | --- | --- |
 | **Agent** | **Whole trace** | Each conversation, on its latest matching run | After the conversation has been idle for the time you chose |
-| **Agent** | **This record** | Each run | Shortly after the run finishes |
+| **Agent** | **Agent run span** | Each run | Shortly after the run finishes |
 | **SQL filter** | **Whole trace** | Each trace, on its latest matching record | After about a minute with no new spans in the trace |
-| **SQL filter** | **This record** | Each matching span or log | Shortly after it finishes |
+| **SQL filter** | **Matching span** | Each matching span or log | Shortly after it finishes |
 
 Logfire groups agent runs into a conversation by the conversation ID in their telemetry. A run without a conversation ID is scored once for its trace, after about a minute with no new spans. For a conversation, the judge reads the trace of the latest matching run. It sees earlier turns only if that run recorded them, for example as message history.
 
@@ -128,7 +140,14 @@ Logfire can only see telemetry that it has received. If your application exports
 
 Each scorer checks for new records every five minutes. Scorers do not all check in the same minute. Logfire also waits one minute so that recently received records are available to query. So the first check runs 1 to 6 minutes after you create or enable a scorer, and a conversation is scored up to several minutes after its wait ends.
 
-A scorer judges only records that arrive after you create or enable it. Records from before that moment are never scored. Changing the target, the environments, or the sample rate starts again in the same way: anything still waiting for a score is dropped.
+A scorer judges only records that arrive after you create or enable it. Records from before that moment are never scored. Changing the target, the environments, or the sample rate starts again in the same way.
+
+Some records never get a score:
+
+- Conversations that are still waiting when you pause the scorer, or when you save a change to its target, environments, sample rate, or judging settings.
+- Records that a scorer reaches after the [daily budget](#set-a-daily-budget-for-ai-judges) or a gateway spending limit is used up.
+- Agent runs and spans that take longer than about an hour, or that reach Logfire more than about an hour after they started.
+- Records that an AI judge with the **Rating** or **Category** score type can't judge, for example because the content it needs is missing or [scrubbed](../how-to-guides/scrubbing.md). A **Pass / fail** judge records these as `not_applicable` instead.
 
 ### Limits
 
@@ -136,7 +155,7 @@ Three limits apply to hosted scorers:
 
 - **Scorers in a project.** A project can have at most 100 hosted scorers, on every plan. Paused scorers count.
 - **Enabled scorers in an organization.** Your plan sets how many scorers can have automatic scoring on at the same time, counted across all the projects of the organization. Paused scorers do not count.
-- **Judge requests per minute in an organization.** Your plan sets how many judgments your scorers can start in one minute, counted across all the projects of the organization. SQL checks count too. A scorer with three **Judgments per run** uses three for each record.
+- **Judge requests per minute in an organization.** Your plan sets how many judgments your scorers can start in one minute, counted across all the projects of the organization. SQL checks count too. A scorer with three **Judgments per run** uses three for each record. Logfire divides the limit equally between your enabled scorers, and each scorer can use its share once in every five-minute check. For example, the only enabled scorer of an organization on the Personal plan can make at most 10 judge requests in each check, or 120 an hour, even when its **Max scores per hour** is higher.
 
 | Plan | Enabled scorers per organization | Judge requests per minute per organization |
 | --- | --- | --- |
@@ -172,7 +191,9 @@ When the pause ends, scorers that are switched on start again automatically. The
 
 ### Edit and delete
 
-**Edit scorer** opens the saved settings. When you change how results are judged (the instructions or expression, score type, context, model, judgments per run, or result key), Logfire saves a new **judging version**. Use the **Judging version** picker on the **Configuration** tab to see the settings that produced older results. Renaming a scorer, or changing its target or schedule, doesn't create a new version.
+On the **Configuration** tab, select **Edit** beside the group of settings that you want to change. When you change how results are judged (the instructions or expression, score type, labels, context, model, judgments per run, or result key), the button reads **Save as new version**, and Logfire starts a new version. New scores are recorded under the new version, and earlier scores stay under the version that made them. Logfire does not judge old records again. Renaming a scorer, or changing its target or schedule, doesn't start a new version.
+
+To see the settings of an older version, choose it in the **Judging version** picker on the **Configuration** tab.
 
 **Delete scorer** removes the scorer. Scores it already wrote stay in your project as telemetry.
 
@@ -180,10 +201,19 @@ When the pause ends, scorers that are switched on start again automatically. The
 
 Results appear in several places:
 
-- **The scorer's Results tab** shows the pass rate, average, or label counts, and a table of results with each **Explanation**. Filter by environment and **Scoring version**, and use **View scored record** to open the record that was judged. **Open in Live view** shows the same results as raw records.
-- **The Hosted scorers list** shows each scorer's target, whether automatic scoring is on, and a summary of its recent results.
-- **[Live Evals](live-evals.md)** lists hosted results next to the online evaluations your own code reports. The target is the scorer's agent, or the scorer's name when it uses a SQL filter.
+- **The scorer's Results tab** shows the pass rate, average, or label counts, a chart over time, and a table of results (see [Explore a scorer's results](#explore-a-scorers-results)).
+- **The Hosted scorers list** shows each scorer's target, whether automatic scoring is on, and a summary of its results from every version.
+- **[Live Evals](live-evals.md)** lists hosted results next to the online evaluations your own code reports. The target is the scorer's agent, or the scorer's name when it uses a SQL filter. Live Evals counts every result, including repeat scores of the same conversation, and it averages the values of a graded category scorer. Its numbers can therefore differ from the scorer's page.
 - **The Live view and trace view** show each result as a log under the record it judged. Its row shows the verdict, and the target icon opens the scorer that produced it.
+
+### Explore a scorer's results
+
+The **Results** tab opens on the current version. To see earlier scores, choose another version or **All versions**.
+
+- **Filter** the results by result (passed, warning, or failed), category, or environment. You can also select a verdict or a label in the table, or a bar in the chart.
+- **Group by** result, category, or environment to compare them.
+- Select an explanation, or **Show conversation**, to read the full explanation beside the conversation that was judged.
+- Select **Open scored record in Live view** to open the record that was judged. **Open in Live view** above the table shows the results themselves as raw records.
 
 ### Query scores with SQL
 
@@ -193,9 +223,9 @@ Each result is an OpenTelemetry [`gen_ai.evaluation.result`](https://github.com/
 | --- | --- |
 | `gen_ai.evaluation.name` | The scorer's **Result key** |
 | `gen_ai.evaluation.score.label` | `pass`, `fail`, `not_applicable`, or a category label |
-| `gen_ai.evaluation.score.value` | The number: `1` or `0` for pass/fail, the score for numeric scorers |
+| `gen_ai.evaluation.score.value` | The number: `1` or `0` for pass/fail, the score for numeric scorers, and `1` (pass), `0.5` (warning), or `0` (fail) for a graded category. Missing for `not_applicable` and for categories that are not graded. |
 | `gen_ai.evaluation.explanation` | The judge's explanation |
-| `gen_ai.evaluation.evaluator.version` | The judging version |
+| `gen_ai.evaluation.evaluator.version` | The scorer's version |
 | `gen_ai.evaluation.id` | A unique ID for the result |
 | `logfire.scorer.id` and `logfire.scorer.name` | The scorer that wrote the result |
 | `logfire.scorer.score_type` | `pass_fail`, `numeric`, or `categorical` |
@@ -293,20 +323,19 @@ GROUP BY scorer
 HAVING AVG(score) < 0.8
 ```
 
+For a graded category scorer, filter on `attributes->>'logfire.scorer.score_type' = 'categorical'` and count the values instead of averaging them, because a warning is stored as `0.5`. For example, `COUNT(*) FILTER (WHERE score = 0)` counts the fails.
+
 In rare cases, a retried delivery writes the same result twice. Both copies share the same `gen_ai.evaluation.id`, so count distinct IDs when you need an exact count of every score. The queries above already leave out the extra copy.
 
 ## What it costs
 
-A hosted scorer can have two costs:
+During Early Access, you pay only for the model calls of AI judges. Every judgment, including each repeat score, is a normal request through your organization's AI Gateway on the route you chose. It is billed and limited the same way as your other gateway spend, and it appears under **Hosted scorers** in your gateway usage. A SQL check makes no model calls.
 
-- **AI inference** (AI judges only): every judgment, including each repeat score, is a normal request through your organization's AI Gateway on the route you chose. It is billed and limited the same way as your other gateway spend, and there is no separate bill for it. It appears under **Hosted scorers** in your gateway usage.
-- **Hosted-score fee**: a fee for each score that an AI judge or a SQL check writes, with 10,000 scores included in each billing cycle. The price depends on your plan. During Early Access, Logfire does not charge it.
-
-The **Estimate** in the editor shows both parts for your current settings, including the fee for your plan, and is the place to check current numbers. A SQL check makes no model calls, so it has no inference cost.
+Logfire does not charge a fee for the scores themselves during Early Access. The **Estimate** in the editor can show a **Hosted-score fee** as part of the estimated cost. You are not billed for it.
 
 ### Set a daily budget for AI judges
 
-Each project has a daily budget for the AI judge spend of its hosted scorers. On Logfire Cloud it starts at $50 a day. When the day's spend goes over the budget, the gateway refuses further judge requests until 00:00 UTC, and the affected scorers show **Scoring needs attention**. Requests that are already in progress still finish, so the spend can end slightly above the budget.
+Each project has a daily budget for the AI judge spend of its hosted scorers. On Logfire Cloud it starts at $50 a day. When the day's spend goes over the budget, the gateway refuses further judge requests until 00:00 UTC, and the **Configuration** tab of the affected scorers shows **Scoring needs attention**. Records that the scorer reaches before the reset are not scored later. Requests that are already in progress still finish, so the spend can end slightly above the budget.
 
 To change it, a project or organization admin who can use the AI Gateway opens the **Hosted scorers** page and selects **Daily budget**. The dialog shows today's spend. Enter a new amount under **Budget in US dollars a day**, or clear **Limit daily spend** to remove the budget. A change applies to the next judge request.
 
@@ -328,32 +357,38 @@ The schedule settings have the same defaults and limits as in the UI: `sample_ra
 
 `scorer_apply` is declarative. It identifies a scorer by its target and result name, creates the scorer if it doesn't exist, and otherwise replaces its whole configuration, so a field you leave out returns to its default. One declaration can list several agents to create one scorer for each. A call writes at most 50 scorers, and it is atomic: if one item is invalid, nothing is saved, and the error names the item. Pass `validate_only` to check a call without saving it.
 
-The reading tools need an API key with `project:read`, and the writing tools need `project:write`. To create an AI judge or change how one judges, use an API key that also has `project:gateway_proxy`, from a project or organization admin. This doesn't work yet when your agent signs in to the MCP server through the browser. In that case, set up AI judges in the Logfire UI.
+The reading tools need an API key with `project:read`, and the writing tools need `project:write`. To create an AI judge, enable one, or change how one judges, you must be a project or organization admin, and the connection also needs the `project:gateway_proxy` permission:
+
+- **API key**: use a key that has the `project:gateway_proxy` scope.
+- **Browser sign-in**: on the consent page, choose one project and select the AI Gateway permission, which is off by default. If your agent is already connected, authorize it again to add the permission.
+
+An AI judge that your agent saves keeps running after you disconnect the agent. It spends from the project's [daily budget](#set-a-daily-budget-for-ai-judges), not from a limit on the agent's own key.
 
 ## Verify it worked
 
 After you save a scorer with scoring on, send it some matching traffic, because it scores only records that arrive after you save. Its first check runs 1 to 6 minutes later (see [When scoring runs](#when-scoring-runs)). If it scores whole conversations, also allow for the time in **Score after idle for**. Then:
 
 1. Open the scorer. The **Results** tab shows a count of results and a pass rate, average, or label counts.
-2. Select **View scored record** on one result. The Live view opens the judged record, with the result as a child log that shows the verdict.
+2. Select **Open scored record in Live view** on one result. The Live view opens the judged record, with the result as a child log that shows the verdict.
 
 If nothing appears, check that **Automatic scoring** shows **Enabled** and not **Paused by Logfire**, that the filter matches recent records (use **Find matching spans** in the editor), and that the selected time range and environment include them.
 
 ## Troubleshooting
 
-When automatic scoring fails, the scorer's page shows **Scoring needs attention** with one of these messages:
+When automatic scoring fails, the scorer's **Configuration** tab shows **Scoring needs attention**. When a run only reached its record limit, the heading is **Some records were not scored**. The messages are:
 
 | Message | What to do |
 | --- | --- |
 | Your AI Gateway is disabled. Ask an organization admin to enable it. | An organization admin must [enable the AI Gateway](../reference/advanced/gateway/index.md#enable-the-gateway). |
 | Spending limit reached: the hosted scorer daily budget, or a project or organization AI Gateway limit. ... | The hosted scorer daily budget resets at 00:00 UTC. A project or organization limit resets at the end of its own period (daily, weekly, or monthly), and a total limit does not reset. Wait for the reset, or raise the [daily budget](#set-a-daily-budget-for-ai-judges) on the **Hosted scorers** page or the [spending limit](../reference/advanced/gateway/spending-policies.md) in the AI Gateway settings. |
 | Gateway spending limit reached. Check your organization, project and provider spending settings. ... | A spending policy blocked the request, or the gateway has no credit left. Raise the [spending limit](../reference/advanced/gateway/spending-policies.md) or add credit. Scoring resumes after that. |
-| This scorer is not connected to your AI Gateway yet. A project admin needs to save it to connect it. | A project or organization admin opens the scorer, selects **Edit scorer**, and saves it. This creates the project's managed gateway key. |
+| This scorer is not connected to your AI Gateway yet. A project admin needs to save it to connect it. | A project or organization admin opens the scorer's **Configuration** tab, selects **Edit**, and saves the scorer. This creates the project's managed gateway key. |
 | Your AI Gateway rejected the hosted scorer credentials. Check the provider credentials, then ask a project admin to save the scorer. | Fix the provider credentials on the gateway route, then have an admin save the scorer again. |
 | Model blocked by your gateway. Check the route, allowed models and provider credentials. | Allow the model on the route, or choose another model and save. |
 | The selected gateway model is unavailable. Choose a route and model in the scorer settings, then save the scorer. | The route was removed or the model is unavailable. Choose another and save. |
 | The latest run reached its limit of ... records, so some matching records have no score. ... | Narrow the filter, lower **Sample rate**, or raise **Max scores per hour**. |
 | Scoring took too long to finish. ... | Narrow the filter or lower **Max scores per hour**. |
+| You've hit your service limit. ... This organization can make at most ... hosted scorer judge requests a minute, ... | Your scorers reached your plan's [limit on judge requests](#limits). Pause scorers you don't need, lower **Sample rate** or **Judgments per run**, or contact [support](../help.md). |
 | The SQL expression returned an invalid score. ... | Make the expression return the type the score type expects, and test it on a record. |
 
 If Logfire refuses to create or enable a scorer with **You've hit your service limit**, your organization already has as many enabled scorers as its plan allows (see [Limits](#limits)).
