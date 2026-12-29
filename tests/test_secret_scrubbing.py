@@ -998,6 +998,63 @@ def test_gen_ai_content_matches_nested_keys_but_not_string_values(key: str):
     assert notes == [{'path': ('attributes', key, 'arguments', 'password'), 'matched_substring': 'password'}]
 
 
+def test_pydantic_ai_message_source_authority(exporter: TestExporter):
+    parts = [
+        {'type': 'text', 'capability_kind': 'report', 'source_kind': kind, 'source_authority': authority}
+        for kind, authority in [('operator', 'operator'), ('user', 'user'), ('model', 'none')]
+    ]
+    messages = [{'role': 'user', 'parts': parts}]
+    attributes: dict[str, Any] = {'pydantic_ai.all_messages': messages}
+    logfire.info('agent run', **attributes)
+
+    span = exporter.exported_spans_as_dict(parse_json_attributes=True)[-1]
+    assert span['attributes']['pydantic_ai.all_messages'] == messages
+    assert 'logfire.scrubbed' not in span['attributes']
+
+
+def test_pydantic_ai_source_authority_only_preserves_known_message_values():
+    key = 'pydantic_ai.all_messages'
+    parts = [
+        {'type': 'text', 'source_authority': 'none', 'authorization': 'Bearer abc'},
+        {'type': 'text', 'source_authority': 'unexpected'},
+        {'type': 'text', 'source_authority': {'token': 'private'}},
+        {'type': 'tool_call', 'source_authority': 'operator', 'arguments': {'source_authority': 'user'}},
+    ]
+    attrs = {key: json.dumps([{'parts': parts}]), 'source_authority': 'operator'}
+
+    result, notes = Scrubber(None).scrub_value(('attributes',), attrs)
+
+    redacted = "[Scrubbed due to 'auth']"
+    assert json.loads(result[key])[0]['parts'] == [
+        {'type': 'text', 'source_authority': 'none', 'authorization': redacted},
+        {'type': 'text', 'source_authority': redacted},
+        {'type': 'text', 'source_authority': redacted},
+        {'type': 'tool_call', 'source_authority': redacted, 'arguments': {'source_authority': redacted}},
+    ]
+    assert result['source_authority'] == redacted
+    assert len(notes) == 6
+
+
+def test_pydantic_ai_source_authority_checks_the_transformed_value():
+    key = 'pydantic_ai.all_messages'
+    messages = [{'parts': [{'type': 'text', 'source_authority': 'user'}]}]
+    scrubber = Scrubber(None, transform_string=lambda item: 'other' if item.value == 'user' else item.value)
+
+    result, _ = scrubber.scrub_value(('attributes',), {key: messages})
+
+    assert result[key][0]['parts'][0]['source_authority'] == "[Scrubbed due to 'auth']"
+
+
+def test_custom_pattern_can_scrub_pydantic_ai_source_authority():
+    key = 'pydantic_ai.all_messages'
+    messages = [{'parts': [{'type': 'text', 'source_authority': 'operator'}]}]
+
+    result, notes = Scrubber(['source_authority']).scrub_value(('attributes',), {key: messages})
+
+    assert result[key][0]['parts'][0]['source_authority'] == "[Scrubbed due to 'source_authority']"
+    assert len(notes) == 1
+
+
 def test_custom_pattern_can_match_gen_ai_attribute_name():
     result, notes = Scrubber([r'gen_ai[.]input[.]messages']).scrub_value(
         ('attributes',), {'gen_ai.input.messages': '{"content":"ordinary text"}'}

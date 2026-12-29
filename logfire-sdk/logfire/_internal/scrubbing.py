@@ -629,6 +629,9 @@ class SpanScrubber:
                         child_path, v, in_safe_key, key_only or scoped_content or k in BaseScrubber.KEY_ONLY_KEYS
                     )
                     if not in_safe_key and isinstance(k, str) and (match := self._pattern.search(k)):
+                        if k == 'source_authority' and self._is_pydantic_ai_authority(path, mapping, scrubbed):
+                            result[k] = scrubbed
+                            continue
                         redacted = self._scrub_matches(child_path, scrubbed, match)
                         if not _is_unchanged_value(v, redacted):
                             self._replaced_paths.append(child_path)
@@ -650,6 +653,21 @@ class SpanScrubber:
                 )
             return result
         return value
+
+    def _is_pydantic_ai_authority(self, path: JsonPath, part: Mapping[Any, Any], value: Any) -> bool:
+        # The default "auth" pattern matches this provenance label. Explicit user patterns still apply.
+        match path:
+            case ('attributes', 'pydantic_ai.all_messages', int(), 'parts', int()):
+                return (
+                    part.get('type') == 'text'
+                    and type(value) is str
+                    and value in ('operator', 'user', 'none')
+                    and not any(
+                        p.search('source_authority') for p in self._individual_patterns[len(DEFAULT_PATTERNS) :]
+                    )
+                )
+            case _:
+                return False
 
     def _scrub_validation_error_input(
         self, error_path: JsonPath, loc: list[Any] | tuple[Any, ...], value: Any, missing: bool
