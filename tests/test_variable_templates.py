@@ -435,6 +435,14 @@ class TestRenderSerializedString:
         with pytest.raises(TypeError, match='Could not serialize render inputs'):
             render_serialized_string('"x"', object())
 
+    def test_inputs_model(self):
+        from logfire.variables.abstract import render_serialized_string
+
+        class Inputs(BaseModel):
+            name: str
+
+        assert render_serialized_string('"Hello {{name}}!"', Inputs(name='Alice')) == '"Hello Alice!"'
+
     def test_inputs_dataclass(self):
         """A dataclass input is serialized to a context via pydantic (arbitrary inputs_type)."""
         from dataclasses import dataclass
