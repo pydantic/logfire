@@ -361,10 +361,11 @@ class FastAPIInstrumentation:
                     span.set_level('warn')
 
                 span.set_attributes(attributes)
+                root_attributes = dict(attributes)
                 for key in ('values', 'errors'):
-                    if key in attributes:  # pragma: no branch
-                        attributes['fastapi.arguments.' + key] = attributes.pop(key)
-                set_user_attributes_on_raw_span(root_span, attributes)
+                    if key in root_attributes:  # pragma: no branch
+                        root_attributes['fastapi.arguments.' + key] = root_attributes.pop(key)
+                set_user_attributes_on_raw_span(root_span, root_attributes)
 
         return result  # pyright: ignore[reportUnknownVariableType]
 
