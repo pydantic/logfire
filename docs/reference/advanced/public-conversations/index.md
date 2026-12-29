@@ -7,10 +7,6 @@ description: "Share one LLM interaction without giving someone access to your Lo
 
 Send someone a focused view of one LLM interaction without giving them access to your Logfire project or the rest of the trace.
 
-!!! note "Availability"
-
-    On Logfire Cloud, Early Access is available on Growth and Enterprise plans.
-
 A public conversation starts from one LLM span (one model call, with a start and a duration). The default **Bubbles only** view presents its user, assistant, and tool messages as a chat. The public page also shows the share title and the Logfire organization and project names. Its data response keeps the span identifiers and timing needed to render the page, but excludes system and developer instructions, tool definitions, span events, raw provider attributes, and service, process, resource, and HTTP metadata.
 
 Use a public conversation when someone needs the model exchange itself, for example in a support ticket or a review. Use a [public trace](../../../guides/web-ui/public-traces.md) when they need the full journey of one request, made of nested spans.
