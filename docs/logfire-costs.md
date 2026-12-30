@@ -58,7 +58,7 @@ organization you are chatting in. Self-hosted deployments have no monthly limit.
 * **What does not count:** the steps the assistant takes to answer, your approvals of its actions, and a retry after
   a reply fails.
 
-The chat shows how many messages are left. When none are left, you cannot send new messages until the 1st of the next
+The chat shows how many messages are left. When none are left, you cannot send new messages until the first of the next
 month at 00:00 UTC, but you can still read your earlier chats. To get a higher limit sooner, upgrade your plan or contact
 support.
 
