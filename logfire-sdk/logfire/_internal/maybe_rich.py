@@ -121,9 +121,8 @@ class ConsoleWriter:
                 out += [f'{prefix}{line}']
         self._print_plain('\n'.join(out))
 
-    def print_exception(self, exc_type: str, exc_msg: str, exc_tb: str, indent_str: str) -> None:
+    def print_exception(self, exc_type: str, exc_msg: str, exc_tb: str | None, indent_str: str) -> None:
         """Print an exception's type, message and traceback, with the traceback highlighted when using rich."""
-        indented_tb = indent_text(exc_tb, indent_str + '│ ')
         if self._console:
             from rich.console import Group
             from rich.syntax import Syntax
@@ -131,11 +130,18 @@ class ConsoleWriter:
 
             barrier = Text(indent_str + '│ ', style='blue', end='')
             exc_type_text = Text(f'{exc_type}: ', end='', style='bold red')
-            exc_msg_text = Text(exc_msg)
-            tb_syntax = Syntax(indented_tb, 'python', background_color='default')
-            self._console.print(Group(barrier, exc_type_text, exc_msg_text), tb_syntax)
+            exc_msg_text = Text(exc_msg or '')
+            group = Group(barrier, exc_type_text, exc_msg_text)
+            if exc_tb:
+                tb_syntax = Syntax(indent_text(exc_tb, indent_str + '│ '), 'python', background_color='default')
+                self._console.print(group, tb_syntax)
+            else:
+                self._console.print(group)
         else:
-            self._print_plain(f'{indent_str}│ {exc_type}: {exc_msg}\n{indented_tb}')
+            out = f'{indent_str}│ {exc_type}: {exc_msg or ""}'
+            if exc_tb:
+                out += '\n' + indent_text(exc_tb, indent_str + '│ ')
+            self._print_plain(out)
 
     def _print_plain(self, text: str) -> None:
         output = self._output if self._output is not None else sys.stdout
