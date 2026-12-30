@@ -84,7 +84,7 @@ If the event is attached to a child operation, the queue shows that operation. T
 
 #### Verify and troubleshoot
 
-Open the queue and select a matching span. Inspect it in the **Trace** tab and save an annotation. The queue's personal progress increases when you save your first annotation on that span.
+Open the queue and select a matching span, then inspect it in the **Trace** tab. On the Team plan or above, save an annotation. The queue's personal progress increases when you save your first annotation on that span. On the Personal plan, you cannot save an annotation, so your progress does not change.
 
 If the queue is empty, check the project and deployment environment. Confirm that the completed span started in the last seven days. For an evaluation-based queue, open the event's trace from **Recent events** and check that the event is attached to the span you want to review.
 
