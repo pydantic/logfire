@@ -20,7 +20,7 @@ This walkthrough builds a support-agent prompt from:
 
 ## 1. Create reusable fragments
 
-Open **Product & Behavior → Feature Flags** and create a **Config value** named
+Open **Product & Behavior → [Feature Flags](../managed-variables/ui.md)** and create a **Config value** named
 `support_brand_profile`. Save a version with this value:
 
 ```json

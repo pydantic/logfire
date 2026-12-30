@@ -41,7 +41,7 @@ Suppose `support-agent` has:
 
 To promote v2:
 
-1. Open **Product & Behavior → Feature Flags**.
+1. Open **Product & Behavior → [Feature Flags](../managed-variables/ui.md)**.
 2. Open `prompt__support_agent`.
 3. Click **Manage values** (or **Advanced**) and select the `production` label.
 4. Edit from v2 or assign `production` to v2.

@@ -43,7 +43,7 @@ Click a flag to open it. The **Configure** tab controls the value your applicati
 - For a toggle, turn the flag on or off, or move the **Gradual rollout** slider to turn it on for a share of your traffic
 - For a number or a text value, edit the value in place
 - For JSON config, click **Manage values**
-- Under **Targeting**, click **Add rule** to serve a different value to an environment, a group, or one user, then click **Publish targeting**
+- Under **Targeting**, click **Add rule** to serve a different value to an environment, a group, or one user, then click **Publish targeting**. To split traffic between labels, use [**Edit weights and rules**](#configuring-label-routing) instead
 
 The other tabs show how to **use the flag** in code, its **Experiments**, its version **History**, and its **Settings**: description, aliases, visibility, JSON schema, and delete.
 
