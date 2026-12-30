@@ -81,7 +81,7 @@ Fleet waits 90 days before it removes a disconnected host, so a busy key can fil
 2. Set **Number of hosts** above the hosts you run at one time plus the hosts that stop during that wait. For example, 200 running hosts and 100 stopped hosts an hour need more than 300 places. Leave some room, because Fleet looks for hosts to remove every 15 minutes.
 3. Create a new key before the current one expires. An enrollment key lasts 30 days at most.
 
-A project can hold 100,000 enrolled hosts and other Collectors at one time. Hosts that Fleet removed do not count.
+A project can hold at most 100,000 enrolled hosts and other Collectors at one time. Hosts that Fleet removed do not count. Your plan can set a lower limit on connected Collectors: see [Limits](index.md#limits).
 
 ### Limit what policies may do on a host
 
@@ -173,7 +173,7 @@ Key notifications are on by default. They appear under the bell in Logfire for p
 1. In **Fleet management**, select **Settings** and find **Key notifications**.
 2. Under **Send key notifications to**, select **Add channel**, then choose a channel or select **Create channel**.
 
-You can also choose channels while you create an enrollment key for more than one host. The choice applies to every key in the project. The channel types you can add depend on your plan: see [Notification channels for each plan](../alerts.md#notification-channels-for-each-plan).
+You can also choose channels while you create an enrollment key for more than one host. The choice applies to every key in the project. On Logfire Cloud, the channel types you can add depend on your plan: see [Notification channels for each plan](../alerts.md#notification-channels-for-each-plan). Self-hosted deployments can use every channel type.
 
 To stop key notifications for the project, turn off **Notify about key problems** in the same place.
 
@@ -182,7 +182,7 @@ To stop key notifications for the project, turn off **Notify about key problems*
 1. Open **Fleet management → Collectors**. Fleet shows the host that could not enroll and the key it used.
 2. Enter a higher **Host limit** and select **Allow … hosts**.
 
-Hosts that are waiting enroll by themselves on their next try. If the key already allows 100,000 hosts, select **Create new key** instead.
+Hosts that are waiting enroll by themselves on their next try. If the key already has 100,000 hosts, the project is full, and a new key does not add places. [Remove disconnected hosts](#remove-disconnected-hosts-automatically) to make room.
 
 ## Check your Collectors
 
