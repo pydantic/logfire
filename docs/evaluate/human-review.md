@@ -25,7 +25,7 @@ Use direct review when you are investigating one run or a small sample. Open the
 
 !!! note "Run annotations are in Beta"
 
-    The workflow may change while it is in Beta. On Logfire Cloud, you need the Team plan or above to annotate any run. On the Personal plan, you can save an annotation only on an item in your annotation queue. You can still read and delete existing annotations.
+    The workflow may change while it is in Beta. On Logfire Cloud, you need the Team plan or above to annotate any run. On the Personal plan, open the run from your [annotation queue](#work-through-an-annotation-queue) to annotate it. You can still read and delete existing annotations anywhere.
 
 ### Work through an annotation queue
 

@@ -266,7 +266,7 @@ Now change the prompt back so you're on the good version again.
 
 Some answers can't be settled by code or by a model: *was this reply actually the right call?* When the judge is unsure, route that agent run to a person. A run annotation records an editable human verdict and supporting evidence. It remains separate from the automated evaluator results in the experiment.
 
-On Logfire Cloud, you need the Team plan or above to annotate any run. On the Personal plan, you can save an annotation only on an item in your annotation queue. You can still read and delete existing annotations.
+On Logfire Cloud, you need the Team plan or above to annotate any run. On the Personal plan, open the run from your [annotation queue](../evaluate/human-review.md#work-through-an-annotation-queue) to annotate it. You can still read and delete existing annotations anywhere.
 
 To review one of the support-agent runs:
 
