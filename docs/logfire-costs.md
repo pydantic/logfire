@@ -39,6 +39,36 @@ Both limits lift when the monthly included usage resets, or as soon as you upgra
 If you want to keep an eye on this before you hit it, **Billing & usage** in your organization settings shows
 your current usage and your reset date, and Logfire emails the organization as usage approaches the included amount.
 
+## How many AI chat messages each plan includes
+
+AI chat is the assistant inside Logfire that answers questions about your traces, dashboards, and alerts. Each
+organization can send a set number of messages per calendar month:
+
+| Plan | AI chat messages per month |
+| --- | --- |
+| Personal | 10 |
+| Team | 100 |
+| Growth | 1,000 |
+| Enterprise | No monthly limit by default |
+
+Everyone in the organization shares the same number, across all of its projects. The limit follows the plan of the
+organization you are chatting in. Self-hosted deployments have no monthly limit.
+
+* **What counts:** each message a person sends, and asking again for an answer you already received.
+* **What does not count:** the steps the assistant takes to answer, your approvals of its actions, and a retry after
+  a reply fails.
+
+The chat shows how many messages are left. When none are left, you cannot send new messages until the first of the next
+month at 00:00 UTC, but you can still read your earlier chats. To get a higher limit sooner, upgrade your plan or contact
+support.
+
+!!! info "Early access"
+
+    AI chat is in Early access. To turn it on, open
+    [**Settings → Early access**](https://logfire.pydantic.dev/settings/early-access) and turn on **AI chat**. Access to
+    these settings requires membership in a Growth or Enterprise organization, or a self-hosted deployment. The choice
+    applies in the browser where you make it.
+
 ## Where to see usage & cost in Logfire
 
 Open your organization settings, then select **Billing & usage**. You need the
