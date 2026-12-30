@@ -21,7 +21,7 @@ One command installs a Collector and its Supervisor (the helper service that kee
 1. In **Fleet management**, open **Collectors**, select **Add Collector**, then **Host**.
 2. Choose the **Host operating system** (Linux, Windows, or macOS). Fleet lists only policies compatible with that operating system and warns if a policy uses receivers that only run on another operating system.
 3. Choose a policy. If your project has no Host Collector policies yet, Fleet opens **What to collect** directly; otherwise select **Create a new policy** or **Use an existing policy**. For a new policy, pick a template (such as host monitoring for that operating system, file logs, Prometheus scraping (pulling metrics from `/metrics` endpoints), OpenTelemetry Protocol (OTLP, the standard wire format Logfire uses to receive telemetry) application telemetry, or **Import configuration**) and enter a **Policy name**. For an existing policy, choose one under **Policy to apply**. You can edit the policy later.
-4. Optionally set an **Environment** label (defaults to `production`; used for filtering and grouping in Fleet and not added to telemetry) and choose when the **Enrollment key expires after** (24 hours, 7 days, or 30 days). To enroll more than one host, set **Number of hosts** (up to 100,000); Fleet defaults the key lifetime to 7 days.
+4. Optionally set an **Environment** label (defaults to `production`; used for filtering and grouping in Fleet and not added to telemetry) and choose when the **Enrollment key expires after** (24 hours, 7 days, or 30 days). To enroll more than one host, set **Number of hosts** (up to 100,000); Fleet defaults the key lifetime to 7 days, and you can choose where to [send key notifications](#get-notified-about-key-problems).
 5. Select **Create policy, assignment and key** (or **Create assignment and key** / **Create enrollment key** for an existing policy).
 6. Run the command Logfire shows on the host. On Linux or macOS, for a project in the US region:
 
@@ -70,6 +70,18 @@ You can run the CLI command on each host, or deploy with your own configuration 
 !!! warning "Do not bake Supervisor state into machine images"
 
     Install and enroll separately on each host. Keep the Supervisor's state directory out of machine images, because it holds that host's identity and credentials. When your rollout finishes, revoke the enrollment key in **Settings** to stop new hosts from enrolling; already enrolled hosts keep their own connection keys.
+
+### Reuse one key for short-lived hosts
+
+Containers and autoscaled machines come and go, and each new one enrolls as a new host. One enrollment key can serve them all, because its **Number of hosts** limits how many hosts are enrolled now, not how many ever used the key. When Fleet removes a disconnected host, the host's place on the key becomes free for a new one.
+
+Fleet waits 90 days before it removes a disconnected host, so a busy key can fill up with hosts that stopped long ago. To keep places free:
+
+1. Shorten the wait, for example to **1 hour**. See [Remove disconnected hosts automatically](#remove-disconnected-hosts-automatically).
+2. Set **Number of hosts** above the hosts you run at one time plus the hosts that stop during that wait. For example, 200 running hosts and 100 stopped hosts an hour need more than 300 places. Leave some room, because Fleet looks for hosts to remove every 15 minutes.
+3. Create a new key before the current one expires. An enrollment key lasts 30 days at most.
+
+A project can hold 100,000 enrolled hosts and other Collectors at one time. Hosts that Fleet removed do not count.
 
 ### Limit what policies may do on a host
 
@@ -131,7 +143,7 @@ To connect additional clusters to the same published Kubernetes policy, open tha
 
 ### Replace a cluster's connection key
 
-Fleet does not renew a Kubernetes bridge connection key automatically. By default, a new cluster's connection key does not expire (unless your organization limits API key lifetimes), and revoking it ends it. If you choose a lifetime, your organization caps key lifetimes, or the cluster still uses an older 90-day key, Fleet warns 14 days before it expires. To rotate a cluster's key:
+Fleet does not renew a Kubernetes bridge connection key automatically. By default, a new cluster's connection key does not expire (unless your organization limits API key lifetimes), and revoking it ends it. If you choose a lifetime, your organization caps key lifetimes, or the cluster still uses an older 90-day key, Fleet warns 14 days before it expires, and can [send that warning to a channel](#get-notified-about-key-problems). To rotate a cluster's key:
 
 1. In **Fleet management**, select **Settings** and open the cluster's connection key.
 2. Choose **Replacement expires after** (**Never** by default, or 90 days, 180 days, or 1 year, bounded by your organization's API key lifetime limit), select **Issue a replacement key**, and copy the new key (shown once).
@@ -139,6 +151,38 @@ Fleet does not renew a Kubernetes bridge connection key automatically. By defaul
 4. Once connected, select **Revoke key** on the old key.
 
 If a key leaks, open it in **Settings** and select **Revoke key** right away without issuing a replacement first. The bridge loses its Fleet connection immediately, while your Collectors keep sending telemetry with their write token.
+
+## Get notified about key problems
+
+Find out that a key is full or about to expire before it leaves a host without its policy. A host that cannot enroll runs without the filters and redaction that its policy sets, so it can send data you meant to keep out.
+
+Fleet sends a notification when:
+
+| Problem | When you hear about it |
+| --- | --- |
+| An enrollment key refuses a host | The key is full and another host tries to enroll. |
+| An enrollment key is almost full | 80% of its places are taken. Keys for one host are left out. |
+| An enrollment key expires soon | In the last quarter of its lifetime, and at most 14 days before it expires. For a 7-day key, that is less than 2 days before. Keys that last 24 hours are left out. |
+| A connection key expires soon | At the same point in its lifetime, for keys that Fleet does not renew: [applications](applications.md#rotate-an-applications-connection-key), [Kubernetes clusters](#replace-a-clusters-connection-key), and [existing Collectors](existing-collectors.md#replace-or-revoke-the-connection-key). Keys that never expire are left out. |
+| The project is close to its limit, or reached it | The project has 80,000 Collectors, and again at 100,000. |
+
+You get one notification for each problem, not one for each host, and another when the problem ends or the key expires. A refusal counts as ended when you raise the limit, or after 24 hours in which the key refuses no host. A host that disconnects does not send a notification.
+
+Key notifications are on by default. They appear under the bell in Logfire for project members who can manage Fleet enrollment. To also send them to Slack, email, PagerDuty, or another notification channel:
+
+1. In **Fleet management**, select **Settings** and find **Key notifications**.
+2. Under **Send key notifications to**, select **Add channel**, then choose a channel or select **Create channel**.
+
+You can also choose channels while you create an enrollment key for more than one host. The choice applies to every key in the project. The channel types you can add depend on your plan: see [Notification channels for each plan](../alerts.md#notification-channels-for-each-plan).
+
+To stop key notifications for the project, turn off **Notify about key problems** in the same place.
+
+### Let a refused host enroll
+
+1. Open **Fleet management → Collectors**. Fleet shows the host that could not enroll and the key it used.
+2. Enter a higher **Host limit** and select **Allow … hosts**.
+
+Hosts that are waiting enroll by themselves on their next try. If the key already allows 100,000 hosts, select **Create new key** instead.
 
 ## Check your Collectors
 
@@ -171,13 +215,18 @@ By default, Fleet removes a disconnected host from inventory after 90 days. To c
 - Set a project default in **Fleet management → Settings → Disconnected hosts**.
 - Override it for a Host Collector policy on that policy's page (**Remove this policy's hosts after they disconnect for**; takes effect immediately without publishing a new version).
 
-A removed host that connects again appears as a new entry.
+Removing a host this way frees its place on the enrollment key it used. It does not revoke the host's own connection key, so a host that was only offline can connect again without a new enrollment until that key expires. It then appears as a new entry and takes a place on its key again, even if the key is full. A key can therefore show more hosts than its limit, such as 4 of 3.
+
+!!! warning "A removed host can still connect"
+
+    To stop a removed host from coming back, open its connection key in **Settings** and select **Revoke key**. Revoking the enrollment key is not enough: it only stops new hosts from enrolling.
 
 ## Troubleshooting
 
 | Symptom | Check |
 | --- | --- |
 | A host never appears | Run the install command again with `--dry-run` to inspect each step. The host needs outbound HTTPS to Logfire. |
+| New hosts stop enrolling, but enrolled hosts still work | The enrollment key is full or expired. If it is full, [raise its limit](#let-a-refused-host-enroll). If it expired, create a new key. If hosts that stopped still hold places, [remove disconnected hosts sooner](#reuse-one-key-for-short-lived-hosts). |
 | A host's key was revoked or expired | Open the host's revoked or expired key in **Settings** (switch the status filter from Active if needed) and select **Re-enroll this host** to generate a new enrollment key and run the install again. |
 | **Policy status** shows **Failed** | Open the Collector: Fleet explains the failure code (such as `config_invalid`, `port_in_use`, `host_policy_refused`, or `components_not_allowed`). A host Collector validates each version before running it, refuses incompatible ones, and keeps running its previous configuration. On a restricted host (`host_policy_refused`), a policy that names a component, log path, storage directory, destination, or configuration provider outside the host's allow list is refused even when the Collector includes that component: allow it in `remote_config_policy` in the host's `supervisor.yaml` and restart the Supervisor (Fleet sends the version again on its own), or remove it from the policy and publish again (see [Limit what policies may do on a host](#limit-what-policies-may-do-on-a-host)). On Kubernetes, `components_not_allowed` means a component is missing from the bridge's `componentsAllowed` list: update the bridge resource or the policy. For other failures, fix the policy and publish again, or fix the host or bridge and select **Retry now**. |
 | **Failed** says another program holds the port (`port_in_use`) | Another Collector or agent on the host already listens on a port the policy uses, often `4317` or `4318` for OTLP. Stop that program, or change the receiver's port in the policy and publish again. If applications send to that receiver, point their OTLP endpoint at the new port too. A host's first policy has nothing earlier to fall back to, so the Supervisor keeps restarting the Collector until the port is free or you publish a policy it can run. |

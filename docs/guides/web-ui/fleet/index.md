@@ -35,7 +35,7 @@ The page has five tabs:
 - **Collectors**: host and Kubernetes Collectors with connection, health, policy status, and policy. **Add Collector** connects a host, cluster, or existing Collector.
 - **Policies**: Host Collector and Kubernetes Collector policies. **Add policy** creates one.
 
-Use the header time picker (up to the last day) for **Data volume**, **Flows**, and stored counts, **How this works** for a short five-page tour, and **Settings** for keys and **Disconnected hosts** cleanup.
+Use the header time picker (up to the last day) for **Data volume**, **Flows**, and stored counts, **How this works** for a short five-page tour, and **Settings** for keys, [key notifications](collectors.md#get-notified-about-key-problems), and **Disconnected hosts** cleanup.
 
 ## When to use Fleet
 
