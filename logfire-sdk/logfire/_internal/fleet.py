@@ -92,13 +92,14 @@ def load_fleet(options: FleetOptions) -> LogfireFleet | None:
             'configuration is governed by that Fleet connection and its policy, and these options are ignored.',
             category=LogfireFleetWarning,
         )
+    effective = _joined_with[0] if _joined_with else options
     try:
         # logfire-fleet-otel 0.2.1 annotates `state_dir` with a bare `os.PathLike`.
         fleet = logfire_fleet_otel.logfire_fleet(  # pyright: ignore[reportUnknownMemberType]
-            endpoint=options.endpoint,
-            headers=options.headers,
-            state_dir=options.state_dir,
-            heartbeat_interval=options.heartbeat_interval,
+            endpoint=effective.endpoint,
+            headers=effective.headers,
+            state_dir=effective.state_dir,
+            heartbeat_interval=effective.heartbeat_interval,
         )
     except Exception as e:  # pragma: no cover - the client promises not to raise
         _warn(f'the Fleet client could not start: {e!r}')
