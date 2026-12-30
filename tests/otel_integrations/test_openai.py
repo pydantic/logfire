@@ -7240,9 +7240,24 @@ def test_responses_builtin_tool_calls_v1_events(exporter: TestExporter) -> None:
             model='gpt-5.1',
             input=[
                 {'role': 'user', 'content': 'Check files'},
-                {'id': 'cc_in', 'call_id': 'call_cc', 'type': 'computer_call', 'pending_safety_checks': [], 'action': {'type': 'screenshot'}},  # type: ignore[list-item]
-                {'type': 'computer_call_output', 'call_id': 'call_cc', 'output': {'type': 'computer_screenshot', 'file_id': 'f_1'}},
-                {'id': 'ap_in', 'call_id': 'call_ap', 'type': 'apply_patch_call', 'operation': {'type': 'delete_file', 'path': 'old.txt'}},
+                {
+                    'id': 'cc_in',
+                    'call_id': 'call_cc',
+                    'type': 'computer_call',
+                    'pending_safety_checks': [],
+                    'action': {'type': 'screenshot'},
+                },  # type: ignore[list-item]
+                {
+                    'type': 'computer_call_output',
+                    'call_id': 'call_cc',
+                    'output': {'type': 'computer_screenshot', 'file_id': 'f_1'},
+                },
+                {
+                    'id': 'ap_in',
+                    'call_id': 'call_ap',
+                    'type': 'apply_patch_call',
+                    'operation': {'type': 'delete_file', 'path': 'old.txt'},
+                },
                 {'type': 'apply_patch_call_output', 'call_id': 'call_ap', 'output': 'deleted'},
             ],
         )
@@ -7253,7 +7268,13 @@ def test_responses_builtin_tool_calls_v1_events(exporter: TestExporter) -> None:
         {
             'event.name': 'gen_ai.assistant.message',
             'role': 'assistant',
-            'tool_calls': [{'id': 'call_cc', 'type': 'function', 'function': {'name': 'computer', 'arguments': '{"type": "screenshot"}'}}],
+            'tool_calls': [
+                {
+                    'id': 'call_cc',
+                    'type': 'function',
+                    'function': {'name': 'computer', 'arguments': '{"type": "screenshot"}'},
+                }
+            ],
         },
         {
             'event.name': 'gen_ai.tool.message',
@@ -7265,7 +7286,13 @@ def test_responses_builtin_tool_calls_v1_events(exporter: TestExporter) -> None:
         {
             'event.name': 'gen_ai.assistant.message',
             'role': 'assistant',
-            'tool_calls': [{'id': 'call_ap', 'type': 'function', 'function': {'name': 'apply_patch', 'arguments': '{"type": "delete_file", "path": "old.txt"}'}}],
+            'tool_calls': [
+                {
+                    'id': 'call_ap',
+                    'type': 'function',
+                    'function': {'name': 'apply_patch', 'arguments': '{"type": "delete_file", "path": "old.txt"}'},
+                }
+            ],
         },
         {
             'event.name': 'gen_ai.tool.message',
@@ -7277,6 +7304,15 @@ def test_responses_builtin_tool_calls_v1_events(exporter: TestExporter) -> None:
         {
             'event.name': 'gen_ai.assistant.message',
             'role': 'assistant',
-            'tool_calls': [{'id': 'call_out', 'type': 'function', 'function': {'name': 'shell', 'arguments': '{"commands": ["pwd"], "max_output_length": null, "timeout_ms": null}'}}],
+            'tool_calls': [
+                {
+                    'id': 'call_out',
+                    'type': 'function',
+                    'function': {
+                        'name': 'shell',
+                        'arguments': '{"commands": ["pwd"], "max_output_length": null, "timeout_ms": null}',
+                    },
+                }
+            ],
         },
     ]
