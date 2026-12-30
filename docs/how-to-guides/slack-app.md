@@ -140,9 +140,9 @@ To verify the switch, open an alert that used the channel. The same channel is s
 
 **A webhook channel has no Switch to the Slack App button.** Open the channel from **Delivery** → **Channels**: the channel dialog inside the alert form does not offer the switch. The button also does not appear when:
 
-- the webhook posts to another service, such as Discord, or the channel type is **Webhook**, which sends raw data
+- the webhook posts to a service other than Slack, or the channel type is **Webhook**, which sends raw data
 - you do not have permission to edit notification channels
-- your organization is on the Personal plan
+- you use Logfire Cloud and your organization is on the Personal plan
 - you host Logfire yourself and the operator has not set up the Slack App
 
 **A test message fails with an invite instruction.** The app was removed from the channel after you selected it. Re-invite it and test again.
