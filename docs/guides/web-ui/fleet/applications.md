@@ -244,7 +244,7 @@ Within seconds the application stops sending info logs to [Live View](../live.md
 
 ## Rotate an application's connection key
 
-Fleet warns 14 days before an application's connection key expires. To rotate it without losing contact:
+Fleet warns 14 days before an application's connection key expires, and can [send that warning to a channel](collectors.md#get-notified-about-key-problems). To rotate it without losing contact:
 
 1. In **Fleet management**, select **Settings** and open the application's connection key (or open it from the application's panel).
 2. Choose **Replacement expires after** (90 days, 180 days, or 1 year), select **Issue a replacement key**, and copy the new key (shown once).
