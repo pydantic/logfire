@@ -78,7 +78,7 @@ If a run failed, a banner at the top of the Summary tab surfaces the exception t
 
 ## Annotating a run
 
-From a run's detail panel you can record a human judgment of its quality: a verdict, category, tags, and a comment. See [Annotate an agent run](../../evaluate/annotate-agent-runs.md) for the full workflow. These editable [run annotations](../../evaluate/human-review.md) remain separate from automated [evaluation results](../../evaluate/overview.md). Run annotations are in Beta. On Logfire Cloud, you need the Team plan or above to add or edit one. On the Personal plan, you can still read and delete existing annotations.
+From a run's detail panel you can record a human judgment of its quality: a verdict, category, tags, and a comment. See [Annotate an agent run](../../evaluate/annotate-agent-runs.md) for the full workflow. These editable [run annotations](../../evaluate/human-review.md) remain separate from automated [evaluation results](../../evaluate/overview.md). Run annotations are in Beta. On Logfire Cloud, you need the Team plan or above to annotate any run. On the Personal plan, you can save an annotation only on an item in your annotation queue. You can still read and delete existing annotations.
 
 ## Next steps
 

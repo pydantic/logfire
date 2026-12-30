@@ -25,7 +25,7 @@ Use direct review when you are investigating one run or a small sample. Open the
 
 !!! note "Run annotations are in Beta"
 
-    The workflow may change while it is in Beta. On Logfire Cloud, you need the Team plan or above to add or edit an annotation. On the Personal plan, you can still read and delete existing annotations.
+    The workflow may change while it is in Beta. On Logfire Cloud, you need the Team plan or above to annotate any run. On the Personal plan, you can save an annotation only on an item in your annotation queue. You can still read and delete existing annotations.
 
 ### Work through an annotation queue
 
@@ -39,12 +39,10 @@ The number of queues your organization can have depends on your plan:
 
 | Plan | Annotation queues | Save annotations |
 | --- | --- | --- |
-| Personal | 1 | No |
+| Personal | 1 | Only on items in your queue |
 | Team | 1 | Yes |
 | Growth | 5 | Yes |
 | Enterprise and self-hosted | Unlimited | Yes |
-
-On the Personal plan, you can use the queue to find and inspect spans. To save a verdict, you need the Team plan or above.
 
 #### Create and assign a queue
 
@@ -84,7 +82,7 @@ If the event is attached to a child operation, the queue shows that operation. T
 
 #### Verify and troubleshoot
 
-Open the queue and select a matching span, then inspect it in the **Trace** tab. On the Team plan or above, save an annotation. The queue's personal progress increases when you save your first annotation on that span. On the Personal plan, you cannot save an annotation, so your progress does not change.
+Open the queue and select a matching span. Inspect it in the **Trace** tab and save an annotation. The queue's personal progress increases when you save your first annotation on that span.
 
 If the queue is empty, check the project and deployment environment. Confirm that the completed span started in the last seven days. For an evaluation-based queue, open the event's trace from **Recent events** and check that the event is attached to the span you want to review.
 
