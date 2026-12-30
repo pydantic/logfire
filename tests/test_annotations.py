@@ -1,9 +1,25 @@
+from typing import Any
+
+import pytest
 from inline_snapshot import snapshot
 from opentelemetry.trace import get_current_span
 
 import logfire
 from logfire._internal.exporters.test import TestExporter
+from logfire.experimental import annotations
 from logfire.experimental.annotations import get_traceparent, raw_annotate_span, record_feedback
+
+TRACEPARENT = '00-00000000000000000000000000000000-0000000000000000-01'
+
+
+def capture_annotations(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    captured: list[dict[str, Any]] = []
+
+    def capture(traceparent: str, span_name: str, message: str, attributes: dict[str, Any]) -> None:
+        captured.append(attributes.copy())
+
+    monkeypatch.setattr(annotations, 'raw_annotate_span', capture)
+    return captured
 
 
 def test_get_traceparent(exporter: TestExporter):
@@ -124,3 +140,42 @@ def test_get_traceparent(exporter: TestExporter):
             },
         ]
     )
+
+
+def test_record_feedback_extra_cannot_override_reserved_attributes(monkeypatch: pytest.MonkeyPatch):
+    captured = capture_annotations(monkeypatch)
+
+    record_feedback(
+        TRACEPARENT,
+        'quality',
+        1,
+        comment='looks good',
+        extra={
+            'logfire.feedback.name': 'relevance',
+            'logfire.feedback.comment': 'wrong',
+            'logfire.msg': 'wrong message',
+            'logfire.span_type': 'wrong type',
+            'agent_name': 'mock',
+        },
+    )
+
+    assert captured == [
+        {
+            'logfire.feedback.name': 'quality',
+            'quality': 1,
+            'agent_name': 'mock',
+            'logfire.feedback.comment': 'looks good',
+        }
+    ]
+
+
+@pytest.mark.parametrize(
+    'name', ['logfire.feedback.name', 'logfire.feedback.comment', 'logfire.msg', 'logfire.span_type']
+)
+def test_record_feedback_rejects_reserved_name(name: str, monkeypatch: pytest.MonkeyPatch):
+    captured = capture_annotations(monkeypatch)
+
+    with pytest.raises(ValueError, match='reserved attribute'):
+        record_feedback(TRACEPARENT, name, 1)
+
+    assert captured == []

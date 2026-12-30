@@ -15,6 +15,12 @@ assert TRACEPARENT_NAME in TRACEPARENT_PROPAGATOR.fields
 
 feedback_logfire = logfire.with_settings(custom_scope_suffix='feedback')
 
+FEEDBACK_NAME_KEY = 'logfire.feedback.name'
+FEEDBACK_COMMENT_KEY = 'logfire.feedback.comment'
+RESERVED_ATTRIBUTE_KEYS = frozenset(
+    {FEEDBACK_NAME_KEY, FEEDBACK_COMMENT_KEY, ATTRIBUTES_MESSAGE_KEY, ATTRIBUTES_SPAN_TYPE_KEY}
+)
+
 
 def get_traceparent(span: Span | logfire.LogfireSpan) -> str:
     """Get a string representing the span context to use for annotating spans."""
@@ -57,20 +63,22 @@ def record_feedback(
 
     Args:
         traceparent: The traceparent string.
-        name: The name of the evaluation.
+        name: The name of the evaluation. Cannot be a reserved attribute key.
         value: The value of the evaluation.
             Numbers are interpreted as scores, strings as labels, and booleans as assertions.
         comment: An optional reason for the evaluation.
-        extra: Optional additional attributes to include in the span.
+        extra: Optional additional attributes to include in the span. Reserved attribute keys are ignored.
     """
-    attributes: dict[str, Any] = {'logfire.feedback.name': name, name: value}
+    if name in RESERVED_ATTRIBUTE_KEYS:
+        raise ValueError(f'Invalid feedback name {name!r}: reserved attribute')
+    attributes: dict[str, Any] = {FEEDBACK_NAME_KEY: name, name: value}
 
     if extra:
         assert name not in extra  # TODO check better
-        attributes.update(extra)
+        attributes.update({key: val for key, val in extra.items() if key not in RESERVED_ATTRIBUTE_KEYS})
 
     if comment:
-        attributes['logfire.feedback.comment'] = comment
+        attributes[FEEDBACK_COMMENT_KEY] = comment
 
     raw_annotate_span(
         traceparent,
