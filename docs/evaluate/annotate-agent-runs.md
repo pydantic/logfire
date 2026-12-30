@@ -13,7 +13,7 @@ Use this direct workflow when you are investigating one run or a small sample in
 
 !!! note "Run annotations are in Beta"
 
-    Run annotations are available in every project, but the workflow may change while it is in Beta.
+    The workflow may change while it is in Beta. On Logfire Cloud, you need the Team plan or above for the steps on this page. On the Personal plan, open the run from your [annotation queue](human-review.md#work-through-an-annotation-queue) to annotate it. You can still read and delete existing annotations anywhere.
 
 !!! note "Review data is stored in Logfire"
 
