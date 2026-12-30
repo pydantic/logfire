@@ -20,7 +20,7 @@ This walkthrough builds a support-agent prompt from:
 
 ## 1. Create reusable fragments
 
-Open **Managed variables** and create a JSON variable named
+Open **Product & Behavior → Feature Flags** and create a **Config value** named
 `support_brand_profile`. Save a version with this value:
 
 ```json
@@ -31,7 +31,7 @@ Open **Managed variables** and create a JSON variable named
 }
 ```
 
-Create a second managed variable named `support_safety_rules` with type **Text**.
+Create a second flag named `support_safety_rules` with type **String**.
 Save a version with this value:
 
 ```text
@@ -119,7 +119,7 @@ example, a reference to `@{support_agent}@` may suggest
 
 ## 4. Edit one fragment
 
-Go back to `support_safety_rules` in **Managed variables** and save a new version:
+Go back to `support_safety_rules` in **Feature Flags** and save a new version:
 
 ```text
 Never reveal private account data. Confirm the customer's identity before

@@ -18,7 +18,7 @@ Once a prompt looks good in the editor, the production workflow is:
 Saving a version and promoting a version are separate steps.
 
 - Save the version you want on the Prompts page.
-- Move the serving label on the Managed Variables page for that prompt.
+- Move the serving label on the Feature Flags page for that prompt.
 
 This lets you iterate on drafts without changing what production imports.
 

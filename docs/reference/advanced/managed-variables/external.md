@@ -50,7 +50,7 @@ By default, variables are **internal**. They are only accessible with an API key
 
 ### Setting a Variable as External
 
-You can set a variable as external in the Logfire UI when creating a variable (via the "External" toggle on the create form) or on the variable's **Settings** tab. You can also set the `external` field when creating or updating a variable via the API. Variables default to internal (`external: false`) when created.
+You can set a variable as external in the Logfire UI when creating a variable (turn on **Allow restricted API keys to read this flag**) or on its **Settings** tab. You can also set the `external` field when creating or updating a variable via the API. Variables default to internal (`external: false`) when created.
 
 ```python skip="true"
 # When pushing variables, the 'external' field can be set in the variable definition

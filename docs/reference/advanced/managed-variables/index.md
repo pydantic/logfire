@@ -4,7 +4,7 @@ description: "Change prompts and other config without redeploying: Pydantic Logf
 
 # Managed Variables
 
-Managed variables let you define and reference configuration in your code, but control the runtime values from the Logfire UI without redeploying.
+Managed variables let you define and reference configuration in your code, but control the runtime values from the Logfire UI without redeploying. In the UI, they are on the [**Feature Flags** page](ui.md).
 
 Define a variable once with a sensible default, deploy your application, then iterate on the values in production. You can target specific populations (opted-in beta users, internal developers, enterprise customers, etc.) using flexible targeting rules that integrate with your existing OpenTelemetry attributes.
 
