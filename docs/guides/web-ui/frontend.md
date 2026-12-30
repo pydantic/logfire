@@ -51,6 +51,7 @@ Load an instrumented page, interact with it, and return to **Frontend**. Expand 
 | Symptom | What to check |
 |---------|---------------|
 | **No frontend data in this range** | Confirm the generated browser setup is running, the token belongs to the selected application, and the time range includes a recent page load. |
+| The page is empty, but the project has session replays | Select **Open session replays**, or select the **Session replays** tab. The button appears when the selected time range includes a recording. |
 | The application is missing | Select **All applications**, then confirm the application still exists on the **Frontend applications** page. |
 | Page loads appear without Core Web Vitals | Check that your browser supports the measurement. If your configuration disables Web Vitals, as the errors profile does by default, set `rum.webVitals` to `true` and reload the page. |
 | Requests fail from the browser | Check the browser network panel for authentication, CSP, or ad-blocker failures. |
