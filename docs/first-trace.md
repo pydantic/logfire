@@ -185,6 +185,7 @@ Each integration ships as an extra, so install the matching one first: `pip inst
 - **New to tracing?** [Core concepts](concepts.md) explains spans and traces and how to read them.
 - **Want the full Python walkthrough?** The [Python onboarding guide](guides/onboarding-checklist/index.md) adds manual tracing, auto-tracing, and metrics, step by step.
 - **Already using a framework?** [Integrations](integrations/index.md) add rich tracing to FastAPI, Django, SQLAlchemy, HTTPX, and many more with one line.
+- **Want your coding agent to query this data?** [Connect it to the Logfire MCP server](how-to-guides/mcp-server.md). MCP (Model Context Protocol) lets an agent use outside tools. The setup command above does not do this for you.
 - **Building with AI?** [AI & LLM Observability](ai-observability.md) shows the requests, tool calls, tokens, and cost behind your model-powered features.
 - **Not sure where to focus?** [Choose your path](get-started/choose-your-path.md) gives a short, ordered route for your role.
 - **Ready to deploy?** Use a [write token](how-to-guides/create-write-tokens.md) in an environment variable instead of the CLI.

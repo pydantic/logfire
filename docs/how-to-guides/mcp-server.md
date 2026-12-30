@@ -17,6 +17,20 @@ steps found in telemetry unless you independently verify them against trusted so
 Once connected, you can query telemetry data and manage dashboards, alerts, issues, and more.
 For a full list of available tools, see [Available MCP Tools](#available-mcp-tools) at the end of this guide.
 
+## Sending data and connecting your agent are separate steps
+
+A coding agent can help with two different jobs:
+
+| | Send data to Logfire | Connect your agent to Logfire |
+|---|---|---|
+| **What it does** | Your app sends its traces, logs, and metrics to Logfire | Your agent queries your Logfire data and manages dashboards, alerts, and issues |
+| **What changes** | Your app's code | Your agent's configuration |
+| **Example** | A request to your app appears in the Live view | You ask your agent "why did orders fail last night?" and it queries Logfire |
+| **Start with** | [Send your first trace](../first-trace.md) | This page |
+
+The setup command `uvx logfire-cli wizard` does the first job only. It does not add the MCP server
+to your coding agent. To let your agent query Logfire after setup, follow this page too.
+
 ## Recommended: install the Logfire plugin
 
 For **Claude Code** and **Codex**, the easiest path is the Logfire plugin, which configures the
@@ -104,8 +118,8 @@ Pydantic Logfire provides a hosted remote MCP server that you can use without in
     (e.g., `https://logfire.my-company.com/mcp`), as the remote MCP server is hosted alongside your Logfire deployment.
 
 !!! tip
-    The in-app **MCP** page (in your project's sidebar) shows the same setup instructions with your
-    instance's server URL pre-filled, plus one-click install links for several clients.
+    The **MCP** page in the Logfire app shows the same setup instructions with your instance's server
+    URL pre-filled, plus one-click install links for several clients.
 
 Organization admins can [limit every external MCP client to read-only tools](mcp-access.md) and
 choose whether agents may share tool feedback with Pydantic.
