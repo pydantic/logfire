@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import warnings
 from collections.abc import Mapping
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -126,7 +127,12 @@ def get_usage_attributes(
                 if api_flavor == 'embeddings':
                     response_data = response.model_dump(include={'model', 'usage'})
                 else:
-                    response_data = response.model_dump()
+                    # Dumping a `ParsedChatCompletion` from `chat.completions.parse()` makes Pydantic warn
+                    # about the `parsed` field. The dump is only used for pricing, so don't show that warning.
+                    # Keep the call a plain model_dump(), since pricing relies on the full response.
+                    with warnings.catch_warnings():
+                        warnings.filterwarnings('ignore', message='Pydantic serializer warnings', category=UserWarning)
+                        response_data = response.model_dump()
                 # `anthropic` is a flavor on the aws provider only, so it is chosen from
                 # the resolved provider rather than assumed.
                 api_flavor = api_flavor or (
