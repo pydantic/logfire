@@ -25,7 +25,7 @@ Use direct review when you are investigating one run or a small sample. Open the
 
 !!! note "Run annotations are in Beta"
 
-    Run annotations are available in every project, but the workflow may change while it is in Beta.
+    The workflow may change while it is in Beta. On Logfire Cloud, you need the Team plan or above to add or edit an annotation. On the Personal plan, you can still read and delete existing annotations.
 
 ### Work through an annotation queue
 
@@ -33,7 +33,18 @@ Use an **annotation queue** to give reviewers a shared list of agent runs or oth
 
 !!! note "Annotation queues are Experimental"
 
-    Annotation queues are off by default. To turn them on in your browser, open the **Early access** settings page, select the flask icon (**Show experimental features**), and turn on **Annotation queues**. Annotation queues need the Growth or Enterprise plan, or a self-hosted deployment. A Growth organization can create up to five queues.
+    Annotation queues are off by default. To turn them on in your browser, open the **Early access** settings page, select the flask icon (**Show experimental features**), and turn on **Annotation queues**.
+
+The number of queues your organization can have depends on your plan:
+
+| Plan | Annotation queues | Save annotations |
+| --- | --- | --- |
+| Personal | 1 | No |
+| Team | 1 | Yes |
+| Growth | 5 | Yes |
+| Enterprise and self-hosted | Unlimited | Yes |
+
+On the Personal plan, you can use the queue to find and inspect spans. To save a verdict, you need the Team plan or above.
 
 #### Create and assign a queue
 
