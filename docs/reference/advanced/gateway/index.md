@@ -40,7 +40,7 @@ You do not need a paid plan to send Gateway requests or set basic spending limit
 | Connect, endpoint priorities and weights, and key, organization, project, and member spending limits | All Gateway plans, including Personal. |
 | BYOK providers | Up to 3 on Personal, 5 on Team, and 20 on Growth; unlimited on Enterprise and self-hosted Logfire. |
 | Custom provider base URLs and custom OpenAI- or Anthropic-compatible providers | Team, Growth, Enterprise, or self-hosted Logfire. |
-| Prebuilt and custom-pattern Guardrails | All Gateway plans, in Beta. |
+| Prebuilt and custom-pattern Guardrails | In Beta. The **Observe** action is on all Gateway plans. **Flag response**, **Redact**, and **Block** require Enterprise or self-hosted Logfire. |
 | Model access and custom BYOK prices | All Gateway plans, in Beta. |
 | Optimizations | In Beta on Growth, Enterprise, or self-hosted Logfire. |
 | Spending policies | Early Access, enabled in **Settings → Early access**. Creating or changing a policy requires Enterprise or self-hosted Logfire. Not required for the included spending limits. |

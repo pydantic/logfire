@@ -10,9 +10,9 @@ Gateway **Guardrails** can detect sensitive values before a request reaches a mo
 Start with a prebuilt secret or personal-data template. Test it with non-sensitive sample text before enforcing it broadly.
 
 !!! note "Guardrails are in Beta"
-    Guardrails are available to every organization that can use Gateway, on every plan, and the workflow may change while it is in Beta.
+    The workflow may change while Guardrails are in Beta.
 
-    Prebuilt and custom-pattern protections do not require a plan upgrade for **Flag response**, **Redact**, or **Block** during the Beta. Supported actions vary by template. **Presidio protections** separately require **Enterprise Cloud or self-hosted Logfire**.
+    You can use prebuilt and custom-pattern protections with the **Observe** action on every plan. **Flag response**, **Redact**, and **Block** require the **Enterprise plan or self-hosted Logfire**. Supported actions vary by template. **Presidio protections** separately require **Enterprise Cloud or self-hosted Logfire**.
 
 ## Install a prebuilt protection
 
@@ -30,7 +30,7 @@ You need organization-admin access to configure protections.
    </div>
 
 3. Under **Apply to**, select **All endpoints** or **Specific endpoints**. If you choose specific endpoints, select the action for each one; **Off** means this protection does not run there.
-4. Under **Action**, choose what should happen on a match:
+4. Under **Action**, choose what should happen on a match. On the Personal, Team, and Growth plans, only **Observe** is available.
 
    | Action | Result |
    |--------|--------|
