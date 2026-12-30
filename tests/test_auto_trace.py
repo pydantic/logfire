@@ -395,6 +395,24 @@ def test_parts_start_with():
         assert not AutoTraceModule(mod, None).parts_start_with(['foo', 'bar', 'x+'])
 
 
+def test_parts_start_with_empty_prefix():
+    module = AutoTraceModule('foo.bar', None)
+    assert module.parts_start_with([]) is False
+    assert module.parts_start_with('') is False
+    assert module.parts_start_with(['', '']) is False
+    assert module.parts_start_with(['foo', '']) is True
+    assert module.parts_start_with(['bar', '']) is False
+
+
+def test_parts_start_with_empty_modules():
+    meta_path = sys.meta_path.copy()
+    try:
+        logfire.install_auto_tracing([], min_duration=0)
+        assert sys.meta_path[1:] == meta_path
+    finally:
+        sys.meta_path = meta_path
+
+
 # language=Python
 no_auto_trace_sample = """
 from logfire import no_auto_trace
