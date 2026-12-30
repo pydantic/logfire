@@ -6967,3 +6967,316 @@ def test_sync_chat_completions_streaming_reasoning_deltas(exporter: TestExporter
             }
         ]
     )
+
+
+def test_responses_builtin_tool_calls(exporter: TestExporter) -> None:
+    """Responses API computer_call, apply_patch_call, and local shell_call + outputs are recorded."""
+    cases: list[tuple[str, dict[str, Any], dict[str, Any], str, Any, Any, Any]] = [
+        (
+            'computer_call',
+            {'type': 'computer_call', 'pending_safety_checks': [], 'action': {'type': 'screenshot'}},
+            {
+                'type': 'computer_call_output',
+                'call_id': 'call_in',
+                'output': {'type': 'computer_screenshot', 'image_url': 'https://example.com/a.png'},
+            },
+            'computer',
+            {'type': 'screenshot'},
+            {'type': 'screenshot'},
+            {'type': 'computer_screenshot', 'image_url': 'https://example.com/a.png'},
+        ),
+        (
+            'computer_call_actions',
+            {
+                'type': 'computer_call',
+                'pending_safety_checks': [],
+                'actions': [{'type': 'screenshot'}, {'type': 'wait'}],
+            },
+            {
+                'type': 'computer_call_output',
+                'call_id': 'call_in',
+                'output': {'type': 'computer_screenshot', 'file_id': 'file_1'},
+            },
+            'computer',
+            [{'type': 'screenshot'}, {'type': 'wait'}],
+            [{'type': 'screenshot'}, {'type': 'wait'}],
+            {'type': 'computer_screenshot', 'file_id': 'file_1'},
+        ),
+        (
+            'apply_patch_call',
+            {'type': 'apply_patch_call', 'operation': {'type': 'delete_file', 'path': 'old.txt'}},
+            {'type': 'apply_patch_call_output', 'call_id': 'call_in', 'status': 'completed', 'output': 'deleted'},
+            'apply_patch',
+            {'type': 'delete_file', 'path': 'old.txt'},
+            {'type': 'delete_file', 'path': 'old.txt'},
+            'deleted',
+        ),
+        (
+            'shell_call',
+            {'type': 'shell_call', 'action': {'commands': ['ls']}, 'environment': {'type': 'local'}},
+            {
+                'type': 'shell_call_output',
+                'call_id': 'call_in',
+                'output': [{'stdout': 'a.txt', 'stderr': '', 'outcome': {'type': 'exit', 'exit_code': 0}}],
+            },
+            'shell',
+            {'commands': ['ls']},
+            {'commands': ['ls'], 'max_output_length': None, 'timeout_ms': None},
+            [{'stdout': 'a.txt', 'stderr': '', 'outcome': {'type': 'exit', 'exit_code': 0}}],
+        ),
+    ]
+
+    for label, out_item, in_output_item, expected_name, expected_in_args, expected_out_args, expected_response in cases:
+        body: dict[str, Any] = {
+            'id': f'resp_{label}',
+            'object': 'response',
+            'created_at': 0,
+            'model': 'gpt-5.1',
+            'status': 'completed',
+            'parallel_tool_calls': True,
+            'tool_choice': 'auto',
+            'tools': [],
+            'output': [{'id': 'item_1', 'call_id': 'call_out', 'status': 'completed', **out_item}],
+        }
+        in_call_item: dict[str, Any] = {'id': 'item_in', 'call_id': 'call_in', 'status': 'completed', **out_item}
+
+        def make_response(_: httpx2.Request, payload: dict[str, Any] = body) -> httpx2.Response:
+            return httpx2.Response(200, json=payload)
+
+        transport = httpx2.MockTransport(make_response)
+        client = openai.Client(api_key='fake_api_key', http_client=httpx2.Client(transport=transport))
+        exporter.clear()
+        with logfire.instrument_openai(client):
+            client.responses.create(
+                model='gpt-5.1',
+                input=[
+                    {'role': 'user', 'content': 'Run tool'},
+                    in_call_item,  # type: ignore[list-item]
+                    in_output_item,
+                ],
+            )
+
+        attributes = exporter.exported_spans_as_dict(parse_json_attributes=True)[0]['attributes']
+        assert attributes['gen_ai.response.finish_reasons'] == ['tool_calls'], label
+        assert attributes['gen_ai.output.messages'] == [
+            {
+                'role': 'assistant',
+                'parts': [
+                    {
+                        'type': 'tool_call',
+                        'id': 'call_out',
+                        'name': expected_name,
+                        'arguments': expected_out_args,
+                    }
+                ],
+                'finish_reason': 'tool_calls',
+            }
+        ], label
+        assert attributes['gen_ai.input.messages'] == [
+            {'role': 'user', 'parts': [{'type': 'text', 'content': 'Run tool'}]},
+            {
+                'role': 'assistant',
+                'parts': [
+                    {
+                        'type': 'tool_call',
+                        'id': 'call_in',
+                        'name': expected_name,
+                        'arguments': expected_in_args,
+                    }
+                ],
+            },
+            {
+                'role': 'tool',
+                'parts': [
+                    {
+                        'type': 'tool_call_response',
+                        'id': 'call_in',
+                        'response': expected_response,
+                    }
+                ],
+            },
+        ], label
+
+
+def test_responses_hosted_shell_call_finish_reason(exporter: TestExporter) -> None:
+    """Both hosted container_reference and output-paired shell_call items avoid tool_calls finish reason."""
+    cases: list[tuple[str, list[dict[str, Any]], list[dict[str, Any]]]] = [
+        (
+            'container_reference',
+            [
+                {
+                    'id': 'sh_1',
+                    'call_id': 'call_sh_1',
+                    'type': 'shell_call',
+                    'status': 'completed',
+                    'action': {'commands': ['pwd']},
+                    'environment': {'type': 'container_reference', 'container_id': 'cntr_1'},
+                },
+                {
+                    'id': 'msg_1',
+                    'type': 'message',
+                    'role': 'assistant',
+                    'status': 'completed',
+                    'content': [{'type': 'output_text', 'text': 'Working dir is /workspace.'}],
+                },
+            ],
+            [
+                {
+                    'role': 'assistant',
+                    'parts': [
+                        {
+                            'type': 'tool_call',
+                            'id': 'call_sh_1',
+                            'name': 'shell',
+                            'arguments': {'commands': ['pwd'], 'max_output_length': None, 'timeout_ms': None},
+                        }
+                    ],
+                    'finish_reason': 'stop',
+                },
+                {
+                    'role': 'assistant',
+                    'parts': [{'type': 'text', 'content': 'Working dir is /workspace.'}],
+                    'finish_reason': 'stop',
+                },
+            ],
+        ),
+        (
+            'paired_shell_call_output',
+            [
+                {
+                    'id': 'sh_2',
+                    'call_id': 'call_sh_2',
+                    'type': 'shell_call',
+                    'status': 'completed',
+                    'action': {'commands': ['pwd']},
+                    'environment': {'type': 'local'},
+                },
+                {
+                    'id': 'sho_2',
+                    'call_id': 'call_sh_2',
+                    'type': 'shell_call_output',
+                    'status': 'completed',
+                    'output': [{'stdout': '/workspace\n', 'stderr': '', 'outcome': {'type': 'exit', 'exit_code': 0}}],
+                },
+                {
+                    'id': 'msg_2',
+                    'type': 'message',
+                    'role': 'assistant',
+                    'status': 'completed',
+                    'content': [{'type': 'output_text', 'text': 'Working dir is /workspace.'}],
+                },
+            ],
+            [
+                {
+                    'role': 'assistant',
+                    'parts': [
+                        {
+                            'type': 'tool_call',
+                            'id': 'call_sh_2',
+                            'name': 'shell',
+                            'arguments': {'commands': ['pwd'], 'max_output_length': None, 'timeout_ms': None},
+                        }
+                    ],
+                    'finish_reason': 'stop',
+                },
+                {
+                    'role': 'assistant',
+                    'parts': [{'type': 'text', 'content': 'Working dir is /workspace.'}],
+                    'finish_reason': 'stop',
+                },
+            ],
+        ),
+    ]
+
+    for label, output_items, expected_output_messages in cases:
+        body: dict[str, Any] = {
+            'id': f'resp_{label}',
+            'object': 'response',
+            'created_at': 0,
+            'model': 'gpt-5.1',
+            'status': 'completed',
+            'parallel_tool_calls': True,
+            'tool_choice': 'auto',
+            'tools': [],
+            'output': output_items,
+        }
+        transport = httpx2.MockTransport(lambda _, payload=body: httpx2.Response(200, json=payload))
+        client = openai.Client(api_key='fake_api_key', http_client=httpx2.Client(transport=transport))
+        exporter.clear()
+        with logfire.instrument_openai(client):
+            client.responses.create(model='gpt-5.1', input='Where am I?')
+
+        attributes = exporter.exported_spans_as_dict(parse_json_attributes=True)[0]['attributes']
+        assert attributes['gen_ai.response.finish_reasons'] == ['stop'], label
+        assert attributes['gen_ai.output.messages'] == expected_output_messages, label
+
+
+def test_responses_builtin_tool_calls_v1_events(exporter: TestExporter) -> None:
+    """Responses API built-in tool calls and outputs are also converted in version=1 events."""
+    body: dict[str, Any] = {
+        'id': 'resp_v1_builtin',
+        'object': 'response',
+        'created_at': 0,
+        'model': 'gpt-5.1',
+        'status': 'completed',
+        'parallel_tool_calls': True,
+        'tool_choice': 'auto',
+        'tools': [],
+        'output': [
+            {
+                'id': 'item_out',
+                'call_id': 'call_out',
+                'type': 'shell_call',
+                'status': 'completed',
+                'action': {'commands': ['pwd']},
+                'environment': {'type': 'local'},
+            }
+        ],
+    }
+    transport = httpx2.MockTransport(lambda _: httpx2.Response(200, json=body))
+    client = openai.Client(api_key='fake_api_key', http_client=httpx2.Client(transport=transport))
+    with logfire.instrument_openai(client, version=1):
+        client.responses.create(
+            model='gpt-5.1',
+            input=[
+                {'role': 'user', 'content': 'Check files'},
+                {'id': 'cc_in', 'call_id': 'call_cc', 'type': 'computer_call', 'pending_safety_checks': [], 'action': {'type': 'screenshot'}},  # type: ignore[list-item]
+                {'type': 'computer_call_output', 'call_id': 'call_cc', 'output': {'type': 'computer_screenshot', 'file_id': 'f_1'}},
+                {'id': 'ap_in', 'call_id': 'call_ap', 'type': 'apply_patch_call', 'operation': {'type': 'delete_file', 'path': 'old.txt'}},
+                {'type': 'apply_patch_call_output', 'call_id': 'call_ap', 'output': 'deleted'},
+            ],
+        )
+
+    attributes = exporter.exported_spans_as_dict(parse_json_attributes=True)[0]['attributes']
+    assert attributes['events'] == [
+        {'event.name': 'gen_ai.user.message', 'content': 'Check files', 'role': 'user'},
+        {
+            'event.name': 'gen_ai.assistant.message',
+            'role': 'assistant',
+            'tool_calls': [{'id': 'call_cc', 'type': 'function', 'function': {'name': 'computer', 'arguments': '{"type": "screenshot"}'}}],
+        },
+        {
+            'event.name': 'gen_ai.tool.message',
+            'role': 'tool',
+            'id': 'call_cc',
+            'content': {'type': 'computer_screenshot', 'file_id': 'f_1'},
+            'name': 'computer',
+        },
+        {
+            'event.name': 'gen_ai.assistant.message',
+            'role': 'assistant',
+            'tool_calls': [{'id': 'call_ap', 'type': 'function', 'function': {'name': 'apply_patch', 'arguments': '{"type": "delete_file", "path": "old.txt"}'}}],
+        },
+        {
+            'event.name': 'gen_ai.tool.message',
+            'role': 'tool',
+            'id': 'call_ap',
+            'content': 'deleted',
+            'name': 'apply_patch',
+        },
+        {
+            'event.name': 'gen_ai.assistant.message',
+            'role': 'assistant',
+            'tool_calls': [{'id': 'call_out', 'type': 'function', 'function': {'name': 'shell', 'arguments': '{"commands": ["pwd"], "max_output_length": null, "timeout_ms": null}'}}],
+        },
+    ]
