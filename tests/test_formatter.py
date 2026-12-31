@@ -2,6 +2,7 @@ import contextlib
 import sys
 from collections import ChainMap
 from collections.abc import Mapping
+from decimal import Decimal
 from types import FrameType, SimpleNamespace
 from typing import Any
 
@@ -167,6 +168,15 @@ def test_template_string_conversion_error():
 
 
 @pytest.mark.skipif(sys.version_info < (3, 14), reason='template strings require Python 3.14')
+def test_template_string_large_decimal():
+    from string.templatelib import Interpolation, Template
+
+    value = Decimal('1e100000')
+    template = Template(Interpolation(value, 'value', format_spec='f'))
+    assert logfire_format(template, {}, NOOP_SCRUBBER) == str(value)
+
+
+@pytest.mark.skipif(sys.version_info < (3, 14), reason='template strings require Python 3.14')
 def test_template_string_formatting_error():
     from string.templatelib import Interpolation, Template
 
@@ -214,6 +224,28 @@ def test_format_spec_error():
 def test_reject_large_format_spec_numbers(template: str, kwargs: dict[str, int]):
     with warns_failed('Format specs may not contain numbers with five or more digits.'):
         assert logfire_format(template, kwargs, NOOP_SCRUBBER) == template
+
+
+@pytest.mark.parametrize('spec', ['f', 'F', '.2f', ',.2f', '%'])
+def test_large_decimal(spec: str):
+    value = Decimal('1e100000')
+    assert logfire_format('{value:{spec}}', {'value': value, 'spec': spec}, NOOP_SCRUBBER) == str(value)
+
+
+def test_invalid_large_decimal_spec():
+    with pytest.warns(FormattingFailedWarning, match='Error formatting field'):
+        assert logfire_format('{value:notf}', {'value': Decimal('1e100000')}, NOOP_SCRUBBER) == '{value:notf}'
+
+
+def test_zero_decimal():
+    assert logfire_format('{value:f}', {'value': Decimal('0e100000')}, NOOP_SCRUBBER) == '0'
+
+
+def test_small_decimal():
+    value = Decimal('1e-100000')
+    assert logfire_format('{value:f}', {'value': value}, NOOP_SCRUBBER) == str(value)
+    assert logfire_format('{value:.2f}', {'value': value}, NOOP_SCRUBBER) == '0.00'
+    assert logfire_format('{value:.2%}', {'value': value}, NOOP_SCRUBBER) == '0.00%'
 
 
 def test_four_digit_format_spec_width():
