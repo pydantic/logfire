@@ -3011,6 +3011,26 @@ def test_large_int(exporter: TestExporter) -> None:
     )
 
 
+def test_huge_int_beyond_str_digit_limit(exporter: TestExporter) -> None:
+    # Python refuses decimal conversion of ints with more than sys.get_int_max_str_digits() digits.
+    # Such values used to raise inside Logfire, which dropped the whole span or log.
+    huge = 10**5000
+    with pytest.warns(UserWarning, match='outside the range of OTLP integers'):
+        logfire.info('plain', value=huge)
+    with pytest.warns(UserWarning, match='outside the range of OTLP integers'):
+        logfire.info('plain', value=-huge)
+    logfire.info('plain', value=[huge])
+    logfire.info('plain', value={huge: 'v'})
+
+    values = [span['attributes'].get('value') for span in exporter.exported_spans_as_dict()]
+    assert values == [
+        '0x' + format(huge, 'x'),
+        '-0x' + format(huge, 'x'),
+        '["0x' + format(huge, 'x') + '"]',
+        '{"0x' + format(huge, 'x') + '":"v"}',
+    ]
+
+
 def test_large_negative_int(exporter: TestExporter) -> None:
     with pytest.warns(UserWarning, match='outside the range of OTLP integers'):
         logfire.info('test {value=}', value=-(2**63) - 1)
