@@ -94,9 +94,10 @@ class ResolveFunction(Protocol[T_co]):
     """Protocol for functions that resolve variable values based on context.
 
     !!! warning
-        The returned value is used as a template, just like a stored value: `@{variable}@`
-        references in it are replaced with other variables' values, and in a template variable
-        `{{field}}` placeholders are rendered with the inputs. Don't return the value of an
+        If the returned value can be serialized to JSON (any string or Pydantic model can), it is
+        used as a template, just like a stored value: `@{variable}@` references in it are replaced
+        with other variables' values, and in a template variable `{{field}}` placeholders are
+        rendered with the inputs. Don't return the value of an
         attribute, or anything containing one. Users can easily influence attributes (for example,
         baggage from an incoming request's headers is merged into them), so they may contain
         malicious templates that read other variables. Use attributes for logic, such as choosing
