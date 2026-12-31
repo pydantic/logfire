@@ -3559,7 +3559,7 @@ class LogfireSpan(ReadableSpan):
             return getattr(self._span, name)
 
     @handle_internal_errors
-    def _start(self):
+    def _start(self, *, start_time: int | None = None):
         if self._span is not None:
             return
         self._span = self._tracer.start_span(
@@ -3567,6 +3567,7 @@ class LogfireSpan(ReadableSpan):
             attributes=self._otlp_attributes,
             links=self._links,
             kind=self._span_kind,
+            start_time=start_time,
         )
 
     @handle_internal_errors
@@ -3582,12 +3583,12 @@ class LogfireSpan(ReadableSpan):
         return self
 
     @handle_internal_errors
-    def _end(self):
+    def _end(self, *, end_time: int | None = None):
         if not self._span or not self._span.is_recording():
             return
         if self._added_attributes:
             self._span.set_attribute(ATTRIBUTES_JSON_SCHEMA_KEY, attributes_json_schema(self._json_schema_properties))
-        self._span.end()
+        self._span.end(end_time=end_time)
 
     def _detach(self):
         if self._token is None:
