@@ -12,7 +12,7 @@ from logfire import VERSION
 from logfire._internal.config import get_base_url_from_token
 
 try:
-    from httpx import AsyncClient, Client, Response, Timeout
+    from httpx import AsyncClient, Client, Headers, Response, Timeout
     from httpx._client import BaseClient
 except ImportError as e:  # pragma: no cover
     raise ImportError('httpx is required to use the Logfire query clients') from e
@@ -166,9 +166,10 @@ class _BaseLogfireQueryClient(Generic[T]):
         self.base_url = base_url
         self.read_token = read_token
         self.timeout = timeout
-        headers = dict(client_kwargs.pop('headers', {}))
+        headers = Headers(client_kwargs.pop('headers', {}))
+        if 'user-agent' not in headers:
+            headers['user-agent'] = _USER_AGENT
         headers['authorization'] = read_token
-        headers.setdefault('user-agent', _USER_AGENT)
         self.client: T = client(timeout=timeout, base_url=base_url, headers=headers, **client_kwargs)
 
     def _build_v2_body(
