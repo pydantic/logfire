@@ -465,6 +465,20 @@ def test_instrument_span_with_args_does_not_mutate_attributes(exporter: TestExpo
     assert shared_attrs == {'logfire.msg_template': 'hello {a}', 'initial': 'value'}
 
 
+def test_log_with_prefilled_message_does_not_mutate_attributes(exporter: TestExporter) -> None:
+    attrs: dict[str, Any] = {'logfire.msg': 'prefilled message', 'x': 1}
+
+    logfire.log('info', 'template {x}', attributes=attrs)
+    logfire.log('info', 'template {x}', attributes=attrs)
+
+    assert attrs == {'logfire.msg': 'prefilled message', 'x': 1}
+    spans = exporter.exported_spans_as_dict()
+    assert [span['attributes']['logfire.msg'] for span in spans] == [
+        'prefilled message',
+        'prefilled message',
+    ]
+
+
 def test_instrument_shared_mutable_attributes(exporter: TestExporter) -> None:
     @logfire.instrument('hello {kwargs=}')
     def hello(**kwargs: Any) -> None:

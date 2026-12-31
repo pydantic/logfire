@@ -17,6 +17,7 @@ from logfire._internal.auto_trace import (
     AutoTraceModuleAlreadyImportedException,
     AutoTraceModuleAlreadyImportedWarning,
     LogfireFinder,
+    modules_func_from_sequence,
 )
 from logfire._internal.auto_trace.import_hook import LogfireLoader
 from logfire._internal.auto_trace.rewrite_ast import rewrite_ast
@@ -393,6 +394,18 @@ def test_parts_start_with():
         'spam.xxx',
     ]:
         assert not AutoTraceModule(mod, None).parts_start_with(['foo', 'bar', 'x+'])
+
+
+def test_parts_start_with_empty_prefix():
+    # An empty prefix sequence should match no modules, like `str.startswith(())`.
+    assert AutoTraceModule('foo.bar', None).parts_start_with([]) is False
+    assert AutoTraceModule('foo.bar', None).parts_start_with(()) is False
+    assert modules_func_from_sequence([])(AutoTraceModule('anything', None)) is False
+
+    # Non-empty prefixes still behave the same.
+    assert AutoTraceModule('foo.bar', None).parts_start_with('foo') is True
+    assert AutoTraceModule('foo.bar', None).parts_start_with('foo_bar') is False
+    assert AutoTraceModule('foo.bar', None).parts_start_with(['foo', 'x+']) is True
 
 
 # language=Python

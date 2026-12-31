@@ -831,6 +831,8 @@ class Logfire:
             else:
                 # The message has already been filled in, presumably by a logging integration.
                 # Make sure it's a string, including when the value is None.
+                # Copy before popping so the caller's dict keeps its pre-filled message.
+                attributes = {**attributes}
                 msg = merged_attributes[ATTRIBUTES_MESSAGE_KEY] = str(attributes.pop(ATTRIBUTES_MESSAGE_KEY))
                 if type(msg_template) is Template:
                     from .t_strings import template_to_format_string
