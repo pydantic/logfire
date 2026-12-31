@@ -1245,11 +1245,27 @@ def test_log_dict_with_non_string_keys(exporter: TestExporter) -> None:
     }
     assert json.loads(attributes['d']) == expected  # type: ignore
     assert json.loads(attributes['wrapped']) == {'d': expected}  # type: ignore
-    assert attributes['inf_key'] == '{"inf":1}'
+    assert attributes['inf_key'] == '{"Infinity":1}'
     date_schema = {'type': 'string', 'format': 'date', 'x-python-datatype': 'date'}
     assert json.loads(attributes['logfire.json_schema'])['properties']['d'] == {  # type: ignore
         'type': 'object',
         'properties': {'true': date_schema, 'false': date_schema, 'null': date_schema, '2': date_schema},
+    }
+
+
+def test_log_dict_with_non_finite_float_keys(exporter: TestExporter) -> None:
+    logfire.info(
+        'test message',
+        d={float('nan'): date(2023, 1, 1), float('inf'): 'x', float('-inf'): 'y'},
+    )
+
+    attributes = exporter.exported_spans[0].attributes
+    assert attributes
+    assert attributes['d'] == '{"NaN":"2023-01-01","Infinity":"x","-Infinity":"y"}'
+    date_schema = {'type': 'string', 'format': 'date', 'x-python-datatype': 'date'}
+    assert json.loads(attributes['logfire.json_schema'])['properties']['d'] == {  # type: ignore
+        'type': 'object',
+        'properties': {'NaN': date_schema},
     }
 
 

@@ -357,7 +357,11 @@ def json_key(key: Any) -> str:
         return 'null'
     if isinstance(key, int):
         return int.__repr__(key)
-    if isinstance(key, float) and math.isfinite(key):
+    if isinstance(key, float):
+        if math.isnan(key):
+            return 'NaN'
+        if math.isinf(key):
+            return 'Infinity' if key > 0 else '-Infinity'
         return float.__repr__(key)
     return safe_repr(key)
 
