@@ -427,6 +427,14 @@ class Variable(Generic[T_co]):
                     f"Variable '{self.name}' could not be resolved and its code default raised; "
                     f'returning None: {default_exc}'
                 )
+            else:
+                try:
+                    # Copy so that a caller mutating the result can't change the default for later calls.
+                    default = copy.deepcopy(default)
+                except Exception:
+                    # This default may not be JSON-serializable (e.g. a client or lock), and might not
+                    # support copying. Return it as is rather than fail.
+                    pass
             return ResolvedVariable(name=self.name, value=default, exception=e, reason='other_error')
 
     def _resolve_context_override(
