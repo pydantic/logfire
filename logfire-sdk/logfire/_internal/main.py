@@ -290,6 +290,9 @@ class Logfire:
             if level_attributes is not None:
                 otlp_attributes.update(level_attributes)
 
+            if not self._console_log:
+                otlp_attributes[DISABLE_CONSOLE_KEY] = True
+
             return LogfireSpan(
                 _span_name or msg_template,
                 otlp_attributes,
@@ -308,6 +311,9 @@ class Logfire:
         Returns a similarly simplified version of `LogfireSpan` which must immediately be used as a context manager.
         """
         try:
+            if not self._console_log:
+                # Copy so the attributes dict cached by `@instrument` isn't mutated.
+                attributes = {**(attributes or {}), DISABLE_CONSOLE_KEY: True}
             span = self._spans_tracer.start_span(name=name, attributes=attributes, **kwargs)
             return FastLogfireSpan(span)
         except Exception:  # pragma: no cover
