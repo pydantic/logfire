@@ -1,5 +1,6 @@
 from __future__ import annotations as _annotations
 
+import copy
 import inspect
 import warnings
 from collections.abc import Generator, Mapping, Sequence
@@ -735,7 +736,10 @@ class Variable(Generic[T_co]):
             self._warn_fallback(final_stage, final_exc, code_default=True)
         return ResolvedVariable(
             name=self.name,
-            value=self._get_default_cached(targeting_key, attributes),
+            # Copy so that a caller mutating the result can't change the default for later calls,
+            # matching the fresh object every other path deserializes. The default serialized to
+            # JSON, so it's plain data that `deepcopy` handles.
+            value=copy.deepcopy(self._get_default_cached(targeting_key, attributes)),
             exception=final_exc,
             reason=self._fallback_reason(final_stage),
             label=label,

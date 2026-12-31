@@ -1437,6 +1437,24 @@ class TestCodeDefaultSerializationFailures:
         assert result.reason == 'code_default'
 
 
+class TestRawDefaultIsCopied:
+    """The raw code default returned on a failure path is a copy, so callers can't mutate the default."""
+
+    def test_unparseable_default_is_copied(self, config_kwargs: dict[str, Any]):
+        config_kwargs['variables'] = LocalVariablesOptions(config=VariablesConfig(variables={}))
+        lf = logfire.configure(**config_kwargs)
+
+        var = lf.var(name='bad', default={'tags': ['@{#if x}@']}, type=dict[str, list[str]])
+        with pytest.warns(RuntimeWarning, match='code default composition failed; returning the raw default'):
+            result = var.get()
+        assert result.value == {'tags': ['@{#if x}@']}
+        assert result.value is not var.default
+        result.value['tags'].append('mutated')
+
+        with pytest.warns(RuntimeWarning, match='code default composition failed; returning the raw default'):
+            assert var.get().value == {'tags': ['@{#if x}@']}
+
+
 class TestCompositionExceptions:
     """Test the exception hierarchy."""
 

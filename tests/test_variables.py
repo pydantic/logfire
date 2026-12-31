@@ -2040,7 +2040,8 @@ class TestVariable:
         for _attempt in range(2):
             with pytest.warns(RuntimeWarning, match='value failed validation'):
                 result = var.get()
-            assert result.value is default
+            assert result.value == default
+            assert result.value is not default
             assert result.reason == 'validation_error'
             assert isinstance(result.exception, ValidationError)
 
