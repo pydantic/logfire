@@ -256,7 +256,7 @@ class SimpleConsoleSpanExporter(SpanExporter):
 
         exc_type = cast(str, exc_event.attributes.get('exception.type'))
         exc_msg = cast(str, exc_event.attributes.get('exception.message'))
-        exc_tb = cast(str, exc_event.attributes.get('exception.stacktrace'))
+        exc_tb = cast('str | None', exc_event.attributes.get('exception.stacktrace'))
 
         self._writer.print_exception(exc_type, exc_msg, exc_tb, indent_str)
 

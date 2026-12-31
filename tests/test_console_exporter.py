@@ -16,7 +16,7 @@ import pytest
 from dirty_equals import IsStr
 from inline_snapshot import snapshot
 from opentelemetry import trace
-from opentelemetry.sdk.trace import ReadableSpan
+from opentelemetry.sdk.trace import Event, ReadableSpan
 from opentelemetry.trace import get_tracer
 
 import logfire
@@ -25,6 +25,7 @@ from logfire._internal.constants import ATTRIBUTES_MESSAGE_KEY
 from logfire._internal.exporters.console import (
     ConsoleLogExporter,
     IndentedConsoleSpanExporter,
+    Record,
     ShowParentsConsoleSpanExporter,
     SimpleConsoleSpanExporter,
 )
@@ -1020,6 +1021,33 @@ def test_exception(exporter: TestExporter) -> None:
         '\x1b[0m\x1b[97;49mby\x1b[0m\x1b[97;49m \x1b[0m\x1b[97;49mzero\x1b[0m',
         '',
     ]
+
+
+@pytest.mark.parametrize('colors', ['never', 'always'])
+def test_exception_event_without_stacktrace(colors: Literal['never', 'always']) -> None:
+    out = io.StringIO()
+    exporter = SimpleConsoleSpanExporter(output=out, colors=colors)
+    exporter.export_record(
+        Record(
+            kind='log',
+            message='boom',
+            level=9,
+            attributes={},
+            timestamp=0,
+            events=[
+                Event(
+                    'exception',
+                    attributes={'exception.type': 'ValueError', 'exception.message': 'bad'},
+                )
+            ],
+            span_id=None,
+            parent_span_id=None,
+        )
+    )
+
+    text = re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]', '', out.getvalue())
+    assert 'ValueError: bad' in text
+    assert 'Traceback' not in text
 
 
 def test_output_encoding_cannot_represent_text(exporter: TestExporter) -> None:
