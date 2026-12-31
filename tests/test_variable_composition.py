@@ -1437,6 +1437,80 @@ class TestCodeDefaultSerializationFailures:
         assert result.reason == 'code_default'
 
 
+class TestRawDefaultIsCopied:
+    """The raw code default returned on a failure path is a copy, so callers can't mutate the default."""
+
+    def test_unparseable_default_is_copied(self, config_kwargs: dict[str, Any]):
+        config_kwargs['variables'] = LocalVariablesOptions(config=VariablesConfig(variables={}))
+        lf = logfire.configure(**config_kwargs)
+
+        var = lf.var(name='bad', default={'tags': ['@{#if x}@']}, type=dict[str, list[str]])
+        with pytest.warns(RuntimeWarning, match='code default composition failed; returning the raw default'):
+            result = var.get()
+        assert result.value == {'tags': ['@{#if x}@']}
+        assert result.value is not var.default
+        result.value['tags'].append('mutated')
+
+        with pytest.warns(RuntimeWarning, match='code default composition failed; returning the raw default'):
+            assert var.get().value == {'tags': ['@{#if x}@']}
+
+    def test_uncopyable_unparseable_default_keeps_fallback_reason(self, config_kwargs: dict[str, Any]):
+        config_kwargs['variables'] = LocalVariablesOptions(config=VariablesConfig(variables={}))
+        lf = logfire.configure(**config_kwargs)
+
+        class UncopyableStr(str):
+            def __deepcopy__(self, memo: Any) -> Any:
+                raise TypeError('cannot copy')
+
+        default = UncopyableStr('@{#if x}@')
+        var = lf.var(name='bad', default=default, type=str)
+        with pytest.warns(RuntimeWarning, match='code default composition failed; returning the raw default'):
+            result = var.get()
+        assert result.value is default
+        assert result.reason == 'other_error'
+        assert isinstance(result.exception, HandlebarsError)
+
+    def test_default_is_copied_when_resolution_raises(
+        self, config_kwargs: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+    ):
+        config_kwargs['variables'] = LocalVariablesOptions(config=VariablesConfig(variables={}))
+        lf = logfire.configure(**config_kwargs)
+        provider_error = RuntimeError('provider failed')
+
+        def failing_get(*args: Any, **kwargs: Any) -> Any:
+            raise provider_error
+
+        monkeypatch.setattr(lf.config._variable_provider, 'get_serialized_value', failing_get)
+
+        var = lf.var(name='tags', default=['a'], type=list[str])
+        result = var.get()
+        assert result.value == ['a']
+        assert result.value is not var.default
+        assert result.reason == 'other_error'
+        assert result.exception is provider_error
+
+    def test_uncopyable_default_is_returned_when_resolution_raises(
+        self, config_kwargs: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+    ):
+        config_kwargs['variables'] = LocalVariablesOptions(config=VariablesConfig(variables={}))
+        lf = logfire.configure(**config_kwargs)
+
+        def failing_get(*args: Any, **kwargs: Any) -> Any:
+            raise RuntimeError('provider failed')
+
+        monkeypatch.setattr(lf.config._variable_provider, 'get_serialized_value', failing_get)
+
+        class Uncopyable:
+            def __deepcopy__(self, memo: Any) -> Any:
+                raise TypeError('cannot copy')
+
+        default = Uncopyable()
+        var = lf.var(name='uncopyable', default=default, type=object)
+        result = var.get()
+        assert result.value is default
+        assert result.reason == 'other_error'
+
+
 class TestCompositionExceptions:
     """Test the exception hierarchy."""
 
