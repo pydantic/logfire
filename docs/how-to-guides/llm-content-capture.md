@@ -34,7 +34,7 @@ The [xAI SDK](https://github.com/xai-org/xai-sdk-python#telemetry--observability
 To keep the spans but turn off prompt and response capture, set this environment variable before your application starts:
 
 ```bash
-XAI_SDK_DISABLE_SENSITIVE_TELEMETRY_ATTRIBUTES=true
+export XAI_SDK_DISABLE_SENSITIVE_TELEMETRY_ATTRIBUTES=true
 ```
 
 This setting also removes the token counts from the SDK's chat spans. It does not hide the names of collections and documents on the spans of the SDK's collections client (checked with `xai-sdk` 1.21.0).
@@ -42,7 +42,7 @@ This setting also removes the token counts from the SDK's chat spans. It does no
 If you use Pydantic AI, its own spans already record each model call and its token counts. Turn the SDK's spans off instead, so that each call appears once:
 
 ```bash
-XAI_SDK_DISABLE_TRACING=true
+export XAI_SDK_DISABLE_TRACING=true
 ```
 
 The SDK reads `XAI_SDK_DISABLE_TRACING` when `xai_sdk` is imported. If you set it later, it has no effect and gives no error.
