@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Literal, TextIO
 from .stack_info import warn_at_user_stacklevel
 
 if TYPE_CHECKING:
-    from rich.console import Console
+    from rich.console import Console, RenderableType
 
 __all__ = (
     'ConsoleColorsValues',
@@ -67,12 +67,25 @@ class ConsoleWriter:
             if console.is_terminal:
                 self._console = console
 
+    def _print_rich(self, *objects: RenderableType) -> None:
+        assert self._console is not None
+        if self._console.encoding in ('utf-8', 'utf8'):
+            self._console.print(*objects)
+            return
+
+        # Rich may write several batches on Windows. Capture before writing so a later
+        # encoding error cannot leave a partially written message that gets replayed.
+        with self._console.capture() as capture:
+            self._console.print(*objects)
+        self._print_plain(capture.get().removesuffix('\n'))
+        self._console.file.flush()
+
     def print_parts(self, parts: TextParts) -> None:
         """Print styled text parts on one line."""
         if self._console:
             from rich.text import Text
 
-            self._console.print(Text.assemble(*parts))
+            self._print_rich(Text.assemble(*parts))
         else:
             self._print_plain(''.join(text for text, _style in parts))
 
@@ -108,7 +121,7 @@ class ConsoleWriter:
                     out.append(' ' * (len(k) + 1))
                 out.append_text(line)
 
-            self._console.print(out)
+            self._print_rich(out)
 
     def _print_arguments_plain(self, arguments: dict[str, str], indent_str: str) -> None:
         out: list[str] = []
@@ -133,7 +146,7 @@ class ConsoleWriter:
             exc_type_text = Text(f'{exc_type}: ', end='', style='bold red')
             exc_msg_text = Text(exc_msg)
             tb_syntax = Syntax(indented_tb, 'python', background_color='default')
-            self._console.print(Group(barrier, exc_type_text, exc_msg_text), tb_syntax)
+            self._print_rich(Group(barrier, exc_type_text, exc_msg_text), tb_syntax)
         else:
             self._print_plain(f'{indent_str}│ {exc_type}: {exc_msg}\n{indented_tb}')
 
