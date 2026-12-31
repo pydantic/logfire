@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import Iterable
+import threading
+from collections.abc import Iterable, Mapping
 from platform import python_implementation
 from typing import TYPE_CHECKING, Literal, cast
 
@@ -198,9 +199,17 @@ def instrument_system_metrics(logfire_instance: Logfire, config: Config | None =
 
 
 def measure_simple_cpu_utilization(logfire_instance: Logfire):
+    # `psutil.cpu_percent()` measures since its previous call in the same thread, so its first call in a
+    # metric reader's thread would always return 0. Make the first collection in each thread measure since now instead.
+    initial_cpu_times = psutil.cpu_times()._asdict()
+    # Kept per thread because metric readers collect in their own threads and mustn't shorten each other's intervals.
+    previous = threading.local()
+
     def callback(_options: CallbackOptions) -> Iterable[Observation]:
-        # psutil returns a value from 0-100, OTEL values here are generally 0-1, so we divide by 100.
-        yield Observation(psutil.cpu_percent() / 100)
+        cpu_times = psutil.cpu_times()._asdict()
+        utilization = cpu_busy_fraction(getattr(previous, 'cpu_times', initial_cpu_times), cpu_times)
+        previous.cpu_times = cpu_times
+        yield Observation(utilization)
 
     logfire_instance.metric_gauge_callback(
         'system.cpu.simple_utilization',
@@ -208,6 +217,20 @@ def measure_simple_cpu_utilization(logfire_instance: Logfire):
         description='Average CPU usage across all cores, as a fraction between 0 and 1.',
         unit='1',
     )
+
+
+def cpu_busy_fraction(before: Mapping[str, float], after: Mapping[str, float]) -> float:
+    """The fraction of CPU time spent busy between two `psutil.cpu_times()`, calculated like `psutil.cpu_percent()`."""
+    deltas = {
+        field: max(after[field] - before[field], 0)
+        for field in after
+        # Linux includes guest time in user and nice time, so don't count it twice.
+        if field not in ('guest', 'guest_nice')
+    }
+    total = sum(deltas.values())
+    if not total:
+        return 0.0
+    return 1 - (deltas['idle'] + deltas.get('iowait', 0)) / total
 
 
 def measure_process_runtime_cpu_utilization(logfire_instance: Logfire):
