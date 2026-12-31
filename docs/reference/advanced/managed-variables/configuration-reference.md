@@ -190,10 +190,12 @@ with agent_config.override(get_config_for_context):
         assert config.value.temperature == 1.0
 ```
 
-!!! warning "Don't return attribute values from a function"
+!!! warning "Don't return user-controlled data from a function"
     If a function's return value can be converted to JSON (any string or Pydantic model can), it's used as a template, just like a value stored in Logfire. Any `@{variable}@` reference in it is replaced with that variable's value, and in a [template variable](templates-and-composition.md) any `{{field}}` placeholder is filled in from the inputs. This applies to functions passed as `default=` too.
 
-    Users can influence attributes: for example, [baggage](targeting.md#automatic-context-enrichment) (key/value data that travels with a request between services) arrives in incoming request headers and is merged into the attributes. So an attribute may contain a malicious template such as `@{api_key}@` that reads another variable. Use attributes for logic, like choosing between values you wrote yourself as above, but don't return an attribute's value or anything that contains it.
+    So the returned value mustn't contain anything a user might control, because it could be a malicious template such as `@{api_key}@` that reads another variable. That includes attribute values and the targeting key, but also data the function gets from anywhere else, such as the current request or a database.
+
+    Attributes need particular care, because users can influence them even when your code doesn't pass them in: for example, [baggage](targeting.md#automatic-context-enrichment) (key/value data that travels with a request between services) arrives in incoming request headers and is merged into the attributes. Use attributes and other user-controlled data for logic, like choosing between values you wrote yourself as above, but don't return them or anything that contains them.
 
 ### Refreshing Variables
 
