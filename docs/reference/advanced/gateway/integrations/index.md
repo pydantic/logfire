@@ -21,14 +21,14 @@ Each guide shows the two client settings you need to change: the API key and gat
     export LOGFIRE_GATEWAY_API_KEY="..."
     ```
 
-3. On the Gateway **Connect** tab, select a route and model. Copy the gateway URL and model name into the example.
+3. On the Gateway **Connect** page, select a route and model. Copy the gateway URL and model name into the example.
 
-The examples use the OpenAI-compatible route for the US region, `https://gateway-us.pydantic.dev/proxy/openai`. For the EU region, use `gateway-eu` instead. For a self-hosted organization, copy the URL from the **Connect** tab.
+The examples use the OpenAI-compatible route for the US region, `https://gateway-us.pydantic.dev/proxy/openai`. For the EU region, use `gateway-eu` instead. For a self-hosted organization, copy the URL from the **Connect** page.
 
 Most examples use an OpenAI-compatible client. The provider or gateway endpoint you select must support the OpenAI request format and the model name in the example. Provider-native APIs, such as Anthropic Messages, require that provider's client. See [Connect an SDK](../index.md#connect-an-sdk) for both patterns.
 
 !!! note "Model data passes through Logfire"
-    These settings send prompts, tool inputs, and model responses through the Logfire AI Gateway and the selected model provider. If gateway telemetry is enabled, Logfire records the model, latency, token usage, and conversation content in your selected project. Calls to built-in providers count toward your gateway spend.
+    These settings send prompts, tool inputs, and model responses through the Logfire AI Gateway and the selected model provider. Logfire records the model, latency, token usage, and conversation content in the project that owns the key. With **Include messages** off for that project, it leaves the conversation content out. Calls to built-in providers count toward your gateway spend.
 
 ## Choose your framework
 

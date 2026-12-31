@@ -6,7 +6,7 @@ description: "The Logfire Enterprise Plan includes custom SSO, guaranteed SLAs, 
 
 ## Overview
 
-In addition to the [Team and Growth plans](https://pydantic.dev/pricing), Pydantic Logfire has three enterprise offerings:
+In addition to the [Personal, Team and Growth plans](https://pydantic.dev/pricing), Pydantic Logfire has three enterprise offerings:
 
 - **Enterprise Cloud**: Fully managed, SLA-backed service
 - **Enterprise Dedicated**: Fully managed, single-tenant deployment on isolated infrastructure. See the [Enterprise Dedicated](enterprise-single-tenant.md) page for details
@@ -29,7 +29,7 @@ Logfire Enterprise supports [System for Cross-domain Identity Management (SCIM) 
 Organizations requiring:
 
 - Service Level Agreements (SLAs)
-- Custom Data Processing Agreements (DPAs)
+- Custom Data Processing Agreements (DPAs), beyond our [standard DPA](compliance.md#gdpr)
 - HIPAA Business Associate Agreements (BAAs)
 - Invoice billing
 - Custom retention

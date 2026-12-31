@@ -7,14 +7,14 @@ description: "Install or write Gateway optimizations and choose the endpoints, m
 
 An **optimization** adds an instruction to matching Gateway requests. It can encourage shorter replies, change tool-use behavior, or apply another prompt rule without editing each application. Optimizations affect model input and may change output, cost, and behavior, so test them on a non-production route first.
 
-!!! note "Early Access: Growth, Enterprise, or self-hosted"
-    To enable **AI Gateway optimizations**, open [**Settings → Early access**](https://logfire.pydantic.dev/settings/early-access). Access to these settings requires membership in a Growth or Enterprise organization, or a self-hosted deployment. Early-access choices apply to your account in this browser. Optimizations are not needed to connect a provider or send Gateway requests.
+!!! note "Beta: Growth, Enterprise, or self-hosted"
+    Optimizations are in Beta, and the workflow may change while they are in Beta. Access to these settings requires membership in a Growth or Enterprise organization, or a self-hosted deployment. Optimizations are not needed to connect a provider or send Gateway requests.
 
 You need organization-admin access to create optimizations and change their targeting.
 
 ## Install a recommended optimization
 
-1. Open [**AI Engineering → Gateway → Optimizations**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/optimizations), check the selected organization, and click **New optimization**. From an endpoint with no optimizations, **Create optimization** opens the same catalog.
+1. Open [**AI Inference → Gateway → Optimizations**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/optimizations), check the selected organization, and click **New optimization**. From an endpoint with no optimizations, **Create optimization** opens the same catalog.
 
    <div align="center">
 
@@ -32,7 +32,7 @@ To write your own rule, choose **Custom rule** on **New optimization**, give it 
 
 ## Verify it worked
 
-Send the same small test prompt through an endpoint with and without the optimization. Confirm its binding under **Endpoints → your endpoint → Optimizations**. If Gateway telemetry is enabled, inspect the request's trace and the optimization's usage to confirm a match. A difference in the model's prose alone is not proof of which rule ran.
+Send the same small test prompt through an endpoint with and without the optimization. Confirm its binding under **Endpoints → your endpoint → Optimizations**. Inspect the request's trace and the optimization's usage to confirm a match. A difference in the model's prose alone is not proof of which rule ran.
 
 ## Watch the Gateway optimizations tutorial
 

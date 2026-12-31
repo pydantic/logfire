@@ -4,7 +4,7 @@ import json
 import sqlite3
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 import httpx
@@ -17,7 +17,7 @@ from logfire.query_client import (
     UnexpectedResponseError,
 )
 
-MIN_TIMESTAMP = datetime(2026, 1, 1, tzinfo=timezone.utc)
+MIN_TIMESTAMP = datetime(2026, 1, 1, tzinfo=UTC)
 MAX_TIMESTAMP = MIN_TIMESTAMP + timedelta(days=1)
 pytestmark = pytest.mark.anyio
 
@@ -135,12 +135,10 @@ async def test_filter_and_query_options(use_async: bool, database: sqlite3.Conne
         sql_transport(database, requests),
         where="message = 'row 1' OR message = 'row 24' -- trailing comment",
         page_size=1,
-        timezone='Europe/London',
         environment=['production', 'staging'],
     ) as iterator:
         assert [row['message'] async for row in iterator] == ['row 1', 'row 24']
     assert len(requests) == 3
-    assert all(request['timezone'] == 'Europe/London' for request in requests)
     assert all(request['deployment_environment'] == ['production', 'staging'] for request in requests)
 
 

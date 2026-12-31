@@ -7,11 +7,11 @@ description: "Use the Logfire integrations catalog to install ready-made dashboa
 
 An **integration** is a ready-made observability bundle for a piece of infrastructure you run: a standard dashboard, a set of health alerts, and the configuration needed to collect the data. The catalog covers common databases, caches, queues, streaming and compute systems, web infrastructure, tools that collect metrics, and GPU hardware.
 
-!!! note "Integrations are in Beta"
-
-    The integrations catalog is in Beta. Its standard integrations are available in every project, but their dashboards, alerts, and setup instructions may change.
-
 They are built on the metrics the [OpenTelemetry Collector](../../how-to-guides/otel-collector/otel-collector-overview.md) already scrapes from those services. The Collector is a separate program that gathers telemetry and forwards it to Logfire. Point it at Redis, open the catalog, and install: you get the dashboard and alerts without working out which attributes the receiver emits, writing the SQL behind each panel, or repeating that work for the next service.
+
+!!! note "Beta"
+
+    Integrations are in beta and available on every plan. Their dashboards, alerts, and settings can change between releases.
 
 !!! warning "Give every service instance a unique identity"
 
@@ -75,29 +75,29 @@ The catalog is also reachable through the [Logfire MCP server](../../how-to-guid
 
 ## Available integrations
 
-Integrations marked **Beta** are the standard set available in every project. Integrations marked **Early access** are newer and still being validated against the technology they monitor. Their dashboards and alerts work, but their metric names and thresholds may change. [Contact Pydantic](https://pydantic.dev/contact) if you want to try them.
+The catalog includes these integrations:
 
-| Integration | Tags | Availability |
-|---|---|---|
-| Redis | Database, Cache | Beta |
-| Memcached | Cache | Beta |
-| PostgreSQL | Database, SQL | Beta |
-| MySQL | Database, SQL | Beta |
-| MongoDB | Database, NoSQL | Beta |
-| Elasticsearch | Database, Search | Beta |
-| RabbitMQ | Queue | Beta |
-| Apache Kafka | Queue, Streaming | Beta |
-| NGINX | Proxy, Web Server | Beta |
-| Apache HTTP Server | Web Server | Beta |
-| ActiveMQ | Queue, Messaging, Java | Early access |
-| Apache Cassandra | Database, NoSQL | Early access |
-| Apache Flink | Compute, Streaming, Big Data | Early access |
-| HAProxy | Proxy, Load Balancer | Early access |
-| NVIDIA GPUs | GPU, CUDA, Kubernetes, Hardware | Early access |
-| Prometheus | Metrics, Collector, Monitoring | Early access |
-| Apache Spark | Compute, Big Data | Early access |
-| Telegraf | Metrics, Collector, Agent | Early access |
-| Apache Tomcat | Web Server, Java | Early access |
-| ZooKeeper | Coordination, Distributed Systems | Early access |
+| Integration | Tags |
+|---|---|
+| Redis | Database, Cache |
+| Memcached | Cache |
+| PostgreSQL | Database, SQL |
+| MySQL | Database, SQL |
+| MongoDB | Database, NoSQL |
+| Elasticsearch | Database, Search |
+| RabbitMQ | Queue |
+| Apache Kafka | Queue, Streaming |
+| NGINX | Proxy, Web Server |
+| Apache HTTP Server | Web Server |
+| ActiveMQ | Queue, Messaging, Java |
+| Apache Cassandra | Database, NoSQL |
+| Apache Flink | Compute, Streaming, Big Data |
+| HAProxy | Proxy, Load Balancer |
+| NVIDIA GPUs | GPU, CUDA, Kubernetes, Hardware |
+| Prometheus | Metrics, Collector, Monitoring |
+| Apache Spark | Compute, Big Data |
+| Telegraf | Metrics, Collector, Agent |
+| Apache Tomcat | Web Server, Java |
+| ZooKeeper | Coordination, Distributed Systems |
 
 Integrations are added over time. Each is a data-only definition, so the catalog grows without new per-service code.

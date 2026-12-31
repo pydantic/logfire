@@ -85,7 +85,7 @@ jobs:
           body=$(cat <<EOF
           ## Docs Navigation Check — queued
 
-          Navigation validation for commit \`${sha7}\` has been queued. This comment will be updated when the check completes.
+          Navigation validation for commit \`${sha7}\` has been queued. The docs bot posts the result in a separate comment only if this commit is still the PR head when reporting runs.
           EOF
           )
 

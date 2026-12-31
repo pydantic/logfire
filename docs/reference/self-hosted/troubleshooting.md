@@ -53,7 +53,7 @@ If pods cannot pull images, check that:
 * `imagePullSecrets` in your values file references that secret name.
 * The secret was created from the current image pull key provided by Pydantic.
 
-The [production requirements](./installation.md#image-pull-secret) page shows the expected secret shape.
+The chart README step [Create the image pull secret](https://github.com/pydantic/logfire-helm-chart/tree/main/charts/logfire#2-create-the-image-pull-secret) shows the expected secret shape.
 
 ## PostgreSQL Migration Failures
 
@@ -66,8 +66,8 @@ kubectl -n logfire logs job/logfire-ff-migrations
 
 Check that:
 
-* `postgresDsn` points at the `crud` database.
-* `postgresFFDsn` points at the `ff` database.
+* `postgres.dsn` (or `postgresDsn` on chart `0.15`) points at the `crud` database.
+* `postgres.ffDsn` (or `postgresFFDsn` on chart `0.15`) points at the `ff` database.
 * Dex storage points at the `dex` database.
 * Database users have owner permissions for their databases.
 * The Kubernetes cluster can connect to the PostgreSQL host and port.

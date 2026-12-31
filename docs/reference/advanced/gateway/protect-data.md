@@ -10,15 +10,15 @@ Gateway **Guardrails** can detect sensitive values before a request reaches a mo
 Start with a prebuilt secret or personal-data template. Test it with non-sensitive sample text before enforcing it broadly.
 
 !!! note "Guardrails are in Beta"
-    Guardrails are available to every organization that can use Gateway, on every plan, and the workflow may change while it is in Beta.
+    The workflow may change while Guardrails are in Beta.
 
-    Prebuilt and custom-pattern protections do not require a plan upgrade for **Flag response**, **Redact**, or **Block** during the Beta. Supported actions vary by template. **Presidio protections** separately require **Enterprise Cloud or self-hosted Logfire**.
+    You can use prebuilt and custom-pattern protections with the **Observe** action on every plan. **Flag response**, **Redact**, and **Block** require the **Enterprise plan or self-hosted Logfire**. Supported actions vary by template. **Presidio protections** separately require **Enterprise Cloud or self-hosted Logfire**.
 
 ## Install a prebuilt protection
 
 You need organization-admin access to configure protections.
 
-1. Open [**AI Engineering → Gateway → Guardrails → Protections**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/guardrails/protections), check the selected organization, and choose **New protection**. From an endpoint with no guardrails, **Create guardrail** takes you to the same flow.
+1. Open [**AI Inference → Gateway → Guardrails → Protections**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway/guardrails/protections), check the selected organization, and choose **New protection**. From an endpoint with no guardrails, **Create guardrail** takes you to the same flow.
 2. Under **Start with**, choose **Prebuilt protection**. Select a **Template**, such as an API-key or email-address detector.
 
    <div align="center">
@@ -30,7 +30,7 @@ You need organization-admin access to configure protections.
    </div>
 
 3. Under **Apply to**, select **All endpoints** or **Specific endpoints**. If you choose specific endpoints, select the action for each one; **Off** means this protection does not run there.
-4. Under **Action**, choose what should happen on a match:
+4. Under **Action**, choose what should happen on a match. On the Personal, Team, and Growth plans, only **Observe** is available.
 
    | Action | Result |
    |--------|--------|
@@ -57,7 +57,7 @@ Start with a narrow detector and an **Observe** action, inspect its matches, the
 
 ## Verify it worked
 
-Send a test request through an endpoint where the protection applies. Use a synthetic sample that should match and another that should not. **Redact** should replace the match, and **Block** should reject the matching request. **Observe** and **Flag response** leave the prompt unchanged; enable Gateway telemetry to inspect those matches in the project's trace. For **Flag response**, inspect response headers if your client does not display them.
+Send a test request through an endpoint where the protection applies. Use a synthetic sample that should match and another that should not. **Redact** should replace the match, and **Block** should reject the matching request. **Observe** and **Flag response** leave the prompt unchanged; inspect those matches in the request's trace, in the project that owns the key. For **Flag response**, inspect response headers if your client does not display them.
 
 A flagged response includes the `x-pydantic-gateway-guardrails-flagged` header.
 

@@ -15,11 +15,11 @@ Send requests from your Google Agent Development Kit (ADK) agents through the Lo
 - Use an existing Google ADK project with the packages imported by your chosen example installed.
 
 !!! note "Model data passes through Logfire"
-    This configuration sends prompts, tool inputs, and model responses through the Logfire AI Gateway and the selected model provider. If gateway telemetry is enabled, Logfire stores the conversation content in your selected project. Calls to built-in providers count toward your gateway spend.
+    This configuration sends prompts, tool inputs, and model responses through the Logfire AI Gateway and the selected model provider. Logfire stores the conversation content in the project that owns the key, unless [**Include messages**](../data-retention.md#turn-off-message-capture) is off for that project. Calls to built-in providers count toward your gateway spend.
 
 ## Python
 
-The LiteLLM client uses the OpenAI-compatible gateway route. Copy the route and a supported model name from the Gateway **Connect** tab.
+The LiteLLM client uses the OpenAI-compatible gateway route. Copy the route and a supported model name from the Gateway **Connect** page.
 
 ```python title="google-adk-gateway.py" hl_lines="9-10" skip-run="true" skip-reason="external-connection"
 import asyncio
@@ -65,7 +65,7 @@ if __name__ == '__main__':
 
 ## Go
 
-The Go client uses the provider-native Google Vertex route. Copy the Google Vertex URL and a supported Gemini model from the Gateway **Connect** tab.
+The Go client uses the provider-native Google Vertex route. Copy the Google Vertex URL and a supported Gemini model from the Gateway **Connect** page.
 
 ```go title="google-adk-gateway.go" hl_lines="17 25 28 30" skip-run="true" skip-reason="external-connection"
 package main
@@ -129,10 +129,10 @@ func main() {
 
 ## Verify it worked
 
-Run either example from your terminal. It prints the model response. That confirms the client reached the gateway. Organization admins can also open **AI Engineering** > **Gateway** > **Spending** to see usage for the key. If telemetry is enabled, open the selected project's **Live** view to inspect the request trace.
+Run either example from your terminal. It prints the model response. That confirms the client reached the gateway. Organization admins can also open **AI Inference** > **Gateway** > **Spending** to see usage for the key. Open the **Live** view of the project that owns the key to inspect the request trace.
 
 ## Troubleshooting
 
 - **The example reports that `LOGFIRE_GATEWAY_API_KEY` is missing:** set the environment variable in the same terminal where you run the example.
-- **The Python request fails:** copy an OpenAI-compatible URL and supported model from the Gateway **Connect** tab.
-- **The Go request fails:** copy the Google Vertex URL and supported Gemini model from the **Connect** tab; an OpenAI-compatible route does not work with the provider-native Go client.
+- **The Python request fails:** copy an OpenAI-compatible URL and supported model from the Gateway **Connect** page.
+- **The Go request fails:** copy the Google Vertex URL and supported Gemini model from the **Connect** page; an OpenAI-compatible route does not work with the provider-native Go client.

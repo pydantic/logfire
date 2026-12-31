@@ -4,13 +4,13 @@ import contextlib
 import functools
 import inspect
 import warnings
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import AsyncGenerator, Callable, Generator, Iterable, Sequence
 from contextlib import AbstractContextManager, asynccontextmanager, contextmanager
-from typing import TYPE_CHECKING, Any, TypeVar
+from typing import TYPE_CHECKING, Any, LiteralString, TypeVar, cast
 
 from opentelemetry import trace
 from opentelemetry.util import types as otel_types
-from typing_extensions import LiteralString, ParamSpec
+from typing_extensions import ParamSpec
 
 from .constants import (
     ATTRIBUTES_LOG_LEVEL_NUM_KEY,
@@ -78,22 +78,26 @@ def instrument(
 
             def wrapper(*func_args: P.args, **func_kwargs: P.kwargs):  # pyright: ignore[reportUnknownParameterType, reportRedeclaration]
                 with open_span(*func_args, **func_kwargs):
-                    yield from func(*func_args, **func_kwargs)
+                    return (yield from cast(Generator[Any, Any, Any], func(*func_args, **func_kwargs)))
         elif inspect.isasyncgenfunction(func):
             if not allow_generator:
                 warnings.warn(GENERATOR_WARNING_MESSAGE, stacklevel=2)
 
-            async def wrapper(*func_args: P.args, **func_kwargs: P.kwargs):  # pyright: ignore[reportRedeclaration]
+            async def wrapper(*func_args: P.args, **func_kwargs: P.kwargs) -> AsyncGenerator[Any, Any]:  # pyright: ignore[reportRedeclaration]
                 with open_span(*func_args, **func_kwargs):
-                    # `yield from` is invalid syntax in an async function.
-                    # This loop is not quite equivalent, because `yield from` also handles things like
-                    # sending values to the subgenerator.
-                    # Fixing this would at least mean porting https://peps.python.org/pep-0380/#formal-semantics
-                    # which is quite messy, and it's not clear if that would be correct based on
-                    # https://discuss.python.org/t/yield-from-in-async-functions/47050.
-                    # So instead we have an extra warning in the docs about this.
-                    async for x in func(*func_args, **func_kwargs):
-                        yield x
+                    generator = func(*func_args, **func_kwargs)
+                    try:
+                        value = await generator.__anext__()
+                        while True:
+                            try:
+                                sent = yield value
+                            except BaseException as exc:
+                                # Context managers must receive body exceptions, including GeneratorExit on close.
+                                value = await generator.athrow(exc)
+                            else:
+                                value = await generator.asend(sent)
+                    except StopAsyncIteration:
+                        pass
 
         elif inspect.iscoroutinefunction(func):
 

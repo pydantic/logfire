@@ -23,5 +23,5 @@ jobs:
 
       - name: Install pre-commit
         run: |
-          uv sync --python 3.12 --frozen
+          uv sync --python 3.14 --frozen
           uv run --no-sync pre-commit --version

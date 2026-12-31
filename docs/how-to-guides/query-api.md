@@ -30,9 +30,9 @@ To create a read token using the web interface:
 
 1. Open the **Logfire** web interface at [logfire.pydantic.dev](https://logfire.pydantic.dev).
 2. Select your project from the **Projects** section on the left-hand side of the page.
-3. Click on the ⚙️ **Settings** tab in the top right corner of the page.
-4. Select the **Read tokens** tab from the left-hand menu.
-5. Click on the **Create read token** button.
+3. Select **Project settings** in the left sidebar.
+4. Select **Security & access**, then the **Read tokens** tab.
+5. Click on the **New read token** button.
 
 After creating the read token, you'll see a dialog with the token value.
 **Copy this value and store it securely, it will not be shown again.**
@@ -42,10 +42,12 @@ After creating the read token, you'll see a dialog with the token value.
 You can also create read tokens programmatically using the Logfire CLI:
 
 ```bash
-logfire read-tokens --project <organization>/<project> create
+uvx logfire-cli token read
 ```
 
-This command will output the read token directly to stdout, making it convenient for use in scripts.
+If you are not signed in, first run `uvx logfire-cli auth`. Run `uvx logfire-cli init` from your
+application's directory to connect it to the project, then create the read token there.
+The command prints the token once to stdout. Store it securely and keep it out of logs, commits, issues, and chats.
 
 ## Using the Read Clients
 
@@ -192,12 +194,12 @@ Set `LOGFIRE_READ_TOKEN` to a token from **Project → Settings → Read tokens*
 ```python skip-run="true" skip-reason="external-connection"
 import json
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from logfire.query_client import LogfireQueryClient
 
 # Replace these bounds with a completed historical period for your project.
-end = datetime(2026, 1, 2, tzinfo=timezone.utc)
+end = datetime(2026, 1, 2, tzinfo=UTC)
 start = end - timedelta(days=1)
 
 with LogfireQueryClient(read_token=os.environ['LOGFIRE_READ_TOKEN']) as client:
@@ -224,7 +226,7 @@ request, not the total number of records. It accepts values from 1 to 10,000.
 
 The optional `where` argument is a SQL condition without the `WHERE` keyword. Supply
 trusted SQL, as with `query_json_rows`; do not interpolate unescaped user input.
-`environment` and `timezone` work as they do for the other query methods.
+`environment` works as it does for the other query methods.
 
 ### Verify the export
 
@@ -358,13 +360,13 @@ conn = logfire.db_api.connect(read_token='<your_read_token>', min_timestamp=time
 You can also override the timestamp filter per-cursor:
 
 ```python skip-run="true" skip-reason="external-connection"
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import logfire.db_api
 
 conn = logfire.db_api.connect(read_token='<your_read_token>')
 cursor = conn.cursor()
-cursor.min_timestamp = datetime.now(timezone.utc) - timedelta(days=14)
+cursor.min_timestamp = datetime.now(UTC) - timedelta(days=14)
 cursor.execute('SELECT start_timestamp, message FROM records LIMIT 10')
 ```
 
@@ -444,11 +446,30 @@ The Logfire API supports various response formats and body parameters to give yo
       This parameter is required.
     - **`max_timestamp`**: Similar to `min_timestamp`, but serves as an upper bound for filtering `start_timestamp` in the `records` table or `recorded_timestamp` in the `metrics` table. The same filtering can also be done manually within the query itself.
     - **`limit`**: An optional parameter to limit the number of rows returned by the query. If not specified, **the default limit is 100**. The maximum allowed value is 10,000.
-    - **`timezone`**: An optional timezone (e.g. `"Europe/Paris"`) to use for the query execution context.
+    - **`timezone`**: Deprecated. The API ignores this parameter and runs every query in UTC. See [Query in a local time zone](#query-in-a-local-time-zone).
     - **`deployment_environment`**: Restrict rows to one or more [environments](environments.md). Accepts a list of environment name strings (the Python client's `environment` argument also accepts a single string). To only match rows where no environment is set, use the empty string (`""`).
     - **`explain`**: Whether to explain the query or not.
 
 All body parameters besides `sql` and `min_timestamp` are optional and can be used in any combination to tailor the API response to your needs.
+
+### Query in a local time zone
+
+Every query runs in UTC (Coordinated Universal Time), so timestamps come back in UTC and a day starts at midnight UTC.
+To work in another time zone, convert the timestamp in the SQL with `AT TIME ZONE` and a time zone name such as `Europe/Paris`.
+For example, this query counts records per day in Paris:
+
+```sql
+SELECT
+    date_trunc('day', start_timestamp AT TIME ZONE 'Europe/Paris') AS day,
+    count(*) AS records
+FROM records
+GROUP BY date_trunc('day', start_timestamp AT TIME ZONE 'Europe/Paris')
+ORDER BY day
+```
+
+The converted timestamps are local times without a UTC offset, such as `2026-07-01T00:00:00`.
+
+The `timezone` argument of the Python query clients is deprecated and has no effect. The clients emit a `DeprecationWarning` when you set it.
 
 ### NDJSON Response Format
 
@@ -496,9 +517,26 @@ chunk of the overall result.
 {"type": "data", "rows": [{"service_name": "backend"}, {"service_name": "frontend"}]}
 ```
 
+#### `progress`
+
+Reports how far a running query has got. Zero or more `progress` messages may be emitted after the `schema` and
+`explain` messages and before `end`, including between `data` messages. You can ignore them.
+
+| Field             | Type    | Description                                                                              |
+| ----------------- | ------- | ---------------------------------------------------------------------------------------- |
+| `type`            | string  | Always `"progress"`.                                                                     |
+| `bytes_processed` | integer | The number of bytes the query has processed so far.                                      |
+| `total_bytes`     | integer | The number of bytes the query plans to process. `0` means that the total is not known.   |
+| `elapsed_ms`      | integer | The time since the query started, in milliseconds.                                       |
+| `max_duration_ms` | integer | The longest time the query is allowed to run, in milliseconds.                           |
+
+```json
+{"type": "progress", "bytes_processed": 1048576, "total_bytes": 8388608, "elapsed_ms": 6000, "max_duration_ms": 60000}
+```
+
 #### `error`
 
-Emitted if an error occurs while executing the query. The stream may end after an `error` message.
+Emitted if an error occurs while executing the query. An `end` message always follows an `error` message.
 
 | Field     | Type   | Description                          |
 | --------- | ------ | ------------------------------------ |
@@ -511,7 +549,7 @@ Emitted if an error occurs while executing the query. The stream may end after a
 
 #### `end`
 
-The final message of a successful stream, signalling that all data has been sent.
+The final message of every stream. After an `error` message, it closes the failed stream. Otherwise, it signals that all data has been sent.
 
 | Field                        | Type    | Description                                                                            |
 | ---------------------------- | ------- | -------------------------------------------------------------------------------------- |

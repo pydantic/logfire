@@ -17,7 +17,7 @@ agent starts. You configure that file to send Eve's traces to Logfire.
 You need:
 
 - An Eve project. Run `npx eve@latest init my-agent` to create one.
-- A Logfire project and write token. Copy the token from **Project → Settings → Write tokens**.
+- A Logfire project and write token. Copy the token from **Project settings → Security & access → Write tokens**.
 - Credentials for your chosen model, configured through `eve link` or the model provider's environment
   variables.
 

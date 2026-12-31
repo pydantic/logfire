@@ -1,3 +1,7 @@
+---
+description: "Change prompts and other config without redeploying: Pydantic Logfire managed variables roll out versions to chosen users and show in each trace which one ran."
+---
+
 # Managed Variables
 
 Managed variables let you define and reference configuration in your code, but control the runtime values from the Logfire UI without redeploying.
@@ -179,7 +183,7 @@ Managed variables require API keys with the appropriate scopes. There are two sc
 | `project:write_variables` | Create, update, and delete variables and variable types |
 | `project:read_external_variables` | Read only external variables via OFREP (for client-side apps) |
 
-You can create and manage API keys in your project's **Settings > API Keys** page. For more details on external variables and client-side access patterns, see [External Variables and OFREP](external.md#api-key-scopes-for-variables).
+You can create and manage API keys under **Project settings → Security & access → API keys**. For more details on external variables and client-side access patterns, see [External Variables and OFREP](external.md#api-key-scopes-for-variables).
 
 ## Quick Start
 
@@ -276,6 +280,6 @@ This bypasses the rollout weights and directly resolves the value from the speci
 |-----------|-------------|
 | `name` | Unique identifier for the variable |
 | `type` | Expected type for validation; can be a primitive type or Pydantic model |
-| `default` | Default value when no configuration is found (can also be a function) |
+| `default` | Default value when no configuration is found (can also be a function, whose return value is [used as a template](configuration-reference.md#dynamic-override-functions)) |
 
 For variables with Handlebars template rendering, use `logfire.template_var()` instead, which adds an `inputs_type` parameter. See [Templates and Composition](templates-and-composition.md).

@@ -2,10 +2,9 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from threading import Lock
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Never, cast
 
 from opentelemetry import trace as trace_api
-from opentelemetry._logs import Logger, LogRecord, SeverityNumber
 from opentelemetry.context import Context
 from opentelemetry.sdk.trace import Tracer as SDKTracer
 from opentelemetry.trace import Link, NonRecordingSpan, Span, SpanKind, Tracer
@@ -20,6 +19,7 @@ from logfire._internal.constants import (
     DISABLE_CONSOLE_KEY,
 )
 from logfire._internal.formatter import logfire_format
+from logfire._internal.otel_logs import Logger, LogRecord, SeverityNumber
 from logfire.version import VERSION
 
 try:
@@ -73,6 +73,7 @@ class LogfireMontyTracer(Tracer):
         start_time: int | None = None,
         record_exception: bool = True,
         set_status_on_exception: bool = True,
+        **kwargs: Any,
     ) -> Span:
         span_attributes: dict[str, Any] = dict(attributes or {})
         level = span_attributes.get(ATTRIBUTES_LOG_LEVEL_NUM_KEY)
@@ -97,6 +98,7 @@ class LogfireMontyTracer(Tracer):
             start_time=start_time,
             record_exception=record_exception,
             set_status_on_exception=set_status_on_exception,
+            **kwargs,
         )
 
     start_as_current_span = SDKTracer.start_as_current_span
@@ -115,6 +117,7 @@ class LogfireMontyLogger(Logger):
         context: Context | None = None,
         severity_number: SeverityNumber | None = None,
         event_name: str | None = None,
+        **_kwargs: Never,
     ) -> bool:
         return self.logger.enabled(context=context, severity_number=severity_number, event_name=event_name)
 

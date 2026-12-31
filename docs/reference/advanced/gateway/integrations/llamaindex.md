@@ -15,11 +15,11 @@ Send requests from your LlamaIndex workflows through the Logfire AI Gateway.
 - Use an existing LlamaIndex project with the packages imported below installed.
 
 !!! note "Model data passes through Logfire"
-    This configuration sends prompts, retrieved context, and model responses through the Logfire AI Gateway and the selected model provider. If gateway telemetry is enabled, Logfire stores the conversation content in your selected project. Calls to built-in providers count toward your gateway spend.
+    This configuration sends prompts, retrieved context, and model responses through the Logfire AI Gateway and the selected model provider. Logfire stores the conversation content in the project that owns the key, unless [**Include messages**](../data-retention.md#turn-off-message-capture) is off for that project. Calls to built-in providers count toward your gateway spend.
 
 ## Configure LlamaIndex
 
-Set `api_key` to your gateway key and `api_base` to the OpenAI-compatible gateway route. Copy the route and a supported model name from the Gateway **Connect** tab.
+Set `api_key` to your gateway key and `api_base` to the OpenAI-compatible gateway route. Copy the route and a supported model name from the Gateway **Connect** page.
 
 ```python title="llamaindex-gateway.py" hl_lines="11-12" skip-run="true" skip-reason="external-connection"
 import asyncio
@@ -53,9 +53,9 @@ if __name__ == '__main__':
 
 ## Verify it worked
 
-Run the example from your terminal. It prints the workflow result. That confirms the client reached the gateway. Organization admins can also open **AI Engineering** > **Gateway** > **Spending** to see usage for the key. If telemetry is enabled, open the selected project's **Live** view to inspect the request trace.
+Run the example from your terminal. It prints the workflow result. That confirms the client reached the gateway. Organization admins can also open **AI Inference** > **Gateway** > **Spending** to see usage for the key. Open the **Live** view of the project that owns the key to inspect the request trace.
 
 ## Troubleshooting
 
 - **Python raises `KeyError: 'LOGFIRE_GATEWAY_API_KEY'`:** set the environment variable in the same terminal where you run the example.
-- **The request returns an authentication or model error:** copy the URL and model name again from the Gateway **Connect** tab, and confirm that the selected route supports the OpenAI request format.
+- **The request returns an authentication or model error:** copy the URL and model name again from the Gateway **Connect** page, and confirm that the selected route supports the OpenAI request format.

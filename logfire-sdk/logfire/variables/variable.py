@@ -1,5 +1,6 @@
 from __future__ import annotations as _annotations
 
+import copy
 import inspect
 import warnings
 from collections.abc import Generator, Mapping, Sequence
@@ -32,6 +33,7 @@ else:
     from asyncio import to_thread  # pragma: no cover
 
 import logfire
+from logfire._internal.integrations.executors import THREAD_CONTEXTVARS
 from logfire.variables.abstract import ResolutionReason, ResolvedVariable
 
 __all__ = (
@@ -59,6 +61,7 @@ class TemplateInputsMismatchError(Exception):
 
 T_co = TypeVar('T_co', covariant=True)
 InputsT = TypeVar('InputsT')
+_T = TypeVar('_T')
 
 
 _VARIABLE_OVERRIDES: ContextVar[dict[str, Any] | None] = ContextVar('_VARIABLE_OVERRIDES', default=None)
@@ -85,9 +88,39 @@ class _TargetingContextData:
 
 _TARGETING_CONTEXT: ContextVar[_TargetingContextData | None] = ContextVar('_TARGETING_CONTEXT', default=None)
 
+# Thread pool tasks see the overrides and targeting context of the code that submitted them.
+THREAD_CONTEXTVARS.extend([_VARIABLE_OVERRIDES, _TARGETING_CONTEXT])
+
+
+def _copy_default(default: _T) -> _T:
+    """Return a deep copy of a code default, or the default itself if it can't be copied.
+
+    Failure paths return the raw code default instead of a deserialized value. Copying it means a
+    caller mutating the result can't change the default for later calls. A default may not support
+    copying (e.g. a client, a lock, or a type whose `__deepcopy__` raises), and a copy failure must
+    not replace the error that led to the fallback, so it's returned as is in that case.
+    """
+    try:
+        return copy.deepcopy(default)
+    except Exception:
+        return default
+
 
 class ResolveFunction(Protocol[T_co]):
-    """Protocol for functions that resolve variable values based on context."""
+    """Protocol for functions that resolve variable values based on context.
+
+    !!! warning
+        If the returned value can be serialized to JSON (any string or Pydantic model can), it is
+        used as a template, just like a stored value: `@{variable}@` references in it are replaced
+        with other variables' values, and in a template variable `{{field}}` placeholders are
+        rendered with the inputs. So the returned value mustn't contain anything a user might
+        control, since it may be a malicious template that reads other variables. That includes
+        attribute values and the targeting key, but also data from anywhere else, such as the
+        current request or a database. Attributes need particular care, because users can
+        influence them even when your code doesn't pass them in: for example, baggage from an
+        incoming request's headers is merged into them. Use such data for logic, such as choosing
+        between values you wrote yourself.
+    """
 
     def __call__(self, targeting_key: str | None, attributes: Mapping[str, Any] | None) -> T_co:
         """Resolve the variable value given a targeting key and attributes."""
@@ -283,7 +316,9 @@ class Variable(Generic[T_co]):
 
         Args:
             value: The value to use within this context, or a function that computes
-                the value based on targeting_key and attributes.
+                the value based on targeting_key and attributes. A function's return value
+                is used as a template, so it mustn't contain user-controlled data such as attribute values:
+                see `logfire.variables.ResolveFunction`.
         """
         current = _VARIABLE_OVERRIDES.get() or {}
         token = _VARIABLE_OVERRIDES.set({**current, self.name: value})
@@ -422,6 +457,8 @@ class Variable(Generic[T_co]):
                     f"Variable '{self.name}' could not be resolved and its code default raised; "
                     f'returning None: {default_exc}'
                 )
+            else:
+                default = _copy_default(default)
             return ResolvedVariable(name=self.name, value=default, exception=e, reason='other_error')
 
     def _resolve_context_override(
@@ -520,7 +557,9 @@ class Variable(Generic[T_co]):
         # 2. Provider (label-specific first, falling back to default targeting)
         if label is not None:
             provider_result = provider.get_serialized_value_for_label(name, label)
-            if provider_result.value is None:
+            # Only an unknown label falls back to default targeting. A known label with no value
+            # (a `code_default` ref, or `latest` with no version) means the code default.
+            if provider_result.value is None and provider_result.label is None:
                 provider_result = provider.get_serialized_value(name, targeting_key, attributes)
         else:
             provider_result = provider.get_serialized_value(name, targeting_key, attributes)
@@ -729,7 +768,7 @@ class Variable(Generic[T_co]):
             self._warn_fallback(final_stage, final_exc, code_default=True)
         return ResolvedVariable(
             name=self.name,
-            value=self._get_default_cached(targeting_key, attributes),
+            value=_copy_default(self._get_default_cached(targeting_key, attributes)),
             exception=final_exc,
             reason=self._fallback_reason(final_stage),
             label=label,

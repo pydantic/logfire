@@ -173,7 +173,7 @@ You can also send application metrics over the daemon Collector's existing OTLP 
 ## Confirm the additional data
 
 - Open **Live** and filter by `k8s.namespace.name`, `k8s.deployment.name`, or `k8s.pod.name` to find application traces and pod logs.
-- Open **Metrics Explorer** and search for the new metric names before building dashboards or alerts.
+- Open **Metrics** and search for the new metric names before building dashboards or alerts.
 - Check the Collector and Operator logs when injection or collection does not appear:
 
     ```bash
@@ -188,7 +188,7 @@ You can also send application metrics over the daemon Collector's existing OTLP 
 | An annotated workload has no traces | Confirm that the annotation names `observability/otel-stack`, then restart the workload so the Operator can modify new pods. |
 | Python or .NET pods start but send no data | Confirm that the HTTP endpoint uses port `4318`; Java and Node.js use the shared gRPC endpoint on `4317`. |
 | Optional metrics do not appear | Check the Collector version against the linked receiver documentation. Development-stage metric names can change between releases. |
-| Collector memory or usage grows unexpectedly | Disable the latest option you enabled, then compare volume by `otel_scope_name` and `metric_name` in Metrics Explorer. |
+| Collector memory or usage grows unexpectedly | Disable the latest option you enabled, then compare volume by `otel_scope_name` and `metric_name` on the Metrics page. |
 
 ## Next steps
 

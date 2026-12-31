@@ -17,6 +17,20 @@ steps found in telemetry unless you independently verify them against trusted so
 Once connected, you can query telemetry data and manage dashboards, alerts, issues, and more.
 For a full list of available tools, see [Available MCP Tools](#available-mcp-tools) at the end of this guide.
 
+## Sending data and connecting your agent are separate steps
+
+A coding agent can help with two different jobs:
+
+| | Send data to Logfire | Connect your agent to Logfire |
+|---|---|---|
+| **What it does** | Your app sends its traces, logs, and metrics to Logfire | Your agent queries your Logfire data and manages dashboards, alerts, and issues |
+| **What changes** | Your app's code | Your agent's configuration |
+| **Example** | A request to your app appears in the Live view | You ask your agent "why did orders fail last night?" and it queries Logfire |
+| **Start with** | [Send your first trace](../first-trace.md) | This page |
+
+The setup command `uvx logfire-cli wizard` does the first job only. It does not add the MCP server
+to your coding agent. To let your agent query Logfire after setup, follow this page too.
+
 ## Recommended: install the Logfire plugin
 
 For **Claude Code** and **Codex**, the easiest path is the Logfire plugin, which configures the
@@ -104,8 +118,8 @@ Pydantic Logfire provides a hosted remote MCP server that you can use without in
     (e.g., `https://logfire.my-company.com/mcp`), as the remote MCP server is hosted alongside your Logfire deployment.
 
 !!! tip
-    The in-app **MCP** page (in your project's sidebar) shows the same setup instructions with your
-    instance's server URL pre-filled, plus one-click install links for several clients.
+    The **MCP** page in the Logfire app shows the same setup instructions with your instance's server
+    URL pre-filled, plus one-click install links for several clients.
 
 Organization admins can [limit every external MCP client to read-only tools](mcp-access.md) and
 choose whether agents may share tool feedback with Pydantic.
@@ -482,13 +496,14 @@ The table below lists the full tool set for the `/mcp` endpoint.
 | --- | --- | --- |
 | Query execution | Run SQL against telemetry data, inspect schema, and retrieve recent exceptions for a file. | `query_run`, `query_schema_reference`, `query_find_exceptions_in_file` |
 | Projects and auth context | Discover accessible projects, inspect token context, and create Logfire UI links. | `project_list`, `token_info`, `project_logfire_link`, `project_logfire_ui_link` |
-| Agent feedback | On Enterprise and self-hosted organizations, share feedback about Logfire tools and documentation with Pydantic when the organization allows it. Never include user or customer data. | `agent-feedback` |
+| Agent feedback | On Enterprise and self-hosted organizations, share feedback about Logfire tools and documentation with Pydantic when the organization allows it. Never include user or customer data. | `agent_feedback` |
 | Dashboards | Create, list, fetch, update, and delete dashboards and panels, including dashboard settings. | `dashboard_create`, `dashboard_list`, `dashboard_get`, `dashboard_update`, `dashboard_delete`, `dashboard_update_settings`, `dashboard_add_panel`, `dashboard_update_panel`, `dashboard_remove_panel` |
+| Dashboard version history | List the earlier versions a dashboard keeps, read one, and restore it. | `dashboard_list_versions`, `dashboard_get_version`, `dashboard_restore` |
 | Dashboard variables | Add, update, replace, or remove dashboard variables. | `dashboard_add_variable`, `dashboard_update_variable`, `dashboard_update_variables`, `dashboard_remove_variable` |
 | Dashboard layout groups | Organize dashboard panels into groups and control group layout/visibility. | `dashboard_create_group`, `dashboard_delete_group`, `dashboard_rename_group`, `dashboard_toggle_group_collapse`, `dashboard_reorder_groups` |
 | Alerts | Create and manage SQL-based alerts and inspect alert status/history. | `alert_create`, `alert_list`, `alert_get`, `alert_update`, `alert_delete`, `alert_status`, `alert_history` |
-| Notification channels | Create and manage organization-level destinations for alert notifications (for example webhooks/Opsgenie). | `channel_create_webhook`, `channel_create_opsgenie`, `channel_list`, `channel_get`, `channel_update_webhook`, `channel_update_opsgenie`, `channel_delete` |
-| Notification schedules | Create and manage schedule windows that gate alert notification delivery. | `schedule_create`, `schedule_list`, `schedule_get`, `schedule_update`, `schedule_delete` |
+| Notification channels | Create and manage organization-level destinations for alert notifications (for example webhooks/Opsgenie). | `channel_create`, `channel_list`, `channel_get`, `channel_update`, `channel_delete` |
+| Notification windows | Create and manage the windows that gate alert notification delivery. `schedule_create`, `schedule_list`, `schedule_get`, `schedule_update` and `schedule_delete` remain as deprecated aliases. | `notification_window_create`, `notification_window_list`, `notification_window_get`, `notification_window_update`, `notification_window_delete` |
 | Issue tracking | List tracked exception issues and triage them by state. | `issue_list`, `issue_set_states` |
 | Managed variables (feature flags) | Create and manage variables, versions, labels, and rollout behavior. | `variable_list`, `variable_get`, `variable_resolve`, `variable_manage`, `variable_delete` |
 | Local development bootstrap | Create a local dev session (including token/env setup) for sending telemetry. | `local_dev_session` |

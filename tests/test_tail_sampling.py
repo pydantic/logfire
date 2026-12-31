@@ -7,7 +7,6 @@ import inline_snapshot.extra
 import pytest
 from inline_snapshot import snapshot
 from opentelemetry.context import Context
-from opentelemetry.sdk._logs.export import SimpleLogRecordProcessor
 from opentelemetry.sdk.trace import ReadableSpan, Span, SpanProcessor, TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.sampling import ALWAYS_OFF, ALWAYS_ON, Sampler, SamplingResult
@@ -15,6 +14,7 @@ from opentelemetry.sdk.trace.sampling import ALWAYS_OFF, ALWAYS_ON, Sampler, Sam
 import logfire
 from logfire._internal.constants import LEVEL_NUMBERS
 from logfire._internal.exporters.test import TestLogExporter
+from logfire._internal.otel_logs import SimpleLogRecordProcessor
 from logfire.sampling import SpanLevel, TailSamplingSpanInfo
 from logfire.sampling._tail_sampling import TailSamplingProcessor
 from logfire.testing import SeededRandomIdGenerator, TestExporter, TimeGenerator
@@ -468,8 +468,10 @@ def test_span_levels():
     assert not (warn <= 'debug')
 
     assert warn == 'warn'
+    assert warn == 'warning'
     assert warn != 'error'
     assert not (warn != 'warn')
+    assert not (warn != 'warning')
     assert not (warn == 'error')
     assert warn == warn.number
     assert warn != 123
@@ -488,7 +490,19 @@ def test_span_levels():
     assert not (warn == [1, 2, 3])
     assert not ([1, 2, 3] == warn)
 
-    assert {warn, SpanLevel(LEVEL_NUMBERS['warn'])} == {warn}
+    with pytest.warns(UserWarning, match='Hashing a SpanLevel is discouraged'):
+        assert {warn, SpanLevel(LEVEL_NUMBERS['warn'])} == {warn}
+
+
+def test_span_level_hashes_as_its_name():
+    warn = SpanLevel(LEVEL_NUMBERS['warn'])
+
+    with pytest.warns(UserWarning, match='Hashing a SpanLevel is discouraged'):
+        assert warn in {'warn', 'error'}
+        assert warn not in {'info', 'error'}
+        by_name: dict[object, int] = {'warn': 1}
+        assert by_name[warn] == 1
+        assert hash(SpanLevel(1234)) == hash(None)
 
 
 def test_invalid_rates():

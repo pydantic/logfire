@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib
+import json
 import os
 from typing import Annotated, Any
 from unittest import mock
@@ -9,6 +10,9 @@ import pytest
 from dirty_equals import IsFloat, IsInt
 from inline_snapshot import snapshot
 from opentelemetry.propagate import inject
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.trace import SpanKind
+from pydantic import BaseModel, Field
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse
 from starlette.testclient import TestClient
@@ -73,6 +77,15 @@ async def get_secret(path_param: str, foo: str, password: str, testauthorization
     return {'foo': foo, 'password': password, 'testauthorization': testauthorization, 'path_param': path_param}
 
 
+class Signup(BaseModel):
+    username: str
+    password: str = Field(min_length=12)
+
+
+async def signup(body: Signup) -> Signup:  # pragma: no cover
+    return body
+
+
 async def echo_body(request: Request):
     return await request.body()
 
@@ -115,6 +128,7 @@ def app():
     app.get('/http_exception/{code}')(http_exception)
     app.get('/with_path_param/{param}')(with_path_param)
     app.get('/secret/{path_param}', name='secret')(get_secret)
+    app.post('/signup', name='signup')(signup)
     app.get('/bad_dependency_route/{good}')(bad_dependency_route)
     app.websocket('/ws/{name}')(websocket_endpoint)
     first_lvl_app.get('/other', name='other_route_name', operation_id='other_route_operation_id')(other_route)
@@ -125,7 +139,7 @@ def app():
 @pytest.fixture(autouse=True)  # only applies within this module
 def auto_instrument_fastapi(app: FastAPI):
     def request_attributes_mapper(request: Request | WebSocket, attributes: dict[str, Any]) -> dict[str, Any] | None:
-        if request.scope['route'].name in ('other_route_name', 'secret'):
+        if request.scope['route'].name in ('other_route_name', 'secret', 'signup'):
             attributes['custom_attr'] = 'custom_value'
             return attributes
 
@@ -1678,6 +1692,161 @@ def test_second_lvl_subapp_fastapi_arguments(client: TestClient, exporter: TestE
     )
 
 
+@pytest.mark.parametrize('mount_first', [True, False], ids=['before', 'after'])
+def test_mounted_app_instrumentation_order(exporter: TestExporter, mount_first: bool) -> None:
+    parent = FastAPI()
+    child = FastAPI()
+
+    @child.get('/items/{item_id}')
+    def get_item(item_id: int) -> dict[str, int]:
+        return {'item_id': item_id}
+
+    if mount_first:
+        parent.mount('/api', child)
+
+    with logfire.instrument_fastapi(parent):
+        if not mount_first:
+            parent.mount('/api', child)
+        with TestClient(parent) as client:
+            response = client.get('/api/items/42')
+
+    assert response.status_code == 200
+    assert response.json() == {'item_id': 42}
+    server_spans = [
+        span
+        for span in exporter.exported_spans
+        if span.kind is SpanKind.SERVER and (span.attributes or {}).get('logfire.span_type') != 'pending_span'
+    ]
+    assert len(server_spans) == 1
+    attributes = server_spans[0].attributes
+    assert attributes is not None
+    values = attributes.get('fastapi.arguments.values')
+    assert isinstance(values, str)
+    assert json.loads(values) == {'item_id': 42}
+    assert attributes['fastapi.endpoint_function.start_timestamp'] == '1970-01-01T00:00:04.000000Z'
+    assert attributes['fastapi.endpoint_function.end_timestamp'] == '1970-01-01T00:00:05.000000Z'
+
+
+def _request_span_summaries(exporter: TestExporter) -> list[dict[str, Any]]:
+    return [
+        {
+            'name': span['name'],
+            **{
+                key: value
+                for key, value in span['attributes'].items()
+                if key in ('root', 'fastapi.arguments.values', 'http.route')
+            },
+        }
+        for span in exporter.exported_spans_as_dict(parse_json_attributes=True)
+    ]
+
+
+@pytest.mark.parametrize('public_first', [True, False], ids=['public_first', 'internal_first'])
+def test_sub_app_mounted_in_two_instrumented_apps(
+    exporter: TestExporter, config_kwargs: dict[str, Any], public_first: bool
+) -> None:
+    child = FastAPI()
+
+    @child.get('/items/{item_id}')
+    def get_item(item_id: int) -> dict[str, int]:
+        return {'item_id': item_id}
+
+    public = FastAPI()
+    public.mount('/api', child)
+    internal = FastAPI()
+    internal.mount('/api', child)
+
+    internal_exporter = TestExporter()
+    config_kwargs['additional_span_processors'] = [SimpleSpanProcessor(internal_exporter)]
+    internal_logfire = logfire.configure(local=True, **config_kwargs)
+
+    def public_mapper(request: Request | WebSocket, attributes: dict[str, Any]) -> dict[str, Any]:
+        return {'root': 'public'}
+
+    def internal_mapper(request: Request | WebSocket, attributes: dict[str, Any]) -> dict[str, Any]:
+        return {**attributes, 'root': 'internal'}
+
+    def instrument_public() -> Any:
+        return logfire.instrument_fastapi(public, request_attributes_mapper=public_mapper)
+
+    def instrument_internal() -> Any:
+        return internal_logfire.instrument_fastapi(
+            internal, request_attributes_mapper=internal_mapper, extra_spans=True
+        )
+
+    first, second = (
+        (instrument_public, instrument_internal) if public_first else (instrument_internal, instrument_public)
+    )
+    with first(), second():
+        with TestClient(public) as client:
+            assert client.get('/api/items/1').json() == {'item_id': 1}
+        public_spans = _request_span_summaries(exporter)
+        assert _request_span_summaries(internal_exporter) == []
+        exporter.clear()
+
+        with TestClient(internal) as client:
+            assert client.get('/api/items/2').json() == {'item_id': 2}
+        assert _request_span_summaries(exporter) == []
+        internal_spans = _request_span_summaries(internal_exporter)
+
+    assert public_spans == snapshot([{'name': 'GET /api', 'http.route': '/api', 'root': 'public'}])
+    assert internal_spans == snapshot(
+        [
+            {'name': 'FastAPI arguments', 'http.route': '/items/{item_id}', 'root': 'internal'},
+            {'name': '{method} {http.route} ({code.function})', 'http.route': '/items/{item_id}'},
+            {'name': 'GET /api', 'http.route': '/api', 'root': 'internal', 'fastapi.arguments.values': {'item_id': 2}},
+        ]
+    )
+
+
+def test_instrumented_sub_app_mounted_in_instrumented_app(exporter: TestExporter) -> None:
+    child = FastAPI()
+
+    @child.get('/items/{item_id}')
+    def get_item(item_id: int) -> dict[str, int]:
+        return {'item_id': item_id}
+
+    parent = FastAPI()
+
+    def child_mapper(request: Request | WebSocket, attributes: dict[str, Any]) -> dict[str, Any]:
+        return {**attributes, 'root': 'child'}
+
+    def parent_mapper(request: Request | WebSocket, attributes: dict[str, Any]) -> dict[str, Any]:
+        return {**attributes, 'root': 'parent'}
+
+    with (
+        logfire.instrument_fastapi(child, request_attributes_mapper=child_mapper),
+        logfire.instrument_fastapi(parent, request_attributes_mapper=parent_mapper),
+    ):
+        # Mounting after instrumenting keeps the child's own registration.
+        parent.mount('/api', child)
+        with TestClient(parent) as client:
+            assert client.get('/api/items/1').json() == {'item_id': 1}
+        through_parent = _request_span_summaries(exporter)
+        exporter.clear()
+
+        with TestClient(child) as client:
+            assert client.get('/items/2').json() == {'item_id': 2}
+        direct = _request_span_summaries(exporter)
+
+    assert through_parent == snapshot(
+        [
+            {'name': 'GET /api', 'http.route': '/api', 'root': 'parent', 'fastapi.arguments.values': {'item_id': 1}},
+            {'name': 'GET /items/{item_id}', 'http.route': '/items/{item_id}'},
+        ]
+    )
+    assert direct == snapshot(
+        [
+            {
+                'name': 'GET /items/{item_id}',
+                'http.route': '/items/{item_id}',
+                'root': 'child',
+                'fastapi.arguments.values': {'item_id': 2},
+            }
+        ]
+    )
+
+
 def test_fastapi_unhandled_exception(client: TestClient, exporter: TestExporter) -> None:
     with pytest.raises(ValueError):
         client.get('/exception')
@@ -2174,6 +2343,46 @@ def test_scrubbing(client: TestClient, exporter: TestExporter) -> None:
             },
         ]
     )
+
+
+def test_scrubbing_validation_error_input(client: TestClient, exporter: TestExporter) -> None:
+    response = client.post('/signup', json={'username': 'alice', 'password': 'hunter2'})
+    assert response.status_code == 422
+
+    [attributes] = [
+        span['attributes']
+        for span in exporter.exported_spans_as_dict(parse_json_attributes=True)
+        if 'fastapi.arguments.errors' in span['attributes']
+    ]
+    assert attributes['fastapi.arguments.errors'] == snapshot(
+        [
+            {
+                'type': 'string_too_short',
+                'loc': ['body', 'password'],
+                'msg': 'String should have at least 12 characters',
+                'input': "[Scrubbed due to 'password']",
+                'ctx': {'min_length': 12},
+            }
+        ]
+    )
+    assert attributes['logfire.scrubbed'] == snapshot(
+        [{'path': ['attributes', 'fastapi.arguments.errors', 0, 'body', 'password'], 'matched_substring': 'password'}]
+    )
+    assert 'hunter2' not in json.dumps(exporter.exported_spans_as_dict())
+
+
+def test_scrubbing_missing_validation_error_input(client: TestClient, exporter: TestExporter) -> None:
+    response = client.post('/signup', json={'username': 'alice', 'api_key': 'secret-value'})
+    assert response.status_code == 422
+
+    [attributes] = [
+        span['attributes']
+        for span in exporter.exported_spans_as_dict(parse_json_attributes=True)
+        if 'fastapi.arguments.errors' in span['attributes']
+    ]
+    [error] = attributes['fastapi.arguments.errors']
+    assert error['loc'] == ['body', 'password']
+    assert error['input'] == {'username': 'alice', 'api_key': "[Scrubbed due to 'api_key']"}
 
 
 def make_request_hook_spans(record_send_receive: bool):

@@ -19,6 +19,7 @@ with no exporter, endpoint, or API key configuration.
     LangSmith records prompts, model responses, and tool inputs as span attributes. They can include personal or
     proprietary data and are sent to Logfire when OpenTelemetry export is enabled. Use
     [scrubbing](../../how-to-guides/scrubbing.md) to redact sensitive values before they leave your machine.
+    To send no prompt or response content at all, see [Keep prompts and responses out of Logfire](../../how-to-guides/llm-content-capture.md).
 
 ## Installation
 

@@ -81,9 +81,6 @@ LOGGING_TO_OTEL_LEVEL_NUMBERS: dict[int, int] = {
 """Mapping from standard library logging level numbers to OTEL/logfire level numbers.
 Based on feeling rather than hard maths."""
 
-ATTRIBUTES_LOG_LEVEL_NAME_KEY = f'{LOGFIRE_ATTRIBUTES_NAMESPACE}.level_name'
-"""Deprecated, use only ATTRIBUTES_LOG_LEVEL_NUM_KEY."""
-
 ATTRIBUTES_LOG_LEVEL_NUM_KEY = f'{LOGFIRE_ATTRIBUTES_NAMESPACE}.level_num'
 """The key within OTEL attributes where logfire puts the log level number."""
 
@@ -183,3 +180,10 @@ HTTP_CONNECT_TIMEOUT = 3
 """Maximum time in seconds to wait for each HTTP connection attempt."""
 
 ATTRIBUTES_EXCEPTION_FINGERPRINT_KEY = 'logfire.exception.fingerprint'
+
+ATTRIBUTES_EXCEPTION_ISSUE_KEY = 'logfire.exception.issue'
+"""Set to `False` when an exception callback sets `create_issue = False`, so the backend does not create an issue.
+
+The backend ignores it when the span also has `logfire.exception.fingerprint`.
+So another exception on the same span can still create an issue.
+"""

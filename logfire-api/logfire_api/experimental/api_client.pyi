@@ -8,8 +8,8 @@ from logfire._internal.stack_info import warn_at_user_stacklevel as warn_at_user
 from pydantic_evals import Case, Dataset
 from pydantic_evals.evaluators import Evaluator as Evaluator, ReportEvaluator as ReportEvaluator
 from types import TracebackType
-from typing import Any, Generic, Literal, overload
-from typing_extensions import NotRequired, Self, TypeForm, TypeVar, TypedDict
+from typing import Any, Generic, Literal, NotRequired, Self, overload
+from typing_extensions import TypeForm, TypeVar, TypedDict
 from uuid import UUID
 
 DEFAULT_TIMEOUT: Incomplete

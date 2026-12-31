@@ -1,14 +1,14 @@
 ---
 title: "Find and compare metrics without SQL"
-description: "Use Logfire's Metrics Explorer to search OpenTelemetry metrics, preview recent activity, and compare values across attributes."
+description: "Use Logfire's Metrics page to search OpenTelemetry metrics, preview recent activity, and compare values across attributes."
 ---
-# Metrics Explorer
+# Metrics
 
-Find and compare the metrics your project receives without writing SQL. A **metric** is a number tracked over time, like requests per second or CPU load. Use the **Metrics Explorer** to search metric names, preview recent activity, and compare values across attributes such as `service.name` or `k8s.node.name`.
+Find and compare the metrics your project receives without writing SQL. A **metric** is a number tracked over time, like requests per second or CPU load. Use the **Metrics** page to search metric names, preview recent activity, and compare values across attributes such as `service.name` or `k8s.node.name`.
 
-Open the <OpenInLogfire path="metrics" variant="inline" label="Metrics Explorer" /> by clicking **Metrics** in the project sidebar. The catalog includes every supported metric the project has received. **Recently active** and the catalog previews use the last hour. After you open a metric, the time picker controls its chart and attribute comparisons.
+Open the <OpenInLogfire path="metrics" variant="inline" label="Metrics page" /> by clicking **Metrics** in the project sidebar. The catalog includes every supported metric the project has received. **Recently active** and the catalog previews use the last hour. After you open a metric, the time picker controls its chart and attribute comparisons.
 
-![Metrics Explorer search, recently active metrics, and namespace cards](../../images/metrics/metrics-overview.jpg)
+![Metrics page search, recently active metrics, and namespace cards](../../images/metrics/metrics-overview.jpg)
 
 ## Find a metric
 
@@ -39,31 +39,31 @@ Each chart provides two actions:
 
 ![Attribute breakdown previews with service.name selected](../../images/metrics/dimension-breakdowns.jpg)
 
-The metric kind determines which calculations are available. The dropdown starts with a suitable default for each kind:
+Every calculation is available for every metric kind. The dropdown starts with a suitable default for each kind:
 
 | Metric kind | What it represents | Default | Available calculations |
 |-------------|--------------------|---------|------------------------|
 | Gauge | A value that can rise or fall | `avg` | `avg`, `sum`, `min`, `max`, `count`, `p50`, `p95`, `p99` |
 | Sum | A total that only increases (counter), or a value that can increase and decrease (up-down counter) | `sum` | `avg`, `sum`, `min`, `max`, `count`, `p50`, `p95`, `p99` |
-| Histogram | A distribution stored in fixed buckets | `avg` | `avg`, `sum`, `min`, `max`, `count` |
-| Exponential histogram | A distribution whose bucket sizes grow exponentially | `avg` | `avg`, `sum`, `min`, `max`, `count` |
+| Histogram | A distribution stored in fixed buckets | `avg` | `avg`, `sum`, `min`, `max`, `count`, `p50`, `p95`, `p99` |
+| Exponential histogram | A distribution whose bucket sizes grow exponentially | `avg` | `avg`, `sum`, `min`, `max`, `count`, `p50`, `p95`, `p99` |
 
 `p50`, `p95`, and `p99` are percentiles: for example, `p95` is the value at or below which 95% of measurements fall.
 
-These are the four metric kinds the Metrics Explorer supports. Logfire does not store `Summary` metrics sent over the OpenTelemetry Protocol (OTLP), the standard wire format Logfire uses to receive data. A `Summary` carries pre-computed quantiles instead of buckets. If a request also contains supported metrics, Logfire stores those metrics, drops the summaries, and reports a partial success. If every metric in the request is a `Summary`, the request fails. Logfire records the dropped summaries in your project as a `logfire ingest error`. Summaries most often come from Prometheus scrapes forwarded through the OpenTelemetry Collector's `prometheus` receiver. Send a histogram instead and calculate percentiles at query time. See [Summary metrics are not supported](../../reference/limits.md#summary-metrics-are-not-supported).
+These are the four metric kinds the Metrics page supports. Logfire does not store `Summary` metrics sent over the OpenTelemetry Protocol (OTLP), the standard wire format Logfire uses to receive data. A `Summary` carries pre-computed quantiles instead of buckets. If a request also contains supported metrics, Logfire stores those metrics, drops the summaries, and reports a partial success. If every metric in the request is a `Summary`, the request fails. Logfire records the dropped summaries in your project as a `logfire ingest error`. Summaries most often come from Prometheus scrapes forwarded through the OpenTelemetry Collector's `prometheus` receiver. Send a histogram instead and calculate percentiles at query time. See [Summary metrics are not supported](../../reference/limits.md#summary-metrics-are-not-supported).
 
 !!! note "Percentiles on histograms"
-    The Metrics Explorer does not expose `p50`/`p95`/`p99` directly on histogram metrics today. Pre-aggregated histograms, such as `http.server.request.duration`, report `avg`, `min`, `max`, `count`, and `sum`. For percentiles over a histogram, open **View SQL**, continue in [SQL Workbench](explore.md), and use the histogram bucket columns.
+    For a histogram metric, such as `http.server.request.duration`, `p50`, `p95`, and `p99` are percentiles of the recorded measurements. Logfire estimates them from the histogram buckets.
 
 ## Continue in SQL Workbench
 
-The Metrics Explorer covers discovery and common comparisons. Use [SQL Workbench](explore.md) when you need custom filtering, calculations, joins, or more series than a preview chart shows. Open **View SQL** on a chart, then select **Open in SQL Workbench** to continue without rebuilding the query.
+The Metrics page covers discovery and common comparisons. Use [SQL Workbench](explore.md) when you need custom filtering, calculations, joins, or more series than a preview chart shows. Open **View SQL** on a chart, then select **Open in SQL Workbench** to continue without rebuilding the query.
 
-The columns used by the Metrics Explorer live on the `metrics` table. See the full schema in the [SQL reference](../../reference/sql.md).
+The columns used by the Metrics page live on the `metrics` table. See the full schema in the [SQL reference](../../reference/sql.md).
 
 ## Send metrics to the catalog
 
-The Metrics Explorer reads from the supported OpenTelemetry metrics you're already sending to your Logfire project. OpenTelemetry (OTel) is the open industry standard for collecting traces, metrics, and logs. Logfire accepts the metric kinds listed above from OpenTelemetry-compatible SDKs and collectors. There is no separate metric pipeline. If you instrument your application with the [Python SDK](../onboarding-checklist/add-metrics.md), the [TypeScript SDK](https://pydantic.dev/docs/logfire/instrument/typescript/), or the [OpenTelemetry Collector](../../how-to-guides/otel-collector/otel-collector-overview.md), each supported metric appears in the catalog within a minute or two of its first sample.
+The Metrics page reads from the supported OpenTelemetry metrics you're already sending to your Logfire project. OpenTelemetry (OTel) is the open industry standard for collecting traces, metrics, and logs. Logfire accepts the metric kinds listed above from OpenTelemetry-compatible SDKs and collectors. There is no separate metric pipeline. If you instrument your application with the [Python SDK](../onboarding-checklist/add-metrics.md), the [TypeScript SDK](https://pydantic.dev/docs/logfire/instrument/typescript/), or the [OpenTelemetry Collector](../../how-to-guides/otel-collector/otel-collector-overview.md), each supported metric appears in the catalog within a minute or two of its first sample.
 
 Common sources include:
 
@@ -88,7 +88,7 @@ To add a namespace to the catalog, emit a counter from the Python SDK:
 
 ```bash
 pip install logfire
-export LOGFIRE_TOKEN=<your write token from project Settings → Write tokens>
+export LOGFIRE_TOKEN=<your write token from Project settings → Security & access → Write tokens>
 ```
 
 ```python

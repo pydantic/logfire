@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import functools
 import json
+import sys
 import traceback
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
@@ -29,6 +30,7 @@ from opentelemetry.util import types as otel_types
 
 from .constants import (
     ATTRIBUTES_EXCEPTION_FINGERPRINT_KEY,
+    ATTRIBUTES_EXCEPTION_ISSUE_KEY,
     ATTRIBUTES_MESSAGE_KEY,
     ATTRIBUTES_MESSAGE_TEMPLATE_KEY,
     ATTRIBUTES_PENDING_SPAN_REAL_PARENT_KEY,
@@ -37,16 +39,40 @@ from .constants import (
     ATTRIBUTES_VALIDATION_ERROR_KEY,
     log_level_attributes,
 )
-from .utils import handle_internal_errors, is_instrumentation_suppressed, sha256_string
+from .utils import (
+    handle_internal_errors,
+    is_instrumentation_suppressed,
+    safe_str,
+    safe_type_name,
+    sha256_string,
+)
 
 if TYPE_CHECKING:
     from ..types import ExceptionCallback
     from .config import LogfireConfig
+    from .scrubbing import BaseScrubber
 
 try:
     from pydantic import ValidationError
 except ImportError:  # pragma: no cover
     ValidationError = None
+
+
+def _recorded_exception(exception: BaseException, scrubber: BaseScrubber | None) -> BaseException:
+    if scrubber is None or ValidationError is None or not hasattr(ValidationError, 'from_exception_data'):
+        return exception
+
+    from .scrubbing import NOOP_SCRUBBER
+
+    if scrubber is NOOP_SCRUBBER:
+        return exception
+
+    recorded = exception
+    with handle_internal_errors:
+        from .validation_errors import replace_validation_errors
+
+        recorded = replace_validation_errors(exception, scrubber, ('attributes', ATTRIBUTES_VALIDATION_ERROR_KEY))
+    return recorded
 
 
 OPEN_SPANS: WeakValueDictionary[tuple[int, int], _LogfireWrappedSpan] = WeakValueDictionary()
@@ -152,6 +178,7 @@ class _LogfireWrappedSpan(trace_api.Span, ReadableSpan):
     record_metrics: bool
     metrics: dict[str, SpanMetric] = field(default_factory=lambda: defaultdict(SpanMetric))
     exception_callback: ExceptionCallback | None = None
+    scrubber: BaseScrubber | None = None
 
     def __post_init__(self):
         # A suppressed span shares the current span's context, so it mustn't replace that span's entry.
@@ -211,6 +238,18 @@ class _LogfireWrappedSpan(trace_api.Span, ReadableSpan):
         status: Status | StatusCode,
         description: str | None = None,
     ) -> None:
+        with handle_internal_errors:
+            if (
+                self.scrubber is not None
+                and ValidationError is not None
+                and isinstance(status, Status)
+                and status.status_code is StatusCode.ERROR
+                and (exception := sys.exception()) is not None
+                and status.description == f'{type(exception).__name__}: {exception}'
+            ):
+                recorded = _recorded_exception(exception, self.scrubber)
+                if recorded is not exception:
+                    status = Status(StatusCode.ERROR, f'{type(recorded).__name__}: {recorded}')
         self.span.set_status(status, description)
 
     def record_exception(
@@ -228,6 +267,7 @@ class _LogfireWrappedSpan(trace_api.Span, ReadableSpan):
             timestamp=timestamp,
             escaped=escaped,
             callback=self.exception_callback,
+            scrubber=self.scrubber,
         )
 
     def increment_metric(self, name: str, attributes: Mapping[str, otel_types.AttributeValue], value: float) -> None:
@@ -253,7 +293,7 @@ class _LogfireWrappedSpan(trace_api.Span, ReadableSpan):
 
     def __exit__(self, exc_type: type[BaseException] | None, exc_value: BaseException | None, traceback: Any) -> None:
         if self.is_recording():
-            if isinstance(exc_value, BaseException):
+            if isinstance(exc_value, BaseException) and not isinstance(exc_value, GeneratorExit):
                 self.record_exception(exc_value, escaped=True)
             self.end()
 
@@ -299,11 +339,13 @@ class _ProxyTracer(Tracer):
         start_time: int | None = None,
         record_exception: bool = True,
         set_status_on_exception: bool = True,
+        **kwargs: Any,
     ) -> _LogfireWrappedSpan:
         config = self.provider.config
         ns_timestamp_generator = config.advanced.ns_timestamp_generator
         record_metrics: bool = not isinstance(config.metrics, (bool, type(None))) and config.metrics.collect_in_spans
         exception_callback = config.advanced.exception_callback
+        scrubber = config.scrubber
 
         if is_instrumentation_suppressed():
             # Suppressed spans are never exported, so don't give them span IDs of their own.
@@ -314,6 +356,7 @@ class _ProxyTracer(Tracer):
                 ns_timestamp_generator=ns_timestamp_generator,
                 record_metrics=record_metrics,
                 exception_callback=exception_callback,
+                scrubber=scrubber,
             )
 
         start_time = start_time or ns_timestamp_generator()
@@ -326,7 +369,7 @@ class _ProxyTracer(Tracer):
         attributes.setdefault(ATTRIBUTES_MESSAGE_KEY, name)
 
         span = self.tracer.start_span(
-            name, context, kind, attributes, links, start_time, record_exception, set_status_on_exception
+            name, context, kind, attributes, links, start_time, record_exception, set_status_on_exception, **kwargs
         )
         if not should_sample(span.get_span_context(), attributes):  # pragma: no cover
             span = trace_api.NonRecordingSpan(
@@ -344,6 +387,7 @@ class _ProxyTracer(Tracer):
             ns_timestamp_generator=ns_timestamp_generator,
             record_metrics=record_metrics,
             exception_callback=exception_callback,
+            scrubber=scrubber,
         )
 
     # This means that `with start_as_current_span(...):`
@@ -414,6 +458,7 @@ class PendingSpanProcessor(SpanProcessor):
             ),
         }
         start_and_end_time = span.start_time
+        span_type = getattr(span, '_type', None)  # OpenTelemetry >= 1.46
         pending_span = ReadableSpan(
             name=span.name,
             context=span_context,
@@ -427,6 +472,7 @@ class PendingSpanProcessor(SpanProcessor):
             start_time=start_and_end_time,
             end_time=start_and_end_time,
             instrumentation_scope=span.instrumentation_scope,
+            **({'_type': span_type} if span_type else {}),
         )
         self.processor.on_end(pending_span)
 
@@ -455,6 +501,7 @@ def record_exception(
     timestamp: int | None = None,
     escaped: bool = False,
     callback: ExceptionCallback | None = None,
+    scrubber: BaseScrubber | None = None,
 ) -> None:
     """Similar to the OTEL SDK Span.record_exception method, with our own additions."""
     from ..types import ExceptionCallbackHelper
@@ -475,12 +522,16 @@ def record_exception(
         event_attributes={**(attributes or {})},
     )
 
+    status_before_callback = getattr(span, 'status', None)
     if callback is not None:
         with handle_internal_errors:
             callback(helper)
 
-    if helper.level >= 'error':
-        set_exception_status(span, exception)
+    recorded = _recorded_exception(exception, scrubber)
+
+    # A status set by the callback (e.g. to keep the exception message out of the description) wins.
+    if helper.level >= 'error' and getattr(span, 'status', None) is status_before_callback:
+        set_exception_status(span, recorded)
 
     if not helper._record_exception:  # pyright: ignore[reportPrivateUsage]
         return
@@ -496,7 +547,10 @@ def record_exception(
         span.set_attribute(ATTRIBUTES_VALIDATION_ERROR_KEY, err_json)
         attributes[ATTRIBUTES_VALIDATION_ERROR_KEY] = err_json
 
-    if helper.create_issue:
+    if helper._create_issue is False:  # pyright: ignore[reportPrivateUsage]
+        # The backend can fingerprint exceptions itself, so tell it that the callback chose no issue.
+        span.set_attribute(ATTRIBUTES_EXCEPTION_ISSUE_KEY, False)
+    elif helper.create_issue:
         fingerprint = sha256_string(helper.issue_fingerprint_source)
         if attributes.get('recorded_by_logfire_fastapi'):
             # Put the fingerprint in the event instead of the span.
@@ -512,7 +566,24 @@ def record_exception(
         else:
             span.set_attribute(ATTRIBUTES_EXCEPTION_FINGERPRINT_KEY, fingerprint)
 
-    span.record_exception(exception, attributes=attributes, timestamp=timestamp, escaped=escaped)
+    try:
+        span.record_exception(recorded, attributes=attributes, timestamp=timestamp, escaped=escaped)
+    except Exception:
+        # `str(exception)` can raise (e.g. an exception that was never fully initialised)
+        # and the OTEL SDK calls it without guarding, which would lose the whole event.
+        span.add_event(
+            name='exception',
+            attributes={
+                'exception.type': f'{type(recorded).__module__}.{type(recorded).__qualname__}',
+                'exception.message': safe_str(recorded),
+                'exception.stacktrace': ''.join(
+                    _patched_format_exception(type(recorded), recorded, recorded.__traceback__)
+                ),
+                'exception.escaped': str(escaped),
+                **(attributes or {}),
+            },
+            timestamp=timestamp,
+        )
 
 
 original_format_exception = traceback.format_exception
@@ -533,6 +604,6 @@ def set_exception_status(span: trace_api.Span, exception: BaseException):
     span.set_status(
         trace_api.Status(
             status_code=StatusCode.ERROR,
-            description=f'{exception.__class__.__name__}: {exception}',
+            description=f'{safe_type_name(exception)}: {safe_str(exception)}',
         )
     )

@@ -8,7 +8,16 @@ from logfire._internal.utils import canonicalize_exception_traceback as canonica
 from logfire.exceptions import LogfireServerWarning as LogfireServerWarning
 from opentelemetry.sdk.trace import ReadableSpan, Span
 from opentelemetry.util import types as otel_types
+from string.templatelib import Template
 from typing import Any
+
+MessageTemplate = str | Template
+
+@dataclass
+class StringValue:
+    """A string value and its path passed to a scrubbing string transformer."""
+    path: tuple[str | int, ...]
+    value: str
 
 @dataclass
 class SpanLevel:
@@ -18,6 +27,9 @@ class SpanLevel:
     `<`, `>`, `<=`, or `>=`, so e.g. `level >= 'error'` is valid.
 
     Will raise an exception if compared to a non-string or an invalid level name.
+
+    Hashing a level warns and uses its name, so `level in {'warn', 'error'}` works,
+    but `level in {13}` does not. Prefer `level.name in {...}`.
     """
     number: int
     @classmethod

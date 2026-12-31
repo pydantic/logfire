@@ -15,10 +15,12 @@ Each link says why it's here.
 
 2. **[Feature flags for web and mobile apps](../how-to-guides/client-side-feature-flags.md)**: serve those same flags to browser, mobile, and edge clients through the OpenFeature Remote Evaluation Protocol (OFREP), an open standard for reading feature flags from any client, so any OpenFeature-compatible app can read them without the Python SDK.
 
-3. **Tie changes back to usage**: every managed-variable resolution is recorded in your traces. That means you can correlate a flag or prompt change directly with what happened next (the basis for A/B tests and online experiments) using the same data your app already sends. See [Explore](../guides/web-ui/explore.md) to query that data in SQL and [Dashboards](../guides/web-ui/dashboards.md) to watch it over time.
+3. **Tie changes back to usage**: every managed-variable resolution is recorded in your traces. That means you can correlate a flag or prompt change directly with what happened next (the basis for A/B tests and online experiments) using the same data your app already sends. See [SQL Workbench](../guides/web-ui/explore.md) to query that data in SQL and [Dashboards](../guides/web-ui/dashboards.md) to watch it over time.
 
-!!! note "Frontend observability and session replay"
-    [Frontend monitoring](../guides/web-ui/frontend.md) and [session replay](../guides/web-ui/session-replays.md) are available in early access on Growth, Enterprise, and self-hosted Logfire. Enable **Frontend observability** under [**Settings → Early access**](https://logfire.pydantic.dev/settings/early-access) to try them.
+4. **[Monitor your frontend](../guides/web-ui/frontend.md)**: see page loads, Core Web Vitals (loading, responsiveness, and visual stability), slow API calls, heavy resources, and browser errors across real user traffic.
+
+!!! note "Session Replay"
+    [Session Replay](../guides/web-ui/session-replays.md) is in beta and available on every plan. Use it to watch what a user saw and did in your app.
 
 ## No code required
 

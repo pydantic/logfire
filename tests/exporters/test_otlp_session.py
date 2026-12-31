@@ -2,11 +2,14 @@ import gc
 import gzip
 import inspect
 import os
+import signal
 import socket
 import subprocess
 import sys
 import textwrap
 import threading
+import time
+import warnings
 import weakref
 from io import BytesIO
 from pathlib import Path
@@ -30,6 +33,7 @@ from requests.sessions import HTTPAdapter
 
 import logfire
 from logfire._internal.config import LogfireConfig, LogfireConfigWarning
+from logfire._internal.exporters import otlp
 from logfire._internal.exporters.dynamic_batch import DynamicBatchSpanProcessor
 from logfire._internal.exporters.otlp import (
     BodySizeCheckingOTLPSpanExporter,
@@ -473,8 +477,8 @@ def configure_and_export_span(monkeypatch: pytest.MonkeyPatch, **kwargs: Any) ->
     adapter = SinkHTTPAdapter()
     get_logfire_session().mount('https://', adapter)
 
-    with logfire.span('compressed span'):
-        pass
+    # A log emits a single span, so a background flush cannot export a pending span separately.
+    logfire.info('compressed span')
     logfire.force_flush()
 
     [content_encoding] = adapter.content_encodings
@@ -714,6 +718,73 @@ def test_disk_retryer_cleanup_after_logfire_shutdown(tmp_path: Path) -> None:
     assert not retryer_dir.exists()
 
 
+def test_disk_retryer_close_waits_for_a_file_being_read() -> None:
+    """Deleting the directory while the retry thread has a file open fails on Windows."""
+    retryer = DiskRetryer({})
+    path = retryer.dir / 'task'
+    path.write_bytes(b'data')
+    retryer.tasks.append((path, {'url': 'http://localhost/'}))
+    reading = threading.Event()
+    release = threading.Event()
+    closed = threading.Event()
+    real_read_bytes = Path.read_bytes
+
+    def read_bytes(self: Path) -> bytes:
+        if self == path:
+            reading.set()
+            assert release.wait(timeout=10)
+        return real_read_bytes(self)
+
+    def sleep(_: float) -> None:
+        closed.wait(timeout=10)
+
+    def post(*args: Any, **kwargs: Any) -> Response:
+        raise requests.exceptions.RequestException('boom')
+
+    retry_thread = threading.Thread(target=retryer._run)  # pyright: ignore[reportPrivateUsage]
+    close_thread = threading.Thread(target=lambda: (retryer.close(), closed.set()))
+    try:
+        with pytest.MonkeyPatch.context() as monkeypatch:
+            monkeypatch.setattr(Path, 'read_bytes', read_bytes)
+            # After reading, the retry thread waits for the close to finish instead of sleeping.
+            monkeypatch.setattr(time, 'sleep', sleep)
+            monkeypatch.setattr(retryer.session, 'post', post)
+            retry_thread.start()
+            assert reading.wait(timeout=10)
+            close_thread.start()
+            # Closing has to wait for the read, so the directory is still there.
+            assert not closed.wait(timeout=0.2)
+            assert path.exists()
+            release.set()
+            assert closed.wait(timeout=10)
+            retry_thread.join(timeout=10)
+            assert not retry_thread.is_alive()
+        assert not retryer.dir.exists()
+    finally:
+        release.set()
+        retry_thread.join(timeout=10)
+        close_thread.join(timeout=10)
+        retryer.close()
+
+
+def test_disk_retryer_does_not_read_tasks_after_close(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail_read(self: Path) -> bytes:
+        pytest.fail('read after close')
+
+    retryer = DiskRetryer({})
+    try:
+        path = retryer.dir / 'task'
+        path.write_bytes(b'data')
+        monkeypatch.setattr(Path, 'read_bytes', fail_read)
+        retryer.closed = True
+        retryer.tasks.append((path, {'url': 'http://localhost/'}))
+        retryer._run()  # pyright: ignore[reportPrivateUsage]
+        assert not retryer.tasks
+        assert path.exists()
+    finally:
+        retryer.close()
+
+
 def test_closing_the_session_discards_pending_disk_retries() -> None:
     """Characterize the current durability boundary: the disk queue does not survive process exit."""
     session = OTLPExporterHttpSession()
@@ -734,6 +805,106 @@ def test_closing_the_session_discards_pending_disk_retries() -> None:
         assert not retryer.dir.exists()
     finally:
         session.close()
+
+
+def test_threads_share_one_retryer(monkeypatch: pytest.MonkeyPatch) -> None:
+    num_threads = 4
+    barrier = threading.Barrier(num_threads)
+    real_mkdtemp = otlp.mkdtemp
+
+    def slow_mkdtemp(prefix: str) -> str:
+        # Give the other threads time to ask for a retryer while this one is being made.
+        time.sleep(0.05)
+        return real_mkdtemp(prefix=prefix)
+
+    monkeypatch.setattr(otlp, 'mkdtemp', slow_mkdtemp)
+    retryers: list[DiskRetryer] = []
+
+    def get_retryer() -> None:
+        barrier.wait()
+        retryers.append(session.retryer)
+
+    with OTLPExporterHttpSession() as session:
+        threads = [threading.Thread(target=get_retryer) for _ in range(num_threads)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+        assert len(retryers) == num_threads
+        assert all(retryer is session.retryer for retryer in retryers)
+
+
+@pytest.mark.skipif(not hasattr(os, 'fork'), reason='os.fork is not available')
+def test_forked_child_leaves_disk_retries_to_the_parent(monkeypatch: pytest.MonkeyPatch) -> None:
+    def no_sleep(_: float) -> None:
+        pass
+
+    monkeypatch.setattr('time.sleep', no_sleep)
+    release_retries = threading.Event()
+
+    class BlockingSinkHTTPAdapter(SinkHTTPAdapter):
+        def send(self, request: PreparedRequest, *args: Any, **kwargs: Any) -> Response:
+            assert release_retries.wait(timeout=10)
+            return super().send(request, *args, **kwargs)
+
+    def failed_export(data: bytes) -> None:
+        with pytest.raises(requests.exceptions.HTTPError):
+            session.post('http://example.com', data=data, timeout=30)
+
+    with OTLPExporterHttpSession() as session:
+        # requests would otherwise look up the system proxy settings, which can crash a forked process on macOS.
+        session.trust_env = False
+        # Each failed export is attempted twice before it's queued.
+        session.mount('http://', StatusCodeHTTPAdapter(*[503] * 8))
+        retryer = session.retryer
+        retryer.session.trust_env = False
+        retry_adapter = BlockingSinkHTTPAdapter()
+        retryer.session.mount('http://', retry_adapter)
+
+        payloads = [b'parent 0', b'parent 1', b'parent 2']
+        for payload in payloads:
+            failed_export(payload)
+
+        read_fd, write_fd = os.pipe()
+        with warnings.catch_warnings():
+            warnings.filterwarnings('ignore', category=DeprecationWarning, message='.*fork.*')
+            child_pid = os.fork()
+
+        if child_pid == 0:  # pragma: no cover
+            signal.alarm(10)
+            os.close(read_fd)
+            try:
+                child_retryer = session.retryer
+                child_retryer.session.trust_env = False
+                child_retryer.session.mount('http://', SinkHTTPAdapter())
+                failed_export(b'child')
+                # This is what runs when a worker exits normally.
+                cleanup_disk_retryers()
+                assert not child_retryer.dir.exists()
+                result = b''
+                exit_code = 0
+            except BaseException as error:
+                result = repr(error).encode()
+                exit_code = 1
+            os.write(write_fd, result)
+            os._exit(exit_code)
+
+        os.close(write_fd)
+        with os.fdopen(read_fd, 'rb') as read_file:
+            result = read_file.read()
+        _, status = os.waitpid(child_pid, 0)
+        assert os.waitstatus_to_exitcode(status) == 0, result
+
+        assert retryer.dir.is_dir()
+        release_retries.set()
+        with retryer.lock:
+            thread = retryer.thread
+        if thread is not None:
+            thread.join(timeout=5)
+            assert not thread.is_alive()
+        assert retry_adapter.bodies == payloads
+        assert not list(retryer.dir.iterdir())
 
 
 def test_cleanup_disk_retryers_skips_dead_weakrefs(monkeypatch: pytest.MonkeyPatch) -> None:

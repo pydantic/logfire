@@ -101,6 +101,7 @@ def test_instrument_celery(celery_app: Celery, exporter: TestExporter) -> None:
                             'messaging.conversation_id': IsStr(),
                             'messaging.destination': 'celery',
                             'celery.delivery_info': "{'exchange': '', 'routing_key': 'celery', 'priority': 0, 'redelivered': False}",
+                            'celery.origin': IsStr(),
                             'messaging.message.id': IsStr(),
                             'celery.reply_to': IsStr(),
                             'celery.hostname': IsStr(),

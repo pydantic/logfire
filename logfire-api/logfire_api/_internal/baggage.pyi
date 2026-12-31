@@ -1,6 +1,8 @@
+from .exporters.wrapper import WrapperLogProcessor
 from _typeshed import Incomplete
 from collections.abc import Generator
 from contextlib import contextmanager
+from logfire._internal.otel_logs import ReadWriteLogRecord
 from opentelemetry import context
 from opentelemetry.sdk.trace import Span, SpanProcessor
 
@@ -39,3 +41,7 @@ class NoForceFlushSpanProcessor(SpanProcessor):
 
 class DirectBaggageAttributesSpanProcessor(NoForceFlushSpanProcessor):
     def on_start(self, span: Span, parent_context: context.Context | None = None) -> None: ...
+
+class DirectBaggageAttributesLogProcessorWrapper(WrapperLogProcessor):
+    """Add baggage to log records as attributes before the wrapped processor sees them."""
+    def on_emit(self, log_record: ReadWriteLogRecord) -> None: ...

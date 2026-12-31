@@ -20,7 +20,7 @@ Each log entry records user actions: logins, project updates, token changes, and
 
 ## Authentication
 
-Requests are authenticated with a Bearer token scoped to `organizations:auditlog`. See [API Keys docs](./reference/advanced//use-api-keys.md) for instructions on how to generate one.
+Requests are authenticated with a Bearer token scoped to `organization:auditlog`. See [API Keys docs](./reference/advanced/use-api-keys.md) for instructions on how to generate one.
 
 **Type:** Bearer token
 
@@ -46,7 +46,7 @@ Retrieve all audit log entries for a given organization within a time window.
 |--------------|----------|------|--------|-------------|
 | `start_time` | Yes | string | `YYYY-MM-DDTHH:MM:SSZ` | Start of the time range (inclusive). |
 | `end_time`   | No | string | `YYYY-MM-DDTHH:MM:SSZ` | End of the time range (exclusive). |
-| `action`     | No | string | Enum: `LOGIN`, `LOGOUT`, `INSERT`, `UPDATE`, `DELETE` | Filter logs by action type. |
+| `action`     | No | string | Enum: `INSERT`, `UPDATE`, `DELETE`, `VIEW`, `LOGIN`, `FAILED_LOGIN`, `LOGOUT`, `CLAIM_INVITATION`, `REVOKE_INVITATION`, `VERIFY`, `SSO_SIGN_IN_ATTEMPT`, `VIEW_SECRET` | Filter logs by action type. |
 
 > **Note:** The maximum query window is 90 days. Requests exceeding this will return a `400 Bad Request`. Make multiple requests to retrieve records over a longer period.
 
@@ -94,7 +94,7 @@ GET /v1/audit-logs/{audit_log_id}/
 
 > **Note:** The trailing slash is required.
 
-Retrieve the details of a single audit log entry by its unique ID. This includes the diff: exactly what changed.
+Retrieve the details of a single audit log entry by its unique ID. The response has the fields of a list entry, plus `metadata`.
 
 #### Example request
 
@@ -116,18 +116,6 @@ curl "https://api-us.pydantic.dev/api/v1/audit-logs/c1cc14dc-a124-405f-aab4-603d
   "resource_type": "projects",
   "record_id": "7b05bb15-b3ca-446b-94ea-e83396e0be15",
   "ip_address": "123.123.123.123",
-  "downgrade_patches": [
-    {
-      "op": "replace",
-      "path": "/project_name",
-      "value": "pai-streaming-example"
-    },
-    {
-      "op": "replace",
-      "path": "/description",
-      "value": null
-    }
-  ],
   "metadata": null
 }
 ```
@@ -149,12 +137,11 @@ curl "https://api-us.pydantic.dev/api/v1/audit-logs/c1cc14dc-a124-405f-aab4-603d
 | `organization_name` | string | Name of the organization. |
 | `project_name` | string \| null | Project name, if applicable. |
 | `user_name` | string | Username of the actor. |
-| `action` | string | Action type: `LOGIN`, `LOGOUT`, `INSERT`, `UPDATE`, `DELETE`. |
+| `action` | string | Action type: `INSERT`, `UPDATE`, `DELETE`, `VIEW`, `LOGIN`, `FAILED_LOGIN`, `LOGOUT`, `CLAIM_INVITATION`, `REVOKE_INVITATION`, `VERIFY`, `SSO_SIGN_IN_ATTEMPT`, `VIEW_SECRET`. |
 | `resource_type` | string \| null | Resource affected (e.g., `projects`, `read_tokens`, `write_tokens`). |
 | `record_id` | string \| null | ID of the resource affected. |
 | `ip_address` | string \| null | IP address of the actor, if recorded. |
-| `downgrade_patches` | array \| null | Details of what changed, i.e. the diff. |
-| `metadata` | object \| null | Additional metadata associated with the log entry. |
+| `metadata` | object \| null | Additional metadata associated with the log entry. Only the single-record endpoint returns it. |
 
 ---
 

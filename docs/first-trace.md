@@ -38,16 +38,23 @@ Pick your language below; the Python, JavaScript/TypeScript, and Rust tabs are c
 
 === "Python"
 
-    **1. Install and sign in**
+    **1. Install and connect your project**
 
-    Run this in your project's terminal to install the SDK and sign in (`logfire auth` opens your browser to log in, no API key needed):
+    Run this in your project's terminal to install the SDK, sign in, and select or create a project.
+    The setup commands use [`uv`](https://docs.astral.sh/uv/); `auth` opens your browser,
+    and `init` saves the project's write token locally for the SDK:
 
     ```bash
     uv add logfire
-    uv run logfire auth
+    uvx logfire-cli auth
+    uvx logfire-cli init
     ```
 
-    Prefer pip? Use `pip install logfire`, then run `logfire auth` directly (without the `uv run` prefix). Prefer conda? Use `conda install -c conda-forge logfire`.
+    Prefer pip? Use `pip install logfire`. Prefer conda? Use `conda install -c conda-forge logfire`.
+    Install [`uv`](https://docs.astral.sh/uv/) if it is not already available, then run
+    the two `uvx logfire-cli` commands above.
+    If you do not want to use a CLI, set `LOGFIRE_TOKEN` to a
+    [write token](how-to-guides/create-write-tokens.md) from **Project settings → Security & access → Write tokens** instead.
 
     **2. Add Logfire to your app**
 
@@ -68,13 +75,15 @@ Pick your language below; the Python, JavaScript/TypeScript, and Rust tabs are c
     uv run hello.py
     ```
 
-    The first run asks you to pick or create a Logfire project, then sends your trace.
+    With pip or conda, run `python hello.py` from the environment where you installed Logfire instead.
+
+    The SDK uses the project credentials saved by `init` and sends your trace without setup prompts.
 
 === "JavaScript / TypeScript"
 
     **1. Install and connect**
 
-    Copy a write token (the credential your app uses to send data to a Logfire project) from **Project → Settings → Write tokens**, then install the SDK and set the token:
+    Copy a write token (the credential your app uses to send data to a Logfire project) from **Project settings → Security & access → Write tokens**, then install the SDK and set the token:
 
     ```bash
     npm install @pydantic/logfire-node
@@ -111,7 +120,7 @@ Pick your language below; the Python, JavaScript/TypeScript, and Rust tabs are c
 
     **1. Install and connect**
 
-    Copy a write token (the credential your app uses to send data to a Logfire project) from **Project → Settings → Write tokens**, then add the SDK to your project and set the token:
+    Copy a write token (the credential your app uses to send data to a Logfire project) from **Project settings → Security & access → Write tokens**, then add the SDK to your project and set the token:
 
     ```bash
     cargo add logfire
@@ -167,7 +176,7 @@ Each integration ships as an extra, so install the matching one first: `pip inst
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| Nothing appears in the Live view | Not signed in, or no project or write token set | Run `logfire auth`, then run your app and pick a project when prompted; or set `LOGFIRE_TOKEN` from **Project → Settings → Write tokens** |
+| Nothing appears in the Live view | No project credentials or write token set | Run `uvx logfire-cli auth`, then `uvx logfire-cli init` from your application's directory; or set `LOGFIRE_TOKEN` from **Project settings → Security & access → Write tokens** |
 | The view looks empty | The time range does not include now | Widen the time range in the top right |
 | A short script sends nothing | The program exited before its data was sent | Logfire sends data as your program runs and on exit; in JavaScript, call `await logfire.shutdown()` before exiting |
 
@@ -176,6 +185,7 @@ Each integration ships as an extra, so install the matching one first: `pip inst
 - **New to tracing?** [Core concepts](concepts.md) explains spans and traces and how to read them.
 - **Want the full Python walkthrough?** The [Python onboarding guide](guides/onboarding-checklist/index.md) adds manual tracing, auto-tracing, and metrics, step by step.
 - **Already using a framework?** [Integrations](integrations/index.md) add rich tracing to FastAPI, Django, SQLAlchemy, HTTPX, and many more with one line.
+- **Want your coding agent to query this data?** [Connect it to the Logfire MCP server](how-to-guides/mcp-server.md). MCP (Model Context Protocol) lets an agent use outside tools. The setup command above does not do this for you.
 - **Building with AI?** [AI & LLM Observability](ai-observability.md) shows the requests, tool calls, tokens, and cost behind your model-powered features.
 - **Not sure where to focus?** [Choose your path](get-started/choose-your-path.md) gives a short, ordered route for your role.
 - **Ready to deploy?** Use a [write token](how-to-guides/create-write-tokens.md) in an environment variable instead of the CLI.

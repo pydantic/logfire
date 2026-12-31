@@ -1,3 +1,7 @@
+---
+description: "How Pydantic Logfire billing works: every span, log and metric counts, 10 million are included each month, and Team and Growth pay $2 per million above that."
+---
+
 # Logfire Billing & Usage Guide
 
 ## Exactly how Logfire charges work
@@ -34,6 +38,36 @@ Both limits lift when the monthly included usage resets, or as soon as you upgra
 
 If you want to keep an eye on this before you hit it, **Billing & usage** in your organization settings shows
 your current usage and your reset date, and Logfire emails the organization as usage approaches the included amount.
+
+## How many AI chat messages each plan includes
+
+AI chat is the assistant inside Logfire that answers questions about your traces, dashboards, and alerts. Each
+organization can send a set number of messages per calendar month:
+
+| Plan | AI chat messages per month |
+| --- | --- |
+| Personal | 10 |
+| Team | 100 |
+| Growth | 1,000 |
+| Enterprise | No monthly limit by default |
+
+Everyone in the organization shares the same number, across all of its projects. The limit follows the plan of the
+organization you are chatting in. Self-hosted deployments have no monthly limit.
+
+* **What counts:** each message a person sends, and asking again for an answer you already received.
+* **What does not count:** the steps the assistant takes to answer, your approvals of its actions, and a retry after
+  a reply fails.
+
+The chat shows how many messages are left. When none are left, you cannot send new messages until the first of the next
+month at 00:00 UTC, but you can still read your earlier chats. To get a higher limit sooner, upgrade your plan or contact
+support.
+
+!!! info "Early access"
+
+    AI chat is in Early access. To turn it on, open
+    [**Settings → Early access**](https://logfire.pydantic.dev/settings/early-access) and turn on **AI chat**. Access to
+    these settings requires membership in a Growth or Enterprise organization, or a self-hosted deployment. The choice
+    applies in the browser where you make it.
 
 ## Where to see usage & cost in Logfire
 
@@ -109,9 +143,10 @@ tuning is via [sampling](how-to-guides/sampling.md).
 
 ## Export data via API for longer retention
 
-Unless you are under the [Growth or Enterprise plan](https://pydantic.dev/pricing),
-data older than **30 days** is pruned.
-If you need longer retention we recommend writing to both Logfire and a long-term storage
+Logfire prunes data that is older than your organization's retention period. The default is **30 days**.
+Growth organizations can set up to 90 days, and Enterprise organizations can set a longer period
+(see [pricing](https://pydantic.dev/pricing)).
+If you need longer retention than your plan allows, we recommend writing to both Logfire and a long-term storage
 such as AWS S3. We have a [guide on how to back up data to S3](how-to-guides/otel-collector/s3-backup.md).
 You can also use the Query API which allows you to run SQL queries
 and treat Logfire as an analytical database. You're then free to save this data to a storage
@@ -119,7 +154,7 @@ of your choice (S3, GCS etc.)
 
 See **[Query API docs](how-to-guides/query-api.md)** for Arrow/CSV examples, auth tokens, and tips.
 
-Enterprise plans support native extended retention. Email `sales@logfire.dev` if that's what you need.
+Enterprise plans support retention longer than 90 days. Email `sales@pydantic.dev` if that's what you need.
 
 ---
 

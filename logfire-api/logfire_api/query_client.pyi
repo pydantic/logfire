@@ -4,8 +4,7 @@ from httpx import AsyncClient, Client, Response, Timeout
 from httpx._client import BaseClient
 from pyarrow import Table
 from types import TracebackType
-from typing import Any, Generic, TypeVar, TypedDict
-from typing_extensions import Self
+from typing import Any, Generic, Self, TypeVar, TypedDict
 
 __all__ = ['QueryExecutionError', 'QueryRequestError', 'InfoRequestError', 'UnexpectedResponseError', 'QueryRateLimitedError', 'ReadTokenInfo', 'ColumnDetails', 'RowQueryResults', 'LogfireQueryClient', 'AsyncLogfireQueryClient']
 
@@ -80,7 +79,8 @@ class LogfireQueryClient(_BaseLogfireQueryClient[Client]):
                 be UTC.
             limit: The maximum number of rows to query. This value takes priority over the
                 `LIMIT` clause in the `sql` query.
-            timezone: The timezone to use for the query execution context.
+            timezone: Deprecated, has no effect. Queries always run in UTC. To get local times, use
+                `AT TIME ZONE` in the `sql` query.
             environment: Restrict rows to the provided environment(s). To only query rows where no environment is set,
                 use the empty string (`''`).
 
@@ -106,7 +106,8 @@ class LogfireQueryClient(_BaseLogfireQueryClient[Client]):
                 be UTC.
             limit: The maximum number of rows to query. This value takes priority over the
                 `LIMIT` clause in the `sql` query.
-            timezone: The timezone to use for the query execution context.
+            timezone: Deprecated, has no effect. Queries always run in UTC. To get local times, use
+                `AT TIME ZONE` in the `sql` query.
             environment: Restrict rows to the provided environment(s). To only query rows where no environment is set,
                 use the empty string (`''`).
         """
@@ -125,7 +126,8 @@ class LogfireQueryClient(_BaseLogfireQueryClient[Client]):
                 be UTC.
             limit: The maximum number of rows to query. This value takes priority over the
                 `LIMIT` clause in the `sql` query.
-            timezone: The timezone to use for the query execution context.
+            timezone: Deprecated, has no effect. Queries always run in UTC. To get local times, use
+                `AT TIME ZONE` in the `sql` query.
             environment: Restrict rows to the provided environment(s). To only query rows where no environment is set,
                 use the empty string (`''`).
         """
@@ -150,7 +152,8 @@ class AsyncLogfireQueryClient(_BaseLogfireQueryClient[AsyncClient]):
                 be UTC.
             limit: The maximum number of rows to query. This value takes priority over the
                 `LIMIT` clause in the `sql` query.
-            timezone: The timezone to use for the query execution context.
+            timezone: Deprecated, has no effect. Queries always run in UTC. To get local times, use
+                `AT TIME ZONE` in the `sql` query.
             environment: Restrict rows to the provided environment(s). To only query rows where no environment is set,
                 use the empty string (`''`).
 
@@ -176,7 +179,8 @@ class AsyncLogfireQueryClient(_BaseLogfireQueryClient[AsyncClient]):
                 be UTC.
             limit: The maximum number of rows to query. This value takes priority over the
                 `LIMIT` clause in the `sql` query.
-            timezone: The timezone to use for the query execution context.
+            timezone: Deprecated, has no effect. Queries always run in UTC. To get local times, use
+                `AT TIME ZONE` in the `sql` query.
             environment: Restrict rows to the provided environment(s). To only query rows where no environment is set,
                 use the empty string (`''`).
         """
@@ -195,7 +199,8 @@ class AsyncLogfireQueryClient(_BaseLogfireQueryClient[AsyncClient]):
                 be UTC.
             limit: The maximum number of rows to query. This value takes priority over the
                 `LIMIT` clause in the `sql` query.
-            timezone: The timezone to use for the query execution context.
+            timezone: Deprecated, has no effect. Queries always run in UTC. To get local times, use
+                `AT TIME ZONE` in the `sql` query.
             environment: Restrict rows to the provided environment(s). To only query rows where no environment is set,
                 use the empty string (`''`).
         """

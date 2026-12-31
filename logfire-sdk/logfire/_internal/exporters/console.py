@@ -6,21 +6,15 @@ Inspired by https://opentelemetry-python.readthedocs.io/en/latest/_modules/opent
 from __future__ import annotations
 
 import json
-import os
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from textwrap import indent as indent_text
-from typing import Any, Literal, TextIO, cast
+from typing import Any, Never, TextIO, cast
 
-from opentelemetry._logs import LogRecord
-from opentelemetry.sdk._logs import ReadableLogRecord
-from opentelemetry.sdk._logs.export import LogRecordExporter, LogRecordExportResult
 from opentelemetry.sdk.trace import Event, ReadableSpan
 from opentelemetry.sdk.trace.export import SpanExporter, SpanExportResult
-from rich.console import Console, Group
-from rich.syntax import Syntax
-from rich.text import Text
+
+from logfire._internal.otel_logs import LogRecord, LogRecordExporter, LogRecordExportResult, ReadableLogRecord
 
 from ..constants import (
     ATTRIBUTES_JSON_SCHEMA_KEY,
@@ -36,16 +30,12 @@ from ..constants import (
     LevelName,
 )
 from ..json_formatter import json_args_value_formatter
+from ..maybe_rich import ConsoleColorsValues, ConsoleWriter, TextParts
 from ..utils import truncate_string
 
-ConsoleColorsValues = Literal['auto', 'always', 'never']
 _INFO_LEVEL = LEVEL_NUMBERS['info']
 _WARN_LEVEL = LEVEL_NUMBERS['warn']
 _ERROR_LEVEL = LEVEL_NUMBERS['error']
-
-# A list of (text, style) pairs that can be passed to rich's `Text.assemble`.
-# When logging without colors, just the text is used in a plain `print`.
-TextParts = list[tuple[str, str]]
 
 
 @dataclass
@@ -62,10 +52,13 @@ class Record:
     @classmethod
     def from_span(cls, span: ReadableSpan) -> Record:
         attributes = span.attributes or {}
+        message = attributes.get(ATTRIBUTES_MESSAGE_KEY)
+        if message == '':
+            message = '<empty message>'
         return cls(
             attributes=attributes,
             timestamp=span.start_time or 0,
-            message=attributes.get(ATTRIBUTES_MESSAGE_KEY) or span.name,  # pyright: ignore[reportArgumentType]
+            message=message or span.name,  # pyright: ignore[reportArgumentType]
             events=span.events,
             span_id=span.context and span.context.span_id,
             parent_span_id=span.parent and span.parent.span_id,
@@ -77,7 +70,9 @@ class Record:
     def from_log(cls, log: LogRecord) -> Record:
         attributes = log.attributes or {}
         message: str = attributes.get(ATTRIBUTES_MESSAGE_KEY)  # pyright: ignore[reportAssignmentType]
-        if not message:
+        if message == '':
+            message = '<empty message>'
+        elif not message:
             # TODO: this message could be better, for now we just want to have *something*
             # TODO: this message should be constructed in a wrapper processor so that it's also used in the UI
             parts: list[str] = []
@@ -118,26 +113,7 @@ class SimpleConsoleSpanExporter(SpanExporter):
         min_log_level: LevelName = 'info',
         include_attributes: bool | None = None,
     ) -> None:
-        self._output = output
-        if colors == 'auto':
-            force_terminal = None
-            no_color = None
-        else:
-            force_terminal = colors == 'always'
-            # Rich 15 honors NO_COLOR even with force_terminal=True unless no_color is set explicitly.
-            no_color = colors == 'never'
-        self._console = Console(
-            color_system='standard' if os.environ.get('PYTEST_VERSION') else 'auto',
-            file=self._output,
-            force_terminal=force_terminal,
-            highlight=False,
-            markup=False,
-            no_color=no_color,
-            soft_wrap=True,
-        )
-        if not self._console.is_terminal:
-            # Use plain `print` to `self._output` instead of rich when we don't need colors
-            self._console = None
+        self._writer = ConsoleWriter(output, colors)
 
         self._include_timestamp = include_timestamp
         self._include_tags = include_tags
@@ -163,7 +139,7 @@ class SimpleConsoleSpanExporter(SpanExporter):
 
     def _print_span(self, span: Record, indent: int = 0):
         """Build up a summary of the span, including formatting for rich, then print it."""
-        _msg, parts = self._span_text_parts(span, indent)
+        _msg, parts, indent = self._span_text_parts(span, indent)
 
         # only print for "pending_span" (received at the start of a span) and "log" (spans with no duration)
         if span.kind == 'span' or span.attributes.get(DISABLE_CONSOLE_KEY):
@@ -176,20 +152,15 @@ class SimpleConsoleSpanExporter(SpanExporter):
         if details_parts:
             parts += [('\n', '')] + details_parts
 
-        if self._console:
-            self._console.print(Text.assemble(*parts))
-        else:
-            print(''.join(text for text, _style in parts), file=self._output)
+        self._writer.print_parts(parts)
 
-        # This uses a separate system for color vs no-color because it's not simple text:
-        # in the rich case it uses syntax highlighting and columns for layout.
         self._print_arguments(span, indent_str)
 
         exc_event = next((event for event in span.events or [] if event.name == 'exception'), None)
         self._print_exc_info(exc_event, indent_str)
 
-    def _span_text_parts(self, span: Record, indent: int) -> tuple[str, TextParts]:
-        """Return the formatted message or span name and parts containing basic span information.
+    def _span_text_parts(self, span: Record, indent: int) -> tuple[str, TextParts, int]:
+        """Return the formatted message or span name, parts containing basic span information, and the indent used.
 
         The following information is included:
         * timestamp
@@ -224,7 +195,7 @@ class SimpleConsoleSpanExporter(SpanExporter):
                 tags_str = ','.join(cast('list[str]', tags))
                 parts += [(' ', ''), (f'[{tags_str}]', 'cyan')]
 
-        return msg, parts
+        return msg, parts, indent
 
     def _details_parts(self, span: Record, indent_str: str) -> TextParts:
         """Return parts containing details for the span if `self._verbose` is True.
@@ -261,7 +232,7 @@ class SimpleConsoleSpanExporter(SpanExporter):
         if not self._include_attributes or not span.attributes:
             return
 
-        arguments: dict[str, Any] = {}
+        arguments: dict[str, str] = {}
         json_schema = cast('dict[str, Any]', json.loads(span.attributes.get(ATTRIBUTES_JSON_SCHEMA_KEY, '{}')))  # pyright: ignore[reportArgumentType]
         for key, schema in json_schema.get('properties', {}).items():
             value = span.attributes.get(key)
@@ -276,47 +247,7 @@ class SimpleConsoleSpanExporter(SpanExporter):
         if not arguments:
             return
 
-        if self._console:
-            self._print_arguments_rich(arguments, indent_str)
-        else:
-            self._print_arguments_plain(arguments, indent_str)
-
-    def _print_arguments_rich(self, arguments: dict[str, Any], indent_str: str) -> None:
-        """Print logfire arguments in color using rich, particularly with syntax highlighting."""
-        assert self._console is not None
-
-        syntax = Syntax('', 'python', background_color='default')
-        for k, value_code in arguments.items():
-            # Rich adds a trailing newline when highlighting code without one.
-            # Append our own so cropping removes only that generated newline,
-            # preserving original trailing newlines and expanded tabs.
-            highlighted = syntax.highlight(f'{value_code}\n')
-            highlighted.right_crop(1)
-
-            out = Text()
-            for i, line in enumerate(highlighted.split('\n', allow_blank=True)):
-                if i:
-                    out.append('\n')
-                out.append(indent_str)
-                out.append('│ ', style='blue')
-                if i == 0:
-                    out.append(f'{k}=', style='blue')
-                else:
-                    out.append(' ' * (len(k) + 1))
-                out.append_text(line)
-
-            self._console.print(out)
-
-    def _print_arguments_plain(self, arguments: dict[str, Any], indent_str: str) -> None:
-        """Print logfire arguments without color using the built-in `print` function."""
-        out: list[str] = []
-        for k, value_code in arguments.items():
-            value_lines = value_code.splitlines()
-            out += [f'{indent_str}│ {k}={value_lines[0]}']
-            prefix = f'{indent_str}│ {" " * len(k)} '
-            for line in value_lines[1:]:
-                out += [f'{prefix}{line}']
-        print('\n'.join(out), file=self._output)
+        self._writer.print_arguments(arguments, indent_str)
 
     def _print_exc_info(self, exc_event: Event | None, indent_str: str) -> None:
         """Print exception information if an exception event is present."""
@@ -327,17 +258,7 @@ class SimpleConsoleSpanExporter(SpanExporter):
         exc_msg = cast(str, exc_event.attributes.get('exception.message'))
         exc_tb = cast(str, exc_event.attributes.get('exception.stacktrace'))
 
-        if self._console:
-            barrier = Text(indent_str + '│ ', style='blue', end='')
-            exc_type = Text(f'{exc_type}: ', end='', style='bold red')
-            exc_msg = Text(exc_msg)
-            indented_code = indent_text(exc_tb, indent_str + '│ ')
-            exc_tb = Syntax(indented_code, 'python', background_color='default')
-            self._console.print(Group(barrier, exc_type, exc_msg), exc_tb)
-        else:
-            out = [f'{indent_str}│ {exc_type}: {exc_msg}']
-            out += [indent_text(exc_tb, indent_str + '│ ')]
-            print('\n'.join(out), file=self._output)
+        self._writer.print_exception(exc_type, exc_msg, exc_tb, indent_str)
 
     def force_flush(self, timeout_millis: int = 0) -> bool:  # pragma: no cover
         """Force flush all spans, does nothing for this exporter."""
@@ -425,7 +346,7 @@ class ShowParentsConsoleSpanExporter(SimpleConsoleSpanExporter):
 
         self._print_span(span)
 
-    def _span_text_parts(self, span: Record, indent: int) -> tuple[str, TextParts]:
+    def _span_text_parts(self, span: Record, indent: int) -> tuple[str, TextParts, int]:
         """Parts for any parent spans which aren't in the current stack of displayed spans, then parts for this span."""
         parts: TextParts = []
         block_span_id = span.parent_span_id
@@ -434,7 +355,7 @@ class ShowParentsConsoleSpanExporter(SimpleConsoleSpanExporter):
             parts += self._parent_stack_text_parts(parent_id)
 
             indent = len(self._span_stack)
-            msg, span_parts = super()._span_text_parts(span, indent)
+            msg, span_parts, indent = super()._span_text_parts(span, indent)
             parts += span_parts
 
             if block_span_id is not None:  # pragma: no branch
@@ -443,9 +364,9 @@ class ShowParentsConsoleSpanExporter(SimpleConsoleSpanExporter):
         else:
             # this is a log
             parts += self._parent_stack_text_parts(block_span_id)
-            msg, span_parts = super()._span_text_parts(span, indent=len(self._span_stack))
+            msg, span_parts, indent = super()._span_text_parts(span, indent=len(self._span_stack))
             parts += span_parts
-        return msg, parts
+        return msg, parts, indent
 
     def _parent_stack_text_parts(self, parent_id: int | None) -> TextParts:
         """Parts for "intermediate" parent spans - e.g., spans which are not parents of the currently displayed span.
@@ -513,5 +434,5 @@ class ConsoleLogExporter(LogRecordExporter):
     def force_flush(self, timeout_millis: int = 10_000) -> bool:
         return self.span_exporter.force_flush(timeout_millis)
 
-    def shutdown(self):
+    def shutdown(self, timeout_millis: float = 30_000, **_kwargs: Never) -> None:
         self.span_exporter.shutdown()
