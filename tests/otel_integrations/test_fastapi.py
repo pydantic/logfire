@@ -1847,6 +1847,36 @@ def test_instrumented_sub_app_mounted_in_instrumented_app(exporter: TestExporter
     )
 
 
+def test_request_attributes_mapper_shared_dict(exporter: TestExporter) -> None:
+    shared: dict[str, Any] = {'errors': [], 'values': {'x': 1}}
+
+    def mapper(request: Request | WebSocket, attributes: dict[str, Any]) -> dict[str, Any]:
+        return shared
+
+    app = FastAPI()
+
+    @app.get('/')
+    def index() -> dict[str, Any]:
+        return {}
+
+    with logfire.instrument_fastapi(app, request_attributes_mapper=mapper, extra_spans=True):
+        with TestClient(app) as client:
+            assert client.get('/').status_code == 200
+            assert shared == {'errors': [], 'values': {'x': 1}}
+            exporter.clear()
+            assert client.get('/').status_code == 200
+
+    assert shared == {'errors': [], 'values': {'x': 1}}
+    argument_spans = [
+        span
+        for span in exporter.exported_spans_as_dict(parse_json_attributes=True)
+        if span['name'] == 'FastAPI arguments'
+    ]
+    assert len(argument_spans) == 1
+    assert argument_spans[0]['attributes'].get('values') == {'x': 1}
+    assert argument_spans[0]['attributes'].get('errors') == []
+
+
 def test_fastapi_unhandled_exception(client: TestClient, exporter: TestExporter) -> None:
     with pytest.raises(ValueError):
         client.get('/exception')
