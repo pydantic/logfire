@@ -7259,6 +7259,11 @@ def test_responses_builtin_tool_calls_v1_events(exporter: TestExporter) -> None:
                     'operation': {'type': 'delete_file', 'path': 'old.txt'},
                 },
                 {'type': 'apply_patch_call_output', 'call_id': 'call_ap', 'output': 'deleted'},
+                {
+                    'id': 'sh_no_call_id',
+                    'type': 'shell_call',
+                    'action': {'commands': ['ls']},
+                },
             ],
         )
 
@@ -7300,6 +7305,17 @@ def test_responses_builtin_tool_calls_v1_events(exporter: TestExporter) -> None:
             'id': 'call_ap',
             'content': 'deleted',
             'name': 'apply_patch',
+        },
+        {
+            'event.name': 'gen_ai.assistant.message',
+            'role': 'assistant',
+            'tool_calls': [
+                {
+                    'id': '',
+                    'type': 'function',
+                    'function': {'name': 'shell', 'arguments': '{"commands": ["ls"]}'},
+                }
+            ],
         },
         {
             'event.name': 'gen_ai.assistant.message',
