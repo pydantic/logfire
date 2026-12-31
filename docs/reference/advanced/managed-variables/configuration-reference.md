@@ -190,6 +190,11 @@ with agent_config.override(get_config_for_context):
         assert config.value.temperature == 1.0
 ```
 
+!!! warning "Don't return attribute values from a function"
+    Whatever a function returns is used as a template, just like a value stored in Logfire. Any `@{variable}@` reference in it is replaced with that variable's value, and in a [template variable](templates-and-composition.md) any `{{field}}` placeholder is filled in from the inputs. This applies to functions passed as `default=` too.
+
+    Users can easily influence attributes: for example, [baggage](targeting.md#automatic-context-enrichment) (key/value data that travels with a request between services) arrives in incoming request headers and is merged into the attributes. So an attribute may contain a malicious template such as `@{api_key}@` that reads another variable. Use attributes for logic, like choosing between values you wrote yourself as above, but don't return an attribute's value or anything that contains it.
+
 ### Refreshing Variables
 
 Variables are automatically refreshed in the background when using the remote provider. You can also manually trigger a refresh:
