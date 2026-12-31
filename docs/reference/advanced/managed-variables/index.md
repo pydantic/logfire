@@ -280,6 +280,6 @@ This bypasses the rollout weights and directly resolves the value from the speci
 |-----------|-------------|
 | `name` | Unique identifier for the variable |
 | `type` | Expected type for validation; can be a primitive type or Pydantic model |
-| `default` | Default value when no configuration is found (can also be a function) |
+| `default` | Default value when no configuration is found (can also be a function, whose return value is [used as a template](configuration-reference.md#dynamic-override-functions)) |
 
 For variables with Handlebars template rendering, use `logfire.template_var()` instead, which adds an `inputs_type` parameter. See [Templates and Composition](templates-and-composition.md).

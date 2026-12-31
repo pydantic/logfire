@@ -2971,7 +2971,9 @@ class Logfire:
             default: Default value used when no remote configuration is found.
                 When `type` is not provided, the type is inferred from this value.
                 Can also be a callable with `targeting_key` and `attributes` parameters
-                (requires `type` to be set explicitly).
+                (requires `type` to be set explicitly). Its return value is used as a template,
+                so it mustn't contain user-controlled data such as attribute values:
+                see `logfire.variables.ResolveFunction`.
             description: Optional human-readable description of what the variable controls.
         """
         from logfire.variables import ensure_variables_dependencies
@@ -3097,7 +3099,9 @@ class Logfire:
             default: Default value used when no remote configuration is found.
                 When `type` is not provided, the type is inferred from this value.
                 Can also be a callable with `targeting_key` and `attributes` parameters
-                (requires `type` to be set explicitly).
+                (requires `type` to be set explicitly). Its return value is used as a template,
+                so it mustn't contain user-controlled data such as attribute values:
+                see `logfire.variables.ResolveFunction`.
             inputs_type: The type (typically a Pydantic `BaseModel`) describing the expected
                 template inputs. Used for type-safe `get(inputs)` calls and JSON schema generation.
             description: Optional human-readable description of what the variable controls.

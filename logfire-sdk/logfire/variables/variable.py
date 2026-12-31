@@ -107,7 +107,20 @@ def _copy_default(default: _T) -> _T:
 
 
 class ResolveFunction(Protocol[T_co]):
-    """Protocol for functions that resolve variable values based on context."""
+    """Protocol for functions that resolve variable values based on context.
+
+    !!! warning
+        If the returned value can be serialized to JSON (any string or Pydantic model can), it is
+        used as a template, just like a stored value: `@{variable}@` references in it are replaced
+        with other variables' values, and in a template variable `{{field}}` placeholders are
+        rendered with the inputs. So the returned value mustn't contain anything a user might
+        control, since it may be a malicious template that reads other variables. That includes
+        attribute values and the targeting key, but also data from anywhere else, such as the
+        current request or a database. Attributes need particular care, because users can
+        influence them even when your code doesn't pass them in: for example, baggage from an
+        incoming request's headers is merged into them. Use such data for logic, such as choosing
+        between values you wrote yourself.
+    """
 
     def __call__(self, targeting_key: str | None, attributes: Mapping[str, Any] | None) -> T_co:
         """Resolve the variable value given a targeting key and attributes."""
@@ -303,7 +316,9 @@ class Variable(Generic[T_co]):
 
         Args:
             value: The value to use within this context, or a function that computes
-                the value based on targeting_key and attributes.
+                the value based on targeting_key and attributes. A function's return value
+                is used as a template, so it mustn't contain user-controlled data such as attribute values:
+                see `logfire.variables.ResolveFunction`.
         """
         current = _VARIABLE_OVERRIDES.get() or {}
         token = _VARIABLE_OVERRIDES.set({**current, self.name: value})
