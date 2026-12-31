@@ -7,7 +7,7 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from functools import partial
-from typing import TYPE_CHECKING, Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar, cast
 
 import logfire
 
@@ -18,7 +18,13 @@ if TYPE_CHECKING:
 
 
 def compile_source(
-    tree: ast.AST, filename: str, module_name: str, logfire_instance: Logfire, min_duration: int
+    tree: ast.AST,
+    filename: str,
+    module_name: str,
+    logfire_instance: Logfire,
+    min_duration: int,
+    extract_args: bool = False,
+    record_return: bool = False,
 ) -> Callable[[dict[str, Any]], None]:
     """Compile a modified AST of the module's source code in the module's namespace.
 
@@ -37,14 +43,26 @@ def compile_source(
     Otherwise, it's initially the `partial` above.
     """
     logfire_name = f'logfire_{uuid.uuid4().hex}'
-    context_factories: list[Callable[[], AbstractContextManager[Any]]] = []
-    tree = rewrite_ast(tree, filename, logfire_name, module_name, logfire_instance, context_factories, min_duration)
+    context_factories: list[Callable[..., AbstractContextManager[Any]]] = []
+    tree = rewrite_ast(
+        tree,
+        filename,
+        logfire_name,
+        module_name,
+        logfire_instance,
+        context_factories,
+        min_duration,
+        extract_args=extract_args,
+        record_return=record_return,
+    )
     assert isinstance(tree, ast.Module)  # for type checking
     # dont_inherit=True is necessary to prevent the module from inheriting the __future__ import from this module.
     code = compile(tree, filename, 'exec', dont_inherit=True)
 
     def execute(globs: dict[str, Any]):
         globs[logfire_name] = context_factories
+        if record_return:
+            globs[f'{logfire_name}_record_return'] = _record_return_attribute
         exec(code, globs, globs)
 
     return execute
@@ -56,13 +74,17 @@ def rewrite_ast(
     logfire_name: str,
     module_name: str,
     logfire_instance: Logfire,
-    context_factories: list[Callable[[], AbstractContextManager[Any]]],
+    context_factories: list[Callable[..., AbstractContextManager[Any]]],
     min_duration: int,
+    extract_args: bool = False,
+    record_return: bool = False,
 ) -> ast.AST:
     logfire_args = LogfireArgs(logfire_instance._tags, logfire_instance._sample_rate)  # pyright: ignore[reportPrivateUsage]
     transformer = AutoTraceTransformer(
         logfire_args, logfire_name, filename, module_name, logfire_instance, context_factories, min_duration
     )
+    transformer.extract_args = extract_args
+    transformer.record_return = record_return
     return transformer.visit(tree)
 
 
@@ -71,8 +93,10 @@ class AutoTraceTransformer(BaseTransformer):
     """Trace all encountered functions except those explicitly marked with `@no_auto_trace`."""
 
     logfire_instance: Logfire
-    context_factories: list[Callable[[], AbstractContextManager[Any]]]
+    context_factories: list[Callable[..., AbstractContextManager[Any]]]
     min_duration: int
+    extract_args: bool = False
+    record_return: bool = False
 
     def check_no_auto_trace(self, node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) -> bool:
         """Return true if the node has a `@no_auto_trace` or `@logfire.no_auto_trace` decorator."""
@@ -106,14 +130,27 @@ class AutoTraceTransformer(BaseTransformer):
         if has_yield(node):
             return node
 
-        return super().rewrite_function(node, qualname)
+        transformed = super().rewrite_function(node, qualname)
+        if transformed is node or not self.record_return:
+            return transformed
+
+        assert isinstance(transformed, (ast.FunctionDef, ast.AsyncFunctionDef))
+        with_stmt = transformed.body[-1]
+        assert isinstance(with_stmt, ast.With)
+        span_var = f'{self.logfire_method_name}_span'
+        ret_var = f'{self.logfire_method_name}_ret'
+        failed_var = f'{self.logfire_method_name}_failed'
+        record_fn = f'{self.logfire_method_name}_record_return'
+        with_stmt.items[0].optional_vars = ast.Name(id=span_var, ctx=ast.Store())
+        with_stmt.body = _wrap_return_recording(with_stmt.body, span_var, ret_var, failed_var, record_fn, with_stmt)
+        return ast.fix_missing_locations(transformed)
 
     def logfire_method_call_node(self, node: ast.FunctionDef | ast.AsyncFunctionDef, qualname: str) -> ast.Call:
         # See the exec_source docstring
         index = len(self.context_factories)
+        param_names = _extract_param_names(node.args) if self.extract_args else []
         span_factory = partial(
-            self.logfire_instance._fast_span,  # pyright: ignore[reportPrivateUsage]
-            *self.logfire_method_arg_values(qualname, node.lineno),
+            self._span_factory_method(param_names), *self.logfire_method_arg_values(qualname, node.lineno)
         )
         if self.min_duration > 0:
             config = self.logfire_instance._config  # pyright: ignore[reportPrivateUsage]
@@ -127,6 +164,9 @@ class AutoTraceTransformer(BaseTransformer):
             class MeasureTime:
                 __slots__ = 'start'
 
+                def __init__(_self, *_args: Any) -> None:
+                    pass
+
                 def __enter__(_self):
                     _self.start = timer()
 
@@ -138,8 +178,19 @@ class AutoTraceTransformer(BaseTransformer):
         else:
             self.context_factories.append(span_factory)
 
+        call_args: list[ast.expr] = (
+            [
+                ast.Dict(
+                    keys=[ast.Constant(value=name) for name in param_names],
+                    values=[ast.Name(id=name, ctx=ast.Load()) for name in param_names],
+                )
+            ]
+            if param_names
+            else []
+        )
+
         # This node means:
-        #   context_factories[index]()
+        #   context_factories[index]()  (or context_factories[index]({...}) when extract_args=True)
         # where `context_factories` is a global variable with the name `self.logfire_method_name`
         # pointing to the `self.context_factories` list.
         return ast.Call(
@@ -148,9 +199,14 @@ class AutoTraceTransformer(BaseTransformer):
                 slice=ast.Index(value=ast.Constant(value=index)),  # pyright: ignore[reportDeprecated]
                 ctx=ast.Load(),
             ),
-            args=[],
+            args=call_args,
             keywords=[],
         )
+
+    def _span_factory_method(self, param_names: list[str]) -> Callable[..., Any]:
+        if param_names:
+            return self.logfire_instance._instrument_span_with_args  # pyright: ignore[reportPrivateUsage]
+        return self.logfire_instance._fast_span  # pyright: ignore[reportPrivateUsage]
 
 
 T = TypeVar('T')
@@ -183,3 +239,112 @@ def has_yield(node: ast.AST):
                 return True
             if not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
                 queue.append(child)
+
+
+def _record_return_attribute(span: Any, value: Any) -> None:
+    from ..main import FastLogfireSpan, set_user_attributes_on_raw_span
+
+    if isinstance(span, FastLogfireSpan):
+        set_user_attributes_on_raw_span(span._span, {'return': value})  # pyright: ignore[reportPrivateUsage, reportArgumentType]
+
+
+def _extract_param_names(args: ast.arguments) -> list[str]:
+    names = [arg.arg for arg in (*args.posonlyargs, *args.args)]
+    if args.vararg is not None:
+        names.append(args.vararg.arg)
+    names.extend(arg.arg for arg in args.kwonlyargs)
+    if args.kwarg is not None:
+        names.append(args.kwarg.arg)
+    return names
+
+
+def _make_record_call(record_fn: str, span_var: str, value_expr: ast.expr, loc_node: ast.AST) -> ast.Expr:
+    call = ast.Call(
+        func=ast.Name(id=record_fn, ctx=ast.Load()),
+        args=[ast.Name(id=span_var, ctx=ast.Load()), value_expr],
+        keywords=[],
+    )
+    return ast.copy_location(ast.Expr(value=call), loc_node)
+
+
+def _wrap_return_recording(
+    body: list[ast.stmt],
+    span_var: str,
+    ret_var: str,
+    failed_var: str,
+    record_fn: str,
+    loc_node: ast.AST,
+) -> list[ast.stmt]:
+    rewriter = _ReturnRewriter(ret_var)
+    rewritten_body: list[ast.stmt] = []
+    for stmt in body:
+        res: Any = rewriter.visit(stmt)
+        if isinstance(res, list):
+            rewritten_body.extend(cast('list[ast.stmt]', res))
+        else:
+            rewritten_body.append(res)
+
+    init_ret = ast.copy_location(
+        ast.Assign(targets=[ast.Name(id=ret_var, ctx=ast.Store())], value=ast.Constant(value=None)),
+        loc_node,
+    )
+    init_failed = ast.copy_location(
+        ast.Assign(targets=[ast.Name(id=failed_var, ctx=ast.Store())], value=ast.Constant(value=False)),
+        loc_node,
+    )
+    mark_failed = ast.copy_location(
+        ast.Assign(targets=[ast.Name(id=failed_var, ctx=ast.Store())], value=ast.Constant(value=True)),
+        loc_node,
+    )
+    reraise = ast.copy_location(ast.Raise(exc=None, cause=None), loc_node)
+    handler = ast.copy_location(
+        ast.ExceptHandler(
+            type=None,
+            name=None,
+            body=[mark_failed, reraise],
+        ),
+        loc_node,
+    )
+    record_call = _make_record_call(record_fn, span_var, ast.Name(id=ret_var, ctx=ast.Load()), loc_node)
+    final_check = ast.copy_location(
+        ast.If(
+            test=ast.UnaryOp(op=ast.Not(), operand=ast.Name(id=failed_var, ctx=ast.Load())),
+            body=[record_call],
+            orelse=[],
+        ),
+        loc_node,
+    )
+    try_stmt = ast.copy_location(
+        ast.Try(
+            body=rewritten_body,
+            handlers=[handler],
+            orelse=[],
+            finalbody=[final_check],
+        ),
+        loc_node,
+    )
+    return [init_ret, init_failed, try_stmt]
+
+
+@dataclass
+class _ReturnRewriter(ast.NodeTransformer):
+    ret_var: str
+
+    def generic_visit(self, node: ast.AST) -> ast.AST:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            return node
+        return super().generic_visit(node)
+
+    def visit_Return(self, node: ast.Return) -> list[ast.stmt]:
+        ret_assign = ast.copy_location(
+            ast.Assign(
+                targets=[ast.Name(id=self.ret_var, ctx=ast.Store())],
+                value=node.value if node.value is not None else ast.Constant(value=None),
+            ),
+            node,
+        )
+        new_return = ast.copy_location(
+            ast.Return(value=ast.Name(id=self.ret_var, ctx=ast.Load()) if node.value is not None else None),
+            node,
+        )
+        return [ret_assign, new_return]

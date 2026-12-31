@@ -1060,6 +1060,8 @@ class Logfire:
         *,
         min_duration: float,
         check_imported_modules: Literal['error', 'warn', 'ignore'] = 'error',
+        extract_args: bool = False,
+        record_return: bool = False,
     ) -> None:
         """Install automatic tracing.
 
@@ -1091,8 +1093,19 @@ class Logfire:
             check_imported_modules: If this is `'error'` (the default), then an exception will be raised if any of the
                 modules in `sys.modules` (i.e. modules that have already been imported) match the modules to trace.
                 Set to `'warn'` to issue a warning instead, or `'ignore'` to skip the check.
+            extract_args: Whether to extract arguments passed to traced functions and attach them to the span.
+                Defaults to `False`.
+            record_return: Whether to record the return value of traced functions as a `'return'` span attribute.
+                Defaults to `False`.
         """
-        install_auto_tracing(self, modules, check_imported_modules=check_imported_modules, min_duration=min_duration)
+        install_auto_tracing(
+            self,
+            modules,
+            check_imported_modules=check_imported_modules,
+            min_duration=min_duration,
+            extract_args=extract_args,
+            record_return=record_return,
+        )
 
     def _warn_if_not_initialized_for_instrumentation(self):
         self.config.warn_if_not_initialized('Instrumentation will have no effect')

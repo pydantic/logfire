@@ -5,7 +5,7 @@ from .types import AutoTraceModule as AutoTraceModule
 from collections.abc import Callable, Sequence
 from typing import Literal
 
-def install_auto_tracing(logfire: Logfire, modules: Sequence[str] | Callable[[AutoTraceModule], bool], *, min_duration: float, check_imported_modules: Literal['error', 'warn', 'ignore'] = 'error') -> None:
+def install_auto_tracing(logfire: Logfire, modules: Sequence[str] | Callable[[AutoTraceModule], bool], *, min_duration: float, check_imported_modules: Literal['error', 'warn', 'ignore'] = 'error', extract_args: bool = False, record_return: bool = False) -> None:
     """Install automatic tracing.
 
     See `Logfire.install_auto_tracing` for more information.

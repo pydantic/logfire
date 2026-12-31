@@ -19,6 +19,8 @@ def install_auto_tracing(
     *,
     min_duration: float,
     check_imported_modules: Literal['error', 'warn', 'ignore'] = 'error',
+    extract_args: bool = False,
+    record_return: bool = False,
 ) -> None:
     """Install automatic tracing.
 
@@ -58,7 +60,7 @@ def install_auto_tracing(
 
     min_duration = int(min_duration * ONE_SECOND_IN_NANOSECONDS)
     logfire = logfire.with_settings(custom_scope_suffix='auto_tracing')
-    finder = LogfireFinder(logfire, modules, min_duration)
+    finder = LogfireFinder(logfire, modules, min_duration, extract_args=extract_args, record_return=record_return)
     sys.meta_path.insert(0, finder)
 
 
