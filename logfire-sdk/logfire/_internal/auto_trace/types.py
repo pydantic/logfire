@@ -33,8 +33,7 @@ class AutoTraceModule:
         """
         if isinstance(prefix, str):
             prefix = (prefix,)
-        pattern = '|'.join([get_module_pattern(p) for p in prefix])
-        return bool(re.match(pattern, self.name))
+        return any(re.match(get_module_pattern(p), self.name) for p in prefix if p)
 
 
 def get_module_pattern(module: str):
