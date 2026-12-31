@@ -136,8 +136,8 @@ Before you promote v2, test it. You have two ways, depending on how thorough you
 
 Once v2 tests well, put it live by moving the label. Your prompt is backed by a managed variable named `prompt__support_agent` (the same object you fetch in code), and promotion happens there, not in your code:
 
-1. In Logfire, open **Managed Variables** and open `prompt__support_agent`.
-2. On the **Values** tab, move the `production` label from v1 to v2.
+1. In Logfire, open **Product & Behavior → Feature Flags** and open `prompt__support_agent`.
+2. Click **Manage values** (or **Advanced**) and move the `production` label from v1 to v2.
 3. Save the label change.
 
 Your running application fetches `prompt__support_agent` with `label='production'` and picks up v2 on its next resolution. **No redeploy, no code change, no pull request.** The switch is live in seconds.
@@ -148,7 +148,7 @@ Your running application fetches `prompt__support_agent` with `label='production
 
 Say v2 looks worse in production. Rolling back is the same move in reverse:
 
-1. Open `prompt__support_agent` under **Managed Variables**.
+1. Open `prompt__support_agent` under **Feature Flags** and click **Manage values** (or **Advanced**).
 2. Move the `production` label back to v1.
 3. Save.
 

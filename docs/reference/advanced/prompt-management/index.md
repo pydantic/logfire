@@ -30,7 +30,7 @@ flowchart LR
       SC[Test scenarios]
       R[Test runs]
     end
-    subgraph Variables page
+    subgraph Feature Flags page
       L[Labels + rollout]
     end
     SDK[Your app via SDK]
@@ -45,7 +45,7 @@ flowchart LR
 - You **author** the template and, when needed, supporting test scenarios on the Prompts page.
 - You **save versions** as you iterate: each version freezes the template text at that moment.
 - You **test** with scenarios, datasets, and runs to see how the prompt behaves before promotion.
-- You **promote** a version by pointing a label (for example, `production`) at it on the Managed Variables page for that prompt.
+- You **promote** a version by pointing a label (for example, `production`) at it on the [Feature Flags page](../managed-variables/ui.md) for that prompt.
 - Your **application fetches and renders** the prompt through the Logfire SDK, using labels or rollout targeting to select the served version.
 
 ## When to use prompts vs. the Playground

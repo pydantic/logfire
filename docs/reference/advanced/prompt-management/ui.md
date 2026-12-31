@@ -158,7 +158,9 @@ code as well.
 
 After saving a version, promote it from the backing managed variable:
 
-1. Open the prompt's backing variable in **Managed variables**.
+1. Open **Product & Behavior →
+   [Feature Flags](../managed-variables/ui.md)**, open the prompt's backing
+   variable, and click **Manage values** (or **Advanced**).
 2. Move a label such as `production`, `canary`, or `staging` to the prompt
    version you want to serve.
 3. Configure rollout or targeting rules if you want a partial rollout.

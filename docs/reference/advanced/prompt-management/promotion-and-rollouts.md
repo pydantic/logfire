@@ -7,7 +7,7 @@ description: "How to promote prompt versions, canary changes, and roll back with
 
 Prompt versions are served through the same labels, targeting, and rollout system
 used by managed variables. The Prompts page is where you author and save prompt
-versions. The Managed Variables page is where you decide which version production
+versions. The Feature Flags page is where you decide which version production
 traffic receives.
 
 ## Production workflow
@@ -41,9 +41,9 @@ Suppose `support-agent` has:
 
 To promote v2:
 
-1. Open **Managed variables**.
+1. Open **Product & Behavior → [Feature Flags](../managed-variables/ui.md)**.
 2. Open `prompt__support_agent`.
-3. On the **Values** tab, select the `production` label.
+3. Click **Manage values** (or **Advanced**) and select the `production` label.
 4. Edit from v2 or assign `production` to v2.
 5. Save the label change.
 
