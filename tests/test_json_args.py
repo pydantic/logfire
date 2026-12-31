@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from collections import deque
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -40,6 +41,7 @@ from sqlalchemy.sql.schema import ForeignKey
 from sqlmodel import SQLModel
 
 import logfire
+from logfire._internal.json_encoder import int_to_str, json_key, logfire_json_dumps, to_json_value
 from logfire._internal.json_formatter import json_args_value_formatter
 from logfire._internal.json_schema import create_json_schema
 from logfire.testing import TestExporter
@@ -2172,3 +2174,49 @@ def test_homogeneous_dict_formatting(capsys: pytest.CaptureFixture[str]):
             '│   }',
         ]
     )
+
+
+def test_int_enum_mapping_key_is_numeric():
+    class Code(int, Enum):
+        ONE = 1
+        HUGE = 10**5000
+
+    mapping: dict[Code, str] = {Code.ONE: 'v'}
+    assert str(Code.ONE) != '1'
+    assert json_key(Code.ONE) == '1'
+    assert to_json_value(mapping, set()) == {'1': 'v'}
+    assert logfire_json_dumps(mapping) == json.dumps(mapping, separators=(',', ':')) == '{"1":"v"}'
+
+    huge_hex = '0x' + format(10**5000, 'x')
+    assert json_key(Code.HUGE) == huge_hex
+    assert int_to_str(Code.HUGE) == huge_hex
+    assert to_json_value({Code.HUGE: 'v'}, set()) == {huge_hex: 'v'}
+
+
+@pytest.mark.parametrize('limit', [640, 4300])
+@pytest.mark.parametrize('sign', [1, -1])
+def test_to_json_value_int_digit_limits(limit: int, sign: int):
+    previous = sys.get_int_max_str_digits()
+    try:
+        sys.set_int_max_str_digits(limit)
+        # Check values on both sides of the bit-length threshold and around the decimal digit limit.
+        below_threshold = sign * (2 ** (3 * limit - 1) - 1)
+        at_threshold = sign * (2 ** (3 * limit - 1))
+        max_allowed = sign * (10**limit - 1)
+        too_large = sign * 10**limit
+
+        for value in (0, sign * 123, below_threshold, at_threshold, max_allowed):
+            result = to_json_value(value, set())
+            assert isinstance(result, int)
+            assert result == value
+
+        expected = ('-0x' if sign < 0 else '0x') + format(abs(too_large), 'x')
+        assert to_json_value(too_large, set()) == expected
+        assert int_to_str(too_large) == expected
+        assert to_json_value(True, set()) is True
+        assert to_json_value(False, set()) is False
+
+        sys.set_int_max_str_digits(0)
+        assert to_json_value(too_large, set()) == too_large
+    finally:
+        sys.set_int_max_str_digits(previous)

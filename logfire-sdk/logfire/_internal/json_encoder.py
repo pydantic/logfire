@@ -23,6 +23,11 @@ NUMPY_DIMENSION_MAX_SIZE = 10
 """The maximum size of a dimension of a numpy array."""
 
 
+def _int_to_hex(value: int) -> str:
+    prefix = '-0x' if value < 0 else '0x'
+    return prefix + format(abs(value), 'x')
+
+
 def int_to_str(value: int) -> str:
     """Return the decimal representation of an integer.
 
@@ -31,10 +36,10 @@ def int_to_str(value: int) -> str:
     so that recording a huge integer doesn't drop the span or log.
     """
     try:
-        return str(value)
+        # Use the numeric representation, as json.dumps does, even if a subclass overrides __str__.
+        return int.__repr__(value)
     except ValueError:
-        prefix = '-0x' if value < 0 else '0x'
-        return prefix + format(abs(value), 'x')
+        return _int_to_hex(value)
 
 
 def _bytes_encoder(o: bytes, _seen: set[int]) -> str:
@@ -301,10 +306,14 @@ def to_json_value(o: Any, seen: set[int]) -> JsonValue:
 
         if isinstance(o, int):
             # Keep ordinary integers as JSON numbers; only stringify ones json.dumps cannot write.
-            try:
-                str(o)
-            except ValueError:
-                return int_to_str(o)
+            # A limit of 0 means unlimited. If bit_length() < 3 * max_digits, the integer is smaller
+            # than 2 ** (3 * max_digits) = 8 ** max_digits < 10 ** max_digits, so it fits in the limit.
+            max_digits = sys.get_int_max_str_digits()
+            if max_digits and o.bit_length() >= max_digits * 3:
+                try:
+                    int.__repr__(o)
+                except ValueError:
+                    return _int_to_hex(o)
             return o
 
         if isinstance(o, float):

@@ -3031,6 +3031,26 @@ def test_huge_int_beyond_str_digit_limit(exporter: TestExporter) -> None:
     ]
 
 
+def test_huge_int_beyond_str_digit_limit_in_span(exporter: TestExporter) -> None:
+    huge = 10**5000
+    with pytest.warns(UserWarning, match='outside the range of OTLP integers'):
+        with logfire.span('huge integer', value=huge):
+            pass
+    with pytest.warns(UserWarning, match='outside the range of OTLP integers'):
+        with logfire.span('negative huge integer', value=-huge):
+            pass
+
+    values = {
+        span['name']: span['attributes'].get('value')
+        for span in exporter.exported_spans_as_dict()
+        if span['name'] in ('huge integer', 'negative huge integer')
+    }
+    assert values == {
+        'huge integer': '0x' + format(huge, 'x'),
+        'negative huge integer': '-0x' + format(huge, 'x'),
+    }
+
+
 def test_large_negative_int(exporter: TestExporter) -> None:
     with pytest.warns(UserWarning, match='outside the range of OTLP integers'):
         logfire.info('test {value=}', value=-(2**63) - 1)
