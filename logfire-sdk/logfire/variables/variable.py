@@ -98,7 +98,7 @@ class ResolveFunction(Protocol[T_co]):
         used as a template, just like a stored value: `@{variable}@` references in it are replaced
         with other variables' values, and in a template variable `{{field}}` placeholders are
         rendered with the inputs. Don't return the value of an
-        attribute, or anything containing one. Users can easily influence attributes (for example,
+        attribute, or anything containing one. Users can influence attributes (for example,
         baggage from an incoming request's headers is merged into them), so they may contain
         malicious templates that read other variables. Use attributes for logic, such as choosing
         between values you wrote yourself.
