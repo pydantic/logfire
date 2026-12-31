@@ -23,10 +23,10 @@ This flow is available on every Gateway plan, including Personal. [Per-key and o
 
    </div>
 
-If **Connect** offers no route, ask an organization admin to choose **Add a payment method** to activate built-in providers or **Add your own provider** to [bring your own key](byok-providers.md). If it says **Built-in provider access needs activation**, ask an admin to use **Providers** to activate a built-in provider or add a BYOK provider.
+If **Connect** offers no route, ask an organization admin to choose **Add a payment method** to activate built-in providers or **Add your own provider** to [bring your own key](byok-providers.md). If it says **Built-in provider access needs activation**, ask an admin to use **Providers** to activate a built-in provider or add a BYOK provider. If the admin sees **Upgrade plan** instead, your organization needs a paid plan to use built-in providers. A Personal organization that already set up Gateway billing or received Gateway credit does not need to upgrade. You can add your own provider on every plan. On the Personal plan, it must be a supported vendor at its permitted endpoint. See [Plan availability](index.md#plan-availability).
 
 !!! note "Who pays for model calls?"
-    Built-in calls draw from a Logfire prepaid balance. Activation may ask for a payment method and set up auto-recharge; eligible promotional credit may allow activation without one. Review the amounts and terms in the UI. With your own provider, that provider bills you directly and no Logfire payment method is needed for the route.
+    Built-in calls draw from a Logfire prepaid balance, and [not every plan includes them](index.md#plan-availability). Activation may ask for a payment method and set up auto-recharge; eligible promotional credit may allow activation without one. Review the amounts and terms in the UI. With your own provider, that provider bills you directly and no Logfire payment method is needed for the route.
 
 If you only want to observe calls sent directly to a model provider, [instrument your application](../../../integrations/llms/index.md) instead. The Gateway sits in the request path and forwards each call to the provider.
 
@@ -51,7 +51,7 @@ For a key created in this Connect session, the page shows **Waiting for your fir
 
 ## Troubleshooting
 
-- **No providers available:** ask an organization admin to activate a built-in provider or [add your own](byok-providers.md). A provider assigned to an endpoint must also be active.
+- **No providers available:** ask an organization admin to activate a built-in provider, if [your plan includes them](index.md#plan-availability), or [add your own](byok-providers.md). A provider assigned to an endpoint must also be active.
 - **401 or 403:** check that you used a Gateway API key for the intended project, not your upstream provider key, and that the key has not expired.
 - **Model not listed:** choose a model the selected provider serves, or enter its model identifier where the UI allows it. Model availability and pricing can differ by provider.
 - **No pricing data:** Gateway rejects a request for a model it has no price for. A built-in provider answers `404`: check the model ID, or choose a model with a catalog price. A BYOK provider with **Require pricing data** enabled answers `400`: [set a custom price](model-access.md#set-custom-prices-on-a-byok-provider) for the model, choose a priced model, or change that setting if you accept requests without a known price. This setting is separate from whether the upstream provider charges you. See [Requests for a model with no price](model-access.md#requests-for-a-model-with-no-price).

@@ -39,6 +39,7 @@ You do not need a paid plan to send Gateway requests or set basic spending limit
 |---------|--------------|
 | Connect, endpoint priorities and weights, and key, organization, project, and member spending limits | All Gateway plans, including Personal. |
 | BYOK providers | Up to 3 on Personal, 5 on Team, and 20 on Growth; unlimited on Enterprise and self-hosted Logfire. |
+| Built-in providers | Team, Growth, Enterprise, or self-hosted Logfire. A Personal organization that already set up Gateway billing or received Gateway credit keeps access. |
 | Custom provider base URLs and custom OpenAI- or Anthropic-compatible providers | Team, Growth, Enterprise, or self-hosted Logfire. |
 | Prebuilt and custom-pattern Guardrails | In Beta. The **Observe** action is on all Gateway plans. **Flag response**, **Redact**, and **Block** require Enterprise or self-hosted Logfire. |
 | Model access and custom BYOK prices | All Gateway plans, in Beta. |
@@ -53,14 +54,14 @@ You do not need a paid plan to send Gateway requests or set basic spending limit
 1. Open [**AI Inference → Gateway**](https://logfire.pydantic.dev/-/redirect/default-org/-/gateway) and check the selected organization.
 2. Click **Enable recommended setup**.
 
-The recommended setup enables the gateway, checks built-in providers, turns on telemetry for a project, installs recommended guardrails, and creates your first API key (named **Quick Start**). If built-in providers require a payment method, setup can finish without activating them; add a payment method or [bring your own provider](byok-providers.md) before sending a request. When a route is ready, open **Connect** for a working snippet.
+The recommended setup enables the gateway, checks built-in providers, turns on telemetry for a project, installs recommended guardrails, and creates your first API key (named **Quick Start**). If built-in providers require a paid plan or a payment method, setup can finish without activating them. Upgrade your plan, add a payment method, or [bring your own provider](byok-providers.md) before sending a request. When a route is ready, open **Connect** for a working snippet.
 
 If you prefer to wire things up yourself, **Manual setup** just turns the gateway on and leaves providers, telemetry, and keys to you.
 
 !!! note "Prerequisites"
     - You need to be an **organization admin** to enable the gateway and manage providers, gateway endpoints, and spending. Non-admin members see only the **Connect** and **API keys** pages.
     - The organization needs at least one **project**: API keys and telemetry are scoped to a project.
-    - Built-in providers draw from a prepaid balance. Activation may require a payment method and set up auto-recharge; an eligible promotional credit can provide balance-backed access without a saved payment method. Review the amounts and terms shown during activation. You can instead add your own provider credentials (see [Providers](#providers)). On the Personal plan, your own credentials must be for a supported vendor at its permitted endpoint; custom endpoints require a paid plan.
+    - Built-in providers require a paid plan or self-hosted Logfire, except for some existing Personal organizations (see [Plan availability](#plan-availability)). They draw from a prepaid balance. Activation may require a payment method and set up auto-recharge; an eligible promotional credit can provide balance-backed access without a saved payment method. Review the amounts and terms shown during activation. You can instead add your own provider credentials (see [Providers](#providers)). On the Personal plan, your own credentials must be for a supported vendor at its permitted endpoint; custom endpoints require a paid plan.
 
 Once enabled, the Gateway sidebar has pages for **Connect**, **Endpoints**, **Providers**, **API keys**, **Spending**, and **Settings**. Other pages, including **Guardrails**, **Optimizations**, and **Spending policies**, appear when available to your organization.
 
@@ -151,7 +152,7 @@ Use the **Connect** page as the source of truth for your organization: it substi
 
 A provider is an upstream LLM service the gateway can forward requests to. Each provider has a **slug** which becomes the route segment in your request URL. There are two kinds:
 
-- **Built-in providers** are managed by Logfire: no upstream account or API key needed. Usage draws from your organization's prepaid gateway balance. Activation is separate from enabling Gateway; it may require a payment method, while eligible promotional credit can allow activation without one. Auto-recharge is configurable when a payment method is on file.
+- **Built-in providers** are managed by Logfire: no upstream account or API key needed. They require a paid plan or self-hosted Logfire, except for some existing Personal organizations (see [Plan availability](#plan-availability)). Usage draws from your organization's prepaid gateway balance. Activation is separate from enabling Gateway; it may require a payment method, while eligible promotional credit can allow activation without one. Auto-recharge is configurable when a payment method is on file.
 - **Bring-your-own-key (BYOK) providers** use credentials you supply on the **Providers** page. The current provider picker includes OpenAI, Anthropic, Google AI Studio, Google Vertex AI, Azure Foundry, AWS Bedrock, Groq, Hugging Face, Mistral, Ollama, Doubleword, Modal, TypeSafe AI, and custom OpenAI- or Anthropic-compatible endpoints. Upstream usage is billed directly by your provider.
 
 !!! note "Custom endpoints require a paid plan or self-hosted Logfire"
