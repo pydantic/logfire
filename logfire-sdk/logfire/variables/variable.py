@@ -298,7 +298,8 @@ class Variable(Generic[T_co]):
         Args:
             value: The value to use within this context, or a function that computes
                 the value based on targeting_key and attributes. A function's return value
-                is used as a template, so it mustn't contain attribute values: see `logfire.variables.ResolveFunction`.
+                is used as a template, so it mustn't contain attribute values:
+                see `logfire.variables.ResolveFunction`.
         """
         current = _VARIABLE_OVERRIDES.get() or {}
         token = _VARIABLE_OVERRIDES.set({**current, self.name: value})
