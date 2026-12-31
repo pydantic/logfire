@@ -91,7 +91,17 @@ THREAD_CONTEXTVARS.extend([_VARIABLE_OVERRIDES, _TARGETING_CONTEXT])
 
 
 class ResolveFunction(Protocol[T_co]):
-    """Protocol for functions that resolve variable values based on context."""
+    """Protocol for functions that resolve variable values based on context.
+
+    !!! warning
+        The returned value is used as a template, just like a stored value: `@{variable}@`
+        references in it are replaced with other variables' values, and in a template variable
+        `{{field}}` placeholders are rendered with the inputs. Don't return the value of an
+        attribute, or anything containing one. Users can easily influence attributes (for example,
+        baggage from an incoming request's headers is merged into them), so they may contain
+        malicious templates that read other variables. Use attributes for logic, such as choosing
+        between values you wrote yourself.
+    """
 
     def __call__(self, targeting_key: str | None, attributes: Mapping[str, Any] | None) -> T_co:
         """Resolve the variable value given a targeting key and attributes."""
@@ -287,7 +297,8 @@ class Variable(Generic[T_co]):
 
         Args:
             value: The value to use within this context, or a function that computes
-                the value based on targeting_key and attributes.
+                the value based on targeting_key and attributes. A function's return value
+                is used as a template, so it mustn't contain attribute values: see `logfire.variables.ResolveFunction`.
         """
         current = _VARIABLE_OVERRIDES.get() or {}
         token = _VARIABLE_OVERRIDES.set({**current, self.name: value})
