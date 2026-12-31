@@ -1,3 +1,7 @@
+---
+description: "Create managed variables in the Pydantic Logfire UI, edit values and labels, browse version history, and set targeting rules, without changing any code."
+---
+
 # Managing Variables in the Logfire UI
 
 The Logfire web UI provides a complete interface for managing your variables without any code changes. You can find it under **AI Runtime → Managed variables** in the sidebar of your project. The page includes two tabs:

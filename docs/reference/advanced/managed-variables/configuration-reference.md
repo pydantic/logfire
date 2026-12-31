@@ -1,3 +1,7 @@
+---
+description: "Look up every field of a Pydantic Logfire managed variable configuration: versions, labels, rollouts, targeting conditions, overrides, and aliases."
+---
+
 # Configuration Reference
 
 ## Versions, Labels, and Rollouts
