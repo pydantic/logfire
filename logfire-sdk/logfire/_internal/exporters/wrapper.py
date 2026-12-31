@@ -46,6 +46,10 @@ class WrapperMetricExporter(MetricExporter):
         preferred_temporality: dict[type, AggregationTemporality] | None = None,
         preferred_aggregation: dict[type, Aggregation] | None = None,
     ) -> None:
+        if preferred_temporality is None:
+            preferred_temporality = getattr(exporter, '_preferred_temporality', None)
+        if preferred_aggregation is None:
+            preferred_aggregation = getattr(exporter, '_preferred_aggregation', None)
         super().__init__(preferred_temporality=preferred_temporality, preferred_aggregation=preferred_aggregation)
         self.wrapped_exporter = exporter
 
