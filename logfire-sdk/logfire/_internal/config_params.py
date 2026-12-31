@@ -10,7 +10,7 @@ from pathlib import Path
 from types import UnionType
 from typing import Any, Literal, TypeVar, get_args, get_origin
 
-from opentelemetry.sdk.environment_variables import OTEL_SERVICE_NAME
+from opentelemetry.sdk.environment_variables import OTEL_SERVICE_NAME, OTEL_TRACES_SAMPLER_ARG
 
 from logfire.exceptions import LogfireConfigError
 
@@ -103,7 +103,7 @@ PYDANTIC_PLUGIN_INCLUDE = ConfigParam(env_vars=['LOGFIRE_PYDANTIC_PLUGIN_INCLUDE
 """Set of items that should be included in Logfire Pydantic plugin instrumentation."""
 PYDANTIC_PLUGIN_EXCLUDE = ConfigParam(env_vars=['LOGFIRE_PYDANTIC_PLUGIN_EXCLUDE'], allow_file_config=True, default=set(), tp=set[str])
 """Set of items that should be excluded from Logfire Pydantic plugin instrumentation."""
-TRACE_SAMPLE_RATE = ConfigParam(env_vars=['LOGFIRE_TRACE_SAMPLE_RATE', 'OTEL_TRACES_SAMPLER_ARG'], allow_file_config=True, default=1.0, tp=float)
+TRACE_SAMPLE_RATE = ConfigParam(env_vars=['LOGFIRE_TRACE_SAMPLE_RATE', OTEL_TRACES_SAMPLER_ARG], allow_file_config=True, default=1.0, tp=float)
 """Head sampling rate for traces."""
 INSPECT_ARGUMENTS = ConfigParam(env_vars=['LOGFIRE_INSPECT_ARGUMENTS'], allow_file_config=True, default=True, tp=bool)
 """Whether to enable the f-string magic feature. On by default."""
@@ -207,6 +207,18 @@ class ParamManager:
             value = os.getenv(env_var)
             # `None` (unset) and `''` (empty string) are generally considered the same
             if value:
+                if env_var == OTEL_TRACES_SAMPLER_ARG:
+                    # Other OpenTelemetry samplers take a non-numeric argument, e.g. `jaeger_remote`.
+                    # The OpenTelemetry spec says to ignore an argument that can't be used,
+                    # and the OpenTelemetry SDK falls back to 1.0 for one outside [0.0, 1.0].
+                    try:
+                        rate = self._cast(value, name, param.tp)
+                    except LogfireConfigError:
+                        rate = None
+                    if isinstance(rate, float) and 0.0 <= rate <= 1.0:
+                        return rate
+                    warnings.warn(f'Ignoring {env_var}={value!r}, which is not a trace sample rate.', stacklevel=2)
+                    continue
                 return self._cast(value, name, param.tp)
 
         if param.allow_file_config:
