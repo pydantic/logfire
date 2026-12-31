@@ -7,6 +7,7 @@ import sys
 import types
 from _string import formatter_field_name_split  # pyright: ignore[reportMissingImports, reportUnknownVariableType]
 from collections.abc import Collection, Iterator
+from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 from string import Formatter
@@ -177,6 +178,17 @@ class ChunksFormatter(Formatter):
                 special_chunks.append({'t': 'value', 'source': source, 'value': value, 'formatted': formatted})
 
         return self._convert_special_string_chunks(special_chunks, scrubber)
+
+    def format_field(self, value: Any, format_spec: str) -> str:
+        if format_spec.endswith(('f', 'F', '%')) and isinstance(value, Decimal):
+            # Limit exponent-driven padding like the four-digit width limit below.
+            # Explicit precision bounds fractional padding, but not the integer part.
+            exponent = value.adjusted()
+            if (exponent >= 9999 and not value.is_zero()) or (
+                exponent <= -9999 and not re.search(r'\.\d+[fF%]$', format_spec)
+            ):
+                return str(value)
+        return format(value, format_spec)
 
     def _vformat_chunks(
         self,
