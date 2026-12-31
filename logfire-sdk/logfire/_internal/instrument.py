@@ -49,6 +49,48 @@ GENERATOR_WARNING_MESSAGE = (
 )
 
 
+def _call_kind(func: Any) -> str:
+    """Return 'generator', 'async_generator', 'coroutine' or 'sync' for what calling `func` gives.
+
+    For a callable object this looks at the `__call__` defined on its type, since the object itself
+    isn't a coroutine or generator function even when calling it returns one.
+    """
+    target: Any = func
+    if not (
+        inspect.isfunction(func)
+        or inspect.ismethod(func)
+        or inspect.isbuiltin(func)
+        or inspect.isclass(func)
+        or inspect.iscoroutinefunction(func)
+        or inspect.isgeneratorfunction(func)
+        or inspect.isasyncgenfunction(func)
+    ):
+        # `inspect.isroutine` isn't used above because it's also true for any object whose class defines `__get__`.
+        while isinstance(target, functools.partial):
+            target = target.func
+        if not (
+            inspect.isfunction(target)
+            or inspect.ismethod(target)
+            or inspect.isbuiltin(target)
+            or inspect.isclass(target)
+            or inspect.iscoroutinefunction(target)
+            or inspect.isgeneratorfunction(target)
+            or inspect.isasyncgenfunction(target)
+        ):
+            # Look up `__call__` on the type, since that's what calling the object uses.
+            target_type: Any = cast(Any, type(target))
+            target = inspect.getattr_static(target_type, '__call__', target)
+            if isinstance(target, (staticmethod, classmethod)):
+                target = cast(Any, target).__func__
+    if inspect.isgeneratorfunction(target):
+        return 'generator'
+    if inspect.isasyncgenfunction(target):
+        return 'async_generator'
+    if inspect.iscoroutinefunction(target):
+        return 'coroutine'
+    return 'sync'
+
+
 def instrument(
     logfire: Logfire,
     tags: Sequence[str],
@@ -72,20 +114,22 @@ def instrument(
         attributes = get_attributes(func, msg_template, tags)
         open_span = get_open_span(logfire, attributes, span_name, extract_args, func, new_trace, level=level)
 
-        if inspect.isgeneratorfunction(func):
+        kind = _call_kind(func)
+
+        if kind == 'generator':
             if not allow_generator:
                 warnings.warn(GENERATOR_WARNING_MESSAGE, stacklevel=2)
 
             def wrapper(*func_args: P.args, **func_kwargs: P.kwargs):  # pyright: ignore[reportUnknownParameterType, reportRedeclaration]
                 with open_span(*func_args, **func_kwargs):
                     return (yield from cast(Generator[Any, Any, Any], func(*func_args, **func_kwargs)))
-        elif inspect.isasyncgenfunction(func):
+        elif kind == 'async_generator':
             if not allow_generator:
                 warnings.warn(GENERATOR_WARNING_MESSAGE, stacklevel=2)
 
             async def wrapper(*func_args: P.args, **func_kwargs: P.kwargs) -> AsyncGenerator[Any, Any]:  # pyright: ignore[reportRedeclaration]
                 with open_span(*func_args, **func_kwargs):
-                    generator = func(*func_args, **func_kwargs)
+                    generator = cast(AsyncGenerator[Any, Any], func(*func_args, **func_kwargs))
                     try:
                         value = await generator.__anext__()
                         while True:
@@ -99,11 +143,11 @@ def instrument(
                     except StopAsyncIteration:
                         pass
 
-        elif inspect.iscoroutinefunction(func):
+        elif kind == 'coroutine':
 
             async def wrapper(*func_args: P.args, **func_kwargs: P.kwargs) -> R:  # pyright: ignore[reportRedeclaration]
                 with open_span(*func_args, **func_kwargs) as span:
-                    result = await func(*func_args, **func_kwargs)
+                    result: R = await cast(Any, func(*func_args, **func_kwargs))
                     if record_return:
                         # open_span returns a FastLogfireSpan, so we can't use span.set_attribute for complex types.
                         # This isn't great because it has to parse the JSON schema.
