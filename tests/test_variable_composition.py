@@ -1454,6 +1454,22 @@ class TestRawDefaultIsCopied:
         with pytest.warns(RuntimeWarning, match='code default composition failed; returning the raw default'):
             assert var.get().value == {'tags': ['@{#if x}@']}
 
+    def test_uncopyable_unparseable_default_keeps_fallback_reason(self, config_kwargs: dict[str, Any]):
+        config_kwargs['variables'] = LocalVariablesOptions(config=VariablesConfig(variables={}))
+        lf = logfire.configure(**config_kwargs)
+
+        class UncopyableStr(str):
+            def __deepcopy__(self, memo: Any) -> Any:
+                raise TypeError('cannot copy')
+
+        default = UncopyableStr('@{#if x}@')
+        var = lf.var(name='bad', default=default, type=str)
+        with pytest.warns(RuntimeWarning, match='code default composition failed; returning the raw default'):
+            result = var.get()
+        assert result.value is default
+        assert result.reason == 'other_error'
+        assert isinstance(result.exception, HandlebarsError)
+
     def test_default_is_copied_when_resolution_raises(
         self, config_kwargs: dict[str, Any], monkeypatch: pytest.MonkeyPatch
     ):

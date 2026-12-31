@@ -61,6 +61,7 @@ class TemplateInputsMismatchError(Exception):
 
 T_co = TypeVar('T_co', covariant=True)
 InputsT = TypeVar('InputsT')
+_T = TypeVar('_T')
 
 
 _VARIABLE_OVERRIDES: ContextVar[dict[str, Any] | None] = ContextVar('_VARIABLE_OVERRIDES', default=None)
@@ -89,6 +90,20 @@ _TARGETING_CONTEXT: ContextVar[_TargetingContextData | None] = ContextVar('_TARG
 
 # Thread pool tasks see the overrides and targeting context of the code that submitted them.
 THREAD_CONTEXTVARS.extend([_VARIABLE_OVERRIDES, _TARGETING_CONTEXT])
+
+
+def _copy_default(default: _T) -> _T:
+    """Return a deep copy of a code default, or the default itself if it can't be copied.
+
+    Failure paths return the raw code default instead of a deserialized value. Copying it means a
+    caller mutating the result can't change the default for later calls. A default may not support
+    copying (e.g. a client, a lock, or a type whose `__deepcopy__` raises), and a copy failure must
+    not replace the error that led to the fallback, so it's returned as is in that case.
+    """
+    try:
+        return copy.deepcopy(default)
+    except Exception:
+        return default
 
 
 class ResolveFunction(Protocol[T_co]):
@@ -428,13 +443,7 @@ class Variable(Generic[T_co]):
                     f'returning None: {default_exc}'
                 )
             else:
-                try:
-                    # Copy so that a caller mutating the result can't change the default for later calls.
-                    default = copy.deepcopy(default)
-                except Exception:
-                    # This default may not be JSON-serializable (e.g. a client or lock), and might not
-                    # support copying. Return it as is rather than fail.
-                    pass
+                default = _copy_default(default)
             return ResolvedVariable(name=self.name, value=default, exception=e, reason='other_error')
 
     def _resolve_context_override(
@@ -744,10 +753,7 @@ class Variable(Generic[T_co]):
             self._warn_fallback(final_stage, final_exc, code_default=True)
         return ResolvedVariable(
             name=self.name,
-            # Copy so that a caller mutating the result can't change the default for later calls,
-            # matching the fresh object every other path deserializes. The default serialized to
-            # JSON, so it's plain data that `deepcopy` handles.
-            value=copy.deepcopy(self._get_default_cached(targeting_key, attributes)),
+            value=_copy_default(self._get_default_cached(targeting_key, attributes)),
             exception=final_exc,
             reason=self._fallback_reason(final_stage),
             label=label,
