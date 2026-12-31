@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from string.templatelib import Template, convert
 
-from logfire._internal.formatter import LiteralChunk, ValueChunk, warn_formatting
+from logfire._internal.formatter import LiteralChunk, ValueChunk, chunks_formatter, warn_formatting
 
 
 def template_chunks(format_string: Template) -> list[LiteralChunk | ValueChunk]:
@@ -21,7 +21,7 @@ def template_chunks(format_string: Template) -> list[LiteralChunk | ValueChunk]:
             warn_formatting(f'Error converting field {{{field_name}}}: {exc}')
         else:
             try:
-                formatted = format(converted, interpolation.format_spec)
+                formatted = chunks_formatter.format_field(converted, interpolation.format_spec)
             except Exception as exc:
                 warn_formatting(f'Error formatting field {{{field_name}}}: {exc}')
         result.append({'t': 'value', 'source': field_name, 'value': interpolation.value, 'formatted': formatted})

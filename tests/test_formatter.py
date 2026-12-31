@@ -168,6 +168,15 @@ def test_template_string_conversion_error():
 
 
 @pytest.mark.skipif(sys.version_info < (3, 14), reason='template strings require Python 3.14')
+def test_template_string_large_decimal():
+    from string.templatelib import Interpolation, Template
+
+    value = Decimal('1e100000')
+    template = Template(Interpolation(value, 'value', format_spec='f'))
+    assert logfire_format(template, {}, NOOP_SCRUBBER) == str(value)
+
+
+@pytest.mark.skipif(sys.version_info < (3, 14), reason='template strings require Python 3.14')
 def test_template_string_formatting_error():
     from string.templatelib import Interpolation, Template
 
