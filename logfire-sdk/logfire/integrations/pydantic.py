@@ -13,7 +13,7 @@ from functools import lru_cache
 from typing import TYPE_CHECKING, Any, Literal, TypedDict, TypeVar
 
 import pydantic
-from pydantic_core import ArgsKwargs
+from pydantic_core import ArgsKwargs, SchemaValidator
 from typing_extensions import ParamSpec
 
 import logfire
@@ -79,6 +79,7 @@ class _ValidateWrapper:
         'schema_name',
         '_record',
         '_logfire',
+        '_call_parts',
     )
 
     def __init__(
@@ -96,6 +97,7 @@ class _ValidateWrapper:
         # that are currently exposed by the plugin to potentially configure the validation handlers.
         self.schema_name = get_schema_name(schema)
         self._record = record
+        self._call_parts = _extract_call_parts(schema, _config, validation_method)
 
         self._logfire = logfire.DEFAULT_LOGFIRE_INSTANCE.with_settings(custom_scope_suffix='pydantic')
         # trace_sample_rate = _plugin_settings.get('logfire', {}).get('trace_sample_rate')
@@ -110,84 +112,94 @@ class _ValidateWrapper:
 
     def __call__(self, validator: Any) -> Any:
         """Decorator which wraps a schema validator method with instrumentation."""
+        call_parts = self._call_parts
+
+        @functools.wraps(validator)
+        def wrapped_validator(input_data: Any, *args: Any, **kwargs: Any) -> Any:
+            if not GLOBAL_CONFIG._initialized:  # pyright: ignore[reportPrivateUsage]
+                # These wrappers should be created when the model is defined if the plugin is activated
+                # by env vars even if logfire.configure() hasn't been called yet,
+                # but we don't want to actually record anything until logfire.configure() has been called.
+                # For example it would be annoying if the user didn't want to send data to logfire
+                # but validation ran into an error about not being authenticated.
+                return validator(input_data, *args, **kwargs)
+
+            if call_parts is None:
+                return self._validate_and_record(validator, input_data, *args, record_result=True, **kwargs)
+
+            args_validator, target_func, return_validator = call_parts
+            validated_args, validated_kwargs = self._validate_and_record(
+                args_validator, input_data, *args, record_result=False, **kwargs
+            )
+            func_result = target_func(*validated_args, **validated_kwargs)
+            if return_validator is not None:
+                return self._validate_and_record(
+                    return_validator, func_result, *args, record_input=False, record_result=True, **kwargs
+                )
+            return func_result
+
+        return wrapped_validator
+
+    def _validate_and_record(
+        self,
+        validate_fn: Callable[..., Any],
+        input_data: Any,
+        *args: Any,
+        record_input: bool = True,
+        record_result: bool,
+        **kwargs: Any,
+    ) -> Any:
         from pydantic import ValidationError
 
-        # This branching is a bit over-optimised, it can be relaxed as more conditions are added.
+        logged_input = input_data if record_input else None
         if self._record == 'all':
-
-            @functools.wraps(validator)
-            def wrapped_validator(input_data: Any, *args: Any, **kwargs: Any) -> Any:
-                if not GLOBAL_CONFIG._initialized:  # pyright: ignore[reportPrivateUsage]
-                    # These wrappers should be created when the model is defined if the plugin is activated
-                    # by env vars even if logfire.configure() hasn't been called yet,
-                    # but we don't want to actually record anything until logfire.configure() has been called.
-                    # For example it would be annoying if the user didn't want to send data to logfire
-                    # but validation ran into an error about not being authenticated.
-                    return validator(input_data, *args, **kwargs)
-
-                # If we get a validation error, we want to let it bubble through.
-                # If we used `with span:` this would set the log level to 'error' and export it,
-                # but we want the log level to be 'warn', so we end the span manually.
-                span = self._on_enter(input_data)
-                try:
-                    result = validator(input_data, *args, **kwargs)
-                except ValidationError as error:
-                    self._on_error_span(span, error)
-                    self._count_validation(success=False)
-                    raise
-                except Exception as exception:
-                    self._on_exception_span(span, exception)
-                    self._count_validation(success=False)
-                    raise
-                else:
-                    self._on_success(span, result)
-                    self._count_validation(success=True)
-                    return result
+            # If we get a validation error, we want to let it bubble through.
+            # If we used `with span:` this would set the log level to 'error' and export it,
+            # but we want the log level to be 'warn', so we end the span manually.
+            span = self._on_enter(logged_input)
+            try:
+                result = validate_fn(input_data, *args, **kwargs)
+            except ValidationError as error:
+                self._on_error_span(span, error)
+                self._count_validation(success=False)
+                raise
+            except Exception as exception:
+                self._on_exception_span(span, exception)
+                self._count_validation(success=False)
+                raise
+            else:
+                self._on_success(span, result if record_result else None)
+                self._count_validation(success=True)
+                return result
 
         elif self._record == 'failure':
             # Don't open a span at the beginning, only log errors/exceptions.
-
-            @functools.wraps(validator)
-            def wrapped_validator(input_data: Any, *args: Any, **kwargs: Any) -> Any:
-                if not GLOBAL_CONFIG._initialized:  # pyright: ignore[reportPrivateUsage]
-                    # Only start recording after logfire has been configured.
-                    return validator(input_data, *args, **kwargs)
-
-                try:
-                    result = validator(input_data, *args, **kwargs)
-                except ValidationError as error:
-                    self._count_validation(success=False)
-                    # Technically a validator could mutate input_data and this would log the mutated version.
-                    # We accept this edge case because copying the data beforehand would significantly
-                    # slow down validation, and would especially be wasteful in the happy path.
-                    self._on_error_log(error, input_data)
-                    raise
-                except Exception as exception:
-                    self._count_validation(success=False)
-                    self._on_exception_log(exception, input_data)
-                    raise
-                else:
-                    self._count_validation(success=True)
-                    return result
+            try:
+                result = validate_fn(input_data, *args, **kwargs)
+            except ValidationError as error:
+                self._count_validation(success=False)
+                # Technically a validator could mutate input_data and this would log the mutated version.
+                # We accept this edge case because copying the data beforehand would significantly
+                # slow down validation, and would especially be wasteful in the happy path.
+                self._on_error_log(error, logged_input)
+                raise
+            except Exception as exception:
+                self._count_validation(success=False)
+                self._on_exception_log(exception, logged_input)
+                raise
+            else:
+                self._count_validation(success=True)
+                return result
         else:
             assert self._record == 'metrics'
-
-            @functools.wraps(validator)
-            def wrapped_validator(input_data: Any, *args: Any, **kwargs: Any) -> Any:
-                if not GLOBAL_CONFIG._initialized:  # pyright: ignore[reportPrivateUsage]
-                    # Only start recording after logfire has been configured.
-                    return validator(input_data, *args, **kwargs)
-
-                try:
-                    result = validator(input_data, *args, **kwargs)
-                except Exception:
-                    self._count_validation(success=False)
-                    raise
-                else:
-                    self._count_validation(success=True)
-                    return result
-
-        return wrapped_validator
+            try:
+                result = validate_fn(input_data, *args, **kwargs)
+            except Exception:
+                self._count_validation(success=False)
+                raise
+            else:
+                self._count_validation(success=True)
+                return result
 
     def _on_enter(self, input_data: Any):
         return self._logfire.span(
@@ -260,6 +272,42 @@ class _ValidateWrapper:
         validation_counter.add(
             1, {'success': success, 'schema_name': self.schema_name, 'validation_method': self.validation_method}
         )
+
+
+def _extract_call_parts(
+    schema: CoreSchema,
+    config: CoreConfig | None,
+    validation_method: Literal['validate_python', 'validate_json', 'validate_strings'],
+) -> (
+    tuple[Callable[..., tuple[tuple[Any, ...], dict[str, Any]]], Callable[..., Any], Callable[[Any], Any] | None] | None
+):
+    """Split a `call` schema into argument validation, target function call, and optional return validation."""
+    call_schema: Any = schema
+    definitions = None
+    if call_schema['type'] == 'definitions':
+        definitions = call_schema['definitions']
+        inner = call_schema['schema']
+        if inner['type'] == 'definition-ref':
+            schema_ref = inner['schema_ref']
+            [call_schema] = [d for d in definitions if d.get('ref') == schema_ref]
+        else:
+            call_schema = inner
+
+    if call_schema['type'] != 'call':
+        return None
+
+    args_schema: CoreSchema = call_schema['arguments_schema']
+    return_schema: CoreSchema | None = call_schema.get('return_schema')
+    if definitions is not None:
+        args_schema = {'type': 'definitions', 'schema': args_schema, 'definitions': definitions}
+        if return_schema is not None:
+            return_schema = {'type': 'definitions', 'schema': return_schema, 'definitions': definitions}
+
+    args_validator = getattr(SchemaValidator(args_schema, config=config), validation_method)
+    return_validator = (
+        SchemaValidator(return_schema, config=config).validate_python if return_schema is not None else None
+    )
+    return args_validator, call_schema['function'], return_validator
 
 
 def _serialize_input_data(input_data: Any) -> Any:

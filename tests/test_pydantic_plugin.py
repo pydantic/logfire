@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import importlib.metadata
 import os
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any, cast
 from unittest.mock import patch
 
 import cloudpickle
@@ -21,6 +21,7 @@ from pydantic import (
     ValidationError,
     __version__ as pydantic_version,
     field_validator,
+    validate_call,
 )
 from pydantic.dataclasses import dataclass as pydantic_dataclass
 from pydantic_core import core_schema
@@ -1358,3 +1359,251 @@ def test_sqlmodel_pydantic_plugin(exporter: TestExporter) -> None:
             }
         ]
     )
+
+
+def test_validate_call_function_exception_not_recorded_as_validation_error(
+    exporter: TestExporter, metrics_reader: InMemoryMetricReader
+) -> None:
+    logfire.instrument_pydantic(record='failure')
+
+    @validate_call
+    def my_test_function(value: int) -> None:
+        raise RuntimeError('boom inside function')
+
+    with pytest.raises(RuntimeError, match='boom inside function'):
+        my_test_function(1)
+
+    assert exporter.exported_spans_as_dict(_include_pending_spans=True) == []
+    assert get_collected_metrics(metrics_reader) == snapshot(
+        [
+            {
+                'name': 'pydantic.validations',
+                'description': '',
+                'unit': '',
+                'data': {
+                    'data_points': [
+                        {
+                            'attributes': {
+                                'validation_method': 'validate_python',
+                                'schema_name': 'call',
+                                'success': True,
+                            },
+                            'start_time_unix_nano': IsInt(gt=0),
+                            'time_unix_nano': IsInt(gt=0),
+                            'value': 1,
+                            'exemplars': [],
+                        }
+                    ],
+                    'aggregation_temporality': AggregationTemporality.DELTA,
+                    'is_monotonic': True,
+                },
+            }
+        ]
+    )
+
+
+def test_validate_call_record_all_function_exception_and_argument_errors(
+    exporter: TestExporter, metrics_reader: InMemoryMetricReader
+) -> None:
+    def failing_validator(v: int) -> int:
+        if v < 0:
+            raise RuntimeError('boom inside argument validator')
+        return v
+
+    @validate_call(config=ConfigDict(plugin_settings={'logfire': {'record': 'all'}}))
+    def compute(value: Annotated[int, AfterValidator(failing_validator)]) -> int:
+        if value == 0:
+            raise RuntimeError('boom inside body')
+        return value * 2
+
+    # 1. Valid arguments, body returns normally
+    assert compute(3) == 6
+    # 2. Valid arguments, body raises RuntimeError -> validation still succeeded
+    with pytest.raises(RuntimeError, match='boom inside body'):
+        compute(0)
+    # 3. Argument validator raises RuntimeError -> still recorded as validation exception
+    with pytest.raises(RuntimeError, match='boom inside argument validator'):
+        compute(-1)
+    # 4. Invalid argument type -> still recorded as validation failure
+    with pytest.raises(ValidationError):
+        compute('bad')  # type: ignore
+
+    spans = exporter.exported_spans_as_dict()
+    assert [(s['attributes']['logfire.msg'], s['attributes']['success']) for s in spans] == [
+        ('Pydantic call validate_python succeeded', True),
+        ('Pydantic call validate_python succeeded', True),
+        ('Pydantic call validate_python raised RuntimeError', False),
+        ('Pydantic call validate_python failed', False),
+    ]
+    # Ensure normalized argument values/defaults are not leaked onto the span as `result`.
+    assert spans[0]['attributes']['result'] == 'null'
+    data_points = get_collected_metrics(metrics_reader)[0]['data']['data_points']
+    counts = {dp['attributes']['success']: dp['value'] for dp in data_points}
+    assert counts == {True: 2, False: 2}
+
+
+def test_validate_call_definitions_schema_function_exception(exporter: TestExporter) -> None:
+    class Node(BaseModel):
+        value: int
+        next: Node | None = None
+
+    @validate_call(config=ConfigDict(plugin_settings={'logfire': {'record': 'failure'}}))
+    def process(node: Node) -> None:
+        raise ValueError(f'bad value {node.value}')
+
+    with pytest.raises(ValueError, match='bad value 1'):
+        process(Node(value=1))
+
+    def mirror(val: int) -> Any:
+        if val < 0:
+            raise RuntimeError('negative node')
+        return str(val)
+
+    from pydantic.plugin._schema_validator import create_schema_validator
+
+    ref_call_schema = core_schema.definitions_schema(
+        core_schema.definition_reference_schema('call-fn'),
+        [
+            core_schema.call_schema(
+                core_schema.arguments_schema([core_schema.arguments_parameter('val', core_schema.int_schema())]),
+                mirror,
+                return_schema=core_schema.int_schema(),
+                ref='call-fn',
+            ),
+        ],
+    )
+    schema_validator = create_schema_validator(
+        ref_call_schema,
+        mirror,
+        __name__,
+        'mirror',
+        'TypeAdapter',
+        plugin_settings={'logfire': {'record': 'failure'}},
+    )
+    assert schema_validator.validate_python(('3',)) == 3
+    with pytest.raises(RuntimeError, match='negative node'):
+        schema_validator.validate_python((-1,))
+
+    assert exporter.exported_spans_as_dict(_include_pending_spans=True) == []
+
+
+def test_validate_call_metrics_only_function_exception(metrics_reader: InMemoryMetricReader) -> None:
+    @validate_call(config=ConfigDict(plugin_settings={'logfire': {'record': 'metrics'}}))
+    def fail_later(x: int) -> None:
+        raise RuntimeError('after validation')
+
+    with pytest.raises(RuntimeError, match='after validation'):
+        fail_later(1)
+
+    with pytest.raises(ValidationError):
+        fail_later('nope')  # type: ignore
+
+    data_points = get_collected_metrics(metrics_reader)[0]['data']['data_points']
+    counts = {dp['attributes']['success']: dp['value'] for dp in data_points}
+    assert counts == {True: 1, False: 1}
+
+
+def test_validate_call_coercion_and_return_schema(exporter: TestExporter, metrics_reader: InMemoryMetricReader) -> None:
+    def boom_on_negative(value: int) -> Any:
+        if value < 0:
+            raise RuntimeError('negative return')
+        if value == 99:
+            return 'not-an-int'
+        return str(value + 1)
+
+    call_schema = core_schema.call_schema(
+        core_schema.arguments_schema([core_schema.arguments_parameter('value', core_schema.int_schema())]),
+        boom_on_negative,
+        return_schema=core_schema.int_schema(),
+    )
+    adapter = TypeAdapter(cast(Any, call_schema), config=ConfigDict(plugin_settings={'logfire': {'record': 'all'}}))
+
+    coerced = adapter.validate_python(('5',))
+    assert coerced == 6
+    assert type(coerced) is int
+
+    with pytest.raises(RuntimeError, match='negative return'):
+        adapter.validate_python(('-1',))
+
+    with pytest.raises(ValidationError):
+        adapter.validate_python(('99',))
+
+    spans = exporter.exported_spans_as_dict()
+    assert [(s['attributes']['logfire.msg'], s['attributes']['success']) for s in spans] == [
+        ('Pydantic call validate_python succeeded', True),
+        ('Pydantic call validate_python succeeded', True),
+        ('Pydantic call validate_python succeeded', True),
+        ('Pydantic call validate_python succeeded', True),
+        ('Pydantic call validate_python failed', False),
+    ]
+    assert spans[1]['attributes']['result'] == 6
+    assert spans[-1]['attributes']['error_count'] == 1
+    data_points = get_collected_metrics(metrics_reader)[0]['data']['data_points']
+    counts = {dp['attributes']['success']: dp['value'] for dp in data_points}
+    assert counts == {True: 4, False: 1}
+
+
+def test_validate_call_return_schema_forwards_validation_kwargs(exporter: TestExporter) -> None:
+    def scale_with_context(value: int, info: core_schema.ValidationInfo) -> int:
+        assert info.context is not None
+        return value * info.context['scale']
+
+    def return_str_or_int(value: int) -> Any:
+        return str(value) if value == 0 else value
+
+    call_schema = core_schema.call_schema(
+        core_schema.arguments_schema([core_schema.arguments_parameter('value', core_schema.int_schema())]),
+        return_str_or_int,
+        return_schema=core_schema.with_info_after_validator_function(scale_with_context, core_schema.int_schema()),
+    )
+    adapter = TypeAdapter(cast(Any, call_schema), config=ConfigDict(plugin_settings={'logfire': {'record': 'all'}}))
+
+    # Context is forwarded to return validation, and strict=True prevents return str->int coercion.
+    assert adapter.validate_python((5,), strict=True, context={'scale': 10}) == 50
+    with pytest.raises(ValidationError):
+        adapter.validate_python((0,), strict=True, context={'scale': 10})
+
+    spans = exporter.exported_spans_as_dict()
+    assert [(s['attributes']['logfire.msg'], s['attributes']['success']) for s in spans] == [
+        ('Pydantic call validate_python succeeded', True),
+        ('Pydantic call validate_python succeeded', True),
+        ('Pydantic call validate_python succeeded', True),
+        ('Pydantic call validate_python failed', False),
+    ]
+    assert spans[1]['attributes']['result'] == 50
+
+
+@pytest.mark.anyio
+async def test_validate_call_async_function_exception(exporter: TestExporter) -> None:
+    @validate_call(config=ConfigDict(plugin_settings={'logfire': {'record': 'failure'}}))
+    async def async_fail(x: int) -> int:
+        raise RuntimeError(f'async boom {x}')
+
+    with pytest.raises(RuntimeError, match='async boom 7'):
+        await async_fail('7')  # type: ignore
+
+    assert exporter.exported_spans_as_dict(_include_pending_spans=True) == []
+
+
+def test_validate_call_secret_str_return_not_exposed(exporter: TestExporter) -> None:
+    from pydantic import SecretStr
+
+    def fetch_secret() -> Any:
+        return 'my-opaque-value-12345'
+
+    call_schema = core_schema.call_schema(
+        core_schema.arguments_schema([]),
+        fetch_secret,
+        return_schema=TypeAdapter(SecretStr).core_schema,
+    )
+    adapter = TypeAdapter(cast(Any, call_schema), config=ConfigDict(plugin_settings={'logfire': {'record': 'all'}}))
+
+    secret = adapter.validate_python(())
+    assert isinstance(secret, SecretStr)
+    assert secret.get_secret_value() == 'my-opaque-value-12345'
+
+    spans = exporter.exported_spans_as_dict()
+    assert len(spans) == 2
+    assert spans[1]['attributes']['input_data'] == 'null'
+    for span in spans:
+        assert 'my-opaque-value-12345' not in str(span['attributes'])
