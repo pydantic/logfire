@@ -232,6 +232,11 @@ def test_large_decimal(spec: str):
     assert logfire_format('{value:{spec}}', {'value': value, 'spec': spec}, NOOP_SCRUBBER) == str(value)
 
 
+def test_invalid_large_decimal_spec():
+    with pytest.warns(FormattingFailedWarning, match='Error formatting field'):
+        assert logfire_format('{value:notf}', {'value': Decimal('1e100000')}, NOOP_SCRUBBER) == '{value:notf}'
+
+
 def test_zero_decimal():
     assert logfire_format('{value:f}', {'value': Decimal('0e100000')}, NOOP_SCRUBBER) == '0'
 

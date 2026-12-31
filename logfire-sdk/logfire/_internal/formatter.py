@@ -187,6 +187,8 @@ class ChunksFormatter(Formatter):
             if (exponent >= 9999 and not value.is_zero()) or (
                 exponent <= -9999 and not re.search(r'\.\d+[fF%]$', format_spec)
             ):
+                # Validate the spec without expanding the original value.
+                format(Decimal(1), format_spec)
                 return str(value)
         return format(value, format_spec)
 
