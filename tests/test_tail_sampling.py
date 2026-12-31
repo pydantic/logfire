@@ -10,6 +10,7 @@ from opentelemetry.context import Context
 from opentelemetry.sdk.trace import ReadableSpan, Span, SpanProcessor, TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.sampling import ALWAYS_OFF, ALWAYS_ON, Sampler, SamplingResult
+from opentelemetry.trace import NonRecordingSpan, SpanContext, TraceFlags, TraceState, set_span_in_context
 
 import logfire
 from logfire._internal.constants import LEVEL_NUMBERS
@@ -786,3 +787,117 @@ def test_late_span_can_still_sample_trace_after_root_ends():
     child.end()
 
     assert collector.names == ['root', 'child']
+
+
+@pytest.mark.parametrize('remote_parent', [False, True])
+def test_local_root_with_remote_parent(remote_parent: bool):
+    """Tail sampling must buffer the local part of a distributed trace and measure duration from the local root."""
+    callback_calls: list[tuple[str, str, float]] = []
+
+    def get_tail_sample_rate(span_info: TailSamplingSpanInfo) -> float:
+        callback_calls.append((span_info.span.name, span_info.event, span_info.duration))
+        return 0.0
+
+    collector = _NameCollector()
+    processor = TailSamplingProcessor(collector, get_tail_sample_rate=get_tail_sample_rate)
+    provider = TracerProvider()
+    provider.add_span_processor(processor)
+    tracer = provider.get_tracer('test')
+
+    parent_context = None
+    if remote_parent:
+        remote_span_context = SpanContext(
+            trace_id=12345,
+            span_id=67890,
+            is_remote=True,
+            trace_flags=TraceFlags(TraceFlags.SAMPLED),
+            trace_state=TraceState(),
+        )
+        parent_context = set_span_in_context(NonRecordingSpan(remote_span_context))
+
+    root_span = tracer.start_span('local-root', context=parent_context, start_time=1_000_000_000)
+    child_ctx = set_span_in_context(root_span)
+    child_span = tracer.start_span('child', context=child_ctx, start_time=2_500_000_000)
+    child_span.end(end_time=4_000_000_000)
+    root_span.end(end_time=6_000_000_000)
+
+    assert callback_calls == [
+        ('local-root', 'start', 0.0),
+        ('child', 'start', 1.5),
+        ('child', 'end', 3.0),
+        ('local-root', 'end', 5.0),
+    ]
+    assert collector.names == []
+
+
+def test_remote_parent_siblings_share_buffer_and_sampling_decision():
+    """Concurrent and subsequent local siblings of a remote parent must share one buffer and sampling decision."""
+    remote_ctx = set_span_in_context(
+        NonRecordingSpan(
+            SpanContext(
+                trace_id=12345,
+                span_id=67890,
+                is_remote=True,
+                trace_flags=TraceFlags(TraceFlags.SAMPLED),
+                trace_state=TraceState(),
+            )
+        )
+    )
+
+    # Unsampled concurrent siblings share a single TraceBuffer and neither bypasses tail sampling.
+    collector_drop = _NameCollector()
+    proc_drop = TailSamplingProcessor(collector_drop, get_tail_sample_rate=lambda info: 0.0)
+    provider_drop = TracerProvider()
+    provider_drop.add_span_processor(proc_drop)
+    tracer_drop = provider_drop.get_tracer('test')
+
+    s1 = tracer_drop.start_span('sibling-1', context=remote_ctx, start_time=1_000_000_000)
+    s2 = tracer_drop.start_span('sibling-2', context=remote_ctx, start_time=2_000_000_000)
+    s1.end(end_time=3_000_000_000)
+    s2.end(end_time=4_000_000_000)
+    assert collector_drop.names == []
+
+    # Once a remote-parent trace is sampled, both concurrent and later siblings pass through immediately.
+    collector_keep = _NameCollector()
+    proc_keep = TailSamplingProcessor(
+        collector_keep,
+        get_tail_sample_rate=lambda info: 1.0 if info.event == 'end' and info.span.name == 'sibling-1' else 0.0,
+    )
+    provider_keep = TracerProvider()
+    provider_keep.add_span_processor(proc_keep)
+    tracer_keep = provider_keep.get_tracer('test')
+
+    k1 = tracer_keep.start_span('sibling-1', context=remote_ctx)
+    k2 = tracer_keep.start_span('sibling-2', context=remote_ctx)
+    k1.end()
+    k2.end()
+    k3 = tracer_keep.start_span('sibling-3', context=remote_ctx)
+    k3.end()
+    assert collector_keep.names == ['sibling-1', 'sibling-2', 'sibling-3']
+
+
+def test_sampled_traces_cache_evicts_oldest_trace_id():
+    """The sampled-trace cache stays bounded by evicting the oldest trace ID."""
+    collector = _NameCollector()
+    processor = TailSamplingProcessor(collector, get_tail_sample_rate=lambda info: 1.0)
+    processor._max_sampled_traces = 2  # pyright: ignore[reportPrivateUsage]
+    provider = TracerProvider()
+    provider.add_span_processor(processor)
+    tracer = provider.get_tracer('test')
+
+    for i in range(1, 4):
+        remote_ctx = set_span_in_context(
+            NonRecordingSpan(
+                SpanContext(
+                    trace_id=i,
+                    span_id=i,
+                    is_remote=True,
+                    trace_flags=TraceFlags(TraceFlags.SAMPLED),
+                    trace_state=TraceState(),
+                )
+            )
+        )
+        with tracer.start_as_current_span(f'span-{i}', context=remote_ctx):
+            pass
+
+    assert list(processor._sampled_traces) == [2, 3]  # pyright: ignore[reportPrivateUsage]
