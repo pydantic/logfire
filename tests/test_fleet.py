@@ -304,6 +304,23 @@ def test_fleet_joined_once_warns_about_other_options(fleet_client: tuple[list[An
     )
 
 
+def test_fleet_joined_once_keeps_the_joined_options(
+    fleet_client: tuple[list[Any], list[dict[str, Any]]],
+) -> None:
+    """After joining, a later `configure()` passes the joined Fleet options, not the ignored ones."""
+    _, given = fleet_client
+    logfire.configure(
+        send_to_logfire=False, console=False, metrics=False, fleet=FleetOptions(endpoint='https://a.example')
+    )
+    with pytest.warns(LogfireFleetWarning, match='already joined Logfire Fleet'):
+        logfire.configure(
+            send_to_logfire=False, console=False, metrics=False, fleet=FleetOptions(endpoint='https://b.example')
+        )
+    assert (
+        given == [{'endpoint': 'https://a.example', 'headers': None, 'state_dir': None, 'heartbeat_interval': None}] * 2
+    )
+
+
 def test_fleet_joined_once_governs_a_later_configure_without_an_endpoint(
     fleet_client: tuple[list[Any], list[dict[str, Any]]],
 ) -> None:
