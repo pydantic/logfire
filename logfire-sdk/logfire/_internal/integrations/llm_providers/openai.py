@@ -316,6 +316,8 @@ def convert_chat_completions_to_semconv(
             # Add content parts
             if content is not None:
                 parts.extend(_convert_content_part_or_parts(content))
+            if role == 'assistant' and (refusal := msg.get('refusal')):
+                parts.append(TextPart(type='text', content=refusal))
 
             # Add tool call parts (for assistant messages with tool calls)
             if tool_calls:  # pragma: no cover

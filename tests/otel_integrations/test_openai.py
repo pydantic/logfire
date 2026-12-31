@@ -467,6 +467,8 @@ def test_sync_chat_completions(instrumented_client: openai.Client, exporter: Tes
         model='gpt-4',
         messages=[
             {'role': 'system', 'content': 'You are a helpful assistant.'},
+            {'role': 'user', 'content': 'Can you take my quiz for me?'},
+            {'role': 'assistant', 'content': None, 'refusal': "I can't do that."},
             {'role': 'user', 'content': 'What is four plus five?'},
         ],
     )
@@ -486,6 +488,8 @@ def test_sync_chat_completions(instrumented_client: openai.Client, exporter: Tes
                     'request_data': {
                         'messages': [
                             {'role': 'system', 'content': 'You are a helpful assistant.'},
+                            {'role': 'user', 'content': 'Can you take my quiz for me?'},
+                            {'role': 'assistant', 'content': None, 'refusal': "I can't do that."},
                             {'role': 'user', 'content': 'What is four plus five?'},
                         ],
                         'model': 'gpt-4',
@@ -495,6 +499,8 @@ def test_sync_chat_completions(instrumented_client: openai.Client, exporter: Tes
                     'gen_ai.operation.name': 'chat',
                     'gen_ai.input.messages': [
                         {'role': 'system', 'parts': [{'type': 'text', 'content': 'You are a helpful assistant.'}]},
+                        {'role': 'user', 'parts': [{'type': 'text', 'content': 'Can you take my quiz for me?'}]},
+                        {'role': 'assistant', 'parts': [{'type': 'text', 'content': "I can't do that."}]},
                         {'role': 'user', 'parts': [{'type': 'text', 'content': 'What is four plus five?'}]},
                     ],
                     'async': False,
