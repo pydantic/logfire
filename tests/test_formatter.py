@@ -245,6 +245,7 @@ def test_small_decimal():
     value = Decimal('1e-100000')
     assert logfire_format('{value:f}', {'value': value}, NOOP_SCRUBBER) == str(value)
     assert logfire_format('{value:.2f}', {'value': value}, NOOP_SCRUBBER) == '0.00'
+    assert logfire_format('{value:.2%}', {'value': value}, NOOP_SCRUBBER) == '0.00%'
 
 
 def test_four_digit_format_spec_width():
