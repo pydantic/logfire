@@ -111,7 +111,7 @@ from .exporters.console import (
     ShowParentsConsoleSpanExporter,
     SimpleConsoleSpanExporter,
 )
-from .exporters.dynamic_batch import DynamicBatchSpanProcessor
+from .exporters.dynamic_batch import DynamicBatchSpanProcessor, batch_processor_sizes
 from .exporters.logs import CheckSuppressInstrumentationLogProcessorWrapper, MainLogProcessorWrapper
 from .exporters.otlp import (
     BodySizeCheckingOTLPSpanExporter,
@@ -328,6 +328,24 @@ class AdvancedOptions:
     This only affects data sent to Logfire, not to other OpenTelemetry endpoints.
 
     Defaults to the `LOGFIRE_COMPRESSION` environment variable, or `'gzip'`.
+    """
+
+    span_queue_size: int | None = None
+    """Maximum number of finished spans buffered in memory by each batch span processor that `configure` builds.
+
+    Spans are dropped when the queue is full. A smaller value bounds memory use, and applies only to this
+    `configure` call, unlike the `OTEL_BSP_MAX_QUEUE_SIZE` environment variable which is process-wide.
+
+    Defaults to the `OTEL_BSP_MAX_QUEUE_SIZE` environment variable, or `2048`.
+    """
+
+    max_export_batch_size: int | None = None
+    """Maximum number of spans sent in a single export by each batch span processor that `configure` builds.
+
+    Must not be larger than the queue size, otherwise `configure` raises a `ValueError`.
+    If only `span_queue_size` is set, the default batch size is lowered to fit within it.
+
+    Defaults to the `OTEL_BSP_MAX_EXPORT_BATCH_SIZE` environment variable, or `512`.
     """
 
     pending_spans: bool | None = None
@@ -1508,7 +1526,11 @@ class LogfireConfig(_LogfireConfigData):
                             # BatchSpanProcessor uses threads which fail in Pyodide / Emscripten
                             logfire_processor = SimpleSpanProcessor(span_exporter)
                         else:
-                            logfire_processor = DynamicBatchSpanProcessor(span_exporter)
+                            logfire_processor = DynamicBatchSpanProcessor(
+                                span_exporter,
+                                max_queue_size=self.advanced.span_queue_size,
+                                max_export_batch_size=self.advanced.max_export_batch_size,
+                            )
                         add_span_processor(logfire_processor)
 
                         # TODO should we warn here if we have metrics but we're in emscripten?
@@ -1570,7 +1592,16 @@ class LogfireConfig(_LogfireConfigData):
             otlp_logs_exporter = os.getenv(OTEL_LOGS_EXPORTER, '').lower()
 
             if (otlp_endpoint or otlp_traces_endpoint) and otlp_traces_exporter in ('otlp', ''):
-                add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
+                otlp_queue_size, otlp_batch_size = batch_processor_sizes(
+                    self.advanced.span_queue_size, self.advanced.max_export_batch_size
+                )
+                add_span_processor(
+                    BatchSpanProcessor(
+                        OTLPSpanExporter(),
+                        max_queue_size=otlp_queue_size,
+                        max_export_batch_size=otlp_batch_size,
+                    )
+                )
 
             tracer_provider.add_span_processor(
                 self._build_span_processor(span_processors, processors_with_pending_spans, user_deferred_processors)
@@ -1701,16 +1732,21 @@ class LogfireConfig(_LogfireConfigData):
             # set up context propagation for ThreadPoolExecutor and ProcessPoolExecutor
             instrument_executors()
 
-            current_textmap = get_global_textmap()
-            while isinstance(current_textmap, (WarnOnExtractTraceContextPropagator, NoExtractTraceContextPropagator)):
-                current_textmap = current_textmap.wrapped
-            if self.distributed_tracing is None:
-                new_textmap = WarnOnExtractTraceContextPropagator(current_textmap)
-            elif self.distributed_tracing:
-                new_textmap = current_textmap
-            else:
-                new_textmap = NoExtractTraceContextPropagator(current_textmap)
-            set_global_textmap(new_textmap)
+            # Like the global tracer/meter/logger providers above, the global propagator is process-wide
+            # state, so only the global config (not `logfire.configure(local=True)`) may change it.
+            if self is GLOBAL_CONFIG:
+                current_textmap = get_global_textmap()
+                while isinstance(
+                    current_textmap, (WarnOnExtractTraceContextPropagator, NoExtractTraceContextPropagator)
+                ):
+                    current_textmap = current_textmap.wrapped
+                if self.distributed_tracing is None:
+                    new_textmap = WarnOnExtractTraceContextPropagator(current_textmap)
+                elif self.distributed_tracing:
+                    new_textmap = current_textmap
+                else:
+                    new_textmap = NoExtractTraceContextPropagator(current_textmap)
+                set_global_textmap(new_textmap)
 
             self._ensure_flush_after_aws_lambda()
 
