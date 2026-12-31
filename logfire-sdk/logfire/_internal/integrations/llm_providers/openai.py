@@ -480,14 +480,27 @@ def convert_responses_inputs_to_semconv(
                     )
                 elif typ == 'custom_tool_call':
                     input_messages.append(ChatMessage(role='assistant', parts=[_custom_tool_call_part(inp)]))
-                elif typ in ('function_call_output', 'custom_tool_call_output'):
+                elif typ in ('computer_call', 'apply_patch_call', 'shell_call'):
+                    input_messages.append(ChatMessage(role='assistant', parts=[_responses_tool_call_part(inp, typ)]))
+                elif typ in (
+                    'function_call_output',
+                    'custom_tool_call_output',
+                    'computer_call_output',
+                    'apply_patch_call_output',
+                    'shell_call_output',
+                ):
+                    response = (
+                        _convert_tool_output(inp.get('output'))
+                        if typ in ('function_call_output', 'custom_tool_call_output')
+                        else inp.get('output')
+                    )
                     msg: ChatMessage = {
                         'role': 'tool',
                         'parts': [
                             ToolCallResponsePart(
                                 type='tool_call_response',
                                 id=inp.get('call_id', ''),
-                                response=_convert_tool_output(inp.get('output')),
+                                response=response,
                             )
                         ],
                     }
@@ -567,6 +580,22 @@ def convert_openai_response_to_semconv(
     return result
 
 
+def _is_responses_caller_tool_call(out: Any, completed_shell_call_ids: set[str]) -> bool:
+    typ = getattr(out, 'type', None)
+    if typ in ('function_call', 'custom_tool_call', 'computer_call', 'apply_patch_call'):
+        return True
+    if typ == 'shell_call':
+        # A shell_call executed in a hosted OpenAI container (either paired with
+        # a shell_call_output item in the same response or configured with a
+        # container_reference environment) does not wait on the caller.
+        env_type = getattr(getattr(out, 'environment', None), 'type', None)
+        call_id = getattr(out, 'call_id', None)
+        if env_type == 'container_reference' or (isinstance(call_id, str) and call_id in completed_shell_call_ids):
+            return False
+        return True
+    return False
+
+
 def responses_finish_reasons(response: Any) -> list[str]:
     """Derive `gen_ai.response.finish_reasons` from a Responses API response, which has no `finish_reason` field.
 
@@ -574,9 +603,13 @@ def responses_finish_reasons(response: Any) -> list[str]:
     """
     status = getattr(response, 'status', None)
     if status == 'completed':
-        has_tool_call = any(
-            getattr(out, 'type', None) in ('function_call', 'custom_tool_call') for out in response.output
-        )
+        completed_shell_call_ids = {
+            call_id
+            for out in response.output
+            if getattr(out, 'type', None) == 'shell_call_output'
+            and isinstance(call_id := getattr(out, 'call_id', None), str)
+        }
+        has_tool_call = any(_is_responses_caller_tool_call(out, completed_shell_call_ids) for out in response.output)
         return ['tool_calls' if has_tool_call else 'stop']
     if status == 'incomplete':
         reason = getattr(getattr(response, 'incomplete_details', None), 'reason', None)
@@ -637,6 +670,14 @@ def convert_responses_outputs_to_semconv(response: Response) -> OutputMessages:
                 )
             )
             pending_reasoning = []
+        elif typ in ('computer_call', 'apply_patch_call', 'shell_call'):
+            output_messages.append(
+                OutputMessage(
+                    role='assistant',
+                    parts=[*pending_reasoning, _responses_tool_call_part(out_dict, typ)],
+                )
+            )
+            pending_reasoning = []
     if pending_reasoning:
         output_messages.append(OutputMessage(role='assistant', parts=pending_reasoning))
     # The semantic conventions require a `finish_reason` on every output message.
@@ -645,6 +686,25 @@ def convert_responses_outputs_to_semconv(response: Response) -> OutputMessages:
         for message in output_messages:
             message['finish_reason'] = finish_reasons[0]
     return output_messages
+
+
+def _responses_tool_call_part(item: dict[str, Any], item_type: str) -> ToolCallPart:
+    """Convert a Responses API built-in tool call (`computer_call`, `apply_patch_call`, `shell_call`) item."""
+    if item_type == 'computer_call':
+        name = 'computer'
+        arguments = item.get('action') if item.get('action') is not None else item.get('actions')
+    elif item_type == 'apply_patch_call':
+        name = 'apply_patch'
+        arguments = item.get('operation')
+    else:
+        name = 'shell'
+        arguments = item.get('action')
+    return ToolCallPart(
+        type='tool_call',
+        id=item.get('call_id', ''),
+        name=name,
+        arguments=arguments,
+    )
 
 
 def _custom_tool_call_part(item: dict[str, Any]) -> ToolCallPart:
@@ -1036,14 +1096,44 @@ def input_to_events(inp: dict[str, Any], tool_call_id_to_name: dict[str, str]):
                     ],
                 }
             )
-        elif typ == 'function_call_output':
+        elif typ in ('computer_call', 'apply_patch_call', 'shell_call'):
+            part = _responses_tool_call_part(inp, typ)
+            call_id = part.get('id', '')
+            name = part.get('name', '')
+            if call_id:
+                tool_call_id_to_name[call_id] = name
+            arguments = part.get('arguments')
+            events.append(
+                {
+                    'event.name': 'gen_ai.assistant.message',
+                    'role': 'assistant',
+                    'tool_calls': [
+                        {
+                            'id': call_id,
+                            'type': 'function',
+                            'function': {
+                                'name': name,
+                                'arguments': arguments if isinstance(arguments, str) else json.dumps(arguments),
+                            },
+                        },
+                    ],
+                }
+            )
+        elif typ in (
+            'function_call_output',
+            'computer_call_output',
+            'apply_patch_call_output',
+            'shell_call_output',
+        ):
+            call_id = inp.get('call_id', '')
+            default_name = 'unknown' if typ == 'function_call_output' else typ.removesuffix('_call_output')
             events.append(
                 {
                     'event.name': 'gen_ai.tool.message',
                     'role': 'tool',
-                    'id': inp['call_id'],
-                    'content': inp['output'],
-                    'name': tool_call_id_to_name.get(inp['call_id'], inp.get('name', 'unknown')),
+                    'id': call_id,
+                    'content': inp.get('output'),
+                    'name': tool_call_id_to_name.get(call_id, inp.get('name', default_name)),
                 }
             )
         else:
