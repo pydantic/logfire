@@ -12,7 +12,7 @@ from weakref import WeakKeyDictionary
 import fastapi
 import fastapi.routing
 from fastapi import BackgroundTasks, FastAPI
-from fastapi.routing import APIRoute, APIWebSocketRoute, Mount
+from fastapi.routing import APIRoute, APIWebSocketRoute
 from fastapi.security import SecurityScopes
 from opentelemetry.trace import Span
 from starlette.middleware.errors import ServerErrorMiddleware
@@ -37,18 +37,6 @@ except ImportError:
         'You can install this with:\n'
         "    pip install 'logfire[fastapi]'"
     )
-
-
-def find_mounted_apps(app: FastAPI) -> list[FastAPI]:
-    """Fetch all sub-apps mounted to a FastAPI app, including nested sub-apps."""
-    mounted_apps: list[FastAPI] = []
-    for route in app.routes:
-        if isinstance(route, Mount):
-            _app: Any = route.app
-            if isinstance(_app, FastAPI):
-                mounted_apps.append(_app)
-                mounted_apps += find_mounted_apps(_app)
-    return mounted_apps
 
 
 def instrument_fastapi(
@@ -141,15 +129,14 @@ def instrument_fastapi(
 
     FastAPIInstrumentor.instrument_app(app, **opentelemetry_kwargs)
 
-    mounted_apps = find_mounted_apps(app)
-    mounted_apps.append(app)
-
-    for _app in mounted_apps:
-        registry.per_app[_app] = FastAPIInstrumentation(
-            logfire_instance,
-            request_attributes_mapper or _default_request_attributes_mapper,
-            extra_spans=extra_spans,
-        )
+    # Only register and tear down `app` itself. Requests routed into mounted sub-apps carry
+    # `app` in `scope[LOGFIRE_APP_SCOPE_KEY]`, so sub-apps do not need entries here (and
+    # registering them would overwrite or uninstrument an independently instrumented sub-app).
+    registry.per_app[app] = FastAPIInstrumentation(
+        logfire_instance,
+        request_attributes_mapper or _default_request_attributes_mapper,
+        extra_spans=extra_spans,
+    )
 
     @contextmanager
     def uninstrument_context():
@@ -159,9 +146,8 @@ def instrument_fastapi(
         try:
             yield
         finally:
-            for _app in mounted_apps:
-                registry.per_app.pop(_app, None)
-                FastAPIInstrumentor.uninstrument_app(_app)
+            registry.per_app.pop(app, None)
+            FastAPIInstrumentor.uninstrument_app(app)
 
     return uninstrument_context()
 
