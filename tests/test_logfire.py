@@ -3011,6 +3011,17 @@ def test_large_int(exporter: TestExporter) -> None:
     )
 
 
+@pytest.fixture
+def limited_int_digits():
+    previous = sys.get_int_max_str_digits()
+    try:
+        sys.set_int_max_str_digits(4300)
+        yield
+    finally:
+        sys.set_int_max_str_digits(previous)
+
+
+@pytest.mark.usefixtures('limited_int_digits')
 def test_huge_int_beyond_str_digit_limit(exporter: TestExporter) -> None:
     # Python refuses decimal conversion of ints with more than sys.get_int_max_str_digits() digits.
     # Such values used to raise inside Logfire, which dropped the whole span or log.
@@ -3031,6 +3042,7 @@ def test_huge_int_beyond_str_digit_limit(exporter: TestExporter) -> None:
     ]
 
 
+@pytest.mark.usefixtures('limited_int_digits')
 def test_huge_int_beyond_str_digit_limit_in_span(exporter: TestExporter) -> None:
     huge = 10**5000
     with pytest.warns(UserWarning, match='outside the range of OTLP integers'):

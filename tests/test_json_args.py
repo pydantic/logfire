@@ -2187,10 +2187,15 @@ def test_int_enum_mapping_key_is_numeric():
     assert to_json_value(mapping, set()) == {'1': 'v'}
     assert logfire_json_dumps(mapping) == json.dumps(mapping, separators=(',', ':')) == '{"1":"v"}'
 
-    huge_hex = '0x' + format(10**5000, 'x')
-    assert json_key(Code.HUGE) == huge_hex
-    assert int_to_str(Code.HUGE) == huge_hex
-    assert to_json_value({Code.HUGE: 'v'}, set()) == {huge_hex: 'v'}
+    previous = sys.get_int_max_str_digits()
+    try:
+        sys.set_int_max_str_digits(4300)
+        huge_hex = '0x' + format(10**5000, 'x')
+        assert json_key(Code.HUGE) == huge_hex
+        assert int_to_str(Code.HUGE) == huge_hex
+        assert to_json_value({Code.HUGE: 'v'}, set()) == {huge_hex: 'v'}
+    finally:
+        sys.set_int_max_str_digits(previous)
 
 
 @pytest.mark.parametrize('limit', [640, 4300])
@@ -2243,7 +2248,7 @@ def test_int_subclass_overrides_do_not_affect_json_encoding(value: int):
 
     wrapped = BrokenInt(value)
     result = to_json_value(wrapped, set())
-    if abs(value) >= 10 ** sys.get_int_max_str_digits():
+    if (max_digits := sys.get_int_max_str_digits()) and abs(value) >= 10**max_digits:
         expected = hex(value)
         assert result == expected
         assert int_to_str(wrapped) == expected
