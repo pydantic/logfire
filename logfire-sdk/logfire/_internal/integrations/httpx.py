@@ -84,6 +84,12 @@ def _httpx2_instrumentation_error() -> RuntimeError:
 
 
 def _instrumentors_for_installed_modules() -> list[Any]:
+    # httpx2.alias_httpx() exposes the same transports under both module names.
+    if _httpx is not None and _httpx is _httpx2:
+        if HTTPX2ClientInstrumentor is not None:
+            return [HTTPX2ClientInstrumentor()]
+        return [HTTPXClientInstrumentor()]
+
     instrumentors: list[Any] = []
     if _httpx is not None:
         instrumentors.append(HTTPXClientInstrumentor())

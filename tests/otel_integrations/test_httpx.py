@@ -266,6 +266,16 @@ def test_instrumentors_for_optional_client_modules(monkeypatch: pytest.MonkeyPat
         logfire._internal.integrations.httpx._instrumentors_for_installed_modules()  # pyright: ignore[reportPrivateUsage]
 
 
+def test_instrumentors_for_installed_modules_with_httpx2_alias(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(logfire._internal.integrations.httpx, '_httpx', httpx2)
+    instrumentors = logfire._internal.integrations.httpx._instrumentors_for_installed_modules()  # pyright: ignore[reportPrivateUsage]
+    assert [type(instrumentor) for instrumentor in instrumentors] == [HTTPX2ClientInstrumentor]
+
+    monkeypatch.setattr(logfire._internal.integrations.httpx, 'HTTPX2ClientInstrumentor', None)
+    instrumentors = logfire._internal.integrations.httpx._instrumentors_for_installed_modules()  # pyright: ignore[reportPrivateUsage]
+    assert [type(instrumentor) for instrumentor in instrumentors] == [HTTPXClientInstrumentor]
+
+
 def test_httpx2_requires_new_otel(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(logfire._internal.integrations.httpx, 'HTTPX2ClientInstrumentor', None)
     with HTTPX2_CLIENT_FAMILY.client() as client:
