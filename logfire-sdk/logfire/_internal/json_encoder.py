@@ -24,8 +24,8 @@ NUMPY_DIMENSION_MAX_SIZE = 10
 
 
 def _int_to_hex(value: int) -> str:
-    prefix = '-0x' if value < 0 else '0x'
-    return prefix + format(abs(value), 'x')
+    prefix = '-0x' if int.__lt__(value, 0) else '0x'
+    return prefix + int.__format__(int.__abs__(value), 'x')
 
 
 def int_to_str(value: int) -> str:
@@ -309,7 +309,7 @@ def to_json_value(o: Any, seen: set[int]) -> JsonValue:
             # A limit of 0 means unlimited. If bit_length() < 3 * max_digits, the integer is smaller
             # than 2 ** (3 * max_digits) = 8 ** max_digits < 10 ** max_digits, so it fits in the limit.
             max_digits = sys.get_int_max_str_digits()
-            if max_digits and o.bit_length() >= max_digits * 3:
+            if max_digits and int.bit_length(o) >= max_digits * 3:
                 try:
                     int.__repr__(o)
                 except ValueError:

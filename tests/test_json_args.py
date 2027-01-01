@@ -2220,3 +2220,36 @@ def test_to_json_value_int_digit_limits(limit: int, sign: int):
         assert to_json_value(too_large, set()) == too_large
     finally:
         sys.set_int_max_str_digits(previous)
+
+
+@pytest.mark.parametrize(
+    'value',
+    [0, 123, -123, 10**5000, -(10**5000)],
+    ids=['zero', 'positive', 'negative', 'huge-positive', 'huge-negative'],
+)
+def test_int_subclass_overrides_do_not_affect_json_encoding(value: int):
+    class BrokenInt(int):
+        def bit_length(self) -> int:
+            raise RuntimeError('bit_length')
+
+        def __lt__(self, other: Any) -> bool:
+            raise RuntimeError('lt')
+
+        def __abs__(self) -> int:
+            raise RuntimeError('abs')
+
+        def __format__(self, format_spec: str) -> str:
+            raise RuntimeError('format')
+
+    wrapped = BrokenInt(value)
+    result = to_json_value(wrapped, set())
+    if abs(value) >= 10 ** sys.get_int_max_str_digits():
+        expected = hex(value)
+        assert result == expected
+        assert int_to_str(wrapped) == expected
+        assert json_key(wrapped) == expected
+        assert to_json_value({wrapped: 'v'}, set()) == {expected: 'v'}
+    else:
+        assert result is wrapped
+        assert int_to_str(wrapped) == str(value)
+        assert json_key(wrapped) == str(value)
