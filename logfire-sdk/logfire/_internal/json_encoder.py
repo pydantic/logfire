@@ -23,6 +23,25 @@ NUMPY_DIMENSION_MAX_SIZE = 10
 """The maximum size of a dimension of a numpy array."""
 
 
+def _int_to_hex(value: int) -> str:
+    prefix = '-0x' if int.__lt__(value, 0) else '0x'
+    return prefix + int.__format__(int.__abs__(value), 'x')
+
+
+def int_to_str(value: int) -> str:
+    """Return the decimal representation of an integer.
+
+    Python refuses to convert integers with more than sys.get_int_max_str_digits() digits
+    (4300 by default) to a decimal string. Fall back to hexadecimal, which has no such limit,
+    so that recording a huge integer doesn't drop the span or log.
+    """
+    try:
+        # Use the numeric representation, as json.dumps does, even if a subclass overrides __str__.
+        return int.__repr__(value)
+    except ValueError:
+        return _int_to_hex(value)
+
+
 def _bytes_encoder(o: bytes, _seen: set[int]) -> str:
     """Encode bytes using repr() to get a string representation of the bytes object.
 
@@ -282,7 +301,19 @@ def numpy_scalar_to_python(o: Any) -> Any:
 
 def to_json_value(o: Any, seen: set[int]) -> JsonValue:
     try:
-        if isinstance(o, (int, str, bool, type(None))):
+        if isinstance(o, (str, bool, type(None))):
+            return o
+
+        if isinstance(o, int):
+            # Keep ordinary integers as JSON numbers; only stringify ones json.dumps cannot write.
+            # A limit of 0 means unlimited. If bit_length() < 3 * max_digits, the integer is smaller
+            # than 2 ** (3 * max_digits) = 8 ** max_digits < 10 ** max_digits, so it fits in the limit.
+            max_digits = sys.get_int_max_str_digits()
+            if max_digits and int.bit_length(o) >= max_digits * 3:
+                try:
+                    int.__repr__(o)
+                except ValueError:
+                    return _int_to_hex(o)
             return o
 
         if isinstance(o, float):
@@ -356,7 +387,7 @@ def json_key(key: Any) -> str:
     if key is None:
         return 'null'
     if isinstance(key, int):
-        return int.__repr__(key)
+        return int_to_str(key)
     if isinstance(key, float) and math.isfinite(key):
         return float.__repr__(key)
     return safe_repr(key)

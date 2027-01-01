@@ -54,7 +54,7 @@ from .constants import (
 )
 from .formatter import Template, logfire_format, logfire_format_with_magic
 from .instrument import instrument
-from .json_encoder import logfire_json_dumps, numpy_scalar_to_python
+from .json_encoder import int_to_str, logfire_json_dumps, numpy_scalar_to_python
 from .json_schema import (
     JsonSchemaProperties,
     attributes_json_schema,
@@ -3781,13 +3781,14 @@ def prepare_otlp_attribute(value: Any) -> otel_types.AttributeValue:
         return logfire_json_dumps(value)
     elif isinstance(value, int):
         if not -OTLP_MAX_INT_SIZE - 1 <= value <= OTLP_MAX_INT_SIZE:
+            rendered = int_to_str(value)
             warnings.warn(
-                f'Integer value {value} is outside the range of OTLP integers (signed 64-bit), '
+                f'Integer value {rendered} is outside the range of OTLP integers (signed 64-bit), '
                 'so it will be sent as a string. '
                 'If you need support for sending such integers, please open a feature request',
                 UserWarning,
             )
-            return str(value)
+            return rendered
         else:
             return value
     elif isinstance(value, float):

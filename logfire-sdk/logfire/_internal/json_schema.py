@@ -30,6 +30,7 @@ from typing import Any, NewType, cast
 
 from .constants import ATTRIBUTES_SCRUBBED_KEY
 from .json_encoder import (
+    int_to_str,
     is_attrs,
     is_sqlalchemy,
     json_key,
@@ -261,7 +262,7 @@ def _mapping_schema(obj: Any, seen: set[int]) -> JsonDict:
     schema: JsonDict = {'type': 'object'}
 
     n = len(obj)
-    has_long_key = any(len(str(k)) > 100 for k in obj.keys())
+    has_long_key = any(len(int_to_str(k) if isinstance(k, int) else str(k)) > 100 for k in obj.keys())
     is_large = n > 100 or has_long_key
 
     if is_large:
