@@ -177,8 +177,10 @@ def is_resolve_function(f: Any) -> TypeIs[ResolveFunction[Any]]:
             else:
                 optional_positional += 1
         elif param.kind == inspect.Parameter.KEYWORD_ONLY:  # pragma: no branch
-            # Keyword-only params don't affect positional argument count
-            pass
+            # Optional keyword-only params don't affect positional argument count,
+            # but a required one can't be supplied by the two-positional-arg call.
+            if param.default is inspect.Parameter.empty:
+                return False
 
     # Can be called with exactly 2 positional args if:
     # - Has *args (can accept any number), OR
