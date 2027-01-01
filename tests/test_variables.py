@@ -2838,6 +2838,35 @@ class TestIsResolveFunction:
 
         assert is_resolve_function(wrong_count) is False
 
+    def test_required_keyword_only_param(self):
+        """A required keyword-only param makes the two positional argument call impossible."""
+
+        def default(targeting_key: str | None, attributes: Mapping[str, Any] | None, *, client: Any):
+            pass  # pragma: no cover
+
+        with pytest.raises(TypeError, match='client'):
+            default(None, {})
+        assert is_resolve_function(default) is False
+
+    def test_required_keyword_only_param_with_var_positional(self):
+        """*args doesn't make a required keyword-only param optional."""
+
+        def default(*args: Any, client: Any):
+            pass  # pragma: no cover
+
+        with pytest.raises(TypeError, match='client'):
+            default(None, {})
+        assert is_resolve_function(default) is False
+
+    def test_required_keyword_only_param_is_literal_default(self):
+        """A callable that can't be called with two positional args is used as the literal default."""
+
+        def default(targeting_key: str | None, attributes: Mapping[str, Any] | None, *, client: Any):
+            pass  # pragma: no cover
+
+        var = logfire.var('literal_default_var', type=int, default=default)
+        assert var.get().value is default
+
     def test_not_callable(self):
         assert is_resolve_function('not a function') is False
         assert is_resolve_function(42) is False
@@ -4589,9 +4618,9 @@ class TestIsResolveFunctionEdgeCases:
         assert is_resolve_function(both_optional) is True
 
     def test_keyword_only_param(self):
-        """Keyword-only params don't affect positional count."""
+        """Optional keyword-only params don't affect positional count."""
 
-        def with_keyword_only(a: Any, b: Any, *, c: Any):
+        def with_keyword_only(a: Any, b: Any, *, c: Any = None):
             pass  # pragma: no cover
 
         assert is_resolve_function(with_keyword_only) is True
@@ -5510,7 +5539,7 @@ class TestIsResolveFunctionMultipleKeywordOnly:
     """Test is_resolve_function with multiple keyword-only params (covers 108->97 branch)."""
 
     def test_multiple_keyword_only_params(self):
-        def with_multiple_kw_only(a: Any, b: Any, *, c: Any, d: Any):
+        def with_multiple_kw_only(a: Any, b: Any, *, c: Any = None, d: Any = None):
             pass  # pragma: no cover
 
         assert is_resolve_function(with_multiple_kw_only) is True
