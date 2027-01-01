@@ -7,7 +7,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from email.headerregistry import ContentTypeHeader
 from email.policy import EmailPolicy
 from functools import cached_property, lru_cache
-from importlib import import_module
+from importlib import import_module, metadata
 from types import ModuleType
 from typing import TYPE_CHECKING, Any, Literal, cast
 
@@ -84,6 +84,17 @@ def _httpx2_instrumentation_error() -> RuntimeError:
 
 
 def _instrumentors_for_installed_modules() -> list[Any]:
+    # httpx2.alias_httpx() exposes the same transports under both module names.
+    if _httpx is not None and _httpx is _httpx2:
+        if HTTPX2ClientInstrumentor is not None:
+            return [HTTPX2ClientInstrumentor()]
+        # Older OpenTelemetry checks the installed distribution, not the module alias.
+        try:
+            metadata.distribution('httpx')
+        except metadata.PackageNotFoundError:
+            raise _httpx2_instrumentation_error() from None
+        return [HTTPXClientInstrumentor()]
+
     instrumentors: list[Any] = []
     if _httpx is not None:
         instrumentors.append(HTTPXClientInstrumentor())

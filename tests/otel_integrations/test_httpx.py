@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib
+import importlib.metadata
 import os
 import warnings
 from abc import ABC, abstractmethod
@@ -264,6 +265,24 @@ def test_instrumentors_for_optional_client_modules(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(logfire._internal.integrations.httpx, '_httpx2', None)
     with pytest.raises(RuntimeError, match='requires either the `httpx` or `httpx2` package'):
         logfire._internal.integrations.httpx._instrumentors_for_installed_modules()  # pyright: ignore[reportPrivateUsage]
+
+
+def test_instrumentors_for_installed_modules_with_httpx2_alias(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(logfire._internal.integrations.httpx, '_httpx', httpx2)
+    instrumentors = logfire._internal.integrations.httpx._instrumentors_for_installed_modules()  # pyright: ignore[reportPrivateUsage]
+    assert [type(instrumentor) for instrumentor in instrumentors] == [HTTPX2ClientInstrumentor]
+
+    monkeypatch.setattr(logfire._internal.integrations.httpx, 'HTTPX2ClientInstrumentor', None)
+    instrumentors = logfire._internal.integrations.httpx._instrumentors_for_installed_modules()  # pyright: ignore[reportPrivateUsage]
+    assert [type(instrumentor) for instrumentor in instrumentors] == [HTTPXClientInstrumentor]
+
+
+def test_httpx2_alias_without_httpx_distribution_on_old_otel(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(logfire._internal.integrations.httpx, '_httpx', httpx2)
+    monkeypatch.setattr(logfire._internal.integrations.httpx, 'HTTPX2ClientInstrumentor', None)
+    with mock.patch('importlib.metadata.distribution', side_effect=importlib.metadata.PackageNotFoundError('httpx')):
+        with pytest.raises(RuntimeError, match='Instrumenting `httpx2` requires'):
+            logfire.instrument_httpx()
 
 
 def test_httpx2_requires_new_otel(monkeypatch: pytest.MonkeyPatch):
