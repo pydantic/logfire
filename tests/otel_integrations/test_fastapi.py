@@ -1847,6 +1847,125 @@ def test_instrumented_sub_app_mounted_in_instrumented_app(exporter: TestExporter
     )
 
 
+def test_pre_mounted_instrumented_sub_app_keeps_its_instrumentation(
+    exporter: TestExporter, config_kwargs: dict[str, Any]
+) -> None:
+    child = FastAPI()
+
+    @child.get('/items/{item_id}')
+    def get_item(item_id: int) -> dict[str, int]:
+        return {'item_id': item_id}
+
+    parent = FastAPI()
+    parent.mount('/api', child)
+
+    child_exporter = TestExporter()
+    config_kwargs['additional_span_processors'] = [SimpleSpanProcessor(child_exporter)]
+    child_logfire = logfire.configure(local=True, **config_kwargs)
+
+    def child_mapper(request: Request | WebSocket, attributes: dict[str, Any]) -> dict[str, Any]:
+        return {**attributes, 'root': 'child'}
+
+    def parent_mapper(request: Request | WebSocket, attributes: dict[str, Any]) -> dict[str, Any]:
+        return {**attributes, 'root': 'parent'}
+
+    with child_logfire.instrument_fastapi(child, request_attributes_mapper=child_mapper):
+        with logfire.instrument_fastapi(parent, request_attributes_mapper=parent_mapper):
+            with TestClient(parent) as client:
+                assert client.get('/api/items/1').json() == {'item_id': 1}
+            through_parent = _request_span_summaries(exporter)
+            through_parent_child_spans = _request_span_summaries(child_exporter)
+            exporter.clear()
+            child_exporter.clear()
+
+            with TestClient(child) as client:
+                assert client.get('/items/2').json() == {'item_id': 2}
+            assert _request_span_summaries(exporter) == []
+            direct_during = _request_span_summaries(child_exporter)
+            child_exporter.clear()
+
+        with TestClient(child) as client:
+            assert client.get('/items/3').json() == {'item_id': 3}
+        assert _request_span_summaries(exporter) == []
+        direct_after = _request_span_summaries(child_exporter)
+
+    assert through_parent == snapshot(
+        [
+            {'name': 'GET /api', 'http.route': '/api', 'root': 'parent', 'fastapi.arguments.values': {'item_id': 1}},
+        ]
+    )
+    assert through_parent_child_spans == snapshot(
+        [
+            {'name': 'GET /items/{item_id}', 'http.route': '/items/{item_id}'},
+        ]
+    )
+    assert direct_during == snapshot(
+        [
+            {
+                'name': 'GET /items/{item_id}',
+                'http.route': '/items/{item_id}',
+                'root': 'child',
+                'fastapi.arguments.values': {'item_id': 2},
+            }
+        ]
+    )
+    assert direct_after == snapshot(
+        [
+            {
+                'name': 'GET /items/{item_id}',
+                'http.route': '/items/{item_id}',
+                'root': 'child',
+                'fastapi.arguments.values': {'item_id': 3},
+            }
+        ]
+    )
+
+
+def test_instrument_sub_app_after_instrumenting_parent(exporter: TestExporter) -> None:
+    child = FastAPI()
+
+    @child.get('/items/{item_id}')
+    def get_item(item_id: int) -> dict[str, int]:
+        return {'item_id': item_id}
+
+    parent = FastAPI()
+    parent.mount('/api', child)
+
+    def child_mapper(request: Request | WebSocket, attributes: dict[str, Any]) -> dict[str, Any]:
+        return {**attributes, 'root': 'child'}
+
+    def parent_mapper(request: Request | WebSocket, attributes: dict[str, Any]) -> dict[str, Any]:
+        return {**attributes, 'root': 'parent'}
+
+    with logfire.instrument_fastapi(parent, request_attributes_mapper=parent_mapper):
+        with logfire.instrument_fastapi(child, request_attributes_mapper=child_mapper):
+            with TestClient(parent) as client:
+                assert client.get('/api/items/1').json() == {'item_id': 1}
+            through_parent = _request_span_summaries(exporter)
+            exporter.clear()
+
+            with TestClient(child) as client:
+                assert client.get('/items/2').json() == {'item_id': 2}
+            direct = _request_span_summaries(exporter)
+
+    assert through_parent == snapshot(
+        [
+            {'name': 'GET /api', 'http.route': '/api', 'root': 'parent', 'fastapi.arguments.values': {'item_id': 1}},
+            {'name': 'GET /items/{item_id}', 'http.route': '/items/{item_id}'},
+        ]
+    )
+    assert direct == snapshot(
+        [
+            {
+                'name': 'GET /items/{item_id}',
+                'http.route': '/items/{item_id}',
+                'root': 'child',
+                'fastapi.arguments.values': {'item_id': 2},
+            }
+        ]
+    )
+
+
 def test_fastapi_unhandled_exception(client: TestClient, exporter: TestExporter) -> None:
     with pytest.raises(ValueError):
         client.get('/exception')
