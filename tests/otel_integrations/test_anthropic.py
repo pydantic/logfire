@@ -2755,7 +2755,7 @@ def test_tuple_content_blocks(instrumented_client: anthropic.Anthropic, exporter
         'tool_use_id': call.id,
         'content': ({'type': 'text', 'text': '9'},),
     }
-    instrumented_client.messages.create(
+    response = instrumented_client.messages.with_raw_response.create(
         max_tokens=1000,
         model='claude-haiku-4-5',
         system=({'type': 'text', 'text': 'Use the calculator.'},),
@@ -2765,6 +2765,20 @@ def test_tuple_content_blocks(instrumented_client: anthropic.Anthropic, exporter
             {'role': 'user', 'content': [result]},
         ],
     )
+
+    body = json.loads(response.http_response.request.content)
+    assert body['system'] == [{'type': 'text', 'text': 'Use the calculator.'}]
+    assert body['messages'] == [
+        {'role': 'user', 'content': 'What is four plus five?'},
+        {
+            'role': 'assistant',
+            'content': [{'type': 'tool_use', 'id': 'toolu_1', 'name': 'add', 'input': {'a': 4, 'b': 5}}],
+        },
+        {
+            'role': 'user',
+            'content': [{'type': 'tool_result', 'tool_use_id': 'toolu_1', 'content': [{'type': 'text', 'text': '9'}]}],
+        },
+    ]
 
     attributes = exporter.exported_spans_as_dict(parse_json_attributes=True)[0]['attributes']
     assert attributes['gen_ai.input.messages'] == [
