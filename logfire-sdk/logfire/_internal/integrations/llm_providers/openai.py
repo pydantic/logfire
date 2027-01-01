@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+from collections import Counter
 from typing import TYPE_CHECKING, Any, cast
 
 import openai
@@ -767,14 +768,29 @@ try:
 
         def __init__(self):
             self._stream_state = ChatCompletionStreamState()
+            self._unindexed_tool_calls = Counter[int]()
 
         def record_chunk(self, chunk: ChatCompletionChunk) -> None:
             if getattr(chunk, 'object', None) == '':
                 return
             try:
-                self._stream_state.handle_chunk(chunk)
+                self._stream_state.handle_chunk(self._with_tool_call_indexes(chunk))
             except Exception:
                 pass
+
+        def _with_tool_call_indexes(self, chunk: ChatCompletionChunk) -> ChatCompletionChunk:
+            # Gemini's OpenAI-compatible API sends each tool call whole and leaves out the `index`,
+            # without which `ChatCompletionStreamState` rejects every tool call after the first chunk.
+            tool_calls = [tool_call for choice in chunk.choices for tool_call in choice.delta.tool_calls or []]
+            if all(getattr(tool_call, 'index', None) is not None for tool_call in tool_calls):
+                return chunk
+            # The caller receives the original chunk.
+            chunk = chunk.model_copy(deep=True)
+            for choice in chunk.choices:
+                for tool_call in choice.delta.tool_calls or []:
+                    tool_call.index = self._unindexed_tool_calls[choice.index]
+                    self._unindexed_tool_calls[choice.index] += 1
+            return chunk
 
         def get_response_data(self) -> Any:
             try:
@@ -803,6 +819,8 @@ try:
                 else:
                     output_messages: OutputMessages = []
                     for choice in final_completion.choices:
+                        # Some providers send the role with every chunk, and the stream state concatenates them.
+                        choice.message.role = 'assistant'
                         output_messages.append(convert_openai_response_to_semconv(choice.message, choice.finish_reason))
                     if output_messages:
                         result[OUTPUT_MESSAGES] = output_messages
