@@ -2747,6 +2747,54 @@ def test_convert_messages_response_content_blocks_sent_back() -> None:
     ]
 
 
+def test_tuple_content_blocks(instrumented_client: anthropic.Anthropic, exporter: TestExporter) -> None:
+    # The SDK sends tuples as JSON arrays, just like lists.
+    call = ToolUseBlock(id='toolu_1', name='add', input={'a': 4, 'b': 5}, type='tool_use')
+    result: anthropic.types.ToolResultBlockParam = {
+        'type': 'tool_result',
+        'tool_use_id': call.id,
+        'content': ({'type': 'text', 'text': '9'},),
+    }
+    response = instrumented_client.messages.with_raw_response.create(
+        max_tokens=1000,
+        model='claude-haiku-4-5',
+        system=({'type': 'text', 'text': 'Use the calculator.'},),
+        messages=[
+            {'role': 'user', 'content': 'What is four plus five?'},
+            {'role': 'assistant', 'content': (call,)},
+            {'role': 'user', 'content': [result]},
+        ],
+    )
+
+    body = json.loads(response.http_response.request.content)
+    assert body['system'] == [{'type': 'text', 'text': 'Use the calculator.'}]
+    assert body['messages'] == [
+        {'role': 'user', 'content': 'What is four plus five?'},
+        {
+            'role': 'assistant',
+            'content': [{'type': 'tool_use', 'id': 'toolu_1', 'name': 'add', 'input': {'a': 4, 'b': 5}}],
+        },
+        {
+            'role': 'user',
+            'content': [{'type': 'tool_result', 'tool_use_id': 'toolu_1', 'content': [{'type': 'text', 'text': '9'}]}],
+        },
+    ]
+
+    attributes = exporter.exported_spans_as_dict(parse_json_attributes=True)[0]['attributes']
+    assert attributes['gen_ai.input.messages'] == [
+        {'role': 'user', 'parts': [{'type': 'text', 'content': 'What is four plus five?'}]},
+        {
+            'role': 'assistant',
+            'parts': [{'type': 'tool_call', 'id': 'toolu_1', 'name': 'add', 'arguments': {'a': 4, 'b': 5}}],
+        },
+        {
+            'role': 'user',
+            'parts': [{'type': 'tool_call_response', 'id': 'toolu_1', 'response': [{'type': 'text', 'content': '9'}]}],
+        },
+    ]
+    assert attributes['gen_ai.system_instructions'] == [{'type': 'text', 'content': 'Use the calculator.'}]
+
+
 def test_convert_messages_unknown_document_and_image_sources_stay_unchanged() -> None:
     """A source type that has no semconv part is recorded as the original block, without changes."""
     from logfire._internal.integrations.llm_providers.anthropic import convert_messages_to_semconv

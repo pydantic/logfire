@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import contextlib
 import json
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from inspect import signature
 from typing import TYPE_CHECKING, Any, Literal, cast
 
@@ -118,7 +118,7 @@ def get_endpoint_config(
         if 2 in versions:
             # Convert messages to semantic convention format
             messages: Iterable[dict[str, Any]] = json_data.get('messages', [])
-            system: str | list[dict[str, Any]] | None = json_data.get('system')
+            system: str | Sequence[dict[str, Any]] | None = json_data.get('system')
             if messages or system:
                 # The Anthropic SDK accepts `messages` as any iterable. Materialize a
                 # generator (or any non-list iterable) into a list and store it back on
@@ -153,8 +153,9 @@ def _convert_content_part_or_parts(content: object) -> list[MessagePart]:
     if not content:
         return []
 
-    if isinstance(content, list):
-        return [_convert_content_part(part) for part in cast(list[Any], content)]
+    # The SDK also sends tuples as arrays. Avoid consuming one-shot iterators before it serializes the request.
+    if isinstance(content, (list, tuple)):
+        return [_convert_content_part(part) for part in cast(Sequence[Any], content)]
     else:
         return [_convert_content_part(content)]
 
@@ -198,8 +199,8 @@ def _convert_content_part(part: object) -> MessagePart:  # pragma: no cover
         )
     elif part_type == 'tool_result':  # pragma: no cover
         result_content = part.get('content')
-        if isinstance(result_content, list):
-            response: str | list[MessagePart] = _convert_content_part_or_parts(cast(list[Any], result_content))
+        if isinstance(result_content, (list, tuple)):
+            response: str | list[MessagePart] = _convert_content_part_or_parts(cast(Sequence[Any], result_content))
         else:
             response = str(result_content) if result_content else ''
         return ToolCallResponsePart(
@@ -231,7 +232,7 @@ def make_tool_call_part(
 
 def convert_messages_to_semconv(
     messages: list[dict[str, Any]],
-    system: str | list[dict[str, Any]] | None = None,
+    system: str | Sequence[dict[str, Any]] | None = None,
 ) -> tuple[InputMessages, SystemInstructions]:
     """Convert Anthropic messages format to OTel Gen AI Semantic Convention format.
 
