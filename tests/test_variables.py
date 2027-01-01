@@ -2845,7 +2845,7 @@ class TestIsResolveFunction:
             pass  # pragma: no cover
 
         with pytest.raises(TypeError, match='client'):
-            default(None, {})
+            default(None, {})  # pyright: ignore[reportCallIssue]
         assert is_resolve_function(default) is False
 
     def test_required_keyword_only_param_with_var_positional(self):
@@ -2855,7 +2855,7 @@ class TestIsResolveFunction:
             pass  # pragma: no cover
 
         with pytest.raises(TypeError, match='client'):
-            default(None, {})
+            default(None, {})  # pyright: ignore[reportCallIssue]
         assert is_resolve_function(default) is False
 
     def test_required_keyword_only_param_is_literal_default(self):
