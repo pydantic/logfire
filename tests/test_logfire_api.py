@@ -490,6 +490,11 @@ def test_runtime(logfire_api_factory: Callable[[], ModuleType], module_name: str
     assert logfire__all__ == set(), logfire__all__
 
 
+def test_shim_instrument_celery_returns_none() -> None:
+    logfire_api = import_logfire_api_without_logfire()
+    assert logfire_api.instrument_celery() is None
+
+
 def test_match_version_on_pyproject() -> None:
     import tomllib
 
