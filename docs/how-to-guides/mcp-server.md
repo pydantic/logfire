@@ -1,6 +1,6 @@
 ---
 title: Logfire MCP Server Setup Guide
-description: Learn how to use an MCP to allow LLMs to access OpenTelemetry traces and metrics through Logfire. Detailed configuration guide for Claude Code, Codex, Cursor, and other MCP clients.
+description: Learn how to use an MCP to allow LLMs to access OpenTelemetry traces and metrics through Logfire. Detailed configuration guide for Claude Code, Codex, Grok Build (formerly Cursor), ChatGPT, and other MCP clients.
 ---
 # Logfire MCP Server
 
@@ -148,15 +148,16 @@ For more information, see the [Claude Code MCP documentation](https://code.claud
 
 ### Claude Desktop
 
-Open **Settings > Connectors > Add custom connector** and paste the server URL:
+Open **Customize > Connectors > Add > Add custom connector** and paste the server URL:
 
 ```
 https://logfire-us.pydantic.dev/mcp
 ```
 
-Claude Desktop runs the OAuth flow in your browser. Custom connectors require a Pro, Max, Team, or
-Enterprise plan (Free is limited to one connector). See
-[Claude's custom connector guide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
+Claude Desktop opens your browser so you can sign in. On Team and Enterprise plans, an owner adds
+the connector in **Organization settings > Connectors**. The Free plan allows one custom connector.
+
+See [Claude's custom connector guide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
 for more information.
 
 ### Codex
@@ -169,143 +170,128 @@ codex mcp add logfire --url https://logfire-us.pydantic.dev/mcp
 
 Codex opens a browser window where you can complete the login process.
 
-### OpenCode
+### Grok Build (formerly Cursor)
 
-Run the interactive setup:
+Cursor is now named Grok Build. It still reads the same file, so create `.cursor/mcp.json` in your
+project root, or `~/.cursor/mcp.json` to use the server in every project:
 
-```bash
-opencode mcp add
+```json
+{
+  "mcpServers": {
+    "logfire": {
+      "url": "https://logfire-us.pydantic.dev/mcp"
+    }
+  }
+}
 ```
 
-Answer its prompts as follows:
+See the [Grok Build MCP documentation](https://docs.grok.com/build/agents-window/mcp) for more
+information.
 
-| Prompt | Answer |
-| --- | --- |
-| **Location** | `Global` to use the server in every project, or `Project` for just the current one |
-| **Enter MCP server name** | `logfire` |
-| **Select MCP server type** | `Remote` |
-| **Enter MCP server URL** | `https://logfire-us.pydantic.dev/mcp` |
-| **Does this server require OAuth authentication?** | `Yes` |
-| **Do you have a pre-registered client ID?** | `No` |
+### ChatGPT
 
-The last prompt only appears after answering `Yes` to the previous one. Answer `No`: the Logfire
-server supports dynamic client registration, so OpenCode registers itself and needs no client ID.
+ChatGPT needs a Business, Enterprise, or Edu plan to add a custom MCP server, and you add it on the web:
 
-Then authenticate, which opens your browser:
+1. Open **Plugins > + > Add custom MCP server**.
+2. Paste the server URL: `https://logfire-us.pydantic.dev/mcp`
+3. Choose **OAuth** (browser sign-in), then **Create as a plugin**.
+4. Find the new plugin in your plugins and install it.
+5. In a conversation, type `@` and select the plugin.
+
+See [OpenAI's custom MCP server guide](https://developers.openai.com/api/docs/guides/custom-mcp-server)
+for more information.
+
+### Antigravity
+
+Add the server to `~/.gemini/config/mcp_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "logfire": {
+      "serverUrl": "https://logfire-us.pydantic.dev/mcp"
+    }
+  }
+}
+```
+
+To sign in, open **Plugins > Installed** and select **Authenticate**. In the Antigravity CLI, run `/mcp`.
+
+!!! note
+    The key is `serverUrl`, not the `url` that most other clients use.
+
+See the [Antigravity MCP documentation](https://antigravity.google/docs/mcp) for more information.
+
+### OpenCode
+
+Add the server, then sign in through your browser:
 
 ```bash
+opencode mcp add logfire --url https://logfire-us.pydantic.dev/mcp
 opencode mcp auth logfire
 ```
 
-Confirm it worked. The server is listed as `connected (OAuth)`:
+The first command writes to your project's configuration. Add `--global` to use the server in every
+project. To check the connection, run:
 
 ```bash
 opencode mcp list
 ```
 
-!!! warning "Paste the URL only, without surrounding quotes"
-    The prompt takes a bare URL. A trailing `"` copied from a JSON example becomes part of the
-    address, and `opencode mcp list` then reports
-    `failed: SSE error: Invalid content type, expected "text/event-stream"`.
-
-#### Configuring by hand
-
-Instead of the prompts, add the server to `opencode.json` in your project root (`opencode.jsonc`
-and the global `~/.config/opencode/opencode.json` work the same way):
+To configure OpenCode by hand instead, add the server to `opencode.json` in your project root, or to
+`~/.config/opencode/opencode.json` for every project:
 
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
-    "logfire": {
-      "type": "remote",
-      "url": "https://logfire-us.pydantic.dev/mcp"
+    "servers": {
+      "logfire": {
+        "type": "remote",
+        "url": "https://logfire-us.pydantic.dev/mcp"
+      }
     }
   }
 }
 ```
 
-Run `opencode mcp auth logfire` afterwards to complete the browser login.
+Then run `opencode mcp auth logfire` to sign in.
 
 !!! note
-    `logfire prompt --opencode` writes this same entry, but names the server `logfire-mcp`. If you
-    configure OpenCode by hand as `logfire` and later run that command, you will have two entries
-    pointing at the same server. Keep whichever you prefer and delete the other.
+    These steps are for OpenCode version 2, which nests servers under `mcp.servers`. Version 1 placed
+    each server name directly under `mcp`.
 
-!!! note
-    The key is `mcp`, not `mcpServers`. A Claude-style `mcpServers` block is ignored silently:
-    `opencode mcp list` simply reports that no servers are configured.
+See the [OpenCode MCP documentation](https://opencode.ai/docs/mcp-servers/) for more information.
 
-!!! note
-    Never set `"oauth": false` here. It reads like the way to say "this server uses a static
-    key", but it drops the connection to a transport this server answers with a `405`, whether
-    or not you also send a token, and `opencode mcp list` reports `failed`. Leave `oauth` out
-    and OpenCode detects the requirement on its first connection. The prompts above record
-    `"oauth": {}`, which is equivalent.
+### Devin
 
-### Pi
+Open **Customize > MCPs > + > Add custom MCP**, choose **HTTP**, and paste the server URL:
 
-[Pi](https://pi.dev) intentionally ships without MCP support. Its documentation states that it
-"does not include built-in MCP", and there is no `pi mcp` command. If you only want Logfire
-knowledge in Pi, install the [Logfire coding agent skills](skills.md), which Pi supports natively
-and which need no MCP server.
+```
+https://logfire-us.pydantic.dev/mcp
+```
 
-To query your telemetry from Pi, MCP support can be added with the community-maintained
-[`pi-mcp-adapter`](https://github.com/nicobailon/pi-mcp-adapter) package:
+For Devin CLI and Devin Desktop (formerly Windsurf), you can run these commands instead:
 
 ```bash
-pi install npm:pi-mcp-adapter
+devin mcp add logfire https://logfire-us.pydantic.dev/mcp
+devin mcp login logfire
 ```
 
-Then create `.pi/mcp.json` in your project root:
-
-```json
-{
-  "mcpServers": {
-    "logfire": {
-      "url": "https://logfire-us.pydantic.dev/mcp",
-      "auth": "oauth",
-      "protocolVersion": "auto"
-    }
-  }
-}
-```
-
-Restart Pi, then run `/mcp-auth logfire` to complete the browser login. `/mcp reconnect logfire`
-only reconnects, so on a new configuration it leaves the server unauthenticated.
-
-!!! warning
-    `pi-mcp-adapter` is a third-party package, maintained neither by Pi's authors nor by Pydantic.
-    It is not covered by Logfire's support, and its configuration format may change independently
-    of both Pi and Logfire.
-
-### Cursor
-
-Create a `.cursor/mcp.json` file in your project root:
-
-```json
-{
-  "mcpServers": {
-    "logfire": {
-      "url": "https://logfire-us.pydantic.dev/mcp"
-    }
-  }
-}
-```
-
-For more detailed information, you can check the
-[Cursor documentation](https://docs.cursor.com/context/model-context-protocol).
+See the [Devin MCP documentation](https://docs.devin.ai/work-with-devin/mcp) for more information.
 
 ### VS Code
 
-Create a `.vscode/mcp.json` file in your project's root directory:
+Create `.mcp.json` in your project's root directory, or `~/.copilot/mcp-config.json` to use the server
+in every project:
 
 ```json
 {
-  "servers": {
+  "mcpServers": {
     "logfire": {
       "type": "http",
-      "url": "https://logfire-us.pydantic.dev/mcp"
+      "url": "https://logfire-us.pydantic.dev/mcp",
+      "tools": ["*"]
     }
   }
 }
@@ -314,9 +300,28 @@ Create a `.vscode/mcp.json` file in your project's root directory:
 See the [VS Code MCP server documentation](https://code.visualstudio.com/docs/agent-customization/mcp-servers)
 to enable, disable, and manage configured servers.
 
+### Goose
+
+Run `goose configure`, choose **Add Extension > Remote Extension (Streamable HTTP)**, and paste the
+server URL.
+
+### Zed
+
+Run `zed: open settings file` from the command palette and add:
+
+```json
+{
+  "context_servers": {
+    "logfire": {
+      "url": "https://logfire-us.pydantic.dev/mcp"
+    }
+  }
+}
+```
+
 ### Cline
 
-Open the Cline panel, click the MCP Servers icon, and add to `cline_mcp_settings.json`:
+In the Cline panel, open **MCP Servers > Configure > Configure MCP Servers** and add:
 
 ```json
 {
@@ -328,11 +333,6 @@ Open the Cline panel, click the MCP Servers icon, and add to `cline_mcp_settings
   }
 }
 ```
-
-### Goose
-
-Run `goose configure`, choose **Add Extension > Remote Extension (Streaming HTTP)**, and paste the
-server URL.
 
 ### LM Studio
 
@@ -348,19 +348,23 @@ Add to `mcp.json` in LM Studio's Program tab:
 }
 ```
 
-### Zed
+### Pi
 
-Create a `.zed/settings.json` file in your project's root directory:
+[Pi](https://pi.dev) has built-in MCP support. Add the server, then sign in through your browser:
 
-```json
-{
-  "context_servers": {
-    "logfire": {
-      "url": "https://logfire-us.pydantic.dev/mcp"
-    }
-  }
-}
+```bash
+pi mcp add logfire --url https://logfire-us.pydantic.dev/mcp
+pi mcp login logfire
 ```
+
+This adds the server for every project. To add it to the current project only, pass `--local` to both
+commands.
+
+!!! note
+    Earlier versions of Pi had no MCP support and needed the community `pi-mcp-adapter` package. If
+    `pi mcp` is not available, update Pi.
+
+See the [Pi MCP documentation](https://docs.earendil.com/pi/latest/mcp) for more information.
 
 ### Any other MCP client
 
@@ -417,15 +421,32 @@ Some clients need a different shape for key-based auth:
 
     Then export the key Codex reads: `export LOGFIRE_MCP_TOKEN=<your-logfire-api-key>`
 
-- **OpenCode**: add the header in `opencode.json`. Do not also set `"oauth": false`, which fails
-  with a `405` whether or not a token is sent:
+- **OpenCode**: pass the key as a header:
+
+    ```bash
+    opencode mcp add logfire --url https://logfire-us.pydantic.dev/mcp \
+      --header 'Authorization=Bearer <your-logfire-api-key>'
+    ```
+
+- **Pi**: name the environment variable that holds the key:
+
+    ```bash
+    pi mcp add logfire --url https://logfire-us.pydantic.dev/mcp \
+      --bearer-token-env-var LOGFIRE_MCP_TOKEN
+    ```
+
+    Then export the key Pi reads: `export LOGFIRE_MCP_TOKEN='<your-logfire-api-key>'`
+
+- **Claude Desktop**: in the **Add custom connector** dialog, set **Sign-in method** to **API key** and
+  **Send as** to **Authorization: Bearer**, then paste the key.
+
+- **Antigravity**: use `serverUrl` with a `headers` object:
 
     ```json
     {
-      "mcp": {
+      "mcpServers": {
         "logfire": {
-          "type": "remote",
-          "url": "https://logfire-us.pydantic.dev/mcp",
+          "serverUrl": "https://logfire-us.pydantic.dev/mcp",
           "headers": {
             "Authorization": "Bearer <your-logfire-api-key>"
           }
@@ -434,45 +455,10 @@ Some clients need a different shape for key-based auth:
     }
     ```
 
-- **Pi**: reference an environment variable from `.pi/mcp.json`, which needs
-  [`pi-mcp-adapter`](#pi):
+- **Devin**: after you paste the server URL, add the header
+  `Authorization: Bearer <your-logfire-api-key>`.
 
-    ```json
-    {
-      "mcpServers": {
-        "logfire": {
-          "url": "https://logfire-us.pydantic.dev/mcp",
-          "auth": "bearer",
-          "bearerTokenEnv": "LOGFIRE_MCP_TOKEN"
-        }
-      }
-    }
-    ```
-
-    Then export the key the adapter reads: `export LOGFIRE_MCP_TOKEN='<your-logfire-api-key>'`
-
-- **Claude Desktop**: custom connectors are OAuth-only, so for key-based auth use `mcp-remote` in
-  `claude_desktop_config.json`:
-
-    ```json
-    {
-      "mcpServers": {
-        "logfire": {
-          "command": "npx",
-          "args": [
-            "-y",
-            "mcp-remote",
-            "https://logfire-us.pydantic.dev/mcp",
-            "--header",
-            "Authorization:${AUTH_HEADER}"
-          ],
-          "env": {
-            "AUTH_HEADER": "Bearer <your-logfire-api-key>"
-          }
-        }
-      }
-    }
-    ```
+- **ChatGPT**: API keys are not supported. Sign in through the browser.
 
 ---
 
