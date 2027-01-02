@@ -78,7 +78,10 @@ def test_general_setup_suggests_the_browser_application_after_the_first_service(
     hub = (skills_root / 'logfire-setup' / 'SKILL.md').read_text()
     instrumentation = (skills_root / 'logfire-instrumentation' / 'SKILL.md').read_text()
 
-    assert '"Suggest the browser application" step of `logfire-instrumentation`' in hub
+    assert hub.index('get one representative application service to verified first data') < hub.index(
+        '"Suggest the browser application" step of `logfire-instrumentation`'
+    )
+    assert 'browser-only repositories to `logfire-frontend`' in hub
     browser_step = ' '.join(instrumentation.split('## 6. Suggest the browser application')[1].split('## 7.')[0].split())
     assert 'name it in your final report as a suggested follow-up' in browser_step
     assert 'If the user accepts, load the [frontend specialist]' in browser_step
@@ -91,7 +94,7 @@ def test_general_setup_suggests_infrastructure_as_code_follow_ups() -> None:
     instrumentation = (skills_root / 'logfire-instrumentation' / 'SKILL.md').read_text()
 
     assert '"Suggest infrastructure as code" step' in hub
-    iac_step = ' '.join(instrumentation.split('## 7. Suggest infrastructure as code')[1].split())
+    iac_step = ' '.join(instrumentation.split('## 7. Suggest infrastructure as code')[1].split('\n## ')[0].split())
     assert 'Make no change until the user accepts' in iac_step
     assert 'write token cannot be imported' in iac_step
     assert 'Keep the original resources until the user confirms the replacements' in iac_step
