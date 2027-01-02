@@ -100,7 +100,7 @@ there to get the skills and the hosted Logfire MCP server:
 skills_dir="$(mktemp -d)"
 git clone https://github.com/pydantic/skills.git "$skills_dir"
 mkdir -p ~/.cursor/plugins/local
-cp -R "$skills_dir/plugins/logfire" ~/.cursor/plugins/local/logfire
+cp -R "$skills_dir/plugins/logfire" ~/.cursor/plugins/local/
 ```
 
 Then restart Grok Build or run **Developer: Reload Window**.
