@@ -410,8 +410,8 @@ def find_recommended_instrumentations_to_install(
                 )
             )
 
-    # Special case: if fastapi is installed, don't show starlette instrumentation.
-    if 'fastapi' in installed_pkgs:
+    # Special case: if fastapi is installed and not excluded, FastAPI instrumentation covers Starlette.
+    if 'fastapi' in installed_pkgs and 'opentelemetry-instrumentation-fastapi' in instrument_pkg_map:
         recommendations = {
             recommendation
             for recommendation in recommendations
