@@ -435,6 +435,26 @@ def test_httpx_exclude_aliases(excluded_client: str, monkeypatch: pytest.MonkeyP
     assert all(HTTPX_OTEL_PACKAGE != recommendation.package_name for recommendation in context.recommendations)
 
 
+def test_exclude_fastapi_still_recommends_starlette(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(logfire._internal.cli.run, 'installed_packages', lambda: {'fastapi', 'starlette'})
+
+    context = collect_instrumentation_context({'fastapi'})
+
+    assert InstrumentationRecommendation('opentelemetry-instrumentation-starlette', ('starlette',)) in (
+        context.recommendations
+    )
+
+
+def test_exclude_requests_still_recommends_urllib3(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(logfire._internal.cli.run, 'installed_packages', lambda: {'requests', 'urllib3'})
+
+    context = collect_instrumentation_context({'requests'})
+
+    assert InstrumentationRecommendation('opentelemetry-instrumentation-urllib3', ('urllib3',), '0.61b0') in (
+        context.recommendations
+    )
+
+
 @pytest.mark.parametrize(
     ('installed_clients', 'expected'),
     [
