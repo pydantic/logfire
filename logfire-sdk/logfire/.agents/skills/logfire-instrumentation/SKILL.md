@@ -216,21 +216,37 @@ its own usage cost.
 
 ## 7. Suggest infrastructure as code
 
-When the repository already manages infrastructure with Terraform or Pulumi,
-check it for the two follow-ups below. Name each one that applies in your final
-report, with the files you found. Make no change until the user accepts.
+When the repository already manages infrastructure with Terraform or Pulumi, add
+one line to your final report, after the browser application: the user can manage
+Logfire write tokens and frontend applications in that code. Name the files you
+found. Make no change until the user accepts. Do not suggest adding Terraform or
+Pulumi to a repository that does not use it.
 
-- **Manage Logfire credentials as code:** the Logfire provider creates projects,
-  write tokens, and frontend applications with their browser tokens. An existing
-  write token cannot be imported: create a new one, deploy it, and then ask the
-  user to revoke the old one. Token values are stored in the state, so confirm
-  that the state is encrypted and access-controlled.
-- **Move existing observability to Logfire:** suggest this when the code defines
-  alerts, dashboards, notification channels, or SLOs for another provider. List
-  which ones can move now and which need telemetry that Logfire does not receive
-  yet. Rewrite each query for Logfire data and compare its results with the
-  original. Keep the original resources until the user confirms the replacements.
+If the user accepts, follow
+[infrastructure as code](https://pydantic.dev/docs/logfire/manage/infrastructure-as-code/):
 
-Do not suggest adding Terraform or Pulumi to a repository that does not use it.
-Follow [infrastructure as code](https://pydantic.dev/docs/logfire/manage/infrastructure-as-code/).
-Show the user the plan or preview, and let them approve the apply.
+- Keep the write token that setup created for local use. Create a separate
+  production write token in Terraform or Pulumi. An existing write token cannot
+  be imported.
+- If production already uses another write token, deploy the new one first. Then
+  ask the user to revoke the production token that it replaces, not the local one.
+- Token values are stored in the state, so confirm that the state is encrypted
+  and access-controlled.
+- Show the user the plan or preview, and let them approve the apply.
+
+### Move existing alerts and dashboards later
+
+Do not suggest this move in the setup report: a new project has no history to
+compare against. When the user asks to move alerts, dashboards, notification
+channels, or SLOs from another provider:
+
+1. Ask which Logfire plan the organization uses, unless you can already see it.
+   On Logfire Cloud, SLOs need the Growth plan or above. Slack, webhook,
+   Opsgenie, and PagerDuty channels need the Team plan or above. Check the
+   current [alert and channel limits](https://pydantic.dev/docs/logfire/observe/alerts/#plan-limits)
+   and [SLO limits](https://pydantic.dev/docs/logfire/observe/service-levels/).
+   Do not propose a resource that the plan does not include.
+2. List which ones can move now and which need telemetry that Logfire does not
+   receive yet.
+3. Rewrite each query for Logfire data and compare its results with the original.
+4. Keep the original resources until the user confirms the replacements.

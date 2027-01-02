@@ -97,6 +97,9 @@ def test_general_setup_suggests_infrastructure_as_code_follow_ups() -> None:
     iac_step = ' '.join(instrumentation.split('## 7. Suggest infrastructure as code')[1].split('\n## ')[0].split())
     assert 'Make no change until the user accepts' in iac_step
     assert 'write token cannot be imported' in iac_step
+    assert 'Keep the write token that setup created for local use' in iac_step
+    assert 'Do not suggest this move in the setup report' in iac_step
+    assert 'Do not propose a resource that the plan does not include' in iac_step
     assert 'Keep the original resources until the user confirms the replacements' in iac_step
 
 
