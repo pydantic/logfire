@@ -11,6 +11,7 @@ Expand one source at a time and verify each before starting the next.
 | Services | Spans with stable service identity | `service.name`, version and environment where known |
 | Metrics, dashboards, alerts | Counters, histograms and gauges | SDK metrics or the OpenTelemetry Metrics API |
 | AI and LLM views | Model, agent and tool spans | Instrument the agent framework as well as the model provider |
+| Frontend, Web Vitals, session replays | Browser spans, errors and metrics | Use the separate `logfire-frontend` skill |
 | Hosts, Docker, Kubernetes | Infrastructure resource metrics | Use the separate `logfire-infrastructure` skill |
 
 ## Service metadata

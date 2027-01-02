@@ -54,7 +54,7 @@ Before changing any repository file, read the repository instructions and check 
 | Application Gateway | Route an application's model calls through Pydantic AI Gateway | [`logfire-gateway`](https://pydantic.dev/.well-known/agent-skills/logfire-gateway/SKILL.md) |
 | Coding agents | Record Claude/Codex sessions or configure coding-agent Gateway routing | [`logfire-coding-agents`](https://pydantic.dev/.well-known/agent-skills/logfire-coding-agents/SKILL.md) |
 
-- With no specific scope, get one representative application service to verified first data. Incidental Docker/eval files do not expand the task. Route infrastructure-only repositories to `logfire-infrastructure`.
+- With no specific scope, get one representative application service to verified first data. Then, if the repository also ships a browser application, suggest frontend observability with `logfire-frontend` as a follow-up. The "Suggest the browser application" step of `logfire-instrumentation` says when it applies. If the repository uses Terraform or Pulumi, also add the one-line suggestion from its "Suggest infrastructure as code" step. Incidental Docker/eval files do not expand the task. Route infrastructure-only repositories to `logfire-infrastructure`, and browser-only repositories to `logfire-frontend`.
 - If "monitor Postgres" could mean server metrics or application queries, ask which.
 
 ## Step 3: Fetch the Right Skill(s)
@@ -271,8 +271,70 @@ a valid trace ID, also link that exact trace with `mcp link trace`. Do not add
 that separately and try `project open --no-open` with the same target/org and
 `--no-input --output json`. Do not rerun `project current` after a
 parent-prepared wizard handoff or imply that generating a link verified
-ingestion. After success, offer the next service or coverage source and continue
-only if the user wants it.
+ingestion. After success, offer the next service or coverage source, including the
+browser application below when it applies, and continue only if the user wants it.
+
+## 6. Suggest the browser application
+
+When the repository also ships a browser application, name it in your final
+report as a suggested follow-up, before any other service. Say what it adds:
+browser errors, page performance, and traces that start at the user's click.
+
+Suggest it when people use the browser application and this repository owns its
+client code, including the client side of Next.js or another full-stack
+framework. Do not suggest it when it already sends this telemetry, or when the
+only browser code is a documentation site, Storybook, tests, examples, or
+generated or vendored files.
+
+If the user accepts, load the
+[frontend specialist](https://pydantic.dev/.well-known/agent-skills/logfire-frontend/SKILL.md).
+The browser needs a restricted frontend token, not the project write token.
+`configureFrontend()` throws when the token is empty, so call it only when the
+token is set. Offer session replay separately: it records user sessions and has
+its own usage cost.
+
+## 7. Suggest infrastructure as code
+
+When the repository already manages infrastructure with Terraform or Pulumi, add
+one line to your final report, after the browser application: the user can manage
+Logfire write tokens and frontend applications in that code. Name the files you
+found. Make no change until the user accepts. Do not suggest adding Terraform or
+Pulumi to a repository that does not use it.
+
+If the user accepts, follow
+[infrastructure as code](https://pydantic.dev/docs/logfire/manage/infrastructure-as-code/):
+
+- Keep the write token that setup created for local use. Create a separate
+  production write token in Terraform or Pulumi. An existing write token cannot
+  be imported.
+- If production already uses another write token, deploy the new one first. Then
+  ask the user to revoke the production token that it replaces, not the local one.
+- If the repository ships a browser application, create its frontend application
+  in the same code. Give the browser build that resource's restricted token,
+  never a project write token. Follow the
+  [frontend specialist](https://pydantic.dev/.well-known/agent-skills/logfire-frontend/SKILL.md)
+  for the browser setup and the trace URL of the project's region.
+- Token values are stored in the state, so confirm that the state is encrypted
+  and access-controlled.
+- Show the user the plan or preview, and let them approve the apply.
+
+### Move existing alerts and dashboards later
+
+Do not suggest this move in the setup report: a new project has no history to
+compare against. When the user asks to move alerts, dashboards, notification
+channels, or SLOs from another provider:
+
+1. On Logfire Cloud, ask which plan the organization uses, unless you can already
+   see it. SLOs and custom email addresses need the Growth plan or above. Slack,
+   webhook, Opsgenie, PagerDuty, and push channels need the Team plan or above.
+   These plan limits do not apply to self-hosted Logfire. Check the current
+   [alert and channel limits](https://pydantic.dev/docs/logfire/observe/alerts/#plan-limits)
+   and [SLO limits](https://pydantic.dev/docs/logfire/observe/service-levels/).
+   Do not propose a resource that the plan does not include.
+2. List which ones can move now and which need telemetry that Logfire does not
+   receive yet.
+3. Rewrite each query for Logfire data and compare its results with the original.
+4. Keep the original resources until the user confirms the replacements.
 
 ---
 

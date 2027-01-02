@@ -2,7 +2,8 @@
 
 Read this before editing a JS/TS project. Detect every runtime in the app, not
 just the first `package.json` you find. Instrument one representative service
-first, verify its telemetry, and note the remaining runtimes for follow-up.
+first and verify its telemetry. Then note the
+remaining runtimes for follow-up, with the browser application first.
 
 ## Locate The Package Boundary
 

@@ -73,6 +73,36 @@ def test_setup_skills_prioritize_one_service_reaching_first_data() -> None:
     assert 'Follow every applicable subsection' not in instrumentation
 
 
+def test_general_setup_suggests_the_browser_application_after_the_first_service() -> None:
+    skills_root = REPO_ROOT / 'logfire-sdk' / 'logfire' / '.agents' / 'skills'
+    hub = (skills_root / 'logfire-setup' / 'SKILL.md').read_text()
+    instrumentation = (skills_root / 'logfire-instrumentation' / 'SKILL.md').read_text()
+
+    assert hub.index('get one representative application service to verified first data') < hub.index(
+        '"Suggest the browser application" step of `logfire-instrumentation`'
+    )
+    assert 'browser-only repositories to `logfire-frontend`' in hub
+    browser_step = ' '.join(instrumentation.split('## 6. Suggest the browser application')[1].split('## 7.')[0].split())
+    assert 'name it in your final report as a suggested follow-up' in browser_step
+    assert 'If the user accepts, load the [frontend specialist]' in browser_step
+    assert 'restricted frontend token, not the project write token' in browser_step
+
+
+def test_general_setup_suggests_infrastructure_as_code_follow_ups() -> None:
+    skills_root = REPO_ROOT / 'logfire-sdk' / 'logfire' / '.agents' / 'skills'
+    hub = (skills_root / 'logfire-setup' / 'SKILL.md').read_text()
+    instrumentation = (skills_root / 'logfire-instrumentation' / 'SKILL.md').read_text()
+
+    assert '"Suggest infrastructure as code" step' in hub
+    iac_step = ' '.join(instrumentation.split('## 7. Suggest infrastructure as code')[1].split('\n## ')[0].split())
+    assert 'Make no change until the user accepts' in iac_step
+    assert 'write token cannot be imported' in iac_step
+    assert 'Keep the write token that setup created for local use' in iac_step
+    assert 'Do not suggest this move in the setup report' in iac_step
+    assert 'Do not propose a resource that the plan does not include' in iac_step
+    assert 'Keep the original resources until the user confirms the replacements' in iac_step
+
+
 def test_instrumentation_skill_uses_verified_cli_and_framework_guidance() -> None:
     skill_root = REPO_ROOT / 'logfire-sdk' / 'logfire' / '.agents' / 'skills' / 'logfire-instrumentation'
     instrumentation = (skill_root / 'SKILL.md').read_text()
