@@ -97,9 +97,10 @@ Cursor is now named Grok Build, and it still reads plugins from `~/.cursor`. Cop
 there to get the skills and the hosted Logfire MCP server:
 
 ```bash
-git clone https://github.com/pydantic/skills.git
+skills_dir="$(mktemp -d)"
+git clone https://github.com/pydantic/skills.git "$skills_dir"
 mkdir -p ~/.cursor/plugins/local
-cp -R skills/plugins/logfire ~/.cursor/plugins/local/logfire
+cp -R "$skills_dir/plugins/logfire" ~/.cursor/plugins/local/logfire
 ```
 
 Then restart Grok Build or run **Developer: Reload Window**.
@@ -125,7 +126,7 @@ npx skills add pydantic/skills
 ```
 
 OpenCode reads `SKILL.md` files from both the project directory and `~/.agents/skills/`, walking up
-from the current directory.
+from the current directory to the root of the filesystem.
 
 !!! note
     OpenCode requires each skill's `name` field to match the directory containing its `SKILL.md`.

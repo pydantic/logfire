@@ -195,6 +195,8 @@ ChatGPT needs a Business, Enterprise, or Edu plan to add a custom MCP server, an
 1. Open **Plugins > + > Add custom MCP server**.
 2. Paste the server URL: `https://logfire-us.pydantic.dev/mcp`
 3. Choose **OAuth** (browser sign-in), then **Create as a plugin**.
+4. Find the new plugin in your plugins and install it.
+5. In a conversation, type `@` and select the plugin.
 
 See [OpenAI's custom MCP server guide](https://developers.openai.com/api/docs/guides/custom-mcp-server)
 for more information.
