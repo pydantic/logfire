@@ -309,6 +309,11 @@ If the user accepts, follow
   be imported.
 - If production already uses another write token, deploy the new one first. Then
   ask the user to revoke the production token that it replaces, not the local one.
+- If the repository ships a browser application, create its frontend application
+  in the same code. Give the browser build that resource's restricted token,
+  never a project write token. Follow the
+  [frontend specialist](https://pydantic.dev/.well-known/agent-skills/logfire-frontend/SKILL.md)
+  for the browser setup and the trace URL of the project's region.
 - Token values are stored in the state, so confirm that the state is encrypted
   and access-controlled.
 - Show the user the plan or preview, and let them approve the apply.
@@ -319,10 +324,11 @@ Do not suggest this move in the setup report: a new project has no history to
 compare against. When the user asks to move alerts, dashboards, notification
 channels, or SLOs from another provider:
 
-1. Ask which Logfire plan the organization uses, unless you can already see it.
-   On Logfire Cloud, SLOs need the Growth plan or above. Slack, webhook,
-   Opsgenie, and PagerDuty channels need the Team plan or above. Check the
-   current [alert and channel limits](https://pydantic.dev/docs/logfire/observe/alerts/#plan-limits)
+1. On Logfire Cloud, ask which plan the organization uses, unless you can already
+   see it. SLOs and custom email addresses need the Growth plan or above. Slack,
+   webhook, Opsgenie, PagerDuty, and push channels need the Team plan or above.
+   These plan limits do not apply to self-hosted Logfire. Check the current
+   [alert and channel limits](https://pydantic.dev/docs/logfire/observe/alerts/#plan-limits)
    and [SLO limits](https://pydantic.dev/docs/logfire/observe/service-levels/).
    Do not propose a resource that the plan does not include.
 2. List which ones can move now and which need telemetry that Logfire does not
