@@ -192,5 +192,45 @@ a valid trace ID, also link that exact trace with `mcp link trace`. Do not add
 that separately and try `project open --no-open` with the same target/org and
 `--no-input --output json`. Do not rerun `project current` after a
 parent-prepared wizard handoff or imply that generating a link verified
-ingestion. After success, offer the next service or coverage source and continue
-only if the user wants it.
+ingestion. After success, offer the next service or coverage source, including the
+browser application below when it applies, and continue only if the user wants it.
+
+## 6. Suggest the browser application
+
+When the repository also ships a browser application, name it in your final
+report as a suggested follow-up, before any other service. Say what it adds:
+browser errors, page performance, and traces that start at the user's click.
+
+Suggest it when people use the browser application and this repository owns its
+client code, including the client side of Next.js or another full-stack
+framework. Do not suggest it when it already sends this telemetry, or when the
+only browser code is a documentation site, Storybook, tests, examples, or
+generated or vendored files.
+
+If the user accepts, load the
+[frontend specialist](https://pydantic.dev/.well-known/agent-skills/logfire-frontend/SKILL.md).
+The browser needs a restricted frontend token, not the project write token.
+`configureFrontend()` throws when the token is empty, so call it only when the
+token is set. Offer session replay separately: it records user sessions and has
+its own usage cost.
+
+## 7. Suggest infrastructure as code
+
+When the repository already manages infrastructure with Terraform or Pulumi,
+check it for the two follow-ups below. Name each one that applies in your final
+report, with the files you found. Make no change until the user accepts.
+
+- **Manage Logfire credentials as code:** the Logfire provider creates projects,
+  write tokens, and frontend applications with their browser tokens. An existing
+  write token cannot be imported: create a new one, deploy it, and then ask the
+  user to revoke the old one. Token values are stored in the state, so confirm
+  that the state is encrypted and access-controlled.
+- **Move existing observability to Logfire:** suggest this when the code defines
+  alerts, dashboards, notification channels, or SLOs for another provider. List
+  which ones can move now and which need telemetry that Logfire does not receive
+  yet. Rewrite each query for Logfire data and compare its results with the
+  original. Keep the original resources until the user confirms the replacements.
+
+Do not suggest adding Terraform or Pulumi to a repository that does not use it.
+Follow [infrastructure as code](https://pydantic.dev/docs/logfire/manage/infrastructure-as-code/).
+Show the user the plan or preview, and let them approve the apply.
