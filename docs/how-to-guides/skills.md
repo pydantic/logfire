@@ -1,6 +1,6 @@
 ---
 title: Coding Agent Skills
-description: Use Pydantic's coding agent skills and plugins to give Claude Code, Codex, Cursor, OpenCode, Pi, and other agents up-to-date Logfire knowledge.
+description: Use Pydantic's coding agent skills and plugins to give Claude Code, Codex, Grok Build (formerly Cursor), Antigravity, OpenCode, Devin, Pi, and other agents up-to-date Logfire knowledge.
 ---
 
 # Coding Agent Skills
@@ -91,6 +91,30 @@ See also:
 - [Connect to MCP Server](mcp-server.md) for how the Logfire plugin configures MCP access.
 - [Export Codex Activity to Logfire](codex-logfire-exporter.md) for exporter setup, configuration, and troubleshooting.
 
+### Grok Build (formerly Cursor)
+
+Cursor is now named Grok Build, and it still reads plugins from `~/.cursor`. Copy the Logfire plugin
+there to get the skills and the hosted Logfire MCP server:
+
+```bash
+git clone https://github.com/pydantic/skills.git
+mkdir -p ~/.cursor/plugins/local
+cp -R skills/plugins/logfire ~/.cursor/plugins/local/logfire
+```
+
+Then restart Grok Build or run **Developer: Reload Window**.
+
+### Antigravity
+
+[Antigravity](https://antigravity.google) loads skills from `.agents/skills/` in your project, so the
+cross-agent install works there:
+
+```bash
+npx skills add pydantic/skills
+```
+
+Each skill is also available as a command, for example `/logfire-instrumentation`.
+
 ### OpenCode
 
 [OpenCode](https://opencode.ai) discovers skills from `.agents/skills/`, so the cross-agent install
@@ -101,15 +125,20 @@ npx skills add pydantic/skills
 ```
 
 OpenCode reads `SKILL.md` files from both the project directory and `~/.agents/skills/`, walking up
-from the current directory to the root of your repository. Confirm what it picked up with:
-
-```bash
-opencode debug skill
-```
+from the current directory.
 
 !!! note
     OpenCode requires each skill's `name` field to match the directory containing its `SKILL.md`.
     The Logfire skills follow that rule, so they load unchanged.
+
+### Devin
+
+[Devin](https://devin.ai) finds skills in your repository. Run the cross-agent install, then commit the
+`.agents/skills/` directory:
+
+```bash
+npx skills add pydantic/skills
+```
 
 ### Pi
 
@@ -139,7 +168,7 @@ The CLI is interactive and lets you pick individual skills (e.g. `logfire-instru
 `logfire-query`) rather than installing the whole bundle.
 
 This works with 30+ agents via the [agentskills.io](https://agentskills.io) standard, including
-Claude Code, Codex, Cursor, OpenCode, and Pi.
+Claude Code, Codex, Grok Build (formerly Cursor), Antigravity, OpenCode, Devin, and Pi.
 
 ### Library Skills
 
